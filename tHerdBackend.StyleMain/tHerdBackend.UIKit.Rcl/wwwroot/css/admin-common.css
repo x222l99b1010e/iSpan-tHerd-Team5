@@ -20,32 +20,34 @@ table.dataTable tbody td {
     vertical-align: middle;
 }
 
-/* DataTables 2 會把數字 / 日期欄自動靠右，統一改回靠左 */
-table.dataTable th.dt-type-numeric,
-table.dataTable th.dt-type-date,
-table.dataTable td.dt-type-numeric,
-table.dataTable td.dt-type-date {
+/* DataTables 2 會把數字 / 日期欄自動靠右，統一改回靠左
+   （前面加 body 提高權重：有些頁面會在自己的 Styles 區塊再載入一次 DataTables CSS，
+     同權重時後載入的會蓋掉這裡） */
+body table.dataTable th.dt-type-numeric,
+body table.dataTable th.dt-type-date,
+body table.dataTable td.dt-type-numeric,
+body table.dataTable td.dt-type-date {
     text-align: left;
 }
 
 /* 數字 / 日期欄的排序箭頭也維持在文字右側 */
-table.dataTable th.dt-type-numeric div.dt-column-header,
-table.dataTable th.dt-type-date div.dt-column-header,
-table.dataTable td.dt-type-numeric div.dt-column-header,
-table.dataTable td.dt-type-date div.dt-column-header {
+body table.dataTable th.dt-type-numeric div.dt-column-header,
+body table.dataTable th.dt-type-date div.dt-column-header,
+body table.dataTable td.dt-type-numeric div.dt-column-header,
+body table.dataTable td.dt-type-date div.dt-column-header {
     flex-direction: row;
 }
 
 /* 「查無資料」那一列維持置中 */
-table.dataTable td.dt-empty {
+body table.dataTable td.dt-empty {
     text-align: center;
 }
 
 /* ---------- 表格：操作欄 ---------- */
-/* 操作欄的按鈕：不換行、間距一致 */
+/* 操作欄的按鈕：排成一列不換行、間距一致 */
 .table-actions {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     gap: .25rem;
     align-items: center;
 }
