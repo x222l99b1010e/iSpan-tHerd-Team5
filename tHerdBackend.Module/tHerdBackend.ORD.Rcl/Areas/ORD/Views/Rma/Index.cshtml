@@ -148,75 +148,32 @@
 
         /* 各狀態顏色 */
         .status-all.active {
-            background-color: #6c757d;
+            background-color: var(--admin-neutral);
         }
 
         .status-pending.active {
-            background-color: #ffc107;
-            color: #212529 !important;
+            background-color: var(--admin-warning);
+            color: var(--admin-warning-text) !important;
         }
 
         .status-review.active {
-            background-color: #17a2b8;
+            background-color: var(--admin-info);
         }
 
         .status-refunding.active {
-            background-color: #007bff;
+            background-color: var(--admin-info);
         }
 
         .status-reshipping.active {
-            background-color: #6f42c1;
+            background-color: var(--admin-info);
         }
 
         .status-done.active {
-            background-color: #28a745;
+            background-color: var(--admin-success);
         }
 
         .status-rejected.active {
-            background-color: #dc3545;
-        }
-
-        /* 狀態徽章樣式 */
-        .status-badge {
-            padding: 4px 12px;
-            border-radius: 12px;
-            font-size: 0.875rem;
-            font-weight: 500;
-            display: inline-block;
-            text-align: center;
-            white-space: nowrap;
-            min-width: 60px;
-            vertical-align: middle;
-        }
-
-        .status-pending {
-            background-color: #fff3cd;
-            color: #856404;
-        }
-
-        .status-review {
-            background-color: #d1ecf1;
-            color: #0c5460;
-        }
-
-        .status-refunding {
-            background-color: #cce5ff;
-            color: #004085;
-        }
-
-        .status-reshipping {
-            background-color: #e7e3ff;
-            color: #4c1d95;
-        }
-
-        .status-done {
-            background-color: #d4edda;
-            color: #155724;
-        }
-
-        .status-rejected {
-            background-color: #f8d7da;
-            color: #721c24;
+            background-color: var(--admin-danger);
         }
 
         /* ===== Switch 開關樣式 ===== */
@@ -411,8 +368,15 @@
     string GetStatusButtonClass(string? status, string currentGroup) =>
         currentGroup == status ? $"status-btn active status-{status}" : $"status-btn status-{status}";
 
-    // 狀態徽章樣式
-    string GetStatusBadgeClass(string? status) => $"status-badge status-{(status ?? "").ToLowerInvariant()}";
+    // 狀態 → badge 顏色（規範見 admin-common.css：等待處理=黃、進行中=藍、完成=綠、駁回=紅）
+    string GetStatusBadgeClass(string? status) => (status ?? "").ToLowerInvariant() switch
+    {
+        "pending" => "badge bg-warning",
+        "review" or "refunding" or "reshipping" => "badge bg-info",
+        "done" => "badge bg-success",
+        "rejected" => "badge bg-danger",
+        _ => "badge bg-secondary"
+    };
 }
 
 <div class="card my-3">
@@ -422,32 +386,22 @@
     <div class="card-body">
 
         <!-- 搜尋 / 每頁 -->
-        <form method="get" class="row g-2 mb-3">
+        @* 條件併成一排，搜尋按鈕接在最後（規範見 admin-common.css） *@
+        <form method="get" class="mb-3">
             <input type="hidden" name="group" value="@Model.Group" />
             <input type="hidden" name="page" value="1" />
 
-            <div class="col-auto">
-                <input type="text" name="keyword" value="@Model.Keyword" class="form-control" placeholder="輸入訂單號">
-            </div>
-
-                <div class="col-auto">
-                    <select name="pageSize" class="form-select" onchange="this.form.submit()">
-                        @foreach (var size in new[] { 10, 25, 50, 100 })
-                        {
-                            if (Model.PageSize == size)
-                            {
-                                <option value="@size" selected>@size 筆/頁</option>
-                            }
-                            else
-                            {
-                                <option value="@size">@size 筆/頁</option>
-                            }
-                        }
-                    </select>
-                </div>
-
-            <div class="col-auto">
-                <button type="submit" class="btn btn-primary">搜尋</button>
+            <div class="input-group filter-bar w-auto d-inline-flex">
+                <span class="input-group-text">訂單號</span>
+                <input type="text" name="keyword" value="@Model.Keyword" class="form-control" placeholder="輸入訂單號" aria-label="訂單號">
+                <span class="input-group-text">每頁筆數</span>
+                <select name="pageSize" class="form-select" onchange="this.form.submit()" aria-label="每頁筆數">
+                    @foreach (var size in new[] { 10, 25, 50, 100 })
+                    {
+                        <option value="@size" selected="@(Model.PageSize == size)">@size 筆/頁</option>
+                    }
+                </select>
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass me-1"></i>搜尋</button>
             </div>
         </form>
 
@@ -474,7 +428,7 @@
 
 
         <!-- 列表 -->
-        <table id="rmaTable" class="table table-bordered align-middle rcl-table">
+        <table id="rmaTable" class="dt-loading table table-bordered align-middle rcl-table">
             <thead class="table-light">
                 <tr>
                     <th style="width:80px">#</th>
@@ -703,7 +657,7 @@
                         const rma = response.rma;
 
                         // 填入基本資訊
-                        $('#statusName').text(rma.statusName).attr('class', 'badge bg-info');
+                        $('#statusName').text(rma.statusName).attr('class', 'badge ' + rmaBadgeClass(rma.originalStatus));
                         $('#createdDate').text(rma.createdDate);
                         $('#reasonText').text(rma.reasonText);
 
@@ -766,6 +720,19 @@
         }
 
         // 更新 Modal 按鈕顯示
+        // 狀態 → badge 顏色（與列表相同，規範見 admin-common.css）
+        function rmaBadgeClass(status) {
+            switch ((status || '').toLowerCase()) {
+                case 'pending': return 'bg-warning';
+                case 'review':
+                case 'refunding':
+                case 'reshipping': return 'bg-info';
+                case 'done': return 'bg-success';
+                case 'rejected': return 'bg-danger';
+                default: return 'bg-secondary';
+            }
+        }
+
         function updateModalButtons(statusName) {
             console.log('Modal 狀態:', statusName);
 

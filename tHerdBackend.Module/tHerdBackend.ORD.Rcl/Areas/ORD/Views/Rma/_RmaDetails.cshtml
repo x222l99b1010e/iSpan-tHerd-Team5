@@ -74,13 +74,14 @@
         }
         function esc(s){ return String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
         function badgeClass(status){
+          // 狀態 → badge 顏色（規範見 admin-common.css）
           switch((status||'').toLowerCase()){
-            case 'pending':   return 'bg-warning text-dark';
-            case 'review':    return 'bg-info text-dark';
+            case 'pending':   return 'bg-warning';
+            case 'review':
             case 'refunding':
-            case 'reshipping':return 'bg-success';
-            case 'done':      return 'bg-secondary';
-            case 'rejected':  return 'bg-dark';
+            case 'reshipping':return 'bg-info';
+            case 'done':      return 'bg-success';
+            case 'rejected':  return 'bg-danger';
             default:          return 'bg-secondary';
           }
         }
