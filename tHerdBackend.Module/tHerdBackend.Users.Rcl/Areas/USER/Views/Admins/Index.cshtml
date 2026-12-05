@@ -14,8 +14,8 @@
             <option value="">（全部非 Member 員工）</option>
         </select>
     </div>
-    <button type="button" class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#dlgCreate">
-        新增員工
+    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#dlgCreate">
+        <i class="fa-solid fa-plus me-1"></i>新增員工
     </button>
 </div>
 
@@ -25,15 +25,15 @@
         <table id="tblUsers" class="table table-striped w-100">
             <thead>
                 <tr>
-                    <th class="text-center">員編</th>
-                    <th class="text-center">姓</th>
-                    <th class="text-center">名</th>
-                    <th class="text-center">Email</th>
-                    <th class="text-center">電話</th>
-                    <th class="text-center">角色</th>
+                    <th>員編</th>
+                    <th>姓</th>
+                    <th>名</th>
+                    <th>Email</th>
+                    <th>電話</th>
+                    <th>角色</th>
                     <th class="text-center">啟用</th>
-                    <th class="text-center">建立時間</th>
-                    <th class="text-center">操作</th>
+                    <th>建立時間</th>
+                    <th>操作</th>
                 </tr>
             </thead>
         </table>
@@ -228,25 +228,25 @@
               data: d => { d.roleId = document.getElementById('roleFilter').value; }
             },
             columns: [
-              { data: 'number',className: 'text-center' }, //0
-              { data: 'lastName',className: 'text-center',
+              { data: 'number' }, //0
+              { data: 'lastName',
                 render: (d, t, row)=> `<span class="editable" data-id="${row.id}" data-field="lastName" contenteditable="false">${escapeHtml(d)}</span>` }, //1
-              { data: 'firstName',className: 'text-center',
+              { data: 'firstName',
                 render: (d, t, row)=> `<span class="editable" data-id="${row.id}" data-field="firstName" contenteditable="false">${escapeHtml(d)}</span>` }, //2
-              { data: 'email',className: 'text-center',
+              { data: 'email',
                 render: (d, t, row)=> `<span class="editable" data-id="${row.id}" data-field="email" contenteditable="false">${escapeHtml(d)}</span>` }, //3
-              { data: 'phoneNumber',className: 'text-center',
+              { data: 'phoneNumber',
                 render: (d, t, row)=> `<span class="editable" data-id="${row.id}" data-field="phoneNumber" contenteditable="false">${escapeHtml(d)}</span>` }, //4
-              { data: 'roleId', orderable:false,className: 'text-center',
+              { data: 'roleId', orderable:false,
                 render: (d, t, row)=> roleSelectHtml(row.id, d) }, //5
               { data: 'isActive',
                 render: (d, t, row)=> activeSwitchHtml(row.id, d), className:'text-center' }, //6
-              { data: 'createdDate',className: 'text-center' }, //7
-              { data: null, orderable:false, searchable:false,className: 'text-center', //8
+              { data: 'createdDate' }, //7
+              { data: null, orderable:false, searchable:false, //8
                 render: (d,t,row)=> `
-                        <div class="btn-group btn-group-sm gap-2" role="group">
-          <button class="btn btn-outline-primary btn-detail btn-sm" data-id="${row.id}">詳細</button>
-          <button class="btn btn-outline-danger  btn-del   btn-sm" data-id="${row.id}">刪除</button>
+                        <div class="table-actions">
+          <button class="btn btn-sm btn-outline-primary btn-detail" data-id="${row.id}"><i class="fa-solid fa-pen-to-square me-1"></i>詳細</button>
+          <button class="btn btn-sm btn-outline-danger btn-del" data-id="${row.id}"><i class="fa-solid fa-trash-can me-1"></i>刪除</button>
         </div>`}
             ],
             order: [[7,'desc']],

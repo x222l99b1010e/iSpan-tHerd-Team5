@@ -12,10 +12,10 @@
 
 
 
-<div class="mb-2 text-end">
-    <button type="button" class="btn btn-success"
+<div class="page-actions">
+    <button type="button" class="btn btn-primary"
             data-bs-toggle="modal" data-bs-target="#dlgCreateRole">
-        新增角色
+        <i class="fa-solid fa-plus me-1"></i>新增角色
     </button>
 </div>
 <div class="card shadow">
@@ -24,11 +24,11 @@
         <table id="tblRoles" class="table table-striped w-100">
             <thead>
                 <tr>
-                    <th class="text-center">角色名稱</th>
-                    <th class="text-center">描述</th>
-                    <th class="text-center">建立時間</th>
-                    <th class="text-center">授權模組數</th>
-                    <th class="text-center">操作</th>
+                    <th>角色名稱</th>
+                    <th>描述</th>
+                    <th>建立時間</th>
+                    <th>授權模組數</th>
+                    <th>操作</th>
                 </tr>
             </thead>
         </table>
@@ -109,15 +109,15 @@
                    ajax: { url: '/USER/UserPermissions/Roles', type: 'GET', dataSrc: 'data' },
                    searchDelay: 400,
                    columns: [
-                { data: 'name' ,className: 'text-center'},                 // 可排序
-                { data: 'description',className: 'text-center' },          // 可排序
-                { data: 'createdDate' ,className: 'text-center'},          // 可排序（後端按 CreatedDate 排）
-                     { data: 'moduleCount', className: 'text-center', orderable: false }, // 關排序
-                { data: null, orderable:false, searchable:false,className: 'text-center',
+                { data: 'name' },                 // 可排序
+                { data: 'description' },          // 可排序
+                { data: 'createdDate' },          // 可排序（後端按 CreatedDate 排）
+                     { data: 'moduleCount', orderable: false }, // 關排序
+                { data: null, orderable:false, searchable:false,
                        render: (data, type, row) => `
-                    <div class="btn-group btn-group-sm">
-                      <button class="btn btn-primary btn-mod" style="margin-right:10px" data-id="${row.id}">設定模組</button>
-                           <button class="btn btn-outline-danger btn-del" data-id="${row.id}">刪除</button>
+                    <div class="table-actions">
+                      <button class="btn btn-sm btn-outline-primary btn-mod" data-id="${row.id}"><i class="fa-solid fa-sliders me-1"></i>設定模組</button>
+                           <button class="btn btn-sm btn-outline-danger btn-del" data-id="${row.id}"><i class="fa-solid fa-trash-can me-1"></i>刪除</button>
                          </div>`
                      }
                    ],
