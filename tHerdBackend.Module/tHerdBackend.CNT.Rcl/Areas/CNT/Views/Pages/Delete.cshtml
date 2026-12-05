@@ -16,23 +16,6 @@
 }
 <partial name="_AlertMessage" />
 
-@if (TempData["Error"] != null)
-{
-    <div class="alert alert-danger alert-dismissible fade show" role="alert">
-        ❌ @TempData["Error"]
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-    </div>
-}
-
-@if (TempData["Msg"] != null)
-{
-    <div class="alert alert-success alert-dismissible fade show" role="alert">
-        ✅ @TempData["Msg"]
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-    </div>
-}
-
-
 <div class="card shadow-sm border-0">
     <div class="card-header bg-danger-subtle text-white fw-bold">
         ⚠️ 刪除文章

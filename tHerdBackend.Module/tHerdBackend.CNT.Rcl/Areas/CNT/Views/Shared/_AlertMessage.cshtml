@@ -1,56 +1,56 @@
 ﻿@* /Views/Shared/_AlertMessage.cshtml *@
-<div id="alert-container" style="position: fixed; top: 80px; right: 20px; z-index: 2000; min-width:250px;">
+@*
+    注意：這是 partial view，partial 裡寫 @section Scripts 會被 Razor 直接忽略（不會輸出），
+    所以自動關閉的 script 必須直接寫在這裡，並等 DOMContentLoaded（layout 最後才載入 bootstrap）。
+*@
+<div id="alert-container" style="position: fixed; top: 80px; right: 20px; z-index: 2000; min-width: 250px; max-width: 420px;">
     @if (TempData["Error"] != null)
     {
-        <div class="alert alert-danger alert-dismissible fade show" role="alert">
-            ❌ @TempData["Error"]
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        <div class="alert alert-danger alert-dismissible fade show shadow-sm" role="alert" data-autohide="5000">
+            <i class="fa-solid fa-circle-xmark me-2"></i>@TempData["Error"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="關閉"></button>
         </div>
     }
 
     @if (TempData["Msg"] != null)
     {
-        <div class="alert alert-success alert-dismissible fade show" role="alert">
-            ✅ @TempData["Msg"]
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        <div class="alert alert-success alert-dismissible fade show shadow-sm" role="alert" data-autohide="3000">
+            <i class="fa-solid fa-circle-check me-2"></i>@TempData["Msg"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="關閉"></button>
         </div>
     }
 
     @if (TempData["Warning"] != null)
     {
-        <div class="alert alert-warning alert-dismissible fade show" role="alert">
-            ⚠️ @TempData["Warning"]
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        <div class="alert alert-warning alert-dismissible fade show shadow-sm" role="alert" data-autohide="4000">
+            <i class="fa-solid fa-triangle-exclamation me-2"></i>@TempData["Warning"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="關閉"></button>
         </div>
     }
 
     @if (TempData["Info"] != null)
     {
-        <div class="alert alert-info alert-dismissible fade show" role="alert">
-            ℹ️ @TempData["Info"]
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        <div class="alert alert-info alert-dismissible fade show shadow-sm" role="alert" data-autohide="3000">
+            <i class="fa-solid fa-circle-info me-2"></i>@TempData["Info"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="關閉"></button>
         </div>
     }
 </div>
 
-@section Scripts {
-    <script>
-        window.onload = () => {
-            document.querySelectorAll('.alert').forEach(alertEl => {
-                // 建立 Bootstrap Alert 實例
-                const bsAlert = new bootstrap.Alert(alertEl);
-
-                // 設定不同訊息的停留時間
-                let delay = 1000; // success/info
-                if (alertEl.classList.contains("alert-danger")) delay = 2000;
-                if (alertEl.classList.contains("alert-warning")) delay = 3000;
-
-                // 幾秒後關閉 (會觸發淡出動畫)
-                setTimeout(() => {
-                    alertEl.classList.remove("show"); // 🔑 手動移除 show，觸發 fade 動畫
-                    setTimeout(() => bsAlert.close(), 500); // 🔑 等動畫結束再真正移除 DOM
-                }, delay);
-            });
-        };
-    </script>
-}
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        // 只處理通知區塊內的訊息，不影響頁面上其他 .alert（例如篩選條件列）
+        document.querySelectorAll('#alert-container .alert[data-autohide]').forEach(function (alertEl) {
+            var delay = parseInt(alertEl.getAttribute('data-autohide'), 10) || 3000;
+            setTimeout(function () {
+                if (!alertEl.isConnected) return; // 使用者已手動關閉
+                if (window.bootstrap && bootstrap.Alert) {
+                    // close() 會先移除 .show 觸發淡出動畫，動畫結束後再移除 DOM
+                    bootstrap.Alert.getOrCreateInstance(alertEl).close();
+                } else {
+                    alertEl.remove();
+                }
+            }, delay);
+        });
+    });
+</script>
