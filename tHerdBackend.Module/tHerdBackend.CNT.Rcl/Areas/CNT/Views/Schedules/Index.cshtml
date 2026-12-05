@@ -78,8 +78,8 @@
                    placeholder="搜尋文章標題..." />
 
             <!-- 查詢 / 清除 -->
-            <button type="submit" class="btn btn-secondary btn-sm">🔍 查詢</button>
-            <a asp-area="CNT" asp-controller="Schedules" asp-action="Index" class="btn btn-outline-dark btn-sm">❌ 清除</a>
+            <button type="submit" class="btn btn-sm btn-primary"><i class="fa-solid fa-magnifying-glass me-1"></i>查詢</button>
+            <a asp-area="CNT" asp-controller="Schedules" asp-action="Index" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-xmark me-1"></i>清除</a>
         </div>
     </div>
 </form>
@@ -98,7 +98,7 @@
         }
 
         <a href="@Url.Action("Index", new { pageSize = ViewBag.PageSize })"
-           class="btn btn-sm btn-outline-dark ms-2">❌ 清除全部</a>
+           class="btn btn-sm btn-outline-secondary ms-2"><i class="fa-solid fa-xmark me-1"></i>清除全部</a>
     </div>
 }
 
@@ -237,10 +237,12 @@
                         </td>
                         <td><span class="badge @item.StatusBadgeClass">@item.StatusText</span></td>
                         <td>
-                            <a asp-action="Edit" asp-route-id="@item.ScheduleId" class="btn btn-sm btn-outline-warning text-dark mb-1">✏️ 編輯</a>
-                            <a asp-action="Details" asp-route-id="@item.ScheduleId" class="btn btn-sm btn-outline-info text-dark mb-1">ℹ️ 詳情</a>
-                            <a asp-action="Delete" asp-route-id="@item.ScheduleId" class="btn btn-sm btn-outline-danger mb-1"
-                               onclick="return confirm('確定要刪除這筆排程嗎？此操作無法復原');">🗑️ 刪除</a>
+                            <div class="table-actions">
+                            <a asp-action="Edit" asp-route-id="@item.ScheduleId" class="btn btn-sm btn-outline-primary"><i class="fa-solid fa-pen me-1"></i>編輯</a>
+                            <a asp-action="Details" asp-route-id="@item.ScheduleId" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-eye me-1"></i>詳情</a>
+                            <a asp-action="Delete" asp-route-id="@item.ScheduleId" class="btn btn-sm btn-outline-danger"
+                               onclick="return confirm('確定要刪除這筆排程嗎？此操作無法復原');"><i class="fa-solid fa-trash-can me-1"></i>刪除</a>
+                            </div>
                         </td>
                     </tr>
                 }

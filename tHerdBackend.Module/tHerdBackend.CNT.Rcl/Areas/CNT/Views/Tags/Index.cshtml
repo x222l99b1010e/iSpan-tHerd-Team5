@@ -18,8 +18,8 @@
     <!-- 左邊：功能按鈕 -->
     <div class="d-flex align-items-center me-auto">
         <a asp-action="Create"
-           class="btn btn-outline-secondary btn-lg">
-            ➕ 新增標籤
+           class="btn btn-primary">
+            <i class="fa-solid fa-plus me-1"></i>新增標籤
         </a>
     </div>
 
@@ -51,8 +51,8 @@
                    style="max-width:240px;"
                    placeholder="輸入標籤名稱..." />
 
-            <button type="submit" class="btn btn-secondary btn-sm">🔍 搜尋</button>
-            <a asp-action="Index" class="btn btn-outline-dark btn-sm">❌ 清除</a>
+            <button type="submit" class="btn btn-sm btn-primary"><i class="fa-solid fa-magnifying-glass me-1"></i>搜尋</button>
+            <a asp-action="Index" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-xmark me-1"></i>清除</a>
         </div>
     </div>
 </form>
@@ -89,7 +89,7 @@
             </span>
         }
 
-        <a asp-action="Index" class="btn btn-outline-dark btn-sm">❌ 清除全部</a>
+        <a asp-action="Index" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-xmark me-1"></i>清除全部</a>
     </div>
 }
 
@@ -130,9 +130,11 @@
                             </span>
                         </td>
                         <td>
-                            <a asp-action="Edit" asp-route-id="@item.TagId" class="btn btn-sm btn-outline-warning">✏️ 編輯</a>
-                            <a asp-action="Details" asp-route-id="@item.TagId" class="btn btn-sm btn-outline-info">👁 檢視</a>
-                            <a asp-action="Delete" asp-route-id="@item.TagId" class="btn btn-sm btn-outline-danger">🗑️ 刪除</a>
+                            <div class="table-actions">
+                            <a asp-action="Edit" asp-route-id="@item.TagId" class="btn btn-sm btn-outline-primary"><i class="fa-solid fa-pen me-1"></i>編輯</a>
+                            <a asp-action="Details" asp-route-id="@item.TagId" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-eye me-1"></i>檢視</a>
+                            <a asp-action="Delete" asp-route-id="@item.TagId" class="btn btn-sm btn-outline-danger"><i class="fa-solid fa-trash-can me-1"></i>刪除</a>
+                            </div>
                         </td>
                     </tr>
                 }

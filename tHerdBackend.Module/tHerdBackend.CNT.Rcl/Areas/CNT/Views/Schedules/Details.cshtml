@@ -49,18 +49,18 @@
         <input type="hidden" asp-for="PageId" />
         <hr />
         <div class="d-flex gap-3 mt-3">
-            <a class="btn btn-outline-secondary btn-lg"
+            <a class="btn btn-outline-secondary"
                asp-area="CNT" asp-controller="Schedules" asp-action="Index"
                asp-route-page="@ViewBag.Page"
                asp-route-pageSize="@ViewBag.PageSize"
                asp-route-keyword="@ViewBag.Keyword"
                asp-route-status="@ViewBag.Status"
                asp-route-actionType="@ViewBag.ActionType"
-               asp-route-pageTypeId="@ViewBag.PageTypeId">🔙 返回列表</a>
+               asp-route-pageTypeId="@ViewBag.PageTypeId"><i class="fa-solid fa-arrow-left me-1"></i>返回列表</a>
 
-            <a class="btn btn-outline-warning btn-lg"
+            <a class="btn btn-outline-primary"
                asp-area="CNT" asp-controller="Schedules" asp-action="Edit"
-               asp-route-id="@Model.ScheduleId">✏️ 編輯</a>
+               asp-route-id="@Model.ScheduleId"><i class="fa-solid fa-pen me-1"></i>編輯</a>
         </div>
     </div>
 

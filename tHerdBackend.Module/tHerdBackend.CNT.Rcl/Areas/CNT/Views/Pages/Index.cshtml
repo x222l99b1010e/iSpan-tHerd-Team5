@@ -27,12 +27,12 @@
     <!-- 左邊：功能按鈕 -->
     <div class="d-flex align-items-center me-auto">
         <a asp-action="Create"
-           class="btn btn-outline-secondary btn-lg me-2">
-            ➕ 建立文章資訊
+           class="btn btn-primary me-2">
+            <i class="fa-solid fa-plus me-1"></i>新增文章
         </a>
         <a asp-action="RecycleBin"
-           class="btn btn-outline-secondary btn-lg text-danger fw-bold">
-            🗑️ ［大型工業垃圾］桶
+           class="btn btn-outline-secondary">
+            <i class="fa-solid fa-trash-can me-1"></i>回收桶
         </a>
     </div>
 
@@ -63,9 +63,9 @@
                    style="max-width:300px;"
                    placeholder="輸入ID或標題..." />
 
-            <button type="submit" class="btn btn-secondary btn-sm">🔍 查詢</button>
+            <button type="submit" class="btn btn-sm btn-primary"><i class="fa-solid fa-magnifying-glass me-1"></i>查詢</button>
             <!-- ⭐ 清除篩選按鈕 -->
-            <a asp-action="Index" class="btn btn-outline-dark btn-sm">❌ 清除</a>
+            <a asp-action="Index" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-xmark me-1"></i>清除</a>
         </div>
     </div>
 </form>
@@ -125,7 +125,7 @@
         @* 清除全部，跟在最後面 *@
         <a asp-action="Index"
            asp-route-pageSize="@Model.PageSize"
-           class="btn btn-outline-dark btn-sm">❌ 清除全部</a>
+           class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-xmark me-1"></i>清除全部</a>
     </div>
 }
 
@@ -169,14 +169,14 @@
                                                     : Html.Raw("<span class=\"text-muted\">—</span>"))
                     </td>
                     <td>                        
-                         <div>
+                         <div class="table-actions">
                                <a asp-action="Edit" asp-area="CNT" asp-controller="Pages"
                                    asp-route-id="@item.PageId"
                                    asp-route-page="@Model.PageNumber"
                                    asp-route-pageSize="@Model.PageSize"
                                    asp-route-keyword="@ViewBag.Keyword"
                                    asp-route-status="@ViewBag.Status"
-                                   class="btn btn-sm btn-outline-warning text-dark mb-1">✏️ 編輯</a>
+                                   class="btn btn-sm btn-outline-primary"><i class="fa-solid fa-pen me-1"></i>編輯</a>
 
                                 <a asp-action="Details" asp-area="CNT" asp-controller="Pages"
                                     asp-route-id="@item.PageId"
@@ -184,7 +184,7 @@
                                     asp-route-pageSize="@Model.PageSize"
                                     asp-route-keyword="@ViewBag.Keyword"
                                     asp-route-status="@ViewBag.Status"
-                                    class="btn btn-sm btn-outline-info text-dark mb-1">ℹ️ 檢視</a>
+                                    class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-eye me-1"></i>檢視</a>
 
                                 <a asp-action="Delete" asp-area="CNT" asp-controller="Pages"
                                    asp-route-id="@item.PageId"
@@ -192,7 +192,7 @@
                                    asp-route-pageSize="@Model.PageSize"
                                    asp-route-keyword="@ViewBag.Keyword"
                                    asp-route-status="@ViewBag.Status"
-                                   class="btn btn-sm btn-outline-danger mb-1">🗑 刪除</a>
+                                   class="btn btn-sm btn-outline-danger"><i class="fa-solid fa-trash-can me-1"></i>刪除</a>
                                 <!--onclick="return confirm('確定要刪除這篇文章嗎？');"-->
                             </div>
                         </td>
