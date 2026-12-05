@@ -117,31 +117,6 @@
                 background: var(--brand-600);
             }
 
-        /* ===== 統一按鈕樣式 ===== */
-        .btn-unified-outline {
-            background: transparent !important;
-            border: 1px solid #b8a3c6 !important;
-            color: var(--brand-500) !important;
-            border-radius: .375rem;
-            padding: .375rem .75rem;
-        }
-
-            .btn-unified-outline:hover,
-            .btn-unified-outline:focus {
-                color: #fff !important;
-                background: var(--brand-500) !important;
-                border-color: var(--brand-500) !important;
-            }
-
-        .btn-primary {
-            --bs-btn-bg: var(--brand-500);
-            --bs-btn-border-color: var(--brand-500);
-            --bs-btn-hover-bg: var(--brand-600);
-            --bs-btn-hover-border-color: var(--brand-600);
-            --bs-btn-active-bg: var(--brand-700);
-            --bs-btn-active-border-color: var(--brand-700);
-        }
-
         /* ===== 狀態按鈕樣式 ===== */
         .status-btn {
             border-radius: 20px;
@@ -304,10 +279,10 @@
             text-align: center;
         }
 
-        /* 列表表格—全部置中 */
+        /* 列表表格—內容靠左 */
         #rmaTable th,
         #rmaTable td {
-            text-align: center;
+            text-align: left;
             vertical-align: middle; /* 單行/多行都置中 */
         }
 
@@ -528,7 +503,7 @@
                         <td><span class="@GetStatusBadgeClass(r.StatusName)">@GetStatusText(r.StatusName)</span></td>
                         <td>@r.CreatedDate.ToString("yyyy/MM/dd HH:mm")</td>
                         <td>
-                            <button class="btn btn-sm btn-unified-outline" onclick="openRmaDetail(@r.ReturnRequestId)">查看明細</button>
+                            <button class="btn btn-sm btn-outline-secondary" onclick="openRmaDetail(@r.ReturnRequestId)"><i class="fa-solid fa-eye me-1"></i>查看明細</button>
                         </td>
                     </tr>
                 }
@@ -541,7 +516,7 @@
                 總筆數 @Model.Total
             </div>
             <div class="pagination-controls">
-                <button class="btn btn-unified-outline btn-sm"
+                <button class="btn btn-sm btn-outline-secondary"
                         @(Model.Page <= 1 ? "disabled" : "")
                         onclick="@(Model.Page > 1 ? $"location.href='{Url.Action("Index", new { group = Model.Group, page = Model.Page - 1, pageSize = Model.PageSize, keyword = Model.Keyword })}'" : "")">
                     上一頁
@@ -555,7 +530,7 @@
                     / 共 @Model.Pages 頁
                 </div>
 
-                <button class="btn btn-unified-outline btn-sm"
+                <button class="btn btn-sm btn-outline-secondary"
                         @(Model.Page >= Model.Pages ? "disabled" : "")
                         onclick="@(Model.Page < Model.Pages ? $"location.href='{Url.Action("Index", new { group = Model.Group, page = Model.Page + 1, pageSize = Model.PageSize, keyword = Model.Keyword })}'" : "")">
                     下一頁
@@ -625,7 +600,7 @@
                 <button type="button" class="btn btn-primary" id="btnApproveReship">批准補寄</button>
                 <button type="button" class="btn btn-danger" id="btnReject">駁回</button>
                 <button type="button" class="btn btn-secondary" id="btnComplete">結單</button>
-                <button type="button" class="btn btn-outline-dark" data-bs-dismiss="modal">關閉</button>
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">關閉</button>
             </div>
         </div>
     </div>

@@ -112,29 +112,6 @@
                 background: var(--brand-600);
             }
 
-        /* ===== 按鈕樣式 ===== */
-        #bulkUpdate.btn, #bulkPrint.btn {
-            background: transparent !important;
-            border: 1px solid #b8a3c6 !important;
-            color: var(--brand-500) !important;
-        }
-
-            #bulkUpdate.btn:hover, #bulkPrint.btn:hover,
-            #bulkUpdate.btn:focus, #bulkPrint.btn:focus {
-                color: #fff !important;
-                background: var(--brand-500) !important;
-                border-color: var(--brand-500) !important;
-            }
-
-        #searchForm .btn.btn-primary {
-            --bs-btn-bg: var(--brand-500);
-            --bs-btn-border-color: var(--brand-500);
-            --bs-btn-hover-bg: var(--brand-600);
-            --bs-btn-hover-border-color: var(--brand-600);
-            --bs-btn-active-bg: var(--brand-700);
-            --bs-btn-active-border-color: var(--brand-700);
-        }
-
         /* ===== Switch 開關樣式 ===== */
         .form-switch .form-check-input:checked {
             background-color: var(--brand-500) !important;
@@ -218,9 +195,9 @@
 
         <!-- 批次操作（兩顆功能主按鈕） -->
         <div class="d-flex flex-wrap align-items-end justify-content-between mb-3 gap-2">
-            <div class="btn-group gap-2">
-                <button type="button" id="bulkUpdate" class="btn btn-warning btn-lg">批量更改狀態</button>
-                <button type="button" id="bulkPrint" class="btn btn-success btn-lg">列印出貨單</button>
+            <div class="d-flex gap-2">
+                <button type="button" id="bulkUpdate" class="btn btn-primary"><i class="fa-solid fa-pen-to-square me-1"></i>批量更改狀態</button>
+                <button type="button" id="bulkPrint" class="btn btn-outline-secondary"><i class="fa-solid fa-print me-1"></i>列印出貨單</button>
             </div>
 
             <!-- 日期 + 快速篩選（擺在右側） -->

@@ -419,11 +419,11 @@
                                         <button type="button" class="btn btn-warning btn-sm me-5" id="btnAutoFill">
                                             <i class="fas fa-vial me-1"></i> 測試帶入
                                         </button>
-                                        <button type="submit" class="btn btn-success btn-sm me-2">
-                                            <i class="fas fa-save me-1"></i> @(isEdit ? "更新" : "儲存")
+                                        <button type="submit" class="btn btn-primary me-2">
+                                    <i class="fa-solid fa-floppy-disk me-1"></i>@(isEdit ? "更新" : "儲存")
                                         </button>
                                         <a asp-area="PROD" asp-controller="Products" asp-action="Index"
-                                           class="btn btn-outline-secondary btn-sm">取消</a>
+                                           class="btn btn-outline-secondary">取消</a>
                                     </div>
                                     <div class="row pl-3 pr-3 m-0">
                                         <div class="col-md-6 mb-3">
@@ -541,7 +541,7 @@
                                                         <input type="text" id="tagNameInput" class="form-control" placeholder="請輸入分類名稱">
                                                     </div>
                                                     <div class="modal-footer">
-                                                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                                                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
                                                         <button type="button" class="btn btn-primary" onclick="addTagFromModal()">新增</button>
                                                     </div>
                                                 </div>
@@ -700,11 +700,11 @@
                             </div>
                             <!-- 底部操作區：與清單的按鈕尺寸/距離一致 -->
                             <div class="d-flex justify-content-end m-3">
-                                <button type="submit" class="btn btn-success btn-sm me-2">
-                                    <i class="fas fa-save me-1"></i> @(isEdit ? "更新" : "儲存")
+                                <button type="submit" class="btn btn-primary me-2">
+                                    <i class="fa-solid fa-floppy-disk me-1"></i>@(isEdit ? "更新" : "儲存")
                                 </button>
                                 <a asp-area="PROD" asp-controller="Products" asp-action="Index"
-                                   class="btn btn-outline-secondary btn-sm">取消</a>
+                                   class="btn btn-outline-secondary">取消</a>
                             </div>
                         
                     </div>
@@ -735,7 +735,7 @@
               </div>
 
               <div class="modal-footer">
-                  <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">取消</button>
+                  <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">取消</button>
                   <button type="button" class="btn btn-primary btn-sm" id="btnModalAdd">新增</button>
               </div>
          </div>

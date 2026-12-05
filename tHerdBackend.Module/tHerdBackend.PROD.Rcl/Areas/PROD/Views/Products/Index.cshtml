@@ -30,8 +30,8 @@
 <div class="card shadow mb-4">
     <div class="card-header py-3 d-flex justify-content-between align-items-center">
         <h6 class="m-0 text-purple2">清單查詢</h6>
-        <a asp-area="PROD" asp-controller="Products" asp-action="Upsert" class="btn btn-sm btn-success shadow-sm">
-            <i class="fas fa-plus fa-sm text-white-50"></i> 新增產品
+        <a asp-area="PROD" asp-controller="Products" asp-action="Upsert" class="btn btn-primary">
+            <i class="fa-solid fa-plus me-1"></i>新增產品
         </a>
     </div>
 
@@ -86,19 +86,19 @@
             <table class="display nowrap stripe hover" id="dataTable" width="100%" cellspacing="0">
                 <thead>
                     <tr>
-                        <th rowspan="2" class="text-center">選項</th>
-                        <th rowspan="2" class="text-center">品牌</th>
+                        <th rowspan="2">選項</th>
+                        <th rowspan="2">品牌</th>
                         <th colspan="4" class="text-center">商品</th>
-                        <th rowspan="2" class="text-center">供應商</th>
+                        <th rowspan="2">供應商</th>
                         <th rowspan="2" class="text-center">是否上架</th>
-                        <th rowspan="2" class="text-center">建檔人員</th>
-                        <th rowspan="2" class="text-center">建檔日期</th>
+                        <th rowspan="2">建檔人員</th>
+                        <th rowspan="2">建檔日期</th>
                     </tr>
                     <tr>
-                        <th class="text-center">編號</th>
-                        <th class="text-center">分類</th>
-                        <th class="text-center">簡碼</th>
-                        <th class="text-center">名稱</th>
+                        <th>編號</th>
+                        <th>分類</th>
+                        <th>簡碼</th>
+                        <th>名稱</th>
                     </tr>
                 </thead>
             </table>
@@ -145,8 +145,7 @@ $(function () {
             {
                 data: null,
                 render: function (data, type, row) {
-                    return `<a href="${upsertBase}?id=${row.productId}" class="btn btn-sm btn-outline-primary">
-                                <i class="bi bi-pencil-square"></i> 編輯
+                    return `<a href="${upsertBase}?id=${row.productId}" class="btn btn-sm btn-outline-primary"><i class="fa-solid fa-pen-to-square me-1"></i>編輯
                             </a>`;
                 }
             },
@@ -175,7 +174,7 @@ $(function () {
         ],
         columnDefs: [
             { targets: [0, 1], orderable: false },
-            { targets: "_all", className: "text-center align-middle" }
+            { targets: "_all", className: "align-middle" }
         ],
         paging: true,
         searching: false,
