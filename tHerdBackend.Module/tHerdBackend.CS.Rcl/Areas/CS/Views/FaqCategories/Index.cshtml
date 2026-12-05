@@ -27,25 +27,6 @@
             border-bottom-color: #eee;
         }
 
-        /* 紫色小標章（for FAQ 數量/父類別） */
-        :root {
-            --vio-bg: #f3e8ff;
-            --vio-bd: #e9d5ff;
-            --vio-fg: #6d28d9;
-        }
-
-        .badge-violet {
-            display: inline-block;
-            padding: .25rem .45rem;
-            font-size: .82rem;
-            font-weight: 600;
-            color: var(--vio-fg);
-            background: var(--vio-bg);
-            border: 1px solid var(--vio-bd);
-            border-radius: .35rem;
-            line-height: 1.05;
-        }
-
         .text-muted-70 {
             color: rgba(0,0,0,.55);
         }
@@ -99,7 +80,7 @@
     @Html.AntiForgeryToken()
 </form>
 
-<table id="catTable" class="table table-sm table-hover table-clean align-middle">
+<table id="catTable" class="dt-loading table table-sm table-hover table-clean align-middle">
     <thead>
         <tr>
             <th class="text-center" style="width:36px;"><input type="checkbox" id="chkAll" /></th>
@@ -130,19 +111,17 @@
                 <td>
                     @if (string.IsNullOrWhiteSpace(c.ParentCategoryName))
                     {
-                        <span class="badge-violet" title="無上層">最上層</span>
+                        <span class="badge bg-secondary" title="無上層">最上層</span>
                     }
                     else
                     {
-                        <span class="badge-violet" title="上層分類">@c.ParentCategoryName</span>
+                        <span class="badge badge-tag" title="上層分類">@c.ParentCategoryName</span>
                     }
                 </td>
 
                 <!-- FAQ 數（啟用/總數） -->
                 <td>
-                    <span class="badge-violet" title="啟用 / 全部">
-                        @c.ActiveFaqCount / @c.TotalFaqCount
-                    </span>
+                    <span title="啟用 / 全部">@c.ActiveFaqCount / <span class="text-muted">@c.TotalFaqCount</span></span>
                 </td>
 
                 <!-- 排序（變更即送出） -->

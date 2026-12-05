@@ -41,7 +41,7 @@
                 {
                     foreach (var f in Model.Faqs)
                     {
-                        <a class="badge bg-light text-dark border me-1 mb-1 faq-link"
+                        <a class="badge badge-tag me-1 mb-1 faq-link"
                            asp-area="CS" asp-controller="Faqs" asp-action="Details"
                            asp-route-id="@f.FaqId"
                            title="@f.Title">@f.Title</a>

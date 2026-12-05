@@ -1,7 +1,17 @@
 ﻿@model IEnumerable<tHerdBackend.Core.DTOs.CS.TicketsDto>
+@{
+    // 工單狀態 → badge 顏色（規範見 admin-common.css）
+    string StatusBadge(string status) => status switch
+    {
+        "待處理" => "bg-warning",
+        "處理中" => "bg-info",
+        "已回覆" => "bg-success",
+        _ => "bg-secondary"
+    };
+}
 
 <h2>客服工單清單</h2>
-<table class="table table-striped align-middle">
+<table class="table table-list table-striped align-middle">
     <thead class="table-light">
         <tr>
             <th>編號</th>
@@ -10,7 +20,7 @@
             <th>分類</th>
             <th>狀態</th>
             <th>建立日期</th>
-            <th></th>
+            <th>操作</th>
         </tr>
     </thead>
     <tbody>
@@ -19,12 +29,14 @@
             <tr>
                 <td>@t.TicketId</td>
                 <td>@t.UserId</td>
-                <td>@t.Subject</td>
-                <td>@t.CategoryName</td>
-                <td>@t.StatusText</td>
+                <td class="cell-truncate">@t.Subject</td>
+                <td>@if (!string.IsNullOrEmpty(t.CategoryName)) { <span class="badge badge-tag">@t.CategoryName</span> }</td>
+                <td><span class="badge @StatusBadge(t.StatusText)">@t.StatusText</span></td>
                 <td>@t.CreatedDate.ToString("yyyy/MM/dd HH:mm")</td>
                 <td>
-                    <a asp-action="Details" asp-route-id="@t.TicketId" class="btn btn-sm btn-outline-primary">查看</a>
+                    <div class="table-actions">
+                        <a asp-action="Details" asp-route-id="@t.TicketId" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-eye me-1"></i>查看</a>
+                    </div>
                 </td>
             </tr>
         }

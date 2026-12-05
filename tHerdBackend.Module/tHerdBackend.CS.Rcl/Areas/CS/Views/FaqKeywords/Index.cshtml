@@ -29,41 +29,6 @@
             border-bottom-color: #eee;
         }
 
-        /* 紫色 badge（顯示 FAQ 標題） */
-        :root {
-            --faq-bg: #f3e8ff;
-            --faq-bd: #e9d5ff;
-            --faq-fg: #6d28d9;
-            --faq-bg-h: #ede9fe;
-        }
-
-        .badge-faq {
-            display: inline-block;
-            padding: .28rem .5rem;
-            font-size: .85rem;
-            font-weight: 600;
-            color: var(--faq-fg);
-            background: var(--faq-bg);
-            border: 1px solid var(--faq-bd);
-            border-radius: .35rem;
-            text-decoration: none;
-            line-height: 1.1;
-        }
-
-            .badge-faq:hover {
-                background: var(--faq-bg-h);
-                color: var(--faq-fg);
-            }
-
-        /* 單行省略（FAQ 標題） */
-        .line-clamp-1 {
-            display: block;
-            overflow: hidden;
-            white-space: nowrap;
-            text-overflow: ellipsis;
-            max-width: 560px;
-        }
-
         /* 小圖示按鈕 */
         .btn-icon {
             width: 2rem;
@@ -173,7 +138,7 @@
         </div>
     </div>
 
-    <table id="kwTable" class="table table-sm table-hover table-clean align-middle">
+    <table id="kwTable" class="dt-loading table table-sm table-hover table-clean align-middle">
         <thead>
             <tr>
                 <th style="width:36px" class="text-center"><input type="checkbox" id="chkAll" /></th>
@@ -193,7 +158,7 @@
                     <td>@item.Keyword</td>
                     <td>@item.CreatedDate.ToString("yyyy/MM/dd HH:mm")</td>
 
-                    <td>
+                    <td class="cell-wrap">
                         @if (item.Faqs == null || item.Faqs.Count == 0)
                         {
                             <span class="text-muted">（未對應 FAQ）</span>
@@ -203,7 +168,7 @@
                             <div class="d-flex flex-wrap gap-1">
                                 @foreach (var f in item.Faqs)
                                 {
-                                    <a class="badge-faq"
+                                    <a class="badge badge-tag"
                                        asp-area="CS" asp-controller="Faqs" asp-action="Details"
                                        asp-route-id="@f.FaqId"
                                        asp-route-returnUrl="@backUrl"

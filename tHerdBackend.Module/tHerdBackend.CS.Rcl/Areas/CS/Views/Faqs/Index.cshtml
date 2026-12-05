@@ -25,56 +25,6 @@
             color: #444;
         }
 
-        /* ===== 分類 badge（淺紫，不要太圓）===== */
-        :root {
-            /* 可在此微調整體色系 */
-            --cat-bg: #f3e8ff; /* 淺紫底 */
-            --cat-bd: #e9d5ff; /* 淺紫框 */
-            --cat-fg: #6d28d9; /* 紫色字 */
-            --cat-bg-h: #ede9fe; /* hover 底 */
-        }
-
-        .badge-category {
-            display: inline-block;
-            padding: .28rem .5rem;
-            font-size: .85rem;
-            font-weight: 600;
-            color: var(--cat-fg);
-            background: var(--cat-bg);
-            border: 1px solid var(--cat-bd);
-            border-radius: .3rem; /* 不要太圓 */
-            line-height: 1.1;
-        }
-
-            .badge-category:hover {
-                background: var(--cat-bg-h);
-                border-color: var(--cat-bd);
-            }
-
-        /* 未分類（灰系） */
-        .badge-category--muted {
-            color: #6c757d;
-            background: #f8f9fa;
-            border: 1px solid #e9ecef;
-        }
-
-        /* ===== 工具：1 行 / 2 行 省略 ===== */
-        .line-clamp-1 {
-            display: -webkit-box;
-            -webkit-line-clamp: 1;
-            -webkit-box-orient: vertical;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: normal;
-        }
-
-        .line-clamp-2 {
-            display: -webkit-box;
-            -webkit-line-clamp: 2;
-            -webkit-box-orient: vertical;
-            overflow: hidden;
-        }
-
         /* 較輕的列底線 */
         .table-clean > :not(caption) > * > * {
             border-bottom-color: #eee;
@@ -158,7 +108,7 @@
      6 啟用、7 建立時間、8 修改時間、9 操作
 -->
 
-<table id="faqTable" class="table table-sm table-hover table-striped table-clean align-middle">
+<table id="faqTable" class="dt-loading table table-sm table-hover table-striped table-clean align-middle">
     <thead>
         <tr>
             <th style="width:36px;" class="text-center"><input type="checkbox" id="chkAll" /></th>
@@ -282,38 +232,35 @@
                 // 0: 勾選欄（不排序、不搜尋）
                 { targets: 0, orderable: false, searchable: false, className: "text-center", width: "36px" },
 
-                // 1: 標題 → 1 行省略 + title
+                // 1: 標題 → 一行，超出以「…」省略（滑鼠移上去看全文）
                 {
-                    targets: 1, width: "18%",
+                    targets: 1, className: 'cell-truncate',
                     render: function (data, type) {
                         const text = $('<div>').html(data || '').text().trim();
                         if (type !== 'display') return text;
-                        const safe = text.replace(/"/g, '&quot;');
-                        return `<div class="line-clamp-1" title="${safe}">${text}</div>`;
+                        return $('<div>').text(text).html();
                     }
                 },
 
-                // 2: 答案 → 轉純文字 + 2 行省略 + title
+                // 2: 答案 → 轉純文字，一行省略
                 {
-                    targets: 2, width: "34%",
+                    targets: 2, className: 'cell-truncate',
                     render: function (data, type) {
                         const text = $('<div>').html(data || '').text().trim();
                         if (type !== 'display') return text;
-                        const safe = text.replace(/"/g, '&quot;');
-                        const short = text.length > 80 ? text.slice(0, 80) + '…' : text;
-                        return `<div class="line-clamp-2" title="${safe}">${short}</div>`;
+                        return $('<div>').text(text).html();
                     }
                 },
 
                 // 3: 分類 → badge 呈現
                 {
-                    targets: 3, width: "12%",
+                    targets: 3,
                     render: function (data, type) {
                         if (type !== 'display') return data || '';
                         const name = ($('<div>').html(data || '').text() || '').trim();
-                        if (!name) return '<span class="badge-category badge-category--muted">未分類</span>';
+                        if (!name) return '<span class="badge bg-secondary">未分類</span>';
                         const safe = $('<div>').text(name).html();
-                        return `<span class="badge-category">${safe}</span>`;
+                        return `<span class="badge badge-tag">${safe}</span>`;
                     }
                 },
 
