@@ -365,12 +365,12 @@
                         if (row.isFolder || row.IsFolder) return "-";
                         const badgeClass = isActive ? "bg-success" : "bg-secondary";
                         const text = isActive ? "啟用" : "停用";
-                        return `<span class="badge ${badgeClass} fw-semibold px-3 py-2">${text}</span>`;
+                        return `<span class="badge ${badgeClass}">${text}</span>`;
                     }
                 },
                 { data: "mimeType", title: "類型", width: "120px" },
-                { data: "altText", title: "AltText", width: "200px", render: a => a ?? "" },
-                { data: "caption", title: "Caption", width: "250px", render: c => c ?? "" }
+                { data: "altText", title: "AltText", className: "cell-truncate", render: a => a ?? "" },
+                { data: "caption", title: "Caption", className: "cell-truncate", render: c => c ?? "" }
             ],
             colResize: {
                 tableWidthFixed: false,  // 可自由拖曳
