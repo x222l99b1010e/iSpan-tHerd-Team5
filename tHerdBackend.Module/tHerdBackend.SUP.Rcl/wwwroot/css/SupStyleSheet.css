@@ -33,7 +33,7 @@
         /*        background-color:#f9fbff;*/
         color: #2c3e50;
         font-weight: 600;
-        text-align: center;
+        text-align: left;
         vertical-align: middle;
         border: none;
         position: sticky;
@@ -60,7 +60,7 @@
     .table td,
     .table th {
         vertical-align: middle !important;
-        text-align: center;
+        text-align: left;
     }
 
 /* 展開列 hover 背景色 */
@@ -139,31 +139,7 @@ input[type='radio']:focus {
     border-color: #77d2ed;
 }
 
-/* ====== 操作按鈕 ====== */
-#supplierTable .inventory-btn,
-#brandTable .discount-btn {
-    background-color: #fff8e1;
-    border: 1px solid #f0c14b;
-    font-family: monospace;
-    color: #dca91e;
-}
-
-    #supplierTable .inventory-btn:hover,
-    #brandTable .discount-btn:hover {
-        background-color: #ffa900ff;
-        color: #fff;
-    }
-
-        #supplierTable .inventory-btn:hover svg,
-        #brandTable .discount-btn:hover svg {
-            color: #fff !important;
-        }
-
-    #brandTable .discount-btn svg {
-        vertical-align: middle;
-        width: 17px;
-        height: 17px
-    }
+/* 列內操作按鈕改用後台共用規範（admin-common.css），不再自訂顏色 */
 
 /*品牌編輯全視窗按鈕*/
 #brandLayoutModal #toggleFullscreenBtn svg {
@@ -204,75 +180,6 @@ input[type='radio']:focus {
 #logisticsTable tbody tr:hover > td.dt-control svg.fa-plus {
     color: #88f2fd !important;
 }
-
-#stockBatchTable .edit-stock-btn,
-#historyTable .stock-text-btn,
-#logisticsTable .edit-btn,
-#supplierTable .edit-btn,
-#brandTable .layout-edit-btn,
-#brandTable .edit-btn {
-    background-color: #f5f0ff;
-    border: 1px solid #ac99ff;
-    color: #9073e8;
-}
-
-    #stockBatchTable .edit-stock-btn:hover,
-    #historyTable .stock-text-btn:hover,
-    #logisticsTable .edit-btn:hover,
-    #supplierTable .edit-btn:hover,
-    #brandTable .layout-edit-btn:hover,
-    #brandTable .edit-btn:hover {
-        background-color: #ded2fc;
-        border: 1px solid #c3b8f3;
-    }
-
-        #stockBatchTable .edit-stock-btn:hover svg,
-        #historyTable .stock-text-btn:hover svg,
-        #logisticsTable .edit-btn:hover svg,
-        #supplierTable .edit-btn:hover svg,
-        #brandTable .layout-edit-btn:hover svg,
-        #brandTable .edit-btn:hover svg {
-            color: #9700a2 !important;
-        }
-
-
-#stockBatchTable .stock-history-btn,
-#supplierTable .brand-btn,
-#logisticsTable .history-btn,
-#logisticsTable .delete-btn,
-#supplierTable .delete-btn,
-#brandTable .delete-btn {
-    background-color: #f8f9fa;
-    border: 1px solid #adb5bd;
-    color: #084496;
-}
-
-    #stockBatchTable .stock-history-btn:hover,
-    #supplierTable .brand-btn:hover,
-    #logisticsTable .history-btn:hover,
-    #logisticsTable .delete-btn:hover,
-    #supplierTable .delete-btn:hover,
-    #brandTable .delete-btn:hover {
-        background-color: #cee1f4;
-        border: 1px solid #007bff;
-    }
-
-    #stockBatchTable .stock-history-btn svg,
-    #logisticsTable .history-btn svg,
-    #logisticsTable .delete-btn svg,
-    #supplierTable .delete-btn svg {
-        color: #084496;
-    }
-
-    #stockBatchTable .stock-history-btn:hover svg,
-    #supplierTable .brand-btn:hover svg,
-    #supplierTable .delete-btn:hover svg,
-    #logisticsTable .history-btn:hover svg,
-    #logisticsTable .delete-btn:hover svg,
-    #brandTable .delete-btn:hover svg {
-        color: #1c0e88 !important;
-    }
-
 
 /* ====== 跳轉品牌btn動畫 ====== */
 #brandListContainer .btn {

@@ -8,7 +8,7 @@
     </style>
 }
 
-<button id="create" class="btn btn-outline-success mb-2">新增供應商</button>
+<button id="create" class="btn btn-primary mb-2"><i class="fa-solid fa-plus me-1"></i>新增供應商</button>
 
 @* 渲染 DataTable *@
 <div class="card supplier-card">
@@ -88,7 +88,6 @@
                     {
                         data: 'sortDate',          // 後端給每筆資料一個排序用時間
                         title: '#',
-                        className: 'text-center',
                         orderable: true,
                         render: function(data, type, row, meta) {
                             return meta.row + 1 + meta.settings._iDisplayStart; // 顯示序號
@@ -102,12 +101,11 @@
                         }
                     },
                     { data: 'contactName', title: '聯絡人' },
-                    { data: 'phone', title: '聯絡電話', className: 'text-center'},
+                    { data: 'phone', title: '聯絡電話' },
                     { data: 'email', title: 'Email'},
                     {
                         data: 'isActive',
                         title: '啟用狀態',
-                        className: 'text-center',
                         render: function(data, type, row) {
                             var checked = data ? 'checked' : '';
                             return `
@@ -120,22 +118,13 @@
                     {
                         data: 'supplierId',
                         title: '操作',
-                        className: 'text-center',
                         orderable: false,   // 禁止排序
                         render: function(data) {
                             return `
-                                <button class="btn btn-sm brand-btn" data-id="${data}" title="前往名下品牌" data-bs-toggle="tooltip">
-                                    <i class="fa-regular fa-copyright" style="color: #0094e9;"></i>
-                                </button>
-                                <button class="btn btn-sm inventory-btn" data-id="${data}" title="前往名下品牌庫存" data-bs-toggle="tooltip">
-                                    <i class="fa-regular fa-truck" style="color: #dca91e;"></i> 庫存
-                                </button>
-                                <button class="btn btn-sm edit-btn" data-id="${data}" title="編輯" data-bs-toggle="tooltip">
-                                    <i class="fa-regular fa-pen-to-square" style="color: #9073e8;"></i>
-                                </button>
-                                <button class="btn btn-sm delete-btn" data-id="${data}" title="刪除" data-bs-toggle="tooltip">
-                                    <i class="fa-solid fa-trash" style="color: #6688b7;"></i>
-                                </button>
+                                <div class="table-actions"><button class="btn btn-sm btn-outline-secondary brand-btn" data-id="${data}" title="前往名下品牌"><i class="fa-solid fa-copyright me-1"></i>品牌</button>
+                                <button class="btn btn-sm btn-outline-secondary inventory-btn" data-id="${data}" title="前往名下品牌庫存"><i class="fa-solid fa-boxes-stacked me-1"></i>庫存</button>
+                                <button class="btn btn-sm btn-outline-primary edit-btn" data-id="${data}" title="編輯"><i class="fa-solid fa-pen-to-square me-1"></i>編輯</button>
+                                <button class="btn btn-sm btn-outline-danger delete-btn" data-id="${data}" title="刪除"><i class="fa-solid fa-trash-can me-1"></i>刪除</button></div>
                             `;
                         }
                     }

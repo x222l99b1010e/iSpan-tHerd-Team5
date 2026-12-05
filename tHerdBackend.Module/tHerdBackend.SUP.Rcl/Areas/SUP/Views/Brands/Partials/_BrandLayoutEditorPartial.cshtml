@@ -244,7 +244,7 @@
             <i class="fa-solid fa-arrow-left"></i> 返回
         </button>
 
-        <button @@click="saveLayout" class="btn btn-success me-2" :disabled="isSaving">
+        <button @@click="saveLayout" class="btn btn-primary me-2" :disabled="isSaving">
             <span v-if="isSaving" class="spinner-border spinner-border-sm me-2"></span>
             儲存版面配置
         </button>
@@ -297,7 +297,7 @@
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" @@click="closeMediaBrowser">取消</button>
+                    <button type="button" class="btn btn-outline-secondary" @@click="closeMediaBrowser">取消</button>
                     <button type="button" class="btn btn-primary" :disabled="!selectedMediaFileId" @@click="confirmMediaSelection">確定選取</button>
                 </div>
             </div>

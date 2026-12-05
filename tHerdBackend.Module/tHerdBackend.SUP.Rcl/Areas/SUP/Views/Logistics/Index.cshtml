@@ -12,7 +12,7 @@
     ViewData["Title"] = "物流 / 運費一覽";
 }
 
-<button id="create" class="btn btn-outline-success mb-2">新增物流商</button>
+<button id="create" class="btn btn-primary mb-2"><i class="fa-solid fa-plus me-1"></i>新增物流商</button>
 
 @* 渲染 DataTable *@
 <div class="card logistics-card">
@@ -110,18 +110,17 @@
                 },
                 columns: [
                     {
-                        className: 'dt-control text-center',
+                        className: 'dt-control',
                         orderable: false,
                         data: null,
                         defaultContent: '<i class="fa-solid fa-plus" style="color: #6688b7;cursor:pointer"></i>'
                     },
-                    { data: 'logisticsId', title: '物流Id', className: 'text-center', defaultContent: '' },
-                    { data: 'logisticsName', title: '物流商名稱', className: 'text-center' },
-                    { data: 'shippingMethod', title: '配送方式', className: 'text-center' },
+                    { data: 'logisticsId', title: '物流Id', defaultContent: '' },
+                    { data: 'logisticsName', title: '物流商名稱' },
+                    { data: 'shippingMethod', title: '配送方式' },
                     {
                         data: 'isActive',
                         title: '啟用狀態',
-                        className: 'text-center',
                         render: function(data, type, row) {
                             var checked = data ? 'checked' : '';
                             return `
@@ -134,19 +133,12 @@
                     {
                         data: 'logisticsId',
                         title: '操作',
-                        className: 'text-center',
                         orderable: false,   // 禁止排序
                         render: function(data) {
                             return `
-                                <button class="btn btn-sm history-btn" data-id="${data}" data-bs-toggle="tooltip" title="檢視紀錄">
-                                    <i class="fa-solid fa-circle-info" style="color: #30c6c7;"></i>
-                                </button>
-                                <button class="btn btn-sm edit-btn" data-id="${data}" data-bs-toggle="tooltip" title="編輯">
-                                    <i class="fa-regular fa-pen-to-square" style="color: #9073e8;"></i>
-                                </button>
-                                <button class="btn btn-sm delete-btn" data-id="${data}" data-bs-toggle="tooltip" title="刪除">
-                                    <i class="fa-solid fa-trash" style="color: #6688b7;"></i>
-                                </button>
+                                <div class="table-actions"><button class="btn btn-sm btn-outline-secondary history-btn" data-id="${data}" title="檢視紀錄"><i class="fa-solid fa-clock-rotate-left me-1"></i>紀錄</button>
+                                <button class="btn btn-sm btn-outline-primary edit-btn" data-id="${data}" title="編輯"><i class="fa-solid fa-pen-to-square me-1"></i>編輯</button>
+                                <button class="btn btn-sm btn-outline-danger delete-btn" data-id="${data}" title="刪除"><i class="fa-solid fa-trash-can me-1"></i>刪除</button></div>
                             `;
                         }
                     }
@@ -226,7 +218,7 @@
                                                     </div>
                                                 </div>
                                                 <div>
-                                                    <button class="btn btn-sm btn-danger delete-rate-btn" data-id="${rate.logisticsRateId}">
+                                                    <button class="btn btn-sm btn-outline-danger delete-rate-btn" data-id="${rate.logisticsRateId}">
                                                         <i class="fa-solid fa-trash"></i> 刪除
                                                     </button>
                                                 </div>
@@ -298,8 +290,8 @@
                                 <input type="checkbox" class="form-check-input isActive" checked>
                                 <label class="form-check-label">啟用</label>
                             </div>
-                            <button class="btn btn-sm btn-success save-rate-btn"><i class="fa-solid fa-check"></i></button>
-                            <button class="btn btn-sm btn-secondary cancel-rate-btn"><i class="fa-solid fa-times"></i></button>
+                            <button class="btn btn-sm btn-primary save-rate-btn"><i class="fa-solid fa-check"></i></button>
+                            <button class="btn btn-sm btn-outline-secondary cancel-rate-btn"><i class="fa-solid fa-times"></i></button>
                         </div>
                     `;
                     $(btn).after(inputHtml);
@@ -418,7 +410,7 @@
                                                                 <input type="checkbox" class="form-check-input toggle-rate-active" data-id="${rate.logisticsRateId}" ${rate.isActive ? 'checked' : ''}>
                                                                 <label class="form-check-label">啟用</label>
                                                             </div>
-                                                            <button class="btn btn-sm btn-danger delete-rate-btn" data-id="${rate.logisticsRateId}">
+                                                            <button class="btn btn-sm btn-outline-danger delete-rate-btn" data-id="${rate.logisticsRateId}">
                                                                 <i class="fa-solid fa-trash"></i> 刪除
                                                             </button>
                                                         </div>

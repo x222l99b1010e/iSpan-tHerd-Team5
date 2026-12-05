@@ -26,9 +26,9 @@
 <!-- 按鈕、提示文字區 -->
 <div class="d-flex justify-content-between align-items-center mb-2">
     <div>
-        <button id="create" class="btn btn-outline-success me-2">新增品牌</button>
-        <button id="createBrandDiscount" class="btn btn-outline-warning me-2">新增全館品牌折扣</button>
-        <button id="refreshDiscountStatusBtn" class="btn btn-outline-primary btn-sm" title="批次刷新全部品牌折扣狀態">
+        <button id="create" class="btn btn-primary me-2"><i class="fa-solid fa-plus me-1"></i>新增品牌</button>
+        <button id="createBrandDiscount" class="btn btn-outline-secondary me-2"><i class="fa-solid fa-tags me-1"></i>新增全館品牌折扣</button>
+        <button id="refreshDiscountStatusBtn" class="btn btn-outline-secondary" title="批次刷新全部品牌折扣狀態">
             <i class="fa-solid fa-arrows-rotate"></i>
         </button>
     </div>
@@ -190,7 +190,6 @@
                     {
                         data: 'sortDate',          // 後端給每筆資料一個排序用時間
                         title: '#',
-                        className: 'text-center',
                         orderable: true,
                         render: function (data, type, row, meta) {
                             return meta.row + 1 + meta.settings._iDisplayStart; // 顯示序號
@@ -199,7 +198,6 @@
                     {
                         data: 'brandName',
                         title: '品牌名稱',
-                        className: 'text-center',
                         render: function (data, type, row) {
                             return `${data} <button class="btn btn-link btn-sm details-btn" data-id="${row.brandId}" title="詳細資料" data-bs-toggle="tooltip"><i class="fa-solid fa-circle-info" style="color: #15b49f;"></i></button>`;
                         }
@@ -207,7 +205,6 @@
                     {
                         data: 'supplierName',
                         title: '供應商名稱',
-                        className: 'text-center',
                         render: function (data, type, row) {
                             if (!data) {
                                 return '<span class="no-supplier">尚未指定供應商</span>';
@@ -220,7 +217,6 @@
                     {
                         data: 'discountStatus',
                         title: '折扣狀態',
-                        className: 'text-center',
                         render: function (data, type, row) {
                             let colorClass = 'text-secondary';
                             if (data.startsWith('進行中')) {
@@ -237,7 +233,6 @@
                     {
                         data: 'isFeatured',
                         title: '精選品牌',
-                        className: 'text-center',
                         render: function (data, type, row) {
                             return `
                                 <div class="form-check form-switch">
@@ -250,7 +245,6 @@
                     {
                         data: 'isActive',
                         title: '品牌啟用狀態',
-                        className: 'text-center',
                         render: function (data, type, row) {
                             return `
                                 <div class="form-check form-switch">
@@ -263,22 +257,13 @@
                     {
                         data: 'brandId',
                         title: '操作',
-                        className: 'text-center',
                         orderable: false,
                         render: function (data) {
                             return `
-                                <button class="btn btn-sm edit-btn" data-id="${data}" title="品牌編輯" data-bs-toggle="tooltip">
-                                    <i class="fa-regular fa-pen-to-square" style="color: #9073e8;"></i>
-                                </button>
-                                <button class="btn btn-sm discount-btn" data-id="${data}" title="折扣編輯" data-bs-toggle="tooltip">
-                                    <i class="fa-solid fa-tags" style="color: #e87439;"></i>
-                                </button>
-                                <button class="btn btn-sm layout-edit-btn" data-id="${data}" title="版面設定" data-bs-toggle="tooltip">
-                                    <i class="fa-solid fa-layer-group" style="color: #6a63a5;"></i>
-                                </button>
-                                <button class="btn btn-sm delete-btn" data-id="${data}" title="刪除品牌" data-bs-toggle="tooltip">
-                                    <i class="fa-solid fa-trash" style="color: #6688b7;"></i>
-                                </button>
+                                <div class="table-actions"><button class="btn btn-sm btn-outline-primary edit-btn" data-id="${data}" title="品牌編輯"><i class="fa-solid fa-pen-to-square me-1"></i>編輯</button>
+                                <button class="btn btn-sm btn-outline-secondary discount-btn" data-id="${data}" title="折扣編輯"><i class="fa-solid fa-tags me-1"></i>折扣</button>
+                                <button class="btn btn-sm btn-outline-secondary layout-edit-btn" data-id="${data}" title="版面設定"><i class="fa-solid fa-layer-group me-1"></i>版面</button>
+                                <button class="btn btn-sm btn-outline-danger delete-btn" data-id="${data}" title="刪除品牌"><i class="fa-solid fa-trash-can me-1"></i>刪除</button></div>
                             `;
                         }
                     }

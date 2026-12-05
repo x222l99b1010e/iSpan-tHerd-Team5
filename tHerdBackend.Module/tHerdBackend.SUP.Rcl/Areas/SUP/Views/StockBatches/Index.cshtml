@@ -9,7 +9,7 @@
 
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h5 id="tableTitle" class="mb-0">庫存紀錄</h5>
-    <button id="btnToggleStock" class="btn btn-outline-primary">
+    <button id="btnToggleStock" class="btn btn-outline-secondary">
         <span class="arrow"><i class="fa-solid fa-arrow-right"></i></span> 全站異動紀錄
     </button>
 </div>
@@ -26,11 +26,11 @@
             <!-- 第一排：按鈕 -->
             <div class="btn-group me-2">
                 <!-- 庫存操作 -->
-                <button id="createStockBatchBtn" class="btn btn-outline-success">庫存操作</button>
+                <button id="createStockBatchBtn" class="btn btn-primary"><i class="fa-solid fa-boxes-stacked me-1"></i>庫存操作</button>
 
                 <!-- 匯入下拉 -->
                 <div class="btn-group">
-                    <button id="importDropdownBtn" class="btn btn-outline-primary dropdown-toggle" data-bs-toggle="dropdown">
+                    <button id="importDropdownBtn" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown">
                         匯入
                     </button>
                     <ul class="dropdown-menu">
@@ -116,7 +116,7 @@
         <!-- 第一排：匯出按鈕 -->
         <div class="d-flex align-items-center mb-2">
             <div class="btn-group me-2">
-                <button id="exportHistoryBtn" class="btn btn-outline-secondary  dropdown-toggle" data-bs-toggle="dropdown" style="border-color:#a349a4; color:#a349a4;">
+                <button id="exportHistoryBtn" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown">
                     匯出
                 </button>
                 <ul class="dropdown-menu">
@@ -266,7 +266,7 @@
 
             <!-- Footer -->
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
                 <button type="button" class="btn btn-primary" id="saveRemarkBtn">儲存備註</button>
             </div>
         </div>
@@ -537,7 +537,6 @@
                     {
                         data: 'sortDate',
                         title: '#',
-                        className: 'text-center',
                         orderable: true,           // 可點擊排序
                         render: function(data, type, row, meta){
                             return meta.row + 1 + meta.settings._iDisplayStart; // 顯示序號
@@ -546,7 +545,6 @@
                     {
                         data: 'skuCode',
                         title: 'SkuCode',
-                        className: 'text-center',
                         render: function(data, type, row) {
                             //console.log(data);
                             //console.log(row.skuId);
@@ -558,11 +556,10 @@
                                     </span>`;
                         }
                     },
-                    { data: 'batchNumber', title: '批號', className: 'text-center'},
+                    { data: 'batchNumber', title: '批號' },
                     {
                         data: 'brandName',
                         title: '品牌', 
-                        className: 'text-center',
                         render: function(data) {
                             return `
                                 ${data} <button class="btn btn-sm brand-btn" data-id="${data}" title="前往品牌頁" data-bs-toggle="tooltip">
@@ -571,11 +568,10 @@
                             `;
                         }
                     },
-                    { data: 'productName', title: '商品名稱', className: 'text-center text-wrap', width: "200px"},
+                    { data: 'productName', title: '商品名稱', className: 'text-wrap', width: "200px"},
                     {
                         data: 'expireDate',
                         title: '到期日',
-                        className: 'text-center',
                         render: function(data) {
                             if (!data) return '無';
                             let date = new Date(data);
@@ -590,7 +586,6 @@
                     {
                     data: 'qty',
                     title: '批次庫存量',
-                    className: 'text-center',
                     render: function(data, type, row){
                         let batchQty = parseInt(data);
                         let totalStock = parseInt(row.totalStock);   // 總庫存
@@ -622,8 +617,8 @@
                 },
 
 
-                    { data: 'reorderPoint', title: '再訂購點' , className: 'text-center'},
-                    { data: 'safetyStockQty', title: '安全庫存' , className: 'text-center'},
+                    { data: 'reorderPoint', title: '再訂購點' },
+                    { data: 'safetyStockQty', title: '安全庫存' },
                     // {
                     //     data: 'specifications',
                     //     className: 'text-center',
@@ -637,17 +632,12 @@
                     {
                         data: 'stockBatchId',
                         title: '操作',
-                        className: 'text-center',
                         orderable: false,
                         render: function(data, type, row) {
                             // console.log(row.brandName);
                             return `
-                                <button class="btn btn-sm edit-stock-btn" data-id="${data}" data-bs-toggle="tooltip" title="該筆批次異動">
-                                    <i class="fa-solid fa-right-from-bracket" style="color: #977ee2;"></i>
-                                </button>
-                                <button class="btn btn-sm stock-history-btn" data-brandname="${row.brandName}" data-bs-toggle="tooltip" title="品牌異動紀錄">
-                                    <i class="fa-solid fa-clock-rotate-left" style="color: #1c7ed6;"></i>
-                                </button>
+                                <div class="table-actions"><button class="btn btn-sm btn-outline-primary edit-stock-btn" data-id="${data}" title="該筆批次異動"><i class="fa-solid fa-right-from-bracket me-1"></i>異動</button>
+                                <button class="btn btn-sm btn-outline-secondary stock-history-btn" data-brandname="${row.brandName}" title="品牌異動紀錄"><i class="fa-solid fa-clock-rotate-left me-1"></i>紀錄</button></div>
                             `;
                         }
                     }
@@ -709,12 +699,11 @@
                     }
                 },
                 columns: [
-                    { data: 'skuCode', title: 'SKU', className: 'text-center'},
-                    { data: 'batchNumber', title: '批號', className: 'text-center'},
+                    { data: 'skuCode', title: 'SKU' },
+                    { data: 'batchNumber', title: '批號' },
                     {
                         data: 'expireDate',
                         title: '到期日',
-                        className: 'text-center',
                         render: function(d) {
                             if (!d) return '無';
                             let date = new Date(d);
@@ -730,33 +719,28 @@
                     {
                         data: 'changeType',
                         title: '異動類型' ,
-                        className: 'text-center',
                         render: function(data, type, row) {
                             return getMovementTypeText(data);
                         }
                     },
-                    { data: 'beforeQty', title: '異動前數量', className: 'text-center'},
-                    { data: 'changeQty', title: '異動數量' , className: 'text-center'},
-                    { data: 'afterQty', title: '異動後數量', className: 'text-center'},
+                    { data: 'beforeQty', title: '異動前數量' },
+                    { data: 'changeQty', title: '異動數量' },
+                    { data: 'afterQty', title: '異動後數量' },
                     {
                         data: 'revisedDate',
                         title: '異動時間',
-                        className: 'text-center',
                         render: d => d ? new Date(d).toLocaleString() : ''
                     },
-                    { data: 'reviser', title: '異動人員' , className: 'text-center'},
+                    { data: 'reviser', title: '異動人員' },
                     {
                         data: 'stockBatchId',
                         title: '更改備註',
-                        className: 'text-center',
                         orderable: false,
                         render: function(data, type, row) {
                             return `
-                                <button class="btn btn-sm stock-text-btn"
+                                <div class="table-actions"><button class="btn btn-sm btn-outline-primary stock-text-btn"
                                         data-batchid="${row.stockBatchId}"
-                                        data-brandname="${row.brandName}">
-                                    <i class="fa-solid fa-pen-to-square" style="color: #9073e8;"></i>
-                                </button>
+                                        data-brandname="${row.brandName}"><i class="fa-solid fa-pen-to-square me-1"></i>備註</button></div>
                             `;
                         }
                     }
