@@ -55,6 +55,11 @@
           // 限制可挑選的檔案類型（選配）
           file_picker_types: 'image media',
 
+          // 圖片／影片網址一律保留完整網址（https://...）。
+          // TinyMCE 預設會把網址改成相對路徑（../../xxx），換到前台或其他頁面顯示時就對不到檔案。
+          relative_urls: false,
+          remove_script_host: false,
+
           // ✅ 圖片上傳：兩種做法擇一
           // A. 最簡：靠 images_upload_url（TinyMCE 自動用 multipart/form-data 上傳「file」欄位）
           // images_upload_url: '/upload/image',
@@ -168,14 +173,13 @@
 
             // 4) 其他字元 = 總字元數 − 中文 − 英文（包含數字、標點、符號、emoji…）
             const otherCount = Math.max(total - zhCount - enCount, 0);
-            // 輸出到下方區塊（你也可以改成單行顯示）
+            // 輸出到編輯器下方（一排顯示，樣式在 preview.css 的 .word-count）
+                if (!box) return;
                 box.innerHTML = `
-                    <ul style="list-style:none;padding:0;margin:0;">
-                      <li>🀄 中文字元：<strong>${zhCount}</strong></li>
-                      <li>🔤 英文字母：<strong>${enCount}</strong></li>
-                      <li>✨ 其他字元：<strong>${otherCount}</strong></li>
-                      <li>📊 總字元（不含空白）：<strong>${total}</strong></li>
-                    </ul>
+                    <span>中文字元<strong>${zhCount}</strong></span>
+                    <span>英文字母<strong>${enCount}</strong></span>
+                    <span>其他字元<strong>${otherCount}</strong></span>
+                    <span>總字元（不含空白）<strong>${total}</strong></span>
                 `;
                 };
 

@@ -4,9 +4,7 @@
 }
 @section Styles
 {
-
-    <link rel="stylesheet" href="~/_content/tHerdBackend.CNT.Rcl/css/preview.css" asp-append-version="true" />@* 預覽樣式 *@      
-
+    <link rel="stylesheet" href="~/_content/tHerdBackend.CNT.Rcl/css/preview.css" asp-append-version="true" />@* 區塊編輯頁版面與預覽樣式 *@
 }
 @if (!ViewData.ModelState.IsValid)
 {
@@ -25,54 +23,90 @@
     <input type="hidden" asp-for="PageId" />
     @Html.AntiForgeryToken()
 
-    <!-- 區塊類型 -->
-    <div class="mb-3 d-flex justify-content-between align-items-center">
-        <div style="flex:1">
-            <label class="form-label">區塊類型</label>
-            <select asp-for="BlockType" class="form-select" id="blockType">
-                <option value="richtext">RichText</option>
-                <option value="image">Image</option>
-                <option value="video">Video</option>
-                <option value="cta">CTA</option>
-            </select>
-        </div>
-        <div style="width:160px; margin-left:16px;">
-            <label asp-for="OrderSeq" class="form-label">順序</label>
-            <input asp-for="OrderSeq" type="number" class="form-control" />
+    <!-- 區塊設定 -->
+    <div class="card shadow-sm mb-3">
+        <div class="card-body">
+            <div class="row g-3 align-items-end">
+                <div class="col-sm-8 col-lg-5">
+                    <label class="form-label">區塊類型</label>
+                    <select asp-for="BlockType" class="form-select" id="blockType">
+                        <option value="richtext">RichText</option>
+                        <option value="image">Image</option>
+                        <option value="video">Video</option>
+                        <option value="cta">CTA</option>
+                    </select>
+                </div>
+                <div class="col-sm-4 col-lg-2">
+                    <label asp-for="OrderSeq" class="form-label">順序</label>
+                    <input asp-for="OrderSeq" type="number" class="form-control" />
+                </div>
+            </div>
         </div>
     </div>
-    <div style="display:flex;gap:20px;">
-        <!-- RichText -->
-        <div class="col-md-6 d-none" data-blocktype="richtext">
-            <textarea id="editor" asp-for="NewBlockContent"></textarea>
-            <span asp-validation-for="NewBlockContent" class="text-danger"></span>
-            <div id="editor-word-count" class="text-muted small mt-1"></div>
+
+    <div class="row g-3">
+        <!-- RichText：左邊編輯 -->
+        <div class="col-xl-7 d-none" data-blocktype="richtext">
+            <div class="card shadow-sm h-100 block-editor-card">
+                <div class="card-header block-card-header">
+                    <span><i class="fa-solid fa-pen-nib me-2"></i>內容編輯</span>
+                    <span class="hint">圖片可直接貼上或拖曳，會自動上傳到雲端</span>
+                </div>
+                <div class="card-body p-0">
+                    <textarea id="editor" asp-for="NewBlockContent"></textarea>
+                </div>
+                <div class="card-footer bg-white">
+                    <span asp-validation-for="NewBlockContent" class="text-danger d-block"></span>
+                    <div id="editor-word-count" class="word-count"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- RichText：右邊即時預覽 -->
+        <div class="col-xl-5 d-none" id="preview-box">
+            <div class="card shadow-sm h-100 preview-card">
+                <div class="card-header block-card-header">
+                    <span><i class="fa-regular fa-eye me-2"></i>即時預覽</span>
+                    <span class="hint">文章內文的顯示樣子</span>
+                </div>
+                <div id="live-preview" class="preview-content"></div>
+            </div>
         </div>
 
         <!-- Image -->
-        <div class="col-md-6 d-none" data-blocktype="image">
-            <label class="form-label">上傳圖片</label>
-            <input type="file" name="imageFile" class="form-control" accept="image/*" />
+        <div class="col-lg-8 d-none" data-blocktype="image">
+            <div class="card shadow-sm">
+                <div class="card-header block-card-header"><span><i class="fa-regular fa-image me-2"></i>圖片</span></div>
+                <div class="card-body">
+                    <label class="form-label">上傳圖片</label>
+                    <input type="file" name="imageFile" class="form-control" accept="image/*" />
+                    <div class="form-text">jpg、png、gif、webp，會上傳到雲端並收進「系統共用 › 圖片管理」的 CNT 資料夾。</div>
+                </div>
+            </div>
         </div>
 
         <!-- Video -->
-        <div class="col-md-6 d-none" data-blocktype="video">
-            <label class="form-label">影片連結 (YouTube / MP4)</label>
-            <input type="url" asp-for="VideoUrl" class="form-control" placeholder="https://..." />
+        <div class="col-lg-8 d-none" data-blocktype="video">
+            <div class="card shadow-sm">
+                <div class="card-header block-card-header"><span><i class="fa-solid fa-film me-2"></i>影片</span></div>
+                <div class="card-body">
+                    <label class="form-label">影片連結 (YouTube / MP4)</label>
+                    <input type="url" asp-for="VideoUrl" class="form-control" placeholder="https://..." />
+                </div>
+            </div>
         </div>
 
         <!-- CTA -->
-        <div class="col-md-6 d-none" data-blocktype="cta">
-            <label class="form-label">按鈕文字</label>
-            <input type="text" asp-for="CtaText" class="form-control" />
-            <label class="form-label mt-2">按鈕連結</label>
-            <input type="url" asp-for="CtaUrl" class="form-control" placeholder="https://..." />
-        </div>
-
-        <!-- 預覽區（只給 RichText 用） -->
-        <div class="col-md-6 preview-box d-none" id="preview-box">
-            <h3 class="preview-title">即時預覽</h3>
-            <div id="live-preview" class="preview-content"></div>
+        <div class="col-lg-8 d-none" data-blocktype="cta">
+            <div class="card shadow-sm">
+                <div class="card-header block-card-header"><span><i class="fa-solid fa-hand-pointer me-2"></i>行動按鈕</span></div>
+                <div class="card-body">
+                    <label class="form-label">按鈕文字</label>
+                    <input type="text" asp-for="CtaText" class="form-control" />
+                    <label class="form-label mt-3">按鈕連結</label>
+                    <input type="url" asp-for="CtaUrl" class="form-control" placeholder="https://..." />
+                </div>
+            </div>
         </div>
     </div>
 

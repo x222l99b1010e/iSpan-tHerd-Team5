@@ -1,6 +1,7 @@
 ﻿using tHerdBackend.CNT.Rcl.Areas.CNT.ViewModels;
+using tHerdBackend.CNT.Rcl.Helpers;
+using tHerdBackend.Core.Interfaces.SYS;
 using tHerdBackend.Infra.Models; // 依你的命名空間調整
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -11,12 +12,31 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 	public class PageBlocksController : Controller
 	{
 		private readonly tHerdDBContext _db;
-		private readonly IWebHostEnvironment _env; // 若要暫存上傳檔案
+		private readonly ISysAssetFileService _files; // 圖片區塊上傳到雲端（見 CntAssetUpload）
 
-		public PageBlocksController(tHerdDBContext db, IWebHostEnvironment env)
+		public PageBlocksController(tHerdDBContext db, ISysAssetFileService files)
 		{
 			_db = db;
-			_env = env;
+			_files = files;
+		}
+
+		/// <summary>
+		/// 圖片區塊：上傳到雲端並回傳網址；沒選檔案回傳 null（沿用原本內容）。
+		/// 格式不對或上傳失敗會寫進 ModelState。
+		/// </summary>
+		private async Task<string?> UploadBlockImageAsync(IFormFile? imageFile)
+		{
+			if (imageFile == null || imageFile.Length == 0) return null;
+
+			if (!CntAssetUpload.HasExtension(imageFile, CntAssetUpload.ImageExtensions))
+			{
+				ModelState.AddModelError("imageFile", "圖片格式只接受 jpg、png、gif、webp");
+				return null;
+			}
+
+			var url = await CntAssetUpload.UploadAsync(_files, imageFile, "PageBlocks", HttpContext.RequestAborted);
+			if (url == null) ModelState.AddModelError("imageFile", "圖片上傳到雲端失敗，請稍後再試");
+			return url;
 		}
 
 		// 供 Partial 使用的清單
@@ -73,18 +93,8 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 					break;
 
 				case "image":
-					if (imageFile != null && imageFile.Length > 0)
-					{
-						var uploads = Path.Combine(_env.WebRootPath, "uploads");
-						Directory.CreateDirectory(uploads);
-						var fileName = $"{Guid.NewGuid():N}{Path.GetExtension(imageFile.FileName)}";
-						var filePath = Path.Combine(uploads, fileName);
-
-						using (var fs = System.IO.File.Create(filePath))
-							await imageFile.CopyToAsync(fs);
-
-						content = $"/uploads/{fileName}";
-					}
+					content = await UploadBlockImageAsync(imageFile);
+					if (!ModelState.IsValid) return View(model);
 					break;
 
 				case "video":
@@ -182,18 +192,9 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 					break;
 
 				case "image":
-					if (imageFile != null && imageFile.Length > 0)
-					{
-						var uploads = Path.Combine(_env.WebRootPath, "uploads");
-						Directory.CreateDirectory(uploads);
-						var fileName = $"{Guid.NewGuid():N}{Path.GetExtension(imageFile.FileName)}";
-						var filePath = Path.Combine(uploads, fileName);
-
-						using var fs = System.IO.File.Create(filePath);
-						await imageFile.CopyToAsync(fs);
-
-						content = $"/uploads/{fileName}";
-					}
+					var uploaded = await UploadBlockImageAsync(imageFile);
+					if (!ModelState.IsValid) return View(model);
+					if (uploaded != null) content = uploaded;
 					break;
 
 				case "video":

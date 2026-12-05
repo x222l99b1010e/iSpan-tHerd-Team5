@@ -1,82 +1,49 @@
-﻿using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Http;
+﻿using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using tHerdBackend.CNT.Rcl.Helpers;
+using tHerdBackend.Core.Interfaces.SYS;
 
 namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 {
-	
+	/// <summary>
+	/// TinyMCE 編輯器的圖片／影片上傳（/CNT/upload/image、/CNT/upload/media）。
+	/// 檔案存到雲端並登錄 SYS 圖片管理，原因見 <see cref="CntAssetUpload"/>。
+	/// 回傳格式依 TinyMCE 規定：{ location: "圖片網址" }。
+	/// </summary>
 	[Area("CNT")]
-    [Route("CNT/upload")]   // 路徑會是 /CNT/upload/image、/CNT/upload/media
-    public class UploadController : Controller
-    {
-        private readonly IWebHostEnvironment _env;
+	[Route("CNT/upload")]
+	public class UploadController : Controller
+	{
+		private readonly ISysAssetFileService _files;
 
-        public UploadController(IWebHostEnvironment env)
-        {
-            _env = env;
-        }
-
-        // ✅ 圖片上傳
-        [HttpPost("image")]
-        // [IgnoreAntiforgeryToken] // 如果前端沒帶 token，可以先放開，正式上線建議驗證
-        public async Task<IActionResult> Image(IFormFile file)
-        {
-            if (file == null || file.Length == 0)
-                return BadRequest(new { message = "No file" });
-
-            // 簡單副檔名白名單
-            var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
-            var allowed = new[] { ".jpg", ".jpeg", ".png", ".gif", ".webp" };
-            if (!allowed.Contains(ext))
-                return BadRequest(new { message = "Invalid image type" });
-
-			// 存到 wwwroot/uploads/images
-			var uploadsRoot = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "uploads", "images");
-			Directory.CreateDirectory(uploadsRoot);
-
-            var fileName = $"{Guid.NewGuid():N}{ext}";
-            var fullPath = Path.Combine(uploadsRoot, fileName);
-            using (var stream = System.IO.File.Create(fullPath))
-            {
-                await file.CopyToAsync(stream);
-            }
-
-			// 回傳完整網址
-			var request = HttpContext.Request;
-			var baseUrl = $"{request.Scheme}://{request.Host}";
-			var url = $"{baseUrl}/uploads/images/{fileName}";
-
-			return Ok(new { location = url });
+		public UploadController(ISysAssetFileService files)
+		{
+			_files = files;
 		}
 
-		// ✅ 影片上傳
+		[HttpPost("image")]
+		[ValidateAntiForgeryToken]
+		public Task<IActionResult> Image(IFormFile file)
+			=> UploadAsync(file, CntAssetUpload.ImageExtensions, "圖片格式只接受 jpg、png、gif、webp");
+
 		[HttpPost("media")]
-        // [IgnoreAntiforgeryToken]
-        public async Task<IActionResult> Media(IFormFile file)
-        {
-            if (file == null || file.Length == 0)
-                return BadRequest(new { message = "No file" });
+		[ValidateAntiForgeryToken]
+		public Task<IActionResult> Media(IFormFile file)
+			=> UploadAsync(file, CntAssetUpload.VideoExtensions, "影片格式只接受 mp4、webm、ogg");
 
-			var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
-			var allowed = new[] { ".mp4", ".webm", ".ogg" };
-			if (!allowed.Contains(ext))
-				return BadRequest(new { message = "Invalid video type" });
+		private async Task<IActionResult> UploadAsync(IFormFile file, string[] allowed, string typeError)
+		{
+			if (file == null || file.Length == 0)
+				return BadRequest(new { message = "沒有收到檔案" });
 
-			var uploadsRoot = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "uploads", "media");
-			Directory.CreateDirectory(uploadsRoot);
+			if (!CntAssetUpload.HasExtension(file, allowed))
+				return BadRequest(new { message = typeError });
 
-			var fileName = $"{Guid.NewGuid():N}{ext}";
-			var fullPath = Path.Combine(uploadsRoot, fileName);
-			using (var stream = System.IO.File.Create(fullPath))
-			{
-				await file.CopyToAsync(stream);
-			}
-
-			var request = HttpContext.Request;
-			var baseUrl = $"{request.Scheme}://{request.Host}";
-			var url = $"{baseUrl}/uploads/media/{fileName}";
+			var url = await CntAssetUpload.UploadAsync(_files, file, "PageBlocks", HttpContext.RequestAborted);
+			if (url == null)
+				return StatusCode(StatusCodes.Status502BadGateway, new { message = "上傳到雲端失敗，請稍後再試" });
 
 			return Ok(new { location = url });
 		}
-    }
+	}
 }
