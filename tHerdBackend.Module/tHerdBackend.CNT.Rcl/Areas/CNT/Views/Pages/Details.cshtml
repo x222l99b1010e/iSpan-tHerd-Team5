@@ -35,7 +35,7 @@
             <!-- pagetype -->
             <dt class="col-sm-3">文章分類</dt>
             <dd class="col-sm-9">
-                <span class="badge @Model.PageTypeBadgeClass">@Model.PageTypeName</span>
+                <span class="badge @Model.PageTypeBadgeClass"><i class="fa-solid @PageTypeStyle.Icon(Model.PageTypeName) me-1"></i>@Model.PageTypeName</span>
             </dd>
             <dt class="col-sm-3">文章狀態</dt>
             <dd class="col-sm-9">
@@ -48,7 +48,7 @@
                 {
                     foreach (var tag in Model.TagNames)
                     {
-                        <span class="badge bg-info me-1">@tag</span>
+                        <span class="badge badge-tag me-1">@tag</span>
                     }
                 }
                 else
@@ -106,11 +106,7 @@
         <hr />
         <!-- 返回 / 編輯（不要用 card-footer，避免灰底） -->
         <div class="d-flex gap-3 mt-4 mb-4">
-            <a asp-action="Index"
-               asp-route-page="@Model.Page"
-               asp-route-pageSize="@Model.PageSize"
-               asp-route-keyword="@Model.Keyword"
-               asp-route-status="@Model.StatusFilter"
+            <a href="@ListReturnUrl.Build(Context, Url, "Pages", Model.PageId)"
                class="btn btn-outline-secondary"><i class="fa-solid fa-arrow-left me-1"></i>返回列表</a>
             <a asp-action="Edit" asp-route-id="@Model.PageId" class="btn btn-outline-primary"><i class="fa-solid fa-pen-to-square me-1"></i>編輯</a>
         </div>

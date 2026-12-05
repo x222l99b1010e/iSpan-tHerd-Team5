@@ -36,15 +36,8 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.ViewModels
 
 		// badge 樣式
 		[ValidateNever]
-		public string ActionBadgeClass => ActionType switch
-		{
-			ActionType.PublishPage => "bg-success",
-			ActionType.UnpublishPage => "bg-secondary",
-			ActionType.Featured => "bg-purple",
-			ActionType.Unfeatured => "bg-warning text-dark",
-			ActionType.PublishCoupon => "bg-pink",
-			_ => "bg-dark"
-		};
+		// 排程動作是類型不是狀態：一律用品牌色標籤（規範見 admin-common.css）
+		public string ActionBadgeClass => "badge-tag";
 
 		[ValidateNever]
 		public string StatusBadgeClass => Status switch

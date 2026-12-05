@@ -68,12 +68,7 @@
 
             <hr />
             <div class="d-flex gap-3 mt-3">
-                <a asp-area="CNT" asp-controller="Schedules" asp-action="Index"
-                   asp-route-page="@Context.Request.Query["page"]"
-                   asp-route-pageSize="@Context.Request.Query["pageSize"]"
-                   asp-route-keyword="@Context.Request.Query["keyword"]"
-                   asp-route-status="@Context.Request.Query["status"]"
-                   asp-route-pageTypeId="@Context.Request.Query["pageTypeId"]"
+                <a href="@ListReturnUrl.Build(Context, Url, "Schedules", Model.ScheduleId)"
                    class="btn btn-outline-secondary"><i class="fa-solid fa-arrow-left me-1"></i>返回列表</a>
                 <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk me-1"></i>儲存修改</button>
             </div>

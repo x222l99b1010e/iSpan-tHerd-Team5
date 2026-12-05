@@ -14,20 +14,8 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.ViewModels
 		public DateTime CreatedDate { get; set; }
 		public DateTime? RevisedDate { get; set; }
 
-		// 文章分類：顏色
-		public string PageTypeBadgeClass =>
-		PageTypeName switch
-		{
-			"首頁" => "bg-primary text-white",   
-			"極受歡迎" => "bg-danger text-white",   
-			"健身" => "bg-info text-dark",   
-			"營養" => "bg-warning text-dark",    
-			"美容美妝" => "bg-pink text-white",      
-			"文章" => "bg-success text-white",       
-			"影片" => "bg-dark text-white",
-			"健康專家" => "bg-purple text-white",    
-			_ => "bg-secondary text-white"  
-		};
+		// 文章分類：每個分類固定一個顏色（對照表見 Helpers/PageTypeStyle.cs）
+		public string PageTypeBadgeClass => tHerdBackend.CNT.Rcl.Helpers.PageTypeStyle.BadgeClass(PageTypeName);
 
 		// ⭐ 狀態：顏色樣式
 		public string StatusBadgeClass =>
@@ -41,15 +29,8 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.ViewModels
 			};
 
 
-		// 文章分類：圖示
-		public string PageTypeIcon =>
-			PageTypeName switch
-			{
-				"首頁" => "bi-house-door-fill",
-				"文章" => "bi-journal-text",
-				"活動" => "bi-megaphone",
-				_ => "bi-file-earmark-text"
-			};
+		// 文章分類：圖示（Font Awesome，對照表見 Helpers/PageTypeStyle.cs）
+		public string PageTypeIcon => tHerdBackend.CNT.Rcl.Helpers.PageTypeStyle.Icon(PageTypeName);
 
 		// 狀態：文字
 		public string StatusText =>

@@ -42,7 +42,7 @@
                 {
                     <!-- 首頁：顯示文字 + 隱藏欄位 -->
                     <div class="form-control-plaintext">
-                        <span class="badge bg-primary">首頁</span>
+                        <span class="badge badge-tag">首頁</span>
                     </div>
                     @Html.HiddenFor(m => m.PageTypeId)  <!-- 保持首頁值 -->
                     <!-- 首頁不需要驗證訊息 -->
@@ -124,14 +124,10 @@
                 </div>
 
             <!-- 🔑 保留查詢狀態 -->
-            <input type="hidden" asp-for="Page" />
-            <input type="hidden" asp-for="PageSize" />
-            <input type="hidden" asp-for="Keyword" />
-            <input type="hidden" asp-for="StatusFilter" />
             <hr />
            <!-- 返回 / 儲存（避免 card-footer 灰底） -->
             <div class="d-flex gap-3 mt-4 mb-4">
-                <a asp-action="Index" class="btn btn-outline-secondary"><i class="fa-solid fa-arrow-left me-1"></i>返回列表</a>
+                <a href="@ListReturnUrl.Build(Context, Url, "Pages", Model.PageId)" class="btn btn-outline-secondary"><i class="fa-solid fa-arrow-left me-1"></i>返回列表</a>
                 <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk me-1"></i>儲存修改</button>
             </div>
             <hr />

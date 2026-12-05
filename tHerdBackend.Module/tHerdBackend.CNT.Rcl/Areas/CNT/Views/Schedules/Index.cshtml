@@ -7,82 +7,54 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
     <link rel="stylesheet" href="~/_content/tHerdBackend.CNT.Rcl/css/backtotop.css" asp-append-version="true" />    
     <link rel="stylesheet" href="~/_content/tHerdBackend.CNT.Rcl/css/fixedtable.css" asp-append-version="true" />  
-    <style>
-        .badge { font-size: 0.76rem; padding: 0.35em 0.6em; }
-        .bg-pink { background-color: #d63384 !important; }
-        .bg-purple { background-color: #6f42c1 !important; }
-        th a { text-decoration:none; }
-        th i { margin-left: 4px; }
-    </style>
 }
 <partial name="_AlertMessage" />
 
-<!-- 🔍 查詢表單 -->
-<form asp-area="CNT" asp-controller="Schedules" asp-action="Index" method="get" class="mb-2 d-flex align-items-center">
-    @Html.AntiForgeryToken()
-    <!--<div class="d-flex align-items-center me-auto">
-        <a asp-action="Index" asp-area="CNT" asp-controller="Schedules"
-           class="btn btn-outline-secondary btn-lg text-dark fw-bold">
-            📑 排程管理
-        </a>
-    </div>-->
+@* 條件多，分兩排：上排篩選（下拉一改就自動查詢），下排關鍵字＋每頁筆數＋查詢／清除（規範見 admin-common.css） *@
+<form asp-area="CNT" asp-controller="Schedules" asp-action="Index" method="get" class="mb-2">
+    <input type="hidden" name="sortField" value="@sortField" />
+    <input type="hidden" name="sortOrder" value="@sortOrder" />
 
-    <div class="mx-auto">
-        <div class="input-group input-group-sm" style="max-width:1500px;">
+    <div class="input-group input-group-sm filter-bar mb-2">
+        <span class="input-group-text">文章分類</span>
+        <select name="pageTypeId" class="form-select form-select-sm" aria-label="文章分類"
+                asp-items="ViewBag.PageTypeList" onchange="this.form.submit()">
+        </select>
 
-            <!-- 每頁筆數 -->
-            <span class="input-group-text bg-secondary-subtle">每頁筆數</span>
-            <select name="pageSize" class="form-select form-select-sm"
-                    style="max-width:84px;"
-                    asp-items="ViewBag.PageSizeList"
-                    onchange="this.form.submit()">
-            </select>
+        <span class="input-group-text">文章狀態</span>
+        <select name="pageStatus" class="form-select form-select-sm" aria-label="文章狀態"
+                asp-items="ViewBag.PageStatusList" onchange="this.form.submit()">
+        </select>
 
-            <!-- 文章分類 -->
-            <span class="input-group-text bg-secondary-subtle">文章分類</span>
-            <select name="pageTypeId" class="form-select form-select-sm"
-                    style="max-width:120px;"
-                    asp-items="ViewBag.PageTypeList"
-                    onchange="this.form.submit()">            
-            </select>
+        <span class="input-group-text">預約動作</span>
+        <select name="actionType" class="form-select form-select-sm" aria-label="預約動作"
+                asp-items="ViewBag.ActionTypeList" onchange="this.form.submit()">
+        </select>
 
-            <!-- 文章狀態 -->
-            <span class="input-group-text bg-secondary-subtle">文章狀態</span>
-            <select name="pageStatus" class="form-select form-select-sm"
-                    style="max-width:120px;"
-                    asp-items="ViewBag.PageStatusList"
-                    onchange="this.form.submit()">
-            </select>
+        <span class="input-group-text">排程執行狀態</span>
+        <select name="scheduleStatus" class="form-select form-select-sm" aria-label="排程執行狀態"
+                asp-items="ViewBag.ScheduleStatusList" onchange="this.form.submit()">
+        </select>
+    </div>
 
-            <!-- 預約動作 -->
-            <span class="input-group-text bg-secondary-subtle">預約動作</span>
-            <select name="actionType" class="form-select form-select-sm"
-                    style="max-width:140px;"
-                    asp-items="ViewBag.ActionTypeList"
-                    onchange="this.form.submit()">                
-            </select>
+    <div class="input-group input-group-sm filter-bar">
+        <span class="input-group-text">關鍵字</span>
+        <input type="text" name="keyword"
+               value="@System.Net.WebUtility.HtmlEncode(ViewBag.Keyword)"
+               class="form-control form-control-sm" aria-label="關鍵字"
+               placeholder="搜尋文章標題..." />
 
-            <!-- 排程執行狀態 -->
-            <span class="input-group-text bg-secondary-subtle">排程執行狀態</span>
-            <select name="scheduleStatus" class="form-select form-select-sm"
-                    style="max-width:120px;"
-                    asp-items="ViewBag.ScheduleStatusList"
-                    onchange="this.form.submit()">
-            </select>
+        <span class="input-group-text">每頁筆數</span>
+        <select name="pageSize" class="form-select form-select-sm" aria-label="每頁筆數"
+                asp-items="ViewBag.PageSizeList" onchange="this.form.submit()">
+        </select>
 
-            <!-- 關鍵字 -->
-            <input type="text" name="keyword"
-                   value="@System.Net.WebUtility.HtmlEncode(ViewBag.Keyword)"
-                   class="form-control form-control-sm"
-                   style="max-width:360px;"
-                   placeholder="搜尋文章標題..." />
-
-            <!-- 查詢 / 清除 -->
-            <button type="submit" class="btn btn-sm btn-primary"><i class="fa-solid fa-magnifying-glass me-1"></i>查詢</button>
-            <a asp-area="CNT" asp-controller="Schedules" asp-action="Index" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-xmark me-1"></i>清除</a>
-        </div>
+        <button type="submit" class="btn btn-sm btn-primary"><i class="fa-solid fa-magnifying-glass me-1"></i>查詢</button>
+        <a asp-area="CNT" asp-controller="Schedules" asp-action="Index" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-xmark me-1"></i>清除</a>
     </div>
 </form>
+@* 行內改預定時間的 AJAX 用；放在查詢表單外，才不會被帶進網址 *@
+@Html.AntiForgeryToken()
 
 @if (ViewBag.ActiveFilters != null && ((List<(string Label, string Value, string RemoveUrl)>)ViewBag.ActiveFilters).Any())
 {
@@ -91,7 +63,7 @@
 
         @foreach (var f in (List<(string Label, string Value, string RemoveUrl)>)ViewBag.ActiveFilters)
         {
-            <span class="badge bg-success text-white me-2">
+            <span class="badge badge-tag me-2">
                 @f.Label：@f.Value
                 <a href="@f.RemoveUrl" class="text-white ms-1" style="text-decoration:none;">✕</a>
             </span>
@@ -108,123 +80,25 @@
     </div>
     <!-- ✅ 固定高度 + 捲動 -->
     <div class="card-body" style="max-height:600px; overflow-y:auto;">
-        <table class="table table-striped table-bordered table-hover align-middle shadow-sm">
-            <thead class="table-dark">
+        <table class="table table-list table-striped table-bordered table-hover align-middle shadow-sm">
+            <thead class="table-light">
                 <tr>
-                    <th>
-                        ID
-                        <a asp-action="Index" asp-route-sortField="ScheduleId"
-                           asp-route-sortOrder="@(sortField=="ScheduleId" && sortOrder=="asc" ? "desc" : "asc")"
-                           class="ms-1">
-                            @if (sortField == "ScheduleId")
-                            {
-                                <i class="bi @(sortOrder=="asc" ? "bi-caret-up-fill" : "bi-caret-down-fill") text-white"></i>
-                            }
-                            else
-                            {
-                                <i class="bi bi-arrow-down-up text-white"></i>
-                            }
-                        </a>
-                    </th>
-                    <th>
-                        📄 文章標題
-                        <a asp-action="Index" asp-route-sortField="PageTitle"
-                           asp-route-sortOrder="@(sortField=="PageTitle" && sortOrder=="asc" ? "desc" : "asc")"
-                           class="ms-1">
-                            @if (sortField == "PageTitle")
-                            {
-                                <i class="bi @(sortOrder=="asc" ? "bi-caret-up-fill" : "bi-caret-down-fill") text-white"></i>
-                            }
-                            else
-                            {
-                                <i class="bi bi-arrow-down-up text-white"></i>
-                            }
-                        </a>
-                    </th>
-                    <th>
-                        📂 文章分類
-                        <a asp-action="Index" asp-route-sortField="PageTypeName"
-                           asp-route-sortOrder="@(sortField=="PageTypeName" && sortOrder=="asc" ? "desc" : "asc")"
-                           class="ms-1">
-                            @if (sortField == "PageTypeName")
-                            {
-                                <i class="bi @(sortOrder=="asc" ? "bi-caret-up-fill" : "bi-caret-down-fill") text-white"></i>
-                            }
-                            else
-                            {
-                                <i class="bi bi-arrow-down-up text-white"></i>
-                            }
-                        </a>
-                    </th>
-                    <th>
-                        📌 文章狀態
-                        <a asp-action="Index" asp-route-sortField="PageStatus"
-                           asp-route-sortOrder="@(sortField=="PageStatus" && sortOrder=="asc" ? "desc" : "asc")"
-                           class="ms-1">
-                            @if (sortField == "PageStatus")
-                            {
-                                <i class="bi @(sortOrder=="asc" ? "bi-caret-up-fill" : "bi-caret-down-fill") text-white"></i>
-                            }
-                            else
-                            {
-                                <i class="bi bi-arrow-down-up text-white"></i>
-                            }
-                        </a>
-                    </th>
-                    <th>
-                        ⚡ 預約動作
-                        <a asp-action="Index" asp-route-sortField="ActionType"
-                           asp-route-sortOrder="@(sortField=="ActionType" && sortOrder=="asc" ? "desc" : "asc")"
-                           class="ms-1">
-                            @if (sortField == "ActionType")
-                            {
-                                <i class="bi @(sortOrder=="asc" ? "bi-caret-up-fill" : "bi-caret-down-fill") text-white"></i>
-                            }
-                            else
-                            {
-                                <i class="bi bi-arrow-down-up text-white"></i>
-                            }
-                        </a>
-                    </th>
-                    <th>
-                      ⏰ 預定時間
-                        <a asp-action="Index" asp-route-sortField="ScheduledDate"
-                           asp-route-sortOrder="@(sortField=="ScheduledDate" && sortOrder=="asc" ? "desc" : "asc")"
-                           class="ms-1">
-                            @if (sortField == "ScheduledDate")
-                            {
-                                <i class="bi @(sortOrder=="asc" ? "bi-caret-up-fill" : "bi-caret-down-fill") text-white"></i>
-                            }
-                            else
-                            {
-                                <i class="bi bi-arrow-down-up text-white"></i>
-                            }
-                        </a>
-                    </th>
-                    <th>
-                        📌 排程執行狀態
-                        <a asp-action="Index" asp-route-sortField="Status"
-                           asp-route-sortOrder="@(sortField=="Status" && sortOrder=="asc" ? "desc" : "asc")"
-                           class="ms-1">
-                            @if (sortField == "Status")
-                            {
-                                <i class="bi @(sortOrder=="asc" ? "bi-caret-up-fill" : "bi-caret-down-fill") text-white"></i>
-                            }
-                            else
-                            {
-                                <i class="bi bi-arrow-down-up text-white"></i>
-                            }
-                        </a>
-                    </th>
+                    <th>@ListQuery.SortHeader(Context, "ID", "ScheduleId", sortField, sortOrder)</th>
+                    <th>@ListQuery.SortHeader(Context, "文章標題", "PageTitle", sortField, sortOrder)</th>
+                    <th>@ListQuery.SortHeader(Context, "文章分類", "PageTypeName", sortField, sortOrder)</th>
+                    <th>@ListQuery.SortHeader(Context, "文章狀態", "PageStatus", sortField, sortOrder)</th>
+                    <th>@ListQuery.SortHeader(Context, "預約動作", "ActionType", sortField, sortOrder)</th>
+                    <th>@ListQuery.SortHeader(Context, "預定時間", "ScheduledDate", sortField, sortOrder)</th>
+                    <th>@ListQuery.SortHeader(Context, "排程執行狀態", "Status", sortField, sortOrder)</th>
                     <th>操作</th>
                 </tr>
             </thead>
             <tbody>
                 @foreach (var item in Model)
                 {
-                    <tr>
+                    <tr id="row-@item.ScheduleId">
                         <td>@item.ScheduleId</td>
-                        <td>@item.PageTitle</td>
+                        <td class="cell-truncate">@item.PageTitle</td>
                         <td>@item.PageTypeName</td>
                         <td><span class="badge @item.PageStatusBadgeClass">@item.PageStatusText</span></td>
                         <td><span class="badge @item.ActionBadgeClass">@item.ActionTypeText</span></td>
@@ -261,20 +135,7 @@
             <div class="d-flex justify-content-center flex-grow-1">
                 @Html.PagedListPager(
                     Model,
-                    page => Url.Action("Index", new { 
-                        area = "CNT",
-                        controller = "Schedules",
-                        action = "Index",
-                        page,
-                        keyword = ViewBag.Keyword,
-                        scheduleStatus = ViewBag.ScheduleStatus,
-                        actionType = Context.Request.Query["actionType"],
-                        pageSize = Model.PageSize,
-                        pageTypeId = Context.Request.Query["pageTypeId"],
-                        pageStatus = ViewBag.PageStatus,
-                        sortField = sortField,
-                        sortOrder = sortOrder
-                    }),
+                    page => ListQuery.Page(Context, page), // 換頁時保留篩選與排序
                     new PagedListRenderOptions
                     {
                         DisplayLinkToFirstPage = PagedListDisplayMode.Always,

@@ -121,7 +121,8 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 		// ======================================
 		// 文章列表 (Index)
 		// ======================================
-		public IActionResult Index(int? page, string keyword, string status, int pageSize = 10, int? pageTypeId = null)
+		public IActionResult Index(int? page, string keyword, string status, int pageSize = 10, int? pageTypeId = null,
+			string sortField = "CreatedDate", string sortOrder = "desc")
 		{
 			int pageNumber = page ?? 1;
 			pageSize = (pageSize <= 0) ? 8 : pageSize;
@@ -145,8 +146,20 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 			if (pageTypeId.HasValue && pageTypeId.Value > 0)
 				query = query.Where(p => p.PageTypeId == pageTypeId.Value);
 
-			var pages = query
-				.OrderByDescending(p => p.CreatedDate)
+			// ↕ 排序（表頭點選；同值時再依 ID 新到舊，翻頁才不會跳動）
+			var asc = sortOrder == "asc";
+			IOrderedQueryable<CntPage> ordered = sortField switch
+			{
+				"PageId" => asc ? query.OrderBy(p => p.PageId) : query.OrderByDescending(p => p.PageId),
+				"Title" => asc ? query.OrderBy(p => p.Title) : query.OrderByDescending(p => p.Title),
+				"PageType" => asc ? query.OrderBy(p => p.PageType.TypeName) : query.OrderByDescending(p => p.PageType.TypeName),
+				"Status" => asc ? query.OrderBy(p => p.Status) : query.OrderByDescending(p => p.Status),
+				"RevisedDate" => asc ? query.OrderBy(p => p.RevisedDate) : query.OrderByDescending(p => p.RevisedDate),
+				_ => asc ? query.OrderBy(p => p.CreatedDate) : query.OrderByDescending(p => p.CreatedDate)
+			};
+
+			var pages = ordered
+				.ThenByDescending(p => p.PageId)
 				.Select(p => new PageListVM
 				{
 					PageId = p.PageId,
@@ -161,11 +174,33 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 				});
 
 			// ViewBag for 篩選 UI
-			ViewBag.StatusList = new SelectList(GetStatusSelectList(null, includeAll: true), "Value", "Text", status);
-			ViewBag.PageTypeList = new SelectList(GetPageTypeSelectList(pageTypeId, includeAll: true), "Value", "Text", pageTypeId);
+			var statusItems = GetStatusSelectList(null, includeAll: true);
+			var pageTypeItems = GetPageTypeSelectList(pageTypeId, includeAll: true);
+			ViewBag.StatusList = new SelectList(statusItems, "Value", "Text", status);
+			ViewBag.PageTypeList = new SelectList(pageTypeItems, "Value", "Text", pageTypeId);
 			ViewBag.PageSizeList = new SelectList(new[] { 5, 10, 20, 50, 100 }, pageSize);
 
-			return View(pages.ToPagedList(pageNumber, pageSize));
+			// 目前的篩選條件（查詢框、篩選標籤、分頁連結都要帶著）
+			ViewBag.Keyword = keyword;
+			ViewBag.Status = status;
+			ViewBag.PageTypeId = pageTypeId;
+			ViewBag.StatusName = string.IsNullOrWhiteSpace(status)
+				? null
+				: statusItems.FirstOrDefault(i => i.Value == status)?.Text;
+			ViewBag.PageTypeName = pageTypeId is > 0
+				? pageTypeItems.FirstOrDefault(i => i.Value == pageTypeId.Value.ToString())?.Text
+				: null;
+			ViewBag.SortField = sortField;
+			ViewBag.SortOrder = sortOrder;
+
+			var paged = pages.ToPagedList(pageNumber, pageSize);
+
+			// 頁碼超出範圍（例如刪掉最後一頁的最後一筆）→ 改到最後一頁
+			if (paged.PageCount > 0 && pageNumber > paged.PageCount)
+				return Redirect(ListQuery.Page(HttpContext, paged.PageCount));
+
+			ListReturnUrl.Remember(HttpContext, "Pages");
+			return View(paged);
 		}
 		// ======================================
 		// 新增 (Create) GET
@@ -193,7 +228,7 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 		// ======================================
 		[HttpPost]
 		[ValidateAntiForgeryToken]
-		public IActionResult Create(PageEditVM model, int? page, int pageSize = 10)
+		public IActionResult Create(PageEditVM model)
 		{
 			if (model.IsHomePage)
 			{
@@ -272,14 +307,8 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 
 				TempData["Msg"] = "文章已建立";
 
-				var (qPage, qSize, qKeyword, qStatus, qPageTypeId) = GetListState();
-				return RedirectToAction(nameof(Index), new
-				{
-					page = model.Page ?? qPage,
-					pageSize = (model.PageSize > 0 ? model.PageSize : qSize),
-					keyword = string.IsNullOrWhiteSpace(model.Keyword) ? qKeyword : model.Keyword,
-					status = string.IsNullOrWhiteSpace(model.StatusFilter) ? qStatus : model.StatusFilter
-				});
+				// 新文章排在最前面 → 回列表第一頁並標示這一筆
+				return Redirect(ListReturnUrl.Build(HttpContext, Url, "Pages", pageEntity.PageId, firstPage: true));
 			}
 			catch (Exception ex)
 			{
@@ -349,7 +378,7 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 		// ======================================
 		[HttpPost]
 		[ValidateAntiForgeryToken]
-		public IActionResult Edit(PageEditVM model, int? page, int pageSize = 10)
+		public IActionResult Edit(PageEditVM model)
 		{
 			if (model.IsHomePage)
 			{
@@ -419,15 +448,8 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 
 				TempData["Msg"] = "文章修改成功";
 
-				var (qPage, qSize, qKeyword, qStatus, qPageTypeId) = GetListState();
-				return RedirectToAction(nameof(Details), new
-				{
-					id = model.PageId,
-					page = model.Page ?? qPage,
-					pageSize = (model.PageSize > 0 ? model.PageSize : qSize),
-					keyword = string.IsNullOrWhiteSpace(model.Keyword) ? qKeyword : model.Keyword,
-					status = string.IsNullOrWhiteSpace(model.StatusFilter) ? qStatus : model.StatusFilter
-				});
+				// 回到點進來的那一頁，並標示剛剛編輯的文章
+				return Redirect(ListReturnUrl.Build(HttpContext, Url, "Pages", model.PageId));
 			}
 			catch (Exception ex)
 			{
@@ -473,7 +495,7 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 		// ======================================
 		// 詳細頁 Details
 		// ======================================
-		public IActionResult Details(int id, int? page, int pageSize = 10, string? keyword = null, string? status = null)
+		public IActionResult Details(int id)
 		{
 			var pageEntity = _db.CntPages
 				.Include(p => p.CntPageBlocks)
@@ -512,11 +534,7 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 					 .FirstOrDefault() ?? "未知類別",
 				TagNames = tagNames,
 				Blocks = pageEntity.CntPageBlocks.OrderBy(b => b.OrderSeq).ToList(),
-				Schedules = schedules,
-				Page = page,
-				PageSize = pageSize,
-				Keyword = keyword,
-				StatusFilter = status
+				Schedules = schedules
 			};
 
 			return View(vm);
@@ -560,7 +578,7 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 
 		[HttpPost]
 		[ValidateAntiForgeryToken]
-		public IActionResult Delete(PageEditVM model, int? page, int pageSize = 10)
+		public IActionResult Delete(PageEditVM model)
 		{
 			var pageEntity = _db.CntPages.Find(model.PageId);
 			if (pageEntity == null) return NotFound();
@@ -576,16 +594,8 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 
 			TempData["Msg"] = "文章已移到回收桶";
 
-			var (qPage, qSize, qKeyword, qStatus, qPageTypeId) = GetListState();
-
-			return RedirectToAction(nameof(Index), new
-			{
-				page = model.Page ?? qPage,
-				pageSize = (model.PageSize > 0 ? model.PageSize : qSize),
-				keyword = string.IsNullOrWhiteSpace(model.Keyword) ? qKeyword : model.Keyword,
-				status = string.IsNullOrWhiteSpace(model.StatusFilter) ? qStatus : model.StatusFilter,
-				pageTypeId = qPageTypeId
-			});
+			// 回到原本那一頁（若那頁已空，Index 會自動改到最後一頁）
+			return Redirect(ListReturnUrl.Build(HttpContext, Url, "Pages"));
 		}
 
 		// ======================================
@@ -596,7 +606,9 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 			string? keyword,
 			int pageSize = 10,
 			string? status = null,
-			int? pageTypeId = null)
+			int? pageTypeId = null,
+			string sortField = "DeletedDate",
+			string sortOrder = "desc")
 		{
 			int pageNumber = Math.Max(page ?? 1, 1);
 			pageSize = pageSize > 0 ? pageSize : 10;
@@ -616,8 +628,18 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 			if (pageTypeId.HasValue && pageTypeId > 0)
 				query = query.Where(p => p.PageTypeId == pageTypeId.Value);
 
-			var deletedPages = query
-				.OrderByDescending(p => p.RevisedDate ?? p.CreatedDate)
+			// ↕ 排序（刪除時間 = 最後修改時間，沒有就用建立時間）
+			var asc = sortOrder == "asc";
+			IOrderedQueryable<CntPage> ordered = sortField switch
+			{
+				"PageId" => asc ? query.OrderBy(p => p.PageId) : query.OrderByDescending(p => p.PageId),
+				"Title" => asc ? query.OrderBy(p => p.Title) : query.OrderByDescending(p => p.Title),
+				"PageType" => asc ? query.OrderBy(p => p.PageType.TypeName) : query.OrderByDescending(p => p.PageType.TypeName),
+				_ => asc ? query.OrderBy(p => p.RevisedDate ?? p.CreatedDate) : query.OrderByDescending(p => p.RevisedDate ?? p.CreatedDate)
+			};
+
+			var deletedPages = ordered
+				.ThenByDescending(p => p.PageId)
 				.Select(p => new PageListVM
 				{
 					PageId = p.PageId,
@@ -631,6 +653,8 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 			ViewBag.Keyword = keyword;
 			ViewBag.Status = status;
 			ViewBag.PageTypeId = pageTypeId;
+			ViewBag.SortField = sortField;
+			ViewBag.SortOrder = sortOrder;
 			ViewBag.PageSizeList = new SelectList(new[] { 5, 10, 20, 50, 100 }, pageSize);
 
 			var pageTypeOptions = _db.CntPageTypes

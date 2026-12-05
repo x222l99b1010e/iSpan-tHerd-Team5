@@ -1,6 +1,7 @@
 ﻿using tHerdBackend.CNT.Rcl.Areas.CNT.Services;
 using tHerdBackend.CNT.Rcl.Areas.CNT.ViewModels;
 using tHerdBackend.CNT.Rcl.Areas.CNT.ViewModels.Enums;
+using tHerdBackend.CNT.Rcl.Helpers;
 using tHerdBackend.Infra.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
@@ -221,6 +222,11 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 			ViewBag.SortField = sortField;
 			ViewBag.SortOrder = sortOrder;
 
+			// 頁碼超出範圍（例如刪掉最後一頁的最後一筆）→ 改到最後一頁
+			if (pageRaw.PageCount > 0 && pageNumber > pageRaw.PageCount)
+				return RedirectToAction(nameof(Index), new { page = pageRaw.PageCount, pageSize, keyword, scheduleStatus, actionType, pageTypeId, pageStatus, sortField, sortOrder });
+
+			ListReturnUrl.Remember(HttpContext, "Schedules");
 			return View(model);
 		}
 
@@ -262,13 +268,7 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 		// ================================
 		// 編輯 (GET)
 		// ================================
-		public IActionResult Edit(int id,
-			int? page,
-			int pageSize = 10,
-			string? keyword = null,
-			string? scheduleStatus = null,
-			string? actionType = null,
-			int? pageTypeId = null)
+		public IActionResult Edit(int id)
 		{
 			var schedule = _db.CntSchedules
 				.Include(s => s.Page)
@@ -302,14 +302,6 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 					Text = a.GetDisplayName()
 				}).ToList();
 
-			// 保留回列表的篩選條件
-			ViewBag.Page = page;
-			ViewBag.PageSize = pageSize;
-			ViewBag.Keyword = keyword;
-			ViewBag.ScheduleStatus = scheduleStatus;
-			ViewBag.ActionType = actionType;
-			ViewBag.PageTypeId = pageTypeId;
-
 			return View(vm);
 		}
 
@@ -318,12 +310,7 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 		// ================================
 		[HttpPost]
 		[ValidateAntiForgeryToken]
-		public IActionResult Edit(ScheduleEditVM model,
-				int? page, int pageSize = 10,
-				string? keyword = null,
-				string? scheduleStatus = null,
-				string? actionType = null,
-				int? pageTypeId = null)
+		public IActionResult Edit(ScheduleEditVM model)
 		{
 			ModelState.Remove(nameof(ScheduleEditVM.PageTitle));
 			ModelState.Remove(nameof(ScheduleEditVM.PageTypeName));
@@ -352,24 +339,18 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 			}, out var errorMsg))
 			{
 				TempData["Error"] = errorMsg;
-				return RedirectToAction(nameof(Edit), new { id = model.ScheduleId, page, pageSize, keyword, scheduleStatus, actionType, pageTypeId });
+				return RedirectToAction(nameof(Edit), new { id = model.ScheduleId });
 			}
 
 			TempData["Msg"] = "排程已更新";
-			return RedirectToAction(nameof(Index), new { page, pageSize, keyword, scheduleStatus, actionType, pageTypeId });
+			// 回到點進來的那一頁，並標示剛剛編輯的排程
+			return Redirect(ListReturnUrl.Build(HttpContext, Url, "Schedules", model.ScheduleId));
 		}
 
 		// ================================
 		// 詳細（Details）
 		// ================================
-		public IActionResult Details(
-			int id,
-			int? page,
-			int pageSize = 10,
-			string? keyword = null,
-			string? status = null,
-			string? actionType = null,
-			int? pageTypeId = null)
+		public IActionResult Details(int id)
 		{
 			var s = _db.CntSchedules
 				.Include(x => x.Page)
@@ -403,14 +384,6 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 								  ? (ScheduleStatus)stInt
 								  : ScheduleStatus.Pending
 			};
-
-			// 回列表要用到的 QueryString
-			ViewBag.Page = page;
-			ViewBag.PageSize = pageSize;
-			ViewBag.Keyword = keyword;
-			ViewBag.Status = status;
-			ViewBag.ActionType = actionType;
-			ViewBag.PageTypeId = pageTypeId;
 
 			return View(vm);
 		}
@@ -455,11 +428,11 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 			if (!service.DeleteSchedule(id, out var errorMsg))
 			{
 				TempData["Error"] = errorMsg;
-				return RedirectToAction(nameof(Index));
+				return Redirect(ListReturnUrl.Build(HttpContext, Url, "Schedules", id));
 			}
 
 			TempData["Msg"] = "排程已刪除";
-			return RedirectToAction(nameof(Index));
+			return Redirect(ListReturnUrl.Build(HttpContext, Url, "Schedules"));
 		}
 	}
 }

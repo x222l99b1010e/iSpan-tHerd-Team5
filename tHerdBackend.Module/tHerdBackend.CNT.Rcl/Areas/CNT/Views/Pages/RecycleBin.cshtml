@@ -8,9 +8,15 @@
     
 }
 <partial name="_AlertMessage" />
+@{
+    // 目前生效的排序（表頭排序連結、查詢表單都要帶著）
+    string? sortField = ViewBag.SortField; string? sortOrder = ViewBag.SortOrder;
+}
 <!-- 🔍 搜尋表單 -->
 <form asp-action="RecycleBin" method="get" class="mb-2 d-flex justify-content-center">
-    <div class="input-group input-group-sm" style="max-width:960px;">
+    <input type="hidden" name="sortField" value="@sortField" />
+    <input type="hidden" name="sortOrder" value="@sortOrder" />
+    <div class="input-group input-group-sm filter-bar" style="max-width:960px;">
         <span class="input-group-text">每頁筆數</span>
         <select name="pageSize" class="form-select form-select-sm"
                 style="max-width:90px;"
@@ -56,12 +62,9 @@
             var pageTypeText = pageTypeSelect
             .FirstOrDefault(x => x.Value == ViewBag.PageTypeId.ToString())?.Text;
 
-            <span class="badge bg-success me-2">
+            <span class="badge badge-tag me-2">
                 分類：@pageTypeText
-                <a asp-action="RecycleBin"
-                   asp-route-pageSize="@Model.PageSize"
-                   asp-route-keyword="@ViewBag.Keyword"
-                   asp-route-status="@ViewBag.Status"
+                <a href="@ListQuery.With(Context, ("pageTypeId", null), ("page", null))"
                    class="btn-close btn-close-white ms-2"
                    title="移除分類"></a>
             </span>
@@ -74,12 +77,9 @@
             var statusText = statusSelect
             .FirstOrDefault(x => x.Value == ViewBag.Status.ToString())?.Text ?? "已刪除";
 
-            <span class="badge bg-danger me-2">
+            <span class="badge badge-tag me-2">
                 狀態：@statusText
-                <a asp-action="RecycleBin"
-                   asp-route-pageSize="@Model.PageSize"
-                   asp-route-keyword="@ViewBag.Keyword"
-                   asp-route-pageTypeId="@ViewBag.PageTypeId"
+                <a href="@ListQuery.With(Context, ("status", null), ("page", null))"
                    class="btn-close btn-close-white ms-2"
                    title="移除狀態"></a>
             </span>
@@ -88,12 +88,9 @@
         @* 關鍵字 Badge *@
         @if (!string.IsNullOrEmpty(ViewBag.Keyword as string))
         {
-            <span class="badge bg-primary me-2">
+            <span class="badge badge-tag me-2">
                 關鍵字：「@ViewBag.Keyword」
-                <a asp-action="RecycleBin"
-                   asp-route-pageSize="@Model.PageSize"
-                   asp-route-pageTypeId="@ViewBag.PageTypeId"
-                   asp-route-status="@ViewBag.Status"
+                <a href="@ListQuery.With(Context, ("keyword", null), ("page", null))"
                    class="btn-close btn-close-white ms-2"
                    title="移除關鍵字"></a>
             </span>
@@ -120,15 +117,15 @@
             目前找到 <strong>@Model.TotalItemCount</strong> 筆已刪除的文章
         </div>
 
-        <table class="table table-striped table-bordered table-hover align-middle shadow-sm">
-            <thead class="table-dark">
+        <table class="table table-list table-striped table-bordered table-hover align-middle shadow-sm">
+            <thead class="table-light">
                 <tr>
-                    <th>#️⃣ ID</th>
-                    <th>📄 文章標題</th>
-                    <th>📂 文章分類</th>
-                    <th>📌 文章狀態</th>
-                    <th>⏰ 刪除時間</th>
-                    <th>⚙️ 動作</th>
+                    <th>@ListQuery.SortHeader(Context, "ID", "PageId", sortField, sortOrder)</th>
+                    <th>@ListQuery.SortHeader(Context, "文章標題", "Title", sortField, sortOrder)</th>
+                    <th>@ListQuery.SortHeader(Context, "文章分類", "PageType", sortField, sortOrder)</th>
+                    <th>文章狀態</th>
+                    <th>@ListQuery.SortHeader(Context, "刪除時間", "DeletedDate", sortField, sortOrder)</th>
+                    <th>操作</th>
                 </tr>
             </thead>
             <tbody>
@@ -138,18 +135,18 @@
                         <td>@item.PageId</td>
 
                         <!-- 📄 標題 -->
-                        <td class="text-start">
-                            <strong>@item.Title</strong>
-                        </td>
+                        <td class="cell-truncate"><strong>@item.Title</strong></td>
 
                         <!-- 📂 分類 -->
-                        <td>@item.PageTypeName</td>
+                        <td>
+                            <span class="badge @item.PageTypeBadgeClass">
+                                <i class="fa-solid @item.PageTypeIcon me-1"></i>@item.PageTypeName
+                            </span>
+                        </td>
 
                         <!-- 📌 狀態 -->
                         <td>
-                            <span class="badge bg-danger">
-                                @item.Status
-                            </span>
+                            <span class="badge @item.StatusBadgeClass">@item.StatusText</span>
                         </td>
 
                         <!-- ⏰ 刪除時間 -->
@@ -202,7 +199,7 @@
         <div class="flex-grow-1 d-flex justify-content-center">
             @Html.PagedListPager(
             Model,
-            page => Url.Action("RecycleBin", new { page, keyword = ViewBag.Keyword, pageSize = Model.PageSize }),
+            page => ListQuery.Page(Context, page), // 換頁時保留篩選與排序
                         new PagedListRenderOptions
                         {
                             DisplayLinkToFirstPage = PagedListDisplayMode.Always,

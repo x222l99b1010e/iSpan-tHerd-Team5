@@ -3,27 +3,20 @@
 @section Styles{       
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">@* Bootstrap Icons 的引入檔*@
     <link rel="stylesheet" href="~/_content/tHerdBackend.CNT.Rcl/css/backtotop.css" asp-append-version="true" />@* 回頂部樣式 *@     
-        <link rel="stylesheet" href="~/_content/tHerdBackend.CNT.Rcl/css/fixedtable.css" asp-append-version="true" />@* 固定欄位樣式 *@  
-    <style>
-        .badge {
-                font-size: 0.76rem;
-                padding: 0.35em 0.6em;
-            }
-            .bg-pink {
-                background-color: #d63384 !important; /* bootstrap pink */
-            }
-            .bg-purple {
-                background-color: #6f42c1 !important; /* bootstrap purple */
-            }
-
-    </style>
+        <link rel="stylesheet" href="~/_content/tHerdBackend.CNT.Rcl/css/fixedtable.css" asp-append-version="true" />@* 固定欄位樣式 *@
 
 }
 <!-- ⭐ 在模組頁面手動引入通知 -->
 <partial name="_AlertMessage" />
+@{
+    // 目前生效的排序（表頭排序連結、查詢表單都要帶著）
+    string? sortField = ViewBag.SortField; string? sortOrder = ViewBag.SortOrder;
+}
 
  @* 🔍 查詢表單 *@
 <form asp-action="Index" method="get" class="mb-2 d-flex align-items-center">
+    <input type="hidden" name="sortField" value="@sortField" />
+    <input type="hidden" name="sortOrder" value="@sortOrder" />
     <!-- 左邊：功能按鈕 -->
     <div class="d-flex align-items-center me-auto">
         <a asp-action="Create"
@@ -38,7 +31,7 @@
 
     <!-- 中間：查詢條件（置中） -->
     <div class="mx-auto" >
-        <div class="input-group input-group-sm" style="max-width:960px;">
+        <div class="input-group input-group-sm filter-bar" style="max-width:960px;">
             <span class="input-group-text">每頁筆數</span>
             <select name="pageSize" class="form-select form-select-sm"
                     style="max-width:90px;"
@@ -58,7 +51,7 @@
                     onchange="this.form.submit()"></select>
             <!-- 🔍 關鍵字 -->
             <input type="text" name="keyword"
-                   value="@System.Net.WebUtility.HtmlEncode(ViewBag.Keyword)"
+                   value="@ViewBag.Keyword"
                    class="form-control form-control-sm"
                    style="max-width:300px;"
                    placeholder="輸入ID或標題..." />
@@ -79,14 +72,10 @@
         @* 分類 *@
         @if (!string.IsNullOrEmpty(ViewBag.PageTypeName))
         {
-            <span class="badge bg-warning text-dark d-flex align-items-center me-2">
+            <span class="badge badge-tag d-flex align-items-center me-2">
                 分類：@ViewBag.PageTypeName
-                <a asp-action="Index"
-                   asp-route-keyword="@ViewBag.Keyword"
-                   asp-route-status="@ViewBag.Status"
-                   asp-route-pageTypeId=""   
-                   asp-route-pageSize="@Model.PageSize"
-                   class="btn-close ms-2"
+                <a href="@ListQuery.With(Context, ("pageTypeId", null), ("page", null))"
+                   class="btn-close btn-close-white ms-2"
                    title="移除分類"></a>
             </span>
         }
@@ -94,13 +83,9 @@
         @* 狀態 *@
         @if (!string.IsNullOrEmpty(ViewBag.StatusName))
         {
-            <span class="badge bg-success d-flex align-items-center me-2">
+            <span class="badge badge-tag d-flex align-items-center me-2">
                 狀態：@ViewBag.StatusName
-                <a asp-action="Index"
-                   asp-route-keyword="@ViewBag.Keyword"
-                   asp-route-status=""   
-                   asp-route-pageTypeId="@ViewBag.PageTypeId"
-                   asp-route-pageSize="@Model.PageSize"
+                <a href="@ListQuery.With(Context, ("status", null), ("page", null))"
                    class="btn-close btn-close-white ms-2"
                    title="移除狀態"></a>
             </span>
@@ -109,13 +94,9 @@
         @* 關鍵字 *@
         @if (!string.IsNullOrEmpty(ViewBag.Keyword))
         {
-            <span class="badge bg-primary d-flex align-items-center me-2">
+            <span class="badge badge-tag d-flex align-items-center me-2">
                 關鍵字：「@ViewBag.Keyword」
-                <a asp-action="Index"
-                   asp-route-keyword=""
-                   asp-route-status="@ViewBag.Status"
-                   asp-route-pageTypeId="@ViewBag.PageTypeId"
-                   asp-route-pageSize="@Model.PageSize"
+                <a href="@ListQuery.With(Context, ("keyword", null), ("page", null))"
                    class="btn-close btn-close-white ms-2"
                    title="移除關鍵字"></a>
             </span>
@@ -134,27 +115,27 @@
         📑 文章管理
     </div>
     <div class="card-body">       
-        <table class="table table-striped table-bordered table-hover align-middle shadow-sm">
-            <thead class="table-dark">
+        <table class="table table-list table-striped table-bordered table-hover align-middle shadow-sm">
+            <thead class="table-light">
                 <tr>
-                    <th>ID</th>
-                    <th>📄 文章標題</th>
-                    <th>📂 文章分類</th>
-                    <th>📌 文章狀態</th>
-                    <th>⏰ 建立日期</th>
-                    <th>⏰ 最後修改日期</th>
-                    <th>⚡ 操作</th>
+                    <th>@ListQuery.SortHeader(Context, "ID", "PageId", sortField, sortOrder)</th>
+                    <th>@ListQuery.SortHeader(Context, "文章標題", "Title", sortField, sortOrder)</th>
+                    <th>@ListQuery.SortHeader(Context, "文章分類", "PageType", sortField, sortOrder)</th>
+                    <th>@ListQuery.SortHeader(Context, "文章狀態", "Status", sortField, sortOrder)</th>
+                    <th>@ListQuery.SortHeader(Context, "建立日期", "CreatedDate", sortField, sortOrder)</th>
+                    <th>@ListQuery.SortHeader(Context, "最後修改日期", "RevisedDate", sortField, sortOrder)</th>
+                    <th>操作</th>
                 </tr>
             </thead>
             <tbody>
                 @foreach (var item in Model)
                 {
-                    <tr>
+                    <tr id="row-@item.PageId">
                         <td>@item.PageId</td>
-                        <td>@Html.DisplayFor(m => item.Title)</td>
+                        <td class="cell-truncate">@Html.DisplayFor(m => item.Title)</td>
                         <td>
                             <span class="badge @item.PageTypeBadgeClass">
-                                <i class="bi @item.PageTypeIcon me-1"></i> @item.PageTypeName
+                                <i class="fa-solid @item.PageTypeIcon me-1"></i>@item.PageTypeName
                             </span>
                         </td>
                         <td>
@@ -172,26 +153,14 @@
                          <div class="table-actions">
                                <a asp-action="Edit" asp-area="CNT" asp-controller="Pages"
                                    asp-route-id="@item.PageId"
-                                   asp-route-page="@Model.PageNumber"
-                                   asp-route-pageSize="@Model.PageSize"
-                                   asp-route-keyword="@ViewBag.Keyword"
-                                   asp-route-status="@ViewBag.Status"
                                    class="btn btn-sm btn-outline-primary"><i class="fa-solid fa-pen-to-square me-1"></i>編輯</a>
 
                                 <a asp-action="Details" asp-area="CNT" asp-controller="Pages"
                                     asp-route-id="@item.PageId"
-                                    asp-route-page="@Model.PageNumber"
-                                    asp-route-pageSize="@Model.PageSize"
-                                    asp-route-keyword="@ViewBag.Keyword"
-                                    asp-route-status="@ViewBag.Status"
                                     class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-eye me-1"></i>檢視</a>
 
                                 <a asp-action="Delete" asp-area="CNT" asp-controller="Pages"
                                    asp-route-id="@item.PageId"
-                                   asp-route-page="@Model.PageNumber"
-                                   asp-route-pageSize="@Model.PageSize"
-                                   asp-route-keyword="@ViewBag.Keyword"
-                                   asp-route-status="@ViewBag.Status"
                                    class="btn btn-sm btn-outline-danger"><i class="fa-solid fa-trash-can me-1"></i>刪除</a>
                                 <!--onclick="return confirm('確定要刪除這篇文章嗎？');"-->
                             </div>
@@ -213,13 +182,7 @@
             <div class="d-flex justify-content-center flex-grow-1">
                 @Html.PagedListPager(
                             Model,
-                            page => Url.Action("Index", new { 
-                                page, 
-                                keyword = ViewBag.Keyword, 
-                                status = ViewBag.Status, 
-                                pageSize = Model.PageSize,
-                                pageTypeId = Context.Request.Query["pageTypeId"] // ⭐ 加這行
-                            }),
+                            page => ListQuery.Page(Context, page), // 換頁時保留篩選與排序
                             new PagedListRenderOptions
                             {
                                 DisplayLinkToFirstPage = PagedListDisplayMode.Always,

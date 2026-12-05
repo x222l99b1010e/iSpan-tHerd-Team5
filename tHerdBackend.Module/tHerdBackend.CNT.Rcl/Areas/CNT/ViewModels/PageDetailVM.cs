@@ -27,11 +27,6 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.ViewModels
 		// ⭐ 新增：排程清單
 		public List<ScheduleVM> Schedules { get; set; } = new();
 
-		// 🔑 新增：用來保留分頁與篩選狀態
-		public int? Page { get; set; }
-		public int PageSize { get; set; } = 8;
-		public string? Keyword { get; set; }
-		public string? StatusFilter { get; set; }
 
 		// ⭐ 額外：讓 Razor 直接顯示中文狀態，不用再寫判斷
 		public string StatusText =>
@@ -54,19 +49,7 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.ViewModels
 				_ => "bg-dark"
 			};
 
-		// 文章分類：顏色
-		public string PageTypeBadgeClass =>
-		PageTypeName switch
-		{
-			"首頁" => "bg-primary text-white",
-			"極受歡迎" => "bg-danger text-white",
-			"健身" => "bg-info text-dark",
-			"營養" => "bg-warning text-dark",
-			"美容美妝" => "bg-pink text-white",
-			"文章" => "bg-success text-white",
-			"影片" => "bg-dark text-white",
-			"健康專家" => "bg-purple text-white",
-			_ => "bg-secondary text-white"
-		};
+		// 文章分類：每個分類固定一個顏色（對照表見 Helpers/PageTypeStyle.cs）
+		public string PageTypeBadgeClass => tHerdBackend.CNT.Rcl.Helpers.PageTypeStyle.BadgeClass(PageTypeName);
 	}
 }

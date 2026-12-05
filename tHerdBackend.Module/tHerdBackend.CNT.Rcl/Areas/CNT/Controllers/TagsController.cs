@@ -1,4 +1,5 @@
 ﻿using tHerdBackend.CNT.Rcl.Areas.CNT.ViewModels;
+using tHerdBackend.CNT.Rcl.Helpers;
 using tHerdBackend.Infra; // 你的 DbContext
 using tHerdBackend.Infra.Models;
 using Microsoft.AspNetCore.Mvc;
@@ -17,7 +18,8 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 		}
 
 		// GET: CNT/Tags
-		public IActionResult Index(string keyword, string status, int? page, int pageSize = 10)
+		public IActionResult Index(string keyword, string status, int? page, int pageSize = 10,
+			string sortField = "TagId", string sortOrder = "desc")
 		{
 			var query = _db.CntTags.AsQueryable();
 
@@ -38,8 +40,19 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 
 			// 分頁處理
 			int pageNumber = page ?? 1;
-			var pagedList = query
-				.OrderByDescending(t => t.TagId)
+
+			// ↕ 排序（表頭點選；同值時再依 ID 新到舊）
+			var asc = sortOrder == "asc";
+			IOrderedQueryable<CntTag> ordered = sortField switch
+			{
+				"TagName" => asc ? query.OrderBy(t => t.TagName) : query.OrderByDescending(t => t.TagName),
+				"IsActive" => asc ? query.OrderBy(t => t.IsActive) : query.OrderByDescending(t => t.IsActive),
+				"RevisedDate" => asc ? query.OrderBy(t => t.RevisedDate) : query.OrderByDescending(t => t.RevisedDate),
+				_ => asc ? query.OrderBy(t => t.TagId) : query.OrderByDescending(t => t.TagId)
+			};
+
+			var pagedList = ordered
+				.ThenByDescending(t => t.TagId)
 				.Select(t => new TagListVM
 				{
 					TagId = t.TagId,
@@ -54,6 +67,8 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 			ViewBag.Keyword = keyword;
 			ViewBag.PageSize = pageSize;
 			ViewBag.Status = status;
+			ViewBag.SortField = sortField;
+			ViewBag.SortOrder = sortOrder;
 
 			// ⭐ 顯示中文狀態名稱
 			ViewBag.StatusName = status switch
@@ -63,6 +78,11 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 				_ => ""
 			};
 
+			// 頁碼超出範圍（例如刪掉最後一頁的最後一筆）→ 改到最後一頁
+			if (pagedList.PageCount > 0 && pageNumber > pagedList.PageCount)
+				return Redirect(ListQuery.Page(HttpContext, pagedList.PageCount));
+
+			ListReturnUrl.Remember(HttpContext, "Tags");
 			return View(pagedList);
 		}
 
@@ -102,7 +122,8 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 			_db.SaveChanges();
 
 			TempData["Msg"] = "標籤新增成功";
-			return RedirectToAction(nameof(Index));
+			// 新標籤排在最前面 → 回列表第一頁並標示這一筆
+			return Redirect(ListReturnUrl.Build(HttpContext, Url, "Tags", tag.TagId, firstPage: true));
 		}
 
 
@@ -149,7 +170,7 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 			_db.SaveChanges();
 
 			TempData["Msg"] = "標籤更新成功";
-			return RedirectToAction(nameof(Index));
+			return Redirect(ListReturnUrl.Build(HttpContext, Url, "Tags", model.TagId));
 		}
 
 
@@ -245,7 +266,7 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 			_db.SaveChanges();
 
 			TempData["Msg"] = "標籤已刪除";
-			return RedirectToAction(nameof(Index));
+			return Redirect(ListReturnUrl.Build(HttpContext, Url, "Tags"));
 		}
 
 
