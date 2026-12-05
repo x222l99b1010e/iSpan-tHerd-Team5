@@ -13,15 +13,6 @@
             padding-right: 20px !important;
             white-space: nowrap;
         }
-        table.dataTable thead th:nth-child(1),
-        table.dataTable thead tr:first-child th.no-sort-group {
-            cursor: default !important;
-            pointer-events: none !important;
-        }
-        table.dataTable thead th:nth-child(1) .dt-column-order,
-        table.dataTable thead tr:first-child th.no-sort-group .dt-column-order {
-            display: none !important;
-        }
         .publish-toggle:checked { background-color: #28a745 !important; border-color: #28a745 !important; }
         #dataTable { border-radius: 0.5rem; overflow: hidden; font-size: 0.95rem; background-color: #ffffff; }
     </style>
@@ -36,49 +27,39 @@
     </div>
 
     <div class="card-body">
-        @* 篩選區 *@
-        <div class="row mb-3 align-items-end">
-            <div class="col-md-3">
-                <label class="form-label fw-bold">品牌</label>
-                <select id="brandFilter" class="form-select">
-                    <option value="">全部</option>
-                    @foreach (var b in (List<LoadBrandOptionDto>)ViewBag.BrandDtos)
-                    {
-                        <option value="@b.BrandId">@b.BrandName</option>
-                    }
-                </select>
-            </div>
+        @* 篩選區：條件併成一排，查詢按鈕接在最後（規範見 admin-common.css） *@
+        <div class="input-group filter-bar mb-3">
+            <span class="input-group-text">品牌</span>
+            <select id="brandFilter" class="form-select" aria-label="品牌">
+                <option value="">全部</option>
+                @foreach (var b in (List<LoadBrandOptionDto>)ViewBag.BrandDtos)
+                {
+                    <option value="@b.BrandId">@b.BrandName</option>
+                }
+            </select>
 
-            <div class="col-md-3">
-                <label class="form-label fw-bold">分類</label>
-                <select id="typeFilter" class="form-select">
-                    <option value="">全部</option>
-                    @foreach (var t in (List<ProdProductTypeConfigDto>)ViewBag.TypeDtos)
-                    {
-                        <option value="@t.ProductTypeId">@t.ProductTypeName</option>   <!-- ✅ 改成 Id -->
-                    }
-                </select>
-            </div>
+            <span class="input-group-text">分類</span>
+            <select id="typeFilter" class="form-select" aria-label="分類">
+                <option value="">全部</option>
+                @foreach (var t in (List<ProdProductTypeConfigDto>)ViewBag.TypeDtos)
+                {
+                    <option value="@t.ProductTypeId">@t.ProductTypeName</option>
+                }
+            </select>
 
-            <div class="col-md-2">
-                <label class="form-label fw-bold">是否上架</label>
-                <select id="publishFilter" class="form-select">
-                    <option value="">全部</option>
-                    <option value="true">上架</option>
-                    <option value="false">下架</option>
-                </select>
-            </div>
+            <span class="input-group-text">是否上架</span>
+            <select id="publishFilter" class="form-select" aria-label="是否上架">
+                <option value="">全部</option>
+                <option value="true">上架</option>
+                <option value="false">下架</option>
+            </select>
 
-            <div class="col-md-2">
-                <label class="form-label fw-bold">商品編號</label>
-                <input type="text" id="productId" class="form-control" placeholder="輸入商品編號">
-            </div>
+            <span class="input-group-text">商品編號</span>
+            <input type="text" id="productId" class="form-control" placeholder="輸入商品編號" aria-label="商品編號">
 
-            <div class="col-md-2">
-                <button id="btnSearch" class="btn btn-primary w-100">
-                    <i class="bi bi-search"></i> 查詢
-                </button>
-            </div>
+            <button id="btnSearch" type="button" class="btn btn-primary">
+                <i class="fa-solid fa-magnifying-glass me-1"></i>查詢
+            </button>
         </div>
 
         <!-- 🔹 表格 -->
@@ -133,6 +114,13 @@ $(function () {
                 d.productId = $('#productId').val();
                 d.pageIndex = (d.start / d.length) + 1;
                 d.pageSize = d.length;
+
+                // 表頭排序 → 後端排序欄位（key 對應 ProductQueryBuilder.BuildOrderClause）
+                const ord = d.order && d.order[0];
+                if (ord) {
+                    d.sortBy = d.columns[ord.column].name;
+                    d.sortDesc = ord.dir === 'desc';
+                }
             },
             dataSrc: function (json) {
                 console.log("✅ DataTable Response:", json);
@@ -149,19 +137,22 @@ $(function () {
                             </a>`;
                 }
             },
-            { data: "brandName", defaultContent: "-" },
-            { data: "productId" },
+            { data: "brandName", name: "brand", defaultContent: "-" },
+            { data: "productId", name: "id" },
             {
                 data: "productTypeDesc",
+                className: "cell-truncate",
+                orderable: false, // 一個商品可有多個分類，不提供排序
                 render: function (data) {
                     return data && data.length ? data.join(", ") : "-";
                 }
             },
-            { data: "productCode" },
-            { data: "productName" },
-            { data: "supplierName" },
+            { data: "productCode", name: "code" },
+            { data: "productName", name: "name", className: "cell-truncate" },
+            { data: "supplierName", name: "supplier" },
             {
                 data: "isPublished",
+                name: "published",
                 render: function (data) {
                     const checked = data ? "checked" : "";
                     return `<div class="form-check form-switch d-flex justify-content-center">
@@ -169,13 +160,14 @@ $(function () {
                             </div>`;
                 }
             },
-            { data: "creatorNm" },
-            { data: "formateCreatedDate" }
+            { data: "creatorNm", orderable: false }, // 建檔人員名稱在程式端才補上，資料庫無法依名稱排序
+            { data: "formateCreatedDate", name: "created" }
         ],
         columnDefs: [
-            { targets: [0, 1], orderable: false },
+            { targets: 0, orderable: false },
             { targets: "_all", className: "align-middle" }
         ],
+        order: [[2, "desc"]], // 預設：商品編號新到舊（與後端預設相同）
         paging: true,
         searching: false,
         ordering: true,
@@ -199,7 +191,12 @@ $(function () {
     // ✅ 查詢按鈕重新載入表格
     $('#btnSearch').on('click', function () {
         console.log('🔍 Reloading table...');
-        table.ajax.reload(null, false);
+        table.ajax.reload(); // 換條件後回到第 1 頁，避免停在已經沒有資料的頁數
+    });
+
+    // 商品編號按 Enter 直接查詢
+    $('#productId').on('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); $('#btnSearch').trigger('click'); }
     });
 });
 </script>

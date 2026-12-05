@@ -341,8 +341,35 @@ namespace tHerdBackend.Infra.Repository.PROD
 			ProductFilterQueryDto query, CancellationToken ct = default)
 		{
 
-			// === Step 1. 組 SQL：條件 + 排序 + 分頁 ===
-			var sql = new StringBuilder(@"
+			// === Step 1. 篩選用的資料來源（分頁與總筆數共用） ===
+			// 不 JOIN 商品分類：一個商品可有多個分類，JOIN 後同一商品會變多列，
+			// 分頁就會把這些列各算一筆，一頁顯示的商品數比每頁筆數少。
+			var filtered = new StringBuilder(@"
+                  FROM PROD_Product p
+                  JOIN SUP_Brand s ON s.BrandId=p.BrandId
+                  LEFT JOIN SUP_Supplier su ON su.SupplierId=s.SupplierId
+                  LEFT JOIN PROD_ProductSku ps ON ps.SkuId=p.MainSkuId ");
+
+			// 價格區間才需要算各 SKU 的最低／最高價
+			if (query.MinPrice.HasValue || query.MaxPrice.HasValue)
+				filtered.Append(@"
+                  LEFT JOIN (
+                      SELECT ProductId, 
+                             MIN(COALESCE(SalePrice, UnitPrice)) AS MinSkuPrice,
+                             MAX(COALESCE(SalePrice, UnitPrice)) AS MaxSkuPrice
+                        FROM PROD_ProductSku
+                       WHERE IsActive = 1
+                       GROUP BY ProductId
+                  ) sp ON sp.ProductId = p.ProductId ");
+
+			filtered.Append(" WHERE 1 = 1 ");
+
+			// === Step 2. 條件過濾 ===
+			ProductQueryBuilder.AppendFilters(filtered, query);
+
+			// === Step 3. 先取這一頁的商品編號，再補齊欄位與分類名稱 ===
+			var orderBy = ProductQueryBuilder.BuildOrderClause(query);
+			var sql = new StringBuilder($@"
                 SELECT p.ProductId, p.ProductName, su.SupplierId, su.SupplierName,
                        p.BrandId, s.BrandName, p.SeoId, p.ProductCode,
                        p.ShortDesc, p.FullDesc, p.IsPublished, p.Badge, 
@@ -350,50 +377,23 @@ namespace tHerdBackend.Infra.Repository.PROD
                        p.CreatedDate, p.Reviser, p.RevisedDate, 
                        p.mainSkuId, af.FileUrl ImageUrl, 
                        ps.ListPrice, ps.UnitPrice, ps.SalePrice, tc.ProductTypeName
-                  FROM PROD_Product p
+                  FROM (
+                      SELECT p.ProductId {filtered}
+                      {orderBy}
+                      OFFSET @Skip ROWS FETCH NEXT @Take ROWS ONLY
+                  ) pg
+                  JOIN PROD_Product p ON p.ProductId = pg.ProductId
                   JOIN SUP_Brand s ON s.BrandId=p.BrandId
                   LEFT JOIN SUP_Supplier su ON su.SupplierId=s.SupplierId
                   LEFT JOIN PROD_ProductType t ON t.ProductId=p.ProductId
                   LEFT JOIN PROD_ProductTypeConfig tc ON tc.ProductTypeId=t.ProductTypeId
                   LEFT JOIN PROD_ProductSku ps ON ps.SkuId=p.MainSkuId
-                  LEFT JOIN (
-                      SELECT ProductId, 
-                             MIN(COALESCE(SalePrice, UnitPrice)) AS MinSkuPrice,
-                             MAX(COALESCE(SalePrice, UnitPrice)) AS MaxSkuPrice
-                        FROM PROD_ProductSku
-                       WHERE IsActive = 1
-                       GROUP BY ProductId
-                  ) sp ON sp.ProductId = p.ProductId
                   LEFT JOIN SYS_SeoMetaAsset sma ON sma.SeoId=p.SeoId AND sma.IsPrimary=1
                   LEFT JOIN SYS_AssetFile af ON af.FileId=sma.FileId
-                 WHERE 1 = 1 ");
-
-			// === Step 2. 條件過濾 ===
-			ProductQueryBuilder.AppendFilters(sql, query);
-
-			// === Step 3. 排序 ===
-			sql.Append(ProductQueryBuilder.BuildOrderClause(query));
-			sql.AppendLine(" OFFSET @Skip ROWS FETCH NEXT @Take ROWS ONLY ");
+                {orderBy} ");
 
 			// === Step 4. 統計筆數 ===
-			var countSql = new StringBuilder(@"
-                SELECT COUNT(DISTINCT p.ProductId)
-                  FROM PROD_Product p
-                  JOIN SUP_Brand s ON s.BrandId=p.BrandId
-                  LEFT JOIN SUP_Supplier su ON su.SupplierId=s.SupplierId
-                  LEFT JOIN PROD_ProductType t ON t.ProductId=p.ProductId
-                  LEFT JOIN PROD_ProductSku ps ON ps.SkuId=p.MainSkuId
-                  LEFT JOIN (
-                      SELECT ProductId, 
-                             MIN(COALESCE(SalePrice, UnitPrice)) AS MinSkuPrice,
-                             MAX(COALESCE(SalePrice, UnitPrice)) AS MaxSkuPrice
-                        FROM PROD_ProductSku
-                       WHERE IsActive = 1
-                       GROUP BY ProductId
-                  ) sp ON sp.ProductId = p.ProductId
-                 WHERE 1=1 ");
-
-			ProductQueryBuilder.AppendFilters(countSql, query);
+			var countSql = new StringBuilder($"SELECT COUNT(*) {filtered}");
 
 			// === Step 5. 查詢執行 ===
 			var (conn, tx, needDispose) = await DbConnectionHelper.GetConnectionAsync(_db, _factory, ct);
