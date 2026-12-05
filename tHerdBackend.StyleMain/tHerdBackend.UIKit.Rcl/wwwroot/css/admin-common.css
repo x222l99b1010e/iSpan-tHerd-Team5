@@ -1,0 +1,65 @@
+/* =========================================================
+   後台共用樣式（所有模組共用，由 _AdminLayout 載入）
+   ---------------------------------------------------------
+   按鈕規範
+     頁面主要動作（新增、儲存、查詢）  btn btn-primary
+     頁面次要動作（返回、取消、清除）  btn btn-outline-secondary
+     列內：編輯                       btn btn-sm btn-outline-primary
+     列內：檢視 / 詳細                btn btn-sm btn-outline-secondary
+     列內：刪除                       btn btn-sm btn-outline-danger
+     確認刪除（刪除頁 / 對話框）       btn btn-danger
+     圖示一律使用 Font Awesome，按鈕文字不放 emoji，列表頁不使用 btn-lg
+   ========================================================= */
+
+/* ---------- 表格：內容一律靠左 ---------- */
+.table > thead > tr > th,
+.table > tbody > tr > td,
+table.dataTable thead th,
+table.dataTable tbody td {
+    text-align: left;
+    vertical-align: middle;
+}
+
+/* DataTables 2 會把數字 / 日期欄自動靠右，統一改回靠左 */
+table.dataTable th.dt-type-numeric,
+table.dataTable th.dt-type-date,
+table.dataTable td.dt-type-numeric,
+table.dataTable td.dt-type-date {
+    text-align: left;
+}
+
+/* 數字 / 日期欄的排序箭頭也維持在文字右側 */
+table.dataTable th.dt-type-numeric div.dt-column-header,
+table.dataTable th.dt-type-date div.dt-column-header,
+table.dataTable td.dt-type-numeric div.dt-column-header,
+table.dataTable td.dt-type-date div.dt-column-header {
+    flex-direction: row;
+}
+
+/* 「查無資料」那一列維持置中 */
+table.dataTable td.dt-empty {
+    text-align: center;
+}
+
+/* ---------- 表格：操作欄 ---------- */
+/* 操作欄的按鈕：不換行、間距一致 */
+.table-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem;
+    align-items: center;
+}
+
+.table td .btn-sm {
+    white-space: nowrap;
+}
+
+/* ---------- 頁面動作列 ---------- */
+/* 頁面頂端的動作列（新增、回收桶等） */
+.page-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    align-items: center;
+    margin-bottom: 1rem;
+}
