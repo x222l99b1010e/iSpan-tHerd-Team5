@@ -86,7 +86,7 @@
 <h1 class="mb-3">@ViewData["Title"]</h1>
 
 <p class="d-flex gap-2">
-    <a asp-area="CS" asp-controller="FaqCategories" asp-action="Create" class="btn btn-success">
+    <a asp-area="CS" asp-controller="FaqCategories" asp-action="Create" class="btn btn-primary">
         <i class="fa-solid fa-plus"></i> 新增分類
     </a>
     <button type="button" id="btnDeleteSelected" class="btn btn-outline-danger" disabled>
@@ -105,12 +105,12 @@
             <th class="text-center" style="width:36px;"><input type="checkbox" id="chkAll" /></th>
             <th>分類名稱</th>
             <th>上層分類</th>
-            <th class="text-center w-90">FAQ數</th>
-            <th class="text-center w-70">排序</th>
+            <th class="w-90">FAQ數</th>
+            <th class="w-70">排序</th>
             <th class="text-center w-90">啟用</th>
-            <th class="text-center w-140">建立時間</th>
-            <th class="text-center w-140">修改時間</th>
-            <th class="text-nowrap w-110">操作</th>
+            <th class="w-140">建立時間</th>
+            <th class="w-140">修改時間</th>
+            <th class="text-nowrap">操作</th>
         </tr>
     </thead>
     <tbody>
@@ -139,14 +139,14 @@
                 </td>
 
                 <!-- FAQ 數（啟用/總數） -->
-                <td class="text-center">
+                <td>
                     <span class="badge-violet" title="啟用 / 全部">
                         @c.ActiveFaqCount / @c.TotalFaqCount
                     </span>
                 </td>
 
                 <!-- 排序（變更即送出） -->
-                <td class="text-center">
+                <td>
                     <input type="number"
                            class="form-control form-control-sm order-input js-order-input"
                            value="@c.OrderSeq" min="0"
@@ -167,24 +167,23 @@
                 </td>
 
                 <!-- 時間 -->
-                <td class="text-center">@c.CreatedDate.ToString("yyyy/MM/dd HH:mm")</td>
-                <td class="text-center">@((c.RevisedDate)?.ToString("yyyy/MM/dd HH:mm"))</td>
+                <td>@c.CreatedDate.ToString("yyyy/MM/dd HH:mm")</td>
+                <td>@((c.RevisedDate)?.ToString("yyyy/MM/dd HH:mm"))</td>
 
                 <!-- 操作 -->
                 <td class="text-nowrap">
-                    <div class="btn-group" role="group">
+                    <div class="table-actions">
                         <a asp-area="CS" asp-controller="FaqCategories" asp-action="Edit" asp-route-id="@c.CategoryId"
-                           class="btn btn-outline-primary btn-icon" data-bs-toggle="tooltip" title="編輯">
-                            <i class="fa-solid fa-pen"></i>
+                           class="btn btn-sm btn-outline-primary">
+                            <i class="fa-solid fa-pen me-1"></i>編輯
                         </a>
                         <a asp-area="CS" asp-controller="FaqCategories" asp-action="Details" asp-route-id="@c.CategoryId"
-                           class="btn btn-outline-secondary btn-icon" data-bs-toggle="tooltip" title="檢視">
-                            <i class="fa-regular fa-eye"></i>
+                           class="btn btn-sm btn-outline-secondary">
+                            <i class="fa-solid fa-eye me-1"></i>檢視
                         </a>
-                        <button type="button" class="btn btn-outline-danger btn-icon js-delete-btn"
-                                data-id="@c.CategoryId" data-title="@c.CategoryName"
-                                data-bs-toggle="tooltip" title="刪除">
-                            <i class="fa-regular fa-trash-can"></i>
+                        <button type="button" class="btn btn-sm btn-outline-danger js-delete-btn"
+                                data-id="@c.CategoryId" data-title="@c.CategoryName">
+                            <i class="fa-solid fa-trash-can me-1"></i>刪除
                         </button>
                     </div>
                 </td>
@@ -236,12 +235,12 @@
                 },
                 columnDefs: [
                     { targets: 0, orderable: false, searchable: false, className: "text-center", width: 36 }, // 勾選框
-                    { targets: 3, className: "text-center" },  // FAQ 數
-                    { targets: 4, orderable: false, searchable: false, className: "text-center" }, // 排序輸入框
+                    { targets: 3 },  // FAQ 數
+                    { targets: 4, orderable: false, searchable: false }, // 排序輸入框
                     { targets: 5, orderable: false, searchable: false, className: "text-center" }, // 啟用開關
-                    { targets: 6, className: "text-center" },  // 建立時間
-                    { targets: 7, className: "text-center" },  // 修改時間
-                    { targets: -1, orderable: false, searchable: false, className: "text-nowrap", width: 120 } // 操作按鈕
+                    { targets: 6 },  // 建立時間
+                    { targets: 7 },  // 修改時間
+                    { targets: -1, orderable: false, searchable: false, className: "text-nowrap" } // 操作按鈕
                 ],
                 order: [[4, 'asc'], [1, 'asc']], // 先按排序欄，再按分類名稱
                 pageLength: 10,                   // 預設每頁 10 筆
