@@ -7,7 +7,7 @@
 
 @section Styles {
     <link rel="stylesheet" href="//cdn.datatables.net/2.3.3/css/dataTables.dataTables.min.css" />
-    <link rel="stylesheet" href="~/_content/tHerdBackend.SUP.Rcl/css/supstylesheet.css" />
+    <link rel="stylesheet" href="~/_content/tHerdBackend.SUP.Rcl/css/supstylesheet.css" asp-append-version="true" />
 }
 
 <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
@@ -231,7 +231,7 @@
                 { data: 'phoneNumber',
                   render: (d, t, row)=> `<span class="editable" data-id="${row.id}" data-field="phoneNumber" contenteditable="false">${escapeHtml(d)}</span>` }, //4
                 { data: 'isActive',
-                  render: (d, t, row)=> `<input type="checkbox" class="form-check-input form-switch is-active" data-id="${row.id}" ${d?'checked':''}>`,
+                  render: (d, t, row)=> `<div class="form-check form-switch table-switch"><input type="checkbox" role="switch" class="form-check-input is-active" data-id="${row.id}" ${d?'checked':''}></div>`,
                   className:'text-center' }, //5
                 { data: 'blackStatus',
                   render: (d)=> d === '黑名單' ? '<span class="badge bg-danger">黑名單</span>' : '<span class="badge bg-success">白名單</span>',

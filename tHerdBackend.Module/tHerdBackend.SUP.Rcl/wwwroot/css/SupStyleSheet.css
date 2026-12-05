@@ -133,13 +133,7 @@ input[type='radio']:focus {
     border-color: #82fdbf;
 }
 
-#supplierTable .form-check-input:checked,
-.table td .form-check-input:checked {
-    background-color: #4eb7d6;
-    border-color: #77d2ed;
-}
-
-/* 列內操作按鈕改用後台共用規範（admin-common.css），不再自訂顏色 */
+/* 表格內的啟用開關、列內操作按鈕改用後台共用規範（admin-common.css），不再自訂顏色 */
 
 /*品牌編輯全視窗按鈕*/
 #brandLayoutModal #toggleFullscreenBtn svg {

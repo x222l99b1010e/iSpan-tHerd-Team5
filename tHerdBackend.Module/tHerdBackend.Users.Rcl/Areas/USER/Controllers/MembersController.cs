@@ -70,11 +70,13 @@ public class MembersController : Controller
 
 		var recordsFiltered = await baseQ.CountAsync();
 
-		// 帶出黑名單旗標（逐列 Any）
+		// 帶出黑名單旗標（只算現行紀錄；已結束的歷史紀錄不算黑名單）
+		var today = DateOnly.FromDateTime(DateTime.UtcNow);
 		IQueryable<MemberWithFlag> qWithFlag = baseQ.Select(u => new MemberWithFlag
 		{
 			U = u,
-			HasBlack = _db.UserBlockHistories.Any(b => b.UserNumberId == u.UserNumberId)
+			HasBlack = _db.UserBlockHistories.Any(b => b.UserNumberId == u.UserNumberId
+				&& b.Status == "Active" && (b.EndDate == null || b.EndDate >= today))
 		});
 
 		// 解析 DataTables 排序（columns[n][data]）
@@ -152,8 +154,11 @@ public class MembersController : Controller
 		var u = await _db.AspNetUsers.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
 		if (u == null) return NotFound();
 
+		// 只帶現行黑名單紀錄；已結束（Closed 或過了結束日）的紀錄視為非黑名單
+		var today = DateOnly.FromDateTime(DateTime.UtcNow);
 		var blk = await _db.UserBlockHistories
-			.Where(b => b.UserNumberId == u.UserNumberId)
+			.Where(b => b.UserNumberId == u.UserNumberId
+				&& b.Status == "Active" && (b.EndDate == null || b.EndDate >= today))
 			.OrderByDescending(b => b.StartDate).ThenByDescending(b => b.BlockHistoryId)
 			.FirstOrDefaultAsync();
 
@@ -242,7 +247,10 @@ public class MembersController : Controller
 			if (string.IsNullOrWhiteSpace(block_reason))
 				return BadRequest(new { ok = false, message = "請輸入黑名單原因" });
 
-			if (hist == null || hist.EndDate != null || !string.Equals(hist.Status, "Active", StringComparison.OrdinalIgnoreCase))
+			var histActive = hist != null
+				&& string.Equals(hist.Status, "Active", StringComparison.OrdinalIgnoreCase)
+				&& (hist.EndDate == null || hist.EndDate >= DateOnly.FromDateTime(DateTime.UtcNow));
+			if (!histActive)
 			{
 				// 新增一筆
 				var now = DateTime.UtcNow;

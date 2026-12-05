@@ -4,7 +4,7 @@
 
 @section Styles {
     <link rel="stylesheet" href="//cdn.datatables.net/2.3.3/css/dataTables.dataTables.min.css" />
-    <link rel="stylesheet" href="~/_content/tHerdBackend.SUP.Rcl/css/supstylesheet.css" />
+    <link rel="stylesheet" href="~/_content/tHerdBackend.SUP.Rcl/css/supstylesheet.css" asp-append-version="true" />
 }
 
 <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
@@ -209,7 +209,7 @@
             return `<select class="form-select form-select-sm role-select" data-id="${userId}">${opts}</select>`;
           }
           function activeSwitchHtml(userId, isActive){
-            return `<input type="checkbox" class="form-check-input form-switch is-active" data-id="${userId}" ${isActive?'checked':''}>`;
+            return `<div class="form-check form-switch table-switch"><input type="checkbox" role="switch" class="form-check-input is-active" data-id="${userId}" ${isActive?'checked':''}></div>`;
           }
 
           // DataTables
