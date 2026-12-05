@@ -63,7 +63,7 @@
                     <div class="mb-3" id="editImageField">
                         <label class="form-label fw-bold">廣告圖片</label>
                         <input type="file" id="editImageUpload" accept="image/*" class="form-control form-control-sm" />
-                        <button type="button" id="btnEditUpload" class="btn btn-outline-success mt-2">重新上傳</button>
+                        <button type="button" id="btnEditUpload" class="btn btn-outline-primary mt-2">重新上傳</button>
                         <img id="editPreview"
                              class="img-fluid mt-2 border rounded @(Model.Img == null ? "d-none" : "")"
                              src="@(Model.Img?.FileUrl ?? "")"
@@ -75,7 +75,7 @@
                         <button type="button" id="btnDeleteAd" class="btn btn-outline-danger">
                             <i class="bi bi-trash"></i> 刪除廣告
                         </button>
-                        <button type="submit" class="btn btn-teal">儲存修改</button>
+                        <button type="submit" class="btn btn-primary">儲存修改</button>
                     </div>
                 </form>
             </div>

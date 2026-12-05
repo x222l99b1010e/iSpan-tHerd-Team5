@@ -20,7 +20,8 @@
     }
 
     /* 統一紫色按鈕 */
-    .btn, .fc-button {
+    /* 只套用在行事曆（FullCalendar）按鈕，頁面按鈕使用後台共用規範 */
+    .fc-button {
         background-color: #6a1b9a !important;
         border: none !important;
         color: #fff !important;
@@ -28,7 +29,7 @@
         transition: all 0.2s ease-in-out;
     }
 
-        .btn:hover, .fc-button:hover {
+        .fc-button:hover {
             background-color: #8e24aa !important;
         }
 
@@ -118,8 +119,8 @@
 
 <div class="container my-4">
     <h2>@ViewData["Title"]</h2>
-    <button id="openCreateCampaign" class="btn mb-3">
-        新增活動
+    <button id="openCreateCampaign" class="btn btn-primary mb-3">
+        <i class="fa-solid fa-plus me-1"></i>新增活動
     </button>
     <input type="date" id="jumpToDate" class="form-control d-inline-block w-auto ms-2 mb-3" />
     <span class="ms-2">活動總數 :</span>

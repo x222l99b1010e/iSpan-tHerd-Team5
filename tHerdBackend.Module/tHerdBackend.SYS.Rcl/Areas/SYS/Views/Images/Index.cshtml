@@ -86,21 +86,6 @@
             --main-purple: #6f42c1; /* Bootstrap 紫色主色 */
         }
 
-        /* 統一群組按鈕主題 */
-        .btn-outline-primary {
-            color: var(--main-purple);
-            border-color: var(--main-purple);
-            background-color: #fff;
-        }
-
-            .btn-outline-primary:hover,
-            .btn-outline-primary:focus,
-            .btn-outline-primary.active {
-                background-color: var(--main-purple);
-                color: #fff;
-                border-color: var(--main-purple);
-            }
-
         /* 圓角群組美化 */
         .btn-group .btn {
             border-radius: 0 !important;
@@ -152,7 +137,7 @@
             <button id="btnDisable" class="btn btn-outline-primary btn-sm fw-semibold">
                 <i class="bi bi-slash-circle me-1"></i> 停用
             </button>
-            <button id="btnDelete" class="btn btn-outline-primary btn-sm fw-semibold">
+            <button id="btnDelete" class="btn btn-outline-danger btn-sm fw-semibold">
                 <i class="bi bi-trash me-1"></i> 刪除
             </button>
             <button id="btnMove" class="btn btn-outline-primary btn-sm fw-semibold">
@@ -170,7 +155,7 @@
         </div>
         <div class="d-flex align-items-center">
             <input id="searchBox" class="form-control form-control-sm" placeholder="搜尋檔名或關鍵字..." style="width:250px;">
-            <button id="btnSearch" class="btn btn-primary btn-sm ms-2"><i class="bi bi-search"></i> 搜尋</button>
+            <button id="btnSearch" class="btn btn-primary btn-sm ms-2"><i class="fa-solid fa-magnifying-glass me-1"></i>搜尋</button>
         </div>
     </div>
     <div class="table-responsive">
@@ -369,17 +354,12 @@
                 {
                     data: null,
                     orderable: false,
-                    className: "text-center",
-                    width: "60px",
                     render: (data, type, row) =>
-                        `<button class="btn btn-sm btn-outline-warning btn-edit" data-id="${row.id}">
-                            <i class="bi bi-pencil"></i>
-                         </button>`
+                        `<button class="btn btn-sm btn-outline-primary btn-edit" data-id="${row.id}"><i class="fa-solid fa-pen-to-square me-1"></i>編輯</button>`
                 },
                 { data: "name", render: renderName, className: "text-start" },
                 {
                     data: "isActive",
-                    className: "text-center",
                     width: "90px",
                     render: (isActive, type, row) => {
                         if (row.isFolder || row.IsFolder) return "-";

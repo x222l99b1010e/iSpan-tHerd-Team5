@@ -24,7 +24,8 @@
     }
 
     /* 紫色按鈕統一 */
-    .btn, .fc-button {
+    /* 只套用在行事曆（FullCalendar）按鈕，頁面按鈕使用後台共用規範 */
+    .fc-button {
         background-color: #6a1b9a !important;
         border: none !important;
         color: #fff !important;
@@ -32,7 +33,7 @@
         transition: all 0.2s ease-in-out;
     }
 
-        .btn:hover, .fc-button:hover {
+        .fc-button:hover {
             background-color: #8e24aa !important;
         }
 
@@ -123,11 +124,11 @@
     <h2>@ViewData["Title"]</h2>
 
     <div class="mb-2">
-        <button id="btnAddRule" class="btn">新增優惠規則</button>
-        <button id="btnEditRule" class="btn">修改優惠規則</button>
+        <button id="btnAddRule" class="btn btn-outline-secondary"><i class="fa-solid fa-plus me-1"></i>新增優惠規則</button>
+        <button id="btnEditRule" class="btn btn-outline-secondary"><i class="fa-solid fa-pen-to-square me-1"></i>修改優惠規則</button>
     </div>
     <div class="mb-2">
-        <button id="CreateCoupon" class="btn">新增優惠券</button>
+        <button id="CreateCoupon" class="btn btn-primary"><i class="fa-solid fa-plus me-1"></i>新增優惠券</button>
         <input type="date" id="jumpToDate" class="form-control d-inline-block w-auto ms-2" />
         <span class="ms-2">優惠總數 :</span>
         <span id="campaignCount" class="text-dark">0</span>
