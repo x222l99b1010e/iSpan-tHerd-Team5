@@ -4,7 +4,7 @@
 }
 
 @section Styles {
-    <link rel="stylesheet" href="~/_content/tHerdBackend.SUP.Rcl/css/supstylesheet.css" />
+    <link rel="stylesheet" href="~/_content/tHerdBackend.SUP.Rcl/css/supstylesheet.css" asp-append-version="true" />
 }
 
 <div class="d-flex justify-content-between align-items-center mb-3">
@@ -64,30 +64,19 @@
             </div>
         </div>
 
-        <!-- 第二排：篩選 -->
-        <div class="row mb-2">
-            <!-- 過期篩選 -->
-            <div class="col-12 col-md-4">
-                <label for="stockExpireFilter" class="form-label" style="margin-bottom:2px; padding-left:6px;">過期與否篩選</label>
-                <select id="stockExpireFilter" class="form-select form-select-sm">
-                    <option value="">全部</option>
-                    <option value="valid" selected>未過期</option>
-                    <option value="expired">已過期</option>
-                </select>
-            </div>
+        <!-- 第二排：篩選（條件併成一排，改了就立即套用） -->
+        <div class="input-group input-group-sm filter-bar mb-2">
+            <span class="input-group-text">過期與否</span>
+            <select id="stockExpireFilter" class="form-select" aria-label="過期與否">
+                <option value="">全部</option>
+                <option value="valid" selected>未過期</option>
+                <option value="expired">已過期</option>
+            </select>
 
-            <!-- 中間空白 -->
-            <div class="d-none d-md-block col-md-4"></div>
-
-            <!-- 日期區間 -->
-            <div class="col-12 col-md-4">
-                <label class="form-label" style="margin-bottom:2px;padding-left:6px;">篩選建立日期</label>
-                <div class="input-group input-group-sm">
-                    <input type="date" id="startDate" class="form-control" />
-                    <span class="input-group-text bg-white">~</span>
-                    <input type="date" id="endDate" class="form-control" />
-                </div>
-            </div>
+            <span class="input-group-text">建立日期</span>
+            <input type="date" id="startDate" class="form-control" aria-label="建立日期起" />
+            <span class="input-group-text">~</span>
+            <input type="date" id="endDate" class="form-control" aria-label="建立日期迄" />
         </div>
 
         <!-- DataTable -->
@@ -127,33 +116,19 @@
             </div>
         </div>
 
-        <!-- 第二排：篩選 -->
-        <div class="row mb-2">
-            <!-- 過期篩選 -->
-            <div class="col-12 col-md-4">
-                <label for="historyExpireFilter" class="form-label" style="margin-bottom:2px; padding-left:6px;">過期與否篩選</label>
-                <select id="historyExpireFilter" class="form-select form-select-sm">
-                    <option value="">全部</option>
-                    <option value="valid" selected>未過期</option>
-                    <option value="expired">已過期</option>
-                </select>
-            </div>
+        <!-- 第二排：篩選（條件併成一排，改了就立即套用） -->
+        <div class="input-group input-group-sm filter-bar mb-2">
+            <span class="input-group-text">過期與否</span>
+            <select id="historyExpireFilter" class="form-select" aria-label="過期與否">
+                <option value="">全部</option>
+                <option value="valid" selected>未過期</option>
+                <option value="expired">已過期</option>
+            </select>
 
-            <!-- 中間空白 -->
-            <div class="d-none d-md-block col-md-4"></div>
-
-            <!-- 日期區間 -->
-            <div class="col-12 col-md-4 d-flex align-items-end">
-                <div class="me-1" style="flex:1">
-                    <label for="historyStartDate" class="form-label" style="margin-bottom:2px;padding-left:6px;">篩選最後異動日期</label>
-                    <input type="date" id="historyStartDate" class="form-control form-control-sm" />
-                </div>
-                <div class="px-1" style="padding-bottom: 4px;">~</div>
-                <div class="ms-1" style="flex:1">
-                    <label for="historyEndDate" class="form-label" style="margin-bottom:2px;padding-left:6px;">EndDate</label>
-                    <input type="date" id="historyEndDate" class="form-control form-control-sm" />
-                </div>
-            </div>
+            <span class="input-group-text">最後異動日期</span>
+            <input type="date" id="historyStartDate" class="form-control" aria-label="最後異動日期起" />
+            <span class="input-group-text">~</span>
+            <input type="date" id="historyEndDate" class="form-control" aria-label="最後異動日期迄" />
         </div>
 
         <!-- DataTable -->
@@ -568,7 +543,7 @@
                             `;
                         }
                     },
-                    { data: 'productName', title: '商品名稱', className: 'text-wrap', width: "200px"},
+                    { data: 'productName', title: '商品名稱', className: 'cell-truncate' },
                     {
                         data: 'expireDate',
                         title: '到期日',
