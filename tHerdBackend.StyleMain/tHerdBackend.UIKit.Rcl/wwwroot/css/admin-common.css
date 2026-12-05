@@ -9,7 +9,331 @@
      列內：刪除                       btn btn-sm btn-outline-danger
      確認刪除（刪除頁 / 對話框）       btn btn-danger
      圖示一律使用 Font Awesome，按鈕文字不放 emoji，列表頁不使用 btn-lg
+
+   Badge 規範（一律實色）
+     顏色只用來表示「狀態」，同一種意思在每個模組都用同一個顏色：
+       bg-success    正向 / 生效   啟用、已發佈、上架、完成、白名單
+       bg-secondary  中性 / 未生效 草稿、停用、下架、未分類
+       bg-warning    等待處理      待處理、排程中、封存、待審核
+       bg-danger     負向 / 異常   已刪除、失敗、黑名單、拒絕
+       bg-info       進行中        處理中、退款中
+     分類、類型、標籤這類「不是狀態」的資訊：
+       一般用 badge-tag（品牌紫），靠文字與圖示區分；
+       需要一眼分出類別時（例如內容模組的文章分類）用 badge-cat-*，每個類別固定一色，
+       這組顏色刻意避開上面的狀態色，不會跟狀態混在一起。
+
+   表格規範
+     列表表格一律不換行；表頭、日期、數字、按鈕都維持一行。
+     內容很長的欄位（標題、名稱）加 cell-truncate：超出寬度以「…」省略，
+     滑鼠移上去會顯示完整內容。
+     非 DataTables 的列表表格請加 table-list，才會套用不換行規則。
+     開關 / 勾選欄置中（th、td 都加 text-center）。
+     表頭一律淺色（thead 加 table-light），不用黑色表頭。
+     非 DataTables 的列表要排序時，表頭用 th-sort 連結（點一次升冪、再點一次降冪）。
+
+   查詢列規範
+     查詢條件放在同一個 input-group（加 filter-bar）：標題用 input-group-text，
+     欄位緊接在後、彼此相連，查詢按鈕接在最後面。
    ========================================================= */
+
+:root {
+    --admin-primary: #7a3a8f;
+    --admin-primary-hover: #652d77;
+    --admin-primary-active: #4e225d;
+    --admin-primary-rgb: 122, 58, 143;
+    --admin-primary-soft: #f5eef8;
+    --admin-primary-soft-border: #e3d0eb;
+
+    --admin-neutral: #667085;
+    --admin-neutral-text: #344054;
+    --admin-neutral-border: #d0d5dd;
+    --admin-neutral-soft: #f2f4f7;
+    --admin-neutral-soft-border: #e4e7ec;
+
+    --admin-success: #15803d;
+    --admin-success-hover: #166534;
+    --admin-warning: #f5a524;
+    --admin-warning-text: #3d2800;
+    --admin-danger: #d92d20;
+    --admin-danger-hover: #b42318;
+    --admin-danger-soft: #fef3f2;
+    --admin-danger-soft-border: #fecdca;
+    --admin-info: #2563eb;
+}
+
+/* ---------- 按鈕 ---------- */
+.btn {
+    --bs-btn-font-weight: 500;
+    --bs-btn-border-radius: .5rem;
+    transition: color .15s ease, background-color .15s ease, border-color .15s ease, box-shadow .15s ease;
+}
+
+.btn-sm {
+    --bs-btn-border-radius: .375rem;
+}
+
+.btn-primary {
+    --bs-btn-bg: var(--admin-primary);
+    --bs-btn-border-color: var(--admin-primary);
+    --bs-btn-hover-bg: var(--admin-primary-hover);
+    --bs-btn-hover-border-color: var(--admin-primary-hover);
+    --bs-btn-active-bg: var(--admin-primary-active);
+    --bs-btn-active-border-color: var(--admin-primary-active);
+    --bs-btn-disabled-bg: var(--admin-primary);
+    --bs-btn-disabled-border-color: var(--admin-primary);
+    box-shadow: 0 1px 2px rgba(16, 24, 40, .08);
+}
+
+.btn-outline-primary {
+    --bs-btn-color: var(--admin-primary);
+    --bs-btn-border-color: var(--admin-primary-soft-border);
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-bg: var(--admin-primary);
+    --bs-btn-hover-border-color: var(--admin-primary);
+    --bs-btn-active-color: #fff;
+    --bs-btn-active-bg: var(--admin-primary-hover);
+    --bs-btn-active-border-color: var(--admin-primary-hover);
+    --bs-btn-disabled-color: var(--admin-primary);
+    --bs-btn-disabled-border-color: var(--admin-primary-soft-border);
+}
+
+.btn-outline-secondary {
+    --bs-btn-color: var(--admin-neutral-text);
+    --bs-btn-bg: #fff;
+    --bs-btn-border-color: var(--admin-neutral-border);
+    --bs-btn-hover-color: #101828;
+    --bs-btn-hover-bg: var(--admin-neutral-soft);
+    --bs-btn-hover-border-color: #c3c9d2;
+    --bs-btn-active-color: #101828;
+    --bs-btn-active-bg: var(--admin-neutral-soft-border);
+    --bs-btn-active-border-color: #c3c9d2;
+    --bs-btn-disabled-color: var(--admin-neutral);
+    --bs-btn-disabled-border-color: var(--admin-neutral-soft-border);
+}
+
+.btn-outline-danger {
+    --bs-btn-color: var(--admin-danger);
+    --bs-btn-border-color: var(--admin-danger-soft-border);
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-bg: var(--admin-danger);
+    --bs-btn-hover-border-color: var(--admin-danger);
+    --bs-btn-active-color: #fff;
+    --bs-btn-active-bg: var(--admin-danger-hover);
+    --bs-btn-active-border-color: var(--admin-danger-hover);
+}
+
+.btn-danger {
+    --bs-btn-bg: var(--admin-danger);
+    --bs-btn-border-color: var(--admin-danger);
+    --bs-btn-hover-bg: var(--admin-danger-hover);
+    --bs-btn-hover-border-color: var(--admin-danger-hover);
+    --bs-btn-active-bg: var(--admin-danger-hover);
+    --bs-btn-active-border-color: var(--admin-danger-hover);
+}
+
+.btn-secondary {
+    --bs-btn-bg: var(--admin-neutral);
+    --bs-btn-border-color: var(--admin-neutral);
+    --bs-btn-hover-bg: #475467;
+    --bs-btn-hover-border-color: #475467;
+    --bs-btn-active-bg: #344054;
+    --bs-btn-active-border-color: #344054;
+}
+
+.btn-success {
+    --bs-btn-bg: var(--admin-success);
+    --bs-btn-border-color: var(--admin-success);
+    --bs-btn-hover-bg: var(--admin-success-hover);
+    --bs-btn-hover-border-color: var(--admin-success-hover);
+    --bs-btn-active-bg: var(--admin-success-hover);
+    --bs-btn-active-border-color: var(--admin-success-hover);
+}
+
+/* 焦點外框改成品牌色；滑鼠點擊後不留外框，只有鍵盤操作才顯示
+   （前面加 body：site.css 在本檔之後載入，且有藍色的 .btn:focus 規則） */
+body .btn:focus,
+body .btn:active:focus {
+    box-shadow: 0 0 0 .2rem rgba(var(--admin-primary-rgb), .25);
+}
+
+body .btn:focus:not(:focus-visible) {
+    box-shadow: none;
+}
+
+body .btn-primary:focus:not(:focus-visible) {
+    box-shadow: 0 1px 2px rgba(16, 24, 40, .08);
+}
+
+/* sb-admin-2（Bootstrap 4）把 :focus、:active 的底色寫死成藍色，比上面的變數權重高：
+   點過的按鈕會一直停在藍色，直到點別的地方。這裡改回跟著 Bootstrap 5 的按鈕變數走。 */
+body :is(.btn-primary, .btn-secondary, .btn-success, .btn-danger, .btn-warning, .btn-info, .btn-light, .btn-dark, .btn-outline-primary, .btn-outline-secondary, .btn-outline-success, .btn-outline-danger, .btn-outline-warning, .btn-outline-info, .btn-outline-light, .btn-outline-dark):focus {
+    color: var(--bs-btn-color);
+    background-color: var(--bs-btn-bg);
+    border-color: var(--bs-btn-border-color);
+}
+
+body :is(.btn-primary, .btn-secondary, .btn-success, .btn-danger, .btn-warning, .btn-info, .btn-light, .btn-dark, .btn-outline-primary, .btn-outline-secondary, .btn-outline-success, .btn-outline-danger, .btn-outline-warning, .btn-outline-info, .btn-outline-light, .btn-outline-dark):focus:hover {
+    color: var(--bs-btn-hover-color);
+    background-color: var(--bs-btn-hover-bg);
+    border-color: var(--bs-btn-hover-border-color);
+}
+
+body :is(.btn-primary, .btn-secondary, .btn-success, .btn-danger, .btn-warning, .btn-info, .btn-light, .btn-dark, .btn-outline-primary, .btn-outline-secondary, .btn-outline-success, .btn-outline-danger, .btn-outline-warning, .btn-outline-info, .btn-outline-light, .btn-outline-dark):not(:disabled):not(.disabled):is(:active, .active) {
+    color: var(--bs-btn-active-color);
+    background-color: var(--bs-btn-active-bg);
+    border-color: var(--bs-btn-active-border-color);
+}
+
+body :is(.btn-primary, .btn-secondary, .btn-success, .btn-danger, .btn-warning, .btn-info, .btn-light, .btn-dark, .btn-outline-primary, .btn-outline-secondary, .btn-outline-success, .btn-outline-danger, .btn-outline-warning, .btn-outline-info, .btn-outline-light, .btn-outline-dark):not(:disabled):not(.disabled):is(:active, .active):focus {
+    box-shadow: 0 0 0 .2rem rgba(var(--admin-primary-rgb), .25);
+}
+
+/* 表格列內的按鈕：淡色底，滑鼠移上去才變實色，避免整欄按鈕太搶眼 */
+.table .btn-sm.btn-outline-primary,
+table.dataTable .btn-sm.btn-outline-primary {
+    --bs-btn-bg: var(--admin-primary-soft);
+    --bs-btn-border-color: var(--admin-primary-soft-border);
+}
+
+.table .btn-sm.btn-outline-secondary,
+table.dataTable .btn-sm.btn-outline-secondary {
+    --bs-btn-color: #475467;
+    --bs-btn-bg: var(--admin-neutral-soft);
+    --bs-btn-border-color: var(--admin-neutral-soft-border);
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-bg: #475467;
+    --bs-btn-hover-border-color: #475467;
+    --bs-btn-active-color: #fff;
+    --bs-btn-active-bg: #344054;
+    --bs-btn-active-border-color: #344054;
+}
+
+.table .btn-sm.btn-outline-danger,
+table.dataTable .btn-sm.btn-outline-danger {
+    --bs-btn-bg: var(--admin-danger-soft);
+    --bs-btn-border-color: var(--admin-danger-soft-border);
+}
+
+/* ---------- 分頁 ---------- */
+/* Bootstrap 分頁（X.PagedList 等） */
+.pagination .page-link {
+    color: var(--admin-primary);
+}
+
+.pagination .page-link:hover {
+    color: var(--admin-primary-hover);
+    background-color: var(--admin-primary-soft);
+}
+
+.pagination .page-link:focus {
+    box-shadow: 0 0 0 .2rem rgba(var(--admin-primary-rgb), .25);
+}
+
+.pagination .page-item.active .page-link,
+.pagination .page-link.active {
+    color: #fff;
+    background-color: var(--admin-primary);
+    border-color: var(--admin-primary);
+}
+
+/* DataTables 分頁 */
+body div.dt-container .dt-paging .dt-paging-button {
+    border-radius: .375rem;
+}
+
+body div.dt-container .dt-paging .dt-paging-button.current,
+body div.dt-container .dt-paging .dt-paging-button.current:hover {
+    color: #fff !important;
+    background: var(--admin-primary) !important;
+    border-color: var(--admin-primary) !important;
+}
+
+body div.dt-container .dt-paging .dt-paging-button:not(.current):not(.disabled):hover {
+    color: var(--admin-primary) !important;
+    background: var(--admin-primary-soft) !important;
+    border-color: var(--admin-primary-soft-border) !important;
+}
+
+/* ---------- 開關 / 勾選 ---------- */
+body .form-check-input:checked {
+    background-color: var(--admin-primary);
+    border-color: var(--admin-primary);
+}
+
+/* 表格內的開關：置中、不受 Bootstrap 4 的絕對定位影響 */
+.table-switch {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+}
+
+.table-switch .form-check-input {
+    position: static;
+    float: none;
+    margin: 0;
+    cursor: pointer;
+}
+
+/* ---------- Badge ---------- */
+.badge {
+    --bs-badge-font-size: .75rem;
+    --bs-badge-font-weight: 600;
+    --bs-badge-padding-x: .6em;
+    --bs-badge-padding-y: .4em;
+    --bs-badge-border-radius: .375rem;
+    letter-spacing: .02em;
+    vertical-align: middle;
+}
+
+.badge.bg-success {
+    background-color: var(--admin-success) !important;
+    color: #fff !important;
+}
+
+.badge.bg-secondary {
+    background-color: var(--admin-neutral) !important;
+    color: #fff !important;
+}
+
+.badge.bg-warning {
+    background-color: var(--admin-warning) !important;
+    color: var(--admin-warning-text) !important;
+}
+
+.badge.bg-danger {
+    background-color: var(--admin-danger) !important;
+    color: #fff !important;
+}
+
+.badge.bg-info,
+.badge.bg-primary {
+    background-color: var(--admin-info) !important;
+    color: #fff !important;
+}
+
+.badge-tag {
+    background-color: var(--admin-primary);
+    color: #fff;
+}
+
+a.badge-tag:hover,
+a.badge-tag:focus {
+    background-color: var(--admin-primary-hover);
+    color: #fff;
+}
+
+/* 類別色（每個類別固定一色；避開狀態用的綠、灰、黃、紅、藍） */
+.badge-cat-indigo { background-color: #4338ca; color: #fff; }
+.badge-cat-orange { background-color: #c2410c; color: #fff; }
+.badge-cat-teal { background-color: #0f766e; color: #fff; }
+.badge-cat-brown { background-color: #854d0e; color: #fff; }
+.badge-cat-pink { background-color: #be185d; color: #fff; }
+.badge-cat-slate { background-color: #1e293b; color: #fff; }
+.badge-cat-cyan { background-color: #0e7490; color: #fff; }
+.badge-cat-fuchsia { background-color: #a21caf; color: #fff; }
 
 /* ---------- 表格：內容一律靠左 ---------- */
 .table > thead > tr > th,
@@ -43,6 +367,43 @@ body table.dataTable td.dt-empty {
     text-align: center;
 }
 
+/* ---------- 表格：不換行 ---------- */
+table.dataTable > thead > tr > th,
+table.dataTable > tbody > tr > td,
+.table-list > thead > tr > th,
+.table-list > tbody > tr > td {
+    white-space: nowrap;
+}
+
+/* 長文字欄：吃掉剩餘寬度，超出以「…」省略（完整內容由 admin-common.js 補成 title 提示） */
+table.dataTable > tbody > tr > td.cell-truncate,
+.table-list > tbody > tr > td.cell-truncate {
+    width: 100%;
+    max-width: 0;
+    min-width: 10rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* 欄位多、畫面又窄時，表格在自己的區塊內左右捲動：不撐破版面，操作欄也不會被切掉 */
+body div.dt-container .dt-layout-table > .dt-layout-full {
+    overflow-x: auto;
+}
+
+/* 內容本身是多個項目（例如一排 badge）時允許換行 */
+table.dataTable > tbody > tr > td.cell-wrap,
+.table-list > tbody > tr > td.cell-wrap {
+    white-space: normal;
+    min-width: 16rem;
+}
+
+/* 換行欄裡的單一 badge 太長時以「…」省略（badge 本身請加 title 顯示全文） */
+.cell-wrap .badge {
+    max-width: 20rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
 /* ---------- 表格：操作欄 ---------- */
 /* 操作欄的按鈕：排成一列不換行、間距一致 */
 .table-actions {
@@ -56,9 +417,103 @@ body table.dataTable td.dt-empty {
     white-space: nowrap;
 }
 
-/* 列內外框按鈕維持白底，避免在條紋列或 hover 變色的列上看不清楚 */
-.table-actions .btn[class*="btn-outline-"]:not(:hover):not(:active):not(.active) {
-    background-color: #fff;
+/* ---------- 表格：回到列表時標示剛剛處理的那一筆 ---------- */
+/* 列表網址帶 #row-編號 時，該列會捲到畫面中並以淡紫色標示 */
+.table > tbody > tr[id] {
+    scroll-margin-top: 6rem;
+}
+
+.table > tbody > tr:target > * {
+    --bs-table-bg-state: rgba(var(--admin-primary-rgb), .12);
+}
+
+/* ---------- 表格：可排序的表頭（非 DataTables 列表） ---------- */
+.th-sort {
+    display: inline-flex;
+    align-items: center;
+    gap: .375rem;
+    color: inherit;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.th-sort:hover {
+    color: var(--admin-primary);
+}
+
+.th-sort i {
+    font-size: .75em;
+    color: #98a2b3;
+}
+
+.th-sort.active,
+.th-sort.active i {
+    color: var(--admin-primary);
+}
+
+/* ---------- 表格：DataTables 初始化前先隱藏 ---------- */
+/* 伺服器先輸出整張表、再由 DataTables 接手的頁面，table 加 dt-loading：
+   初始化完成前不顯示，避免先閃出沒排版的原始表格（由 admin-common.js 移除） */
+table.dt-loading {
+    visibility: hidden;
+}
+
+/* ---------- 表單欄位：邊框加深、加粗，輸入框邊緣清楚可見 ---------- */
+body .form-control,
+body .form-select,
+body .input-group-text {
+    --bs-border-width: 1.5px;
+    --bs-border-color: #8a94a6;
+}
+
+body .custom-select,
+body div.dt-container .dt-input {
+    border: 1.5px solid #8a94a6;
+}
+
+body .form-control:focus,
+body .form-select:focus,
+body .custom-select:focus,
+body div.dt-container .dt-input:focus {
+    border-color: var(--admin-primary);
+    outline: 0;
+    box-shadow: 0 0 0 .2rem rgba(var(--admin-primary-rgb), .2);
+}
+
+/* ---------- 查詢列：條件併成一排，查詢按鈕接在最後 ---------- */
+/* 一般螢幕維持一排（欄位自己縮），手機等窄螢幕才換行 */
+@media (min-width: 992px) {
+    .filter-bar {
+        flex-wrap: nowrap;
+    }
+}
+
+.filter-bar .input-group-text {
+    font-weight: 600;
+    color: var(--admin-neutral-text);
+    background-color: var(--admin-neutral-soft);
+}
+
+/* 下拉選單依內容寬度（太長的選項以 14rem 為上限），文字框吃剩下的寬度，按鈕不被擠壓 */
+.filter-bar .form-select {
+    flex: 0 1 auto;
+    width: auto;
+    max-width: 14rem;
+}
+
+.filter-bar .btn,
+.filter-bar .input-group-text {
+    flex: 0 0 auto;
+    white-space: nowrap;
+}
+
+.filter-bar .form-control {
+    flex: 1 1 12rem;
+    min-width: 9rem;
+}
+
+.filter-bar input[type="date"].form-control {
+    flex: 0 1 11rem;
 }
 
 /* ---------- 頁面動作列 ---------- */

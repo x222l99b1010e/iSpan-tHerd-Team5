@@ -238,7 +238,9 @@
     @await Html.PartialAsync("/Views/Shared/_SweetAlertPartial.cshtml")
     <script src="~/_content/tHerdBackend.UIKit.Rcl/js/upload-image-modal.js" asp-append-version="true"></script>
     <script src="~/_content/tHerdBackend.UIKit.Rcl/js/update-image.js" asp-append-version="true"></script>
-    
+    @* 後台共用腳本：表格長文字提示、DataTables 預設值（需在各頁 Scripts 之前） *@
+    <script src="~/_content/tHerdBackend.UIKit.Rcl/js/admin-common.js" asp-append-version="true"></script>
+
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>
