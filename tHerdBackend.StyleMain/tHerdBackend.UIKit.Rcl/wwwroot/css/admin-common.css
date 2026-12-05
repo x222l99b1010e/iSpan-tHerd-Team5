@@ -54,6 +54,11 @@ table.dataTable td.dt-empty {
     white-space: nowrap;
 }
 
+/* 列內外框按鈕維持白底，避免在條紋列或 hover 變色的列上看不清楚 */
+.table-actions .btn[class*="btn-outline-"]:not(:hover):not(:active):not(.active) {
+    background-color: #fff;
+}
+
 /* ---------- 頁面動作列 ---------- */
 /* 頁面頂端的動作列（新增、回收桶等） */
 .page-actions {
