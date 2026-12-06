@@ -124,7 +124,7 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 		public IActionResult Index(int? page, string keyword, string status, int pageSize = 10, int? pageTypeId = null,
 			string sortField = "CreatedDate", string sortOrder = "desc")
 		{
-			int pageNumber = page ?? 1;
+			int pageNumber = Math.Max(page ?? 1, 1);
 			pageSize = (pageSize <= 0) ? 8 : pageSize;
 
 			var query = _db.CntPages.Where(p => p.Status != ((int)PageStatus.Deleted).ToString());

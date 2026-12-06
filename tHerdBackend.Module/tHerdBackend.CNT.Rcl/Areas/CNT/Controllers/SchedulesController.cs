@@ -71,8 +71,9 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 			// ======================
 			// 排序
 			// ======================
-			query = sortField switch
+			IOrderedQueryable<CntSchedule> ordered = sortField switch
 			{
+				"ScheduleId" => (sortOrder == "asc" ? query.OrderBy(s => s.ScheduleId) : query.OrderByDescending(s => s.ScheduleId)),
 				"PageTitle" => (sortOrder == "asc" ? query.OrderBy(s => s.Page.Title) : query.OrderByDescending(s => s.Page.Title)),
 				"PageTypeName" => (sortOrder == "asc" ? query.OrderBy(s => s.Page.PageType.TypeName) : query.OrderByDescending(s => s.Page.PageType.TypeName)),
 				"PageStatus" => (sortOrder == "asc" ? query.OrderBy(s => s.Page.Status) : query.OrderByDescending(s => s.Page.Status)),
@@ -81,6 +82,8 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 				"Status" => (sortOrder == "asc" ? query.OrderBy(s => s.Status) : query.OrderByDescending(s => s.Status)),
 				_ => query.OrderBy(s => s.ScheduledDate)
 			};
+			// 同值時再依 ID 新到舊，翻頁時順序固定，不會重複或漏掉
+			query = ordered.ThenByDescending(s => s.ScheduleId);
 
 			// ======================
 			// 分頁 + 投影

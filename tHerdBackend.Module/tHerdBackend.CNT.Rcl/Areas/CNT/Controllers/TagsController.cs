@@ -39,7 +39,7 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 			}
 
 			// 分頁處理
-			int pageNumber = page ?? 1;
+			int pageNumber = Math.Max(page ?? 1, 1);
 
 			// ↕ 排序（表頭點選；同值時再依 ID 新到舊）
 			var asc = sortOrder == "asc";
