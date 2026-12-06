@@ -113,43 +113,6 @@
         }
     }
 
-    // 提交編輯活動
-    $("#saveBtn").on("click", function(e) {
-        e.preventDefault();
-
-        var data = {
-            CampaignId: parseInt($("#editId").val()),
-            CampaignName: $("#editTitle").val(),
-            CampaignType: $("#editType").val(), // 固定 cmd
-            CampaignDescription: $("#editDescription").val(),
-            ProductType: $(".editProductType:checked").map(function(){ return this.value; }).get().join(","),
-            StartDate: $("#editStart").val() || null,
-            EndDate: $("#editEnd").val() || null,
-            // 若下架，強制 IsActive = false
-            IsActive: editStatusSelect.value === 'cInactive' ? false : $("#editIsActive").prop("checked"),
-            Status: editStatusSelect.value,
-            Creator: parseInt($("#editCreator").val()) || null,
-            ImgId: parseInt($("#editImgId").val()) || null
-        };
-
-        $.ajax({
-            url: '/MKT/Campaigns/UpdateCampaign',
-            type: 'POST',
-            contentType: 'application/json',
-            data: JSON.stringify(data),
-            success: function(res){
-                if(res.success){
-                    Swal.fire("成功","活動已更新！","success").then(() => {
-                        $("#editModal").modal("hide");
-                        location.reload(); // 或 calendar.refetchEvents()
-                    });
-                } else {
-                    Swal.fire("錯誤","操作失敗：" + res.message,"error");
-                }
-            },
-            error: function(xhr){
-                Swal.fire("錯誤","操作失敗：" + xhr.responseText,"error");
-            }
-        });
-    });
+    // 儲存的處理寫在促銷活動頁（Campaigns/Index）的 Scripts 區段。
+    // 這段在版型載入 jQuery 之前執行，只能用原生 DOM，不能用 $。
 </script>

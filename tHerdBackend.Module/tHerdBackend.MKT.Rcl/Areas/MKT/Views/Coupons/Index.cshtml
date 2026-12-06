@@ -559,49 +559,7 @@
         });
 
 
-        // ========== 修改規則 ==========
-        $(document).off("click", "#saveEditRuleBtn").on("click", "#saveEditRuleBtn", function () {
-            var form = $("#editRuleForm");
-
-            var data = {
-                RuleId: parseInt(form.find("[name='RuleId']").val()),
-                CouponType: form.find("[name='CouponType']").val()?.trim(),
-                DefaultCondition: form.find("[name='DefaultCondition']").val()?.trim(),
-                Description: form.find("[name='Description']").val()?.trim(),
-                IsActive: form.find("[name='IsActive']").is(":checked"),
-                Creator: parseInt(form.find("[name='Creator']").val()) || 1
-            };
-
-            if (!data.RuleId) {
-                return Swal.fire("錯誤", "缺少 RuleId，無法更新", "error");
-            }
-            if (!data.CouponType) {
-                return Swal.fire("錯誤", "優惠券類型必填", "error");
-            }
-
-            $.ajax({
-                url: '/MKT/Coupons/EditRule',   // ✅ 後端 Action: EditRule
-                type: 'POST',
-                contentType: 'application/json',
-                data: JSON.stringify(data),
-                success: function (res) {
-                    if (res.success) {
-                        Swal.fire("成功", "規則已更新！", "success").then(() => {
-                            $("#couponRuleModal").modal("hide");
-                            if (typeof loadRules === "function") {
-                                loadRules("#createRuleId", data.RuleId);
-                                loadRules("#editRuleId", data.RuleId);
-                            }
-                        });
-                    } else {
-                        Swal.fire("錯誤", res.message, "error");
-                    }
-                },
-                error: function () {
-                    Swal.fire("錯誤", "更新失敗", "error");
-                }
-            });
-        });
+        // 修改規則的儲存寫在 _EditCouponRule 部分頁（按鈕是 #updateRuleBtn，跟著部分頁用 AJAX 載入）
 
             window.addEventListener('coupon:changed', function(){
                 calendar.refetchEvents();

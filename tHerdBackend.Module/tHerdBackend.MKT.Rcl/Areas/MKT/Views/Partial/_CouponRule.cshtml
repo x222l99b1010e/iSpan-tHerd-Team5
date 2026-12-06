@@ -55,44 +55,6 @@
     <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
 </div>
 
-<script>
-    $("#saveRuleBtn").off("click").on("click", function(){
-        var form = $("#createRuleForm");
-        var data = {
-            CouponType: form.find("[name='CouponType']").val().trim(),
-            DefaultCondition: form.find("[name='DefaultCondition']").val().trim(),
-            Description: form.find("[name='Description']").val().trim(),
-            IsActive: form.find("[name='IsActive']").is(":checked"),
-            Creator: parseInt(form.find("[name='Creator']").val()) || 1
-        };
-
-        // 前端驗證
-        if(!data.CouponType)
-            return Swal.fire("錯誤","優惠券類型必填","error");
-
-        $.ajax({
-            url: '@Url.Action("CreateRule", "Coupons", new { area = "MKT" })',
-            type: 'POST',
-            contentType: 'application/json',
-            data: JSON.stringify(data),
-            success: function(res){
-                if(res.success){
-                    Swal.fire("成功","優惠規則已新增！","success").then(()=>{
-                        $("#couponRuleModal").modal("hide");
-
-                        // 重新刷新 create/edit 的規則下拉選單
-                        if(typeof loadRules === "function") {
-                            loadRules("#createRuleId", res.ruleId);
-                            loadRules("#editRuleId", res.ruleId);
-                        }
-                    });
-                } else {
-                    Swal.fire("錯誤", res.message, "error");
-                }
-            },
-            error: function(){
-                Swal.fire("錯誤","新增失敗","error");
-            }
-        });
-    });
-</script>
+@* 儲存的處理寫在優惠券頁（Coupons/Index）的 Scripts 區段。
+   這個部分頁會直接嵌在頁面中間（那時版型還沒載入 jQuery），也會被「新增規則」用 AJAX 重新載入；
+   腳本寫在這裡會跟頁面那份重複綁定，按一次儲存會送出兩次新增。 *@
