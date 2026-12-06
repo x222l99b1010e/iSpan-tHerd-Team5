@@ -76,10 +76,6 @@
             overflow-x: hidden !important; /* 強制覆蓋 DataTables 設定 */
         }
 
-        .dataTables_wrapper tbody tr:hover {
-            background-color: #f1f5ff;
-            box-shadow: inset 0 0 0 9999px rgba(111, 66, 193, 0.03); /* 柔和高亮 */
-        }
          
         /* 群組按鈕 */
         :root {
@@ -102,8 +98,8 @@
             }
 
         /* 讓 DataTables 底部資訊和跳頁區在同一排 */
-       .dataTables_paginate {
-          display: flex;
+        #fileTable_wrapper .dt-paging {
+          display: inline-flex;
           align-items: center;
           gap: 6px;
         }
@@ -158,9 +154,11 @@
             <button id="btnSearch" class="btn btn-primary btn-sm ms-2"><i class="fa-solid fa-magnifying-glass me-1"></i>搜尋</button>
         </div>
     </div>
-    <div class="table-responsive">
-        <table id="fileTable" class="table table-hover align-middle w-100">
-            <thead class="table-light">
+    <div class="card">
+    <div class="card-body table-responsive">
+        <h6 class="mb-3">檔案列表</h6>
+        <table id="fileTable" class="table align-middle w-100">
+            <thead>
                 <tr>
                     <th><input type="checkbox" id="selectAll" /></th>
                     <th>編輯</th>
@@ -177,6 +175,7 @@
           <input id="gotoPage" type="number" class="form-control form-control-sm" style="width: 100px;" placeholder="跳至頁數">
           <button id="btnGoto" class="btn btn-sm btn-outline-primary">Go</button>
         </div>
+    </div>
     </div>
 </div>
 
@@ -477,9 +476,10 @@
           });
         });
 
-        // === 把跳頁欄位移到分頁器左邊 ===
+        // === 把跳頁欄位移到分頁器右邊 ===
+        // DataTables 2 的分頁器是 .dt-paging（1.x 的 #fileTable_paginate 已不存在）
         table.on('init', function () {
-          const $paginate = $('#fileTable_paginate');
+          const $paginate = $(table.table().container()).find('.dt-paging');
           const $goto = $('.goto-wrapper');
 
           if ($paginate.length && $goto.length) {
@@ -489,7 +489,7 @@
               display: 'flex',
               alignItems: 'center',
               gap: '6px',
-              marginLeft: '60px'
+              marginLeft: '1rem'
             });
           }
         });
