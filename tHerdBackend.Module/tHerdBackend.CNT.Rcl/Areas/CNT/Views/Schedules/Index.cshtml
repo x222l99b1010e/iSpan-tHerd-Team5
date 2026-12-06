@@ -74,14 +74,14 @@
     </div>
 }
 
-<div class="card shadow-sm border-0">
-    <div class="card-header bg-secondary-subtle text-dark fw-bold d-flex align-items-center">
-        ⏰ 排程管理
+<div class="card">
+    <div class="card-header">
+        <h6 class="m-0">排程列表</h6>
     </div>
     <!-- ✅ 固定高度 + 捲動 -->
     <div class="card-body" style="max-height:600px; overflow-y:auto;">
-        <table class="table table-list table-striped table-bordered table-hover align-middle shadow-sm">
-            <thead class="table-light">
+        <table class="table table-list align-middle mb-0">
+            <thead>
                 <tr>
                     <th>@ListQuery.SortHeader(Context, "ID", "ScheduleId", sortField, sortOrder)</th>
                     <th>@ListQuery.SortHeader(Context, "文章標題", "PageTitle", sortField, sortOrder)</th>

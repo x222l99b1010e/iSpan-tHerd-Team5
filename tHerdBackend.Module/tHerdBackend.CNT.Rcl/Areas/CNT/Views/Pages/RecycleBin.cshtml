@@ -9,6 +9,10 @@
 }
 <partial name="_AlertMessage" />
 @{
+    // 回收桶不在側欄選單上，版型抓不到程式名稱，標題自己給
+    ViewData["Title"] = "回收桶";
+    ViewData["PageTitle"] = "回收桶";
+
     // 目前生效的排序（表頭排序連結、查詢表單都要帶著）
     string? sortField = ViewBag.SortField; string? sortOrder = ViewBag.SortOrder;
 }
@@ -102,10 +106,9 @@
            class="btn btn-sm btn-outline-secondary ms-2"><i class="fa-solid fa-xmark me-1"></i>清除全部</a>
     </div>
 }
-<div class="card shadow-sm border-0">
-    <div class="card-header bg-danger-subtle text-dark fw-bold d-flex justify-content-between align-items-center">
-        🗑️ ［大型工業垃圾］桶
-        
+<div class="card">
+    <div class="card-header">
+        <h6 class="m-0">已刪除的文章</h6>
     </div>
     @{
         var currentPage = Model.PageNumber;
@@ -117,8 +120,8 @@
             目前找到 <strong>@Model.TotalItemCount</strong> 筆已刪除的文章
         </div>
 
-        <table class="table table-list table-striped table-bordered table-hover align-middle shadow-sm">
-            <thead class="table-light">
+        <table class="table table-list align-middle mb-0">
+            <thead>
                 <tr>
                     <th>@ListQuery.SortHeader(Context, "ID", "PageId", sortField, sortOrder)</th>
                     <th>@ListQuery.SortHeader(Context, "文章標題", "Title", sortField, sortOrder)</th>

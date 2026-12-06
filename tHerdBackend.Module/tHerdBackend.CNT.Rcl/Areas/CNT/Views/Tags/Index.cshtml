@@ -95,14 +95,14 @@
     </div>
 }
 
-<div class="card shadow-sm">
-    <div class="card-header bg-secondary-subtle text-dark fw-bold d-flex align-items-center">
-        📑 標籤管理
+<div class="card">
+    <div class="card-header">
+        <h6 class="m-0">標籤列表</h6>
     </div>
     <div class="card-body">
         <!-- 標籤列表 -->
-        <table class="table table-list table-striped table-bordered table-hover align-middle shadow-sm">
-            <thead class="table-light">
+        <table class="table table-list align-middle mb-0">
+            <thead>
                 <tr>
                     <th>@ListQuery.SortHeader(Context, "ID", "TagId", sortField, sortOrder)</th>
                     <th>@ListQuery.SortHeader(Context, "標籤名稱", "TagName", sortField, sortOrder)</th>

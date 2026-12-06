@@ -110,13 +110,13 @@
     </div>
 }
 
-<div class="card shadow-sm border-0">
-    <div class="card-header bg-secondary-subtle text-dark fw-bold d-flex align-items-center">
-        📑 文章管理
+<div class="card">
+    <div class="card-header">
+        <h6 class="m-0">文章列表</h6>
     </div>
     <div class="card-body">       
-        <table class="table table-list table-striped table-bordered table-hover align-middle shadow-sm">
-            <thead class="table-light">
+        <table class="table table-list align-middle mb-0">
+            <thead>
                 <tr>
                     <th>@ListQuery.SortHeader(Context, "ID", "PageId", sortField, sortOrder)</th>
                     <th>@ListQuery.SortHeader(Context, "文章標題", "Title", sortField, sortOrder)</th>
