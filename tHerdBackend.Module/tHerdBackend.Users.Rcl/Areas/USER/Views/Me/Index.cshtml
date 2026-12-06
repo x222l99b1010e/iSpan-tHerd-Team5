@@ -15,16 +15,16 @@
             @Html.AntiForgeryToken()
             <input type="hidden" name="id" value="@Model.Id" />  @* 非必需，後端用 _me *@
 
-            <div class="form-row">
-                <div class="form-group col-md-3">
+            <div class="row g-2">
+                <div class="mb-3 col-md-3">
                     <label>員編</label>
                     <input class="form-control" value="@Model.UserNumberId" disabled />
                 </div>
-                <div class="form-group col-md-3">
+                <div class="mb-3 col-md-3">
                     <label>姓</label>
                     <input name="lastName" class="form-control" value="@Model.LastName" required />
                 </div>
-                <div class="form-group col-md-3">
+                <div class="mb-3 col-md-3">
                     <label>名</label>
                     <input name="firstName" class="form-control" value="@Model.FirstName" required />
                 </div>
@@ -36,11 +36,11 @@
                                 new("女",  "Female"),
                                 };
                 }
-                <div class="form-group col-md-3">
+                <div class="mb-3 col-md-3">
                     <label>性別</label>
                     <select asp-for="Gender" class="form-control" asp-items="genderItems"></select>
                 </div>
-                @* <div class="form-group col-md-3">
+                @* <div class="mb-3 col-md-3">
                     <label>性別</label>
                     <select name="gender" class="form-control">
                         <option value="N/A" @(Model.Gender == "N/A" ? "selected" : "")>N/A</option>
@@ -48,20 +48,20 @@
                         <option value="Female" @(Model.Gender == "Female" ? "selected" : "")>女</option>
                     </select>
                 </div> *@
-                <div class="form-group col-md-6">
+                <div class="mb-3 col-md-6">
                     <label>Email</label>
                     <input name="email" type="email" class="form-control" value="@Model.Email" required />
                 </div>
-                <div class="form-group col-md-6">
+                <div class="mb-3 col-md-6">
                     <label>電話</label>
                     <input name="phoneNumber" class="form-control" value="@Model.PhoneNumber" />
                 </div>
-                <div class="form-group col-md-6">
+                <div class="mb-3 col-md-6">
                     <label>生日</label>
                     <input name="birthDate" type="date" class="form-control"
                            value="@(Model.BirthDate?.ToString("yyyy-MM-dd"))" />
                 </div>
-                <div class="form-group col-md-6">
+                <div class="mb-3 col-md-6">
                     <label>地址</label>
                     <input name="address" class="form-control" value="@Model.Address" />
                 </div>
@@ -78,15 +78,15 @@
         <h6 class="mb-2">變更密碼</h6>
         <form id="frmPwd" method="post" class="row">
             @Html.AntiForgeryToken()
-            <div class="form-group col-md-4">
+            <div class="mb-3 col-md-4">
                 <label>舊密碼</label>
                 <input type="password" name="oldPassword" class="form-control" autocomplete="current-password">
             </div>
-            <div class="form-group col-md-4">
+            <div class="mb-3 col-md-4">
                 <label>新密碼</label>
                 <input type="password" id="pwd1" class="form-control" placeholder="至少8碼，含大小寫與數字" autocomplete="new-password">
             </div>
-            <div class="form-group col-md-4">
+            <div class="mb-3 col-md-4">
                 <label>確認新密碼</label>
                 <input type="password" id="pwd2" class="form-control" autocomplete="new-password">
             </div>

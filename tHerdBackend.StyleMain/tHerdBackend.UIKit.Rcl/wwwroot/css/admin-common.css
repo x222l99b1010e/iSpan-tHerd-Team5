@@ -164,30 +164,6 @@ body .btn-primary:focus:not(:focus-visible) {
     box-shadow: 0 1px 2px rgba(16, 24, 40, .08);
 }
 
-/* sb-admin-2（Bootstrap 4）把 :focus、:active 的底色寫死成藍色，比上面的變數權重高：
-   點過的按鈕會一直停在藍色，直到點別的地方。這裡改回跟著 Bootstrap 5 的按鈕變數走。 */
-body :is(.btn-primary, .btn-secondary, .btn-success, .btn-danger, .btn-warning, .btn-info, .btn-light, .btn-dark, .btn-outline-primary, .btn-outline-secondary, .btn-outline-success, .btn-outline-danger, .btn-outline-warning, .btn-outline-info, .btn-outline-light, .btn-outline-dark):focus {
-    color: var(--bs-btn-color);
-    background-color: var(--bs-btn-bg);
-    border-color: var(--bs-btn-border-color);
-}
-
-body :is(.btn-primary, .btn-secondary, .btn-success, .btn-danger, .btn-warning, .btn-info, .btn-light, .btn-dark, .btn-outline-primary, .btn-outline-secondary, .btn-outline-success, .btn-outline-danger, .btn-outline-warning, .btn-outline-info, .btn-outline-light, .btn-outline-dark):focus:hover {
-    color: var(--bs-btn-hover-color);
-    background-color: var(--bs-btn-hover-bg);
-    border-color: var(--bs-btn-hover-border-color);
-}
-
-body :is(.btn-primary, .btn-secondary, .btn-success, .btn-danger, .btn-warning, .btn-info, .btn-light, .btn-dark, .btn-outline-primary, .btn-outline-secondary, .btn-outline-success, .btn-outline-danger, .btn-outline-warning, .btn-outline-info, .btn-outline-light, .btn-outline-dark):not(:disabled):not(.disabled):is(:active, .active) {
-    color: var(--bs-btn-active-color);
-    background-color: var(--bs-btn-active-bg);
-    border-color: var(--bs-btn-active-border-color);
-}
-
-body :is(.btn-primary, .btn-secondary, .btn-success, .btn-danger, .btn-warning, .btn-info, .btn-light, .btn-dark, .btn-outline-primary, .btn-outline-secondary, .btn-outline-success, .btn-outline-danger, .btn-outline-warning, .btn-outline-info, .btn-outline-light, .btn-outline-dark):not(:disabled):not(.disabled):is(:active, .active):focus {
-    box-shadow: 0 0 0 .2rem rgba(var(--admin-primary-rgb), .25);
-}
-
 /* 表格列內的按鈕：淡色底，滑鼠移上去才變實色，避免整欄按鈕太搶眼 */
 .table .btn-sm.btn-outline-primary,
 table.dataTable .btn-sm.btn-outline-primary {
@@ -260,7 +236,7 @@ body .form-check-input:checked {
     border-color: var(--admin-primary);
 }
 
-/* 表格內的開關：置中、不受 Bootstrap 4 的絕對定位影響 */
+/* 表格內的開關：置中（取消 form-switch 預設的左側縮排與浮動） */
 .table-switch {
     display: inline-flex;
     justify-content: center;
@@ -466,14 +442,12 @@ body .input-group-text {
     --bs-border-color: #8a94a6;
 }
 
-body .custom-select,
 body div.dt-container .dt-input {
     border: 1.5px solid #8a94a6;
 }
 
 body .form-control:focus,
 body .form-select:focus,
-body .custom-select:focus,
 body div.dt-container .dt-input:focus {
     border-color: var(--admin-primary);
     outline: 0;
@@ -524,4 +498,16 @@ body div.dt-container .dt-input:focus {
     gap: .5rem;
     align-items: center;
     margin-bottom: 1rem;
+}
+
+/* ---------- Bootstrap 4 移除後的相容 ---------- */
+/* 舊頁面的 <label> 沒加 form-label，Bootstrap 4 原本給的下邊距保留，表單版面不變 */
+label {
+    display: inline-block;
+    margin-bottom: .5rem;
+}
+
+.form-check-label,
+.input-group label {
+    margin-bottom: 0;
 }

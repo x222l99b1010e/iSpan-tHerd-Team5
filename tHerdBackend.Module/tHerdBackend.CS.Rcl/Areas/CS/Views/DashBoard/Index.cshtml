@@ -8,7 +8,7 @@
     <div class="d-sm-flex align-items-center justify-content-between mb-2">
         <h1 class="h3 mb-0 text-gray-800">儀表板</h1>
         <div class="d-flex align-items-center">
-            <select id="rangeSelect" class="custom-select custom-select-sm mr-2" style="width: 120px">
+            <select id="rangeSelect" class="form-select form-select-sm me-2" style="width: 120px">
                 <option value="7">最近 7 天</option>
                 <option value="30" selected>最近 30 天</option>
                 <option value="90">最近 90 天</option>
@@ -29,20 +29,20 @@
 
 
                 <!-- 同期比較（UI 先放） -->
-                <div class="form-inline mr-3">
-                    <div class="custom-control custom-switch mr-2">
-                        <input type="checkbox" class="custom-control-input" id="switchCompare">
-                        <label class="custom-control-label" for="switchCompare">同期比較</label>
+                <div class="d-flex align-items-center me-3">
+                    <div class="form-check form-switch me-2">
+                        <input type="checkbox" class="form-check-input" id="switchCompare">
+                        <label class="form-check-label" for="switchCompare">同期比較</label>
                     </div>
-                    <select id="compareType" class="custom-select custom-select-sm" style="width:160px" disabled>
+                    <select id="compareType" class="form-select form-select-sm" style="width:160px" disabled>
                         <option value="last">對上期</option>
                         <option value="yoy">對去年同期</option>
                     </select>
                 </div>
 
                 <!-- 匯出 -->
-                <div class="dropdown mr-3">
-                    <button class="btn btn-sm btn-outline-secondary dropdown-toggle" data-toggle="dropdown">
+                <div class="dropdown me-3">
+                    <button class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown">
                         匯出
                     </button>
                     <div class="dropdown-menu">
@@ -70,11 +70,11 @@
 
                 <!-- 自動刷新 + 最後更新時間 -->
                 <div class="ml-auto d-flex align-items-center">
-                    <div class="custom-control custom-switch mr-2">
-                        <input type="checkbox" class="custom-control-input" id="switchAuto">
-                        <label class="custom-control-label" for="switchAuto">自動刷新</label>
+                    <div class="form-check form-switch me-2">
+                        <input type="checkbox" class="form-check-input" id="switchAuto">
+                        <label class="form-check-label" for="switchAuto">自動刷新</label>
                     </div>
-                    <select id="autoInterval" class="custom-select custom-select-sm mr-2" style="width:110px" disabled>
+                    <select id="autoInterval" class="form-select form-select-sm me-2" style="width:110px" disabled>
                         <option value="30">每 30 秒</option>
                         <option value="60" selected>每 60 秒</option>
                         <option value="300">每 5 分鐘</option>
@@ -93,8 +93,8 @@
             <div class="card border-left-primary shadow h-100 py-2">
                 <div class="card-body d-flex justify-content-between align-items-center">
                     <div>
-                        <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">近區間營收</div>
-                        <div id="kpi-range-revenue" class="h5 mb-0 font-weight-bold text-gray-800">--</div>
+                        <div class="text-xs fw-bold text-primary text-uppercase mb-1">近區間營收</div>
+                        <div id="kpi-range-revenue" class="h5 mb-0 fw-bold text-gray-800">--</div>
                     </div>
                     <i class="fas fa-dollar-sign fa-2x text-gray-300"></i>
                 </div>
@@ -106,8 +106,8 @@
             <div class="card border-left-success shadow h-100 py-2">
                 <div class="card-body d-flex justify-content-between align-items-center">
                     <div>
-                        <div class="text-xs font-weight-bold text-success text-uppercase mb-1">訂單數</div>
-                        <div id="kpi-orders" class="h5 mb-0 font-weight-bold text-gray-800">--</div>
+                        <div class="text-xs fw-bold text-success text-uppercase mb-1">訂單數</div>
+                        <div id="kpi-orders" class="h5 mb-0 fw-bold text-gray-800">--</div>
                     </div>
                     <i class="fas fa-file-invoice-dollar fa-2x text-gray-300"></i>
                 </div>
@@ -119,8 +119,8 @@
             <div class="card border-left-info shadow h-100 py-2">
                 <div class="card-body d-flex justify-content-between align-items-center">
                     <div>
-                        <div class="text-xs font-weight-bold text-info text-uppercase mb-1">售出數量</div>
-                        <div id="kpi-units" class="h5 mb-0 font-weight-bold text-gray-800">--</div>
+                        <div class="text-xs fw-bold text-info text-uppercase mb-1">售出數量</div>
+                        <div id="kpi-units" class="h5 mb-0 fw-bold text-gray-800">--</div>
                     </div>
                     <i class="fas fa-cubes fa-2x text-gray-300"></i>
                 </div>
@@ -132,8 +132,8 @@
             <div class="card border-left-warning shadow h-100 py-2">
                 <div class="card-body d-flex justify-content-between align-items-center">
                     <div>
-                        <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">平均客單價</div>
-                        <div id="kpi-aov" class="h5 mb-0 font-weight-bold text-gray-800">--</div>
+                        <div class="text-xs fw-bold text-warning text-uppercase mb-1">平均客單價</div>
+                        <div id="kpi-aov" class="h5 mb-0 fw-bold text-gray-800">--</div>
                     </div>
                     <i class="fas fa-hand-holding-usd fa-2x text-gray-300"></i>
                 </div>
@@ -146,8 +146,8 @@
         <div class="col-xl-12 col-lg-12">
             <div class="card shadow mb-4 chart-card">
                 <div class="card-header py-3 d-flex flex-row align-items-center justify-content-between">
-                    <h6 class="m-0 font-weight-bold text-primary">
-                        營收概況 <small class="text-muted ml-2" id="filterHint" style="display:none">(已套用品類篩選)</small>
+                    <h6 class="m-0 fw-bold text-primary">
+                        營收概況 <small class="text-muted ms-2" id="filterHint" style="display:none">(已套用品類篩選)</small>
                     </h6>
 
                     <!-- 維度切換（日/週/月） -->
@@ -178,18 +178,18 @@
         <div class="col-xl-8 col-lg-7">
             <div class="card shadow mb-4">
                 <div class="card-header py-3 d-flex align-items-center justify-content-between">
-                    <h6 class="m-0 font-weight-bold text-primary">熱銷商品 Top 10</h6>
+                    <h6 class="m-0 fw-bold text-primary">熱銷商品 Top 10</h6>
                 </div>
                 <div class="card-body p-0">
                     <div class="table-responsive">
                         <table class="table table-hover mb-0" id="tblTopProductsWrap">
-                            <thead class="thead-light">
+                            <thead class="table-light">
                                 <tr>
                                     <th style="width:70px">排名</th>
                                     <th>商品</th>
-                                    <th class="text-right">銷量</th>
-                                    <th class="text-right">營收</th>
-                                    <th class="text-right">佔比</th>
+                                    <th class="text-end">銷量</th>
+                                    <th class="text-end">營收</th>
+                                    <th class="text-end">佔比</th>
                                 </tr>
                             </thead>
                             <tbody id="tblTopProducts">
@@ -204,17 +204,17 @@
         <div class="col-xl-4 col-lg-5">
             <div class="card shadow mb-4 chart-card">
                 <div class="card-header py-3 d-flex align-items-center justify-content-between flex-wrap">
-                    <h6 class="m-0 font-weight-bold text-primary">品類銷售排行（營收）</h6>
+                    <h6 class="m-0 fw-bold text-primary">品類銷售排行（營收）</h6>
 
                     <!-- 右側工具列：同一行，不被撐開 -->
                     <div class="cat-tools d-inline-flex align-items-center">
-                        <small class="text-muted mr-2">品類</small>
-                        <select id="categorySelect" class="custom-select custom-select-sm" aria-label="品類篩選">
+                        <small class="text-muted me-2">品類</small>
+                        <select id="categorySelect" class="form-select form-select-sm" aria-label="品類篩選">
                             <option value="">全部</option>
                             <!-- 其它選項由 JS 的 loadCategories() 注入 -->
                         </select>
 
-                        <button class="btn btn-sm btn-outline-secondary ml-2 js-zoom" data-zoom="#catBarChart">
+                        <button class="btn btn-sm btn-outline-secondary ms-2 js-zoom" data-zoom="#catBarChart">
                             <i class="fa-solid fa-up-right-and-down-left-from-center"></i>
                         </button>
                     </div>
@@ -235,9 +235,9 @@
         <div class="col-xl-8 col-lg-12 mb-4">
             <div class="card shadow chart-card">
                 <div class="card-header py-3 d-flex justify-content-between align-items-center">
-                    <h6 class="m-0 font-weight-bold text-primary">會員購買統計</h6>
+                    <h6 class="m-0 fw-bold text-primary">會員購買統計</h6>
                     <div class="d-flex align-items-center">
-                        <small class="text-muted mr-2">近 <span id="mp-days">30</span> 天</small>
+                        <small class="text-muted me-2">近 <span id="mp-days">30</span> 天</small>
 
                             <button class="btn btn-sm btn-outline-secondary js-zoom" data-zoom="#chartMemberPurchase">
                                 <i class="fa-solid fa-up-right-and-down-left-from-center"></i>
@@ -256,13 +256,13 @@
         <div class="col-xl-4 col-lg-12 mb-4">
             <div class="card shadow chart-card">
                 <div class="card-header py-3 d-flex justify-content-between align-items-center">
-                    <h6 class="m-0 font-weight-bold text-primary">物流方式使用</h6>
+                    <h6 class="m-0 fw-bold text-primary">物流方式使用</h6>
                     <div class="btn-group btn-group-sm" role="group" aria-label="LogisticsMetric">
                         <button class="btn btn-outline-secondary" data-metric="使用次數">次數</button>
                         <button class="btn btn-outline-secondary" data-metric="平均運費">平均運費</button>
                         <button class="btn btn-outline-secondary" data-metric="總營業額">營業額</button>
 
-                            <button class="btn btn-outline-secondary ml-2 js-zoom" data-zoom="#chartLogisticsPie">
+                            <button class="btn btn-outline-secondary ms-2 js-zoom" data-zoom="#chartLogisticsPie">
                                 <i class="fa-solid fa-up-right-and-down-left-from-center"></i>
                             </button>
                     </div>
@@ -302,7 +302,7 @@
         }
 
         @@media print {
-            #globalToolbar, #rangeSelect, #btnRefresh, .dropdown, .custom-select, .custom-control {
+            #globalToolbar, #rangeSelect, #btnRefresh, .dropdown, .form-select, .form-check {
                 display: none !important;
             }
 
@@ -402,7 +402,7 @@
             }
 
                 /* 下拉寬度收斂 */
-                .card .cat-tools .custom-select.custom-select-sm {
+                .card .cat-tools .form-select.form-select-sm {
                     width: 140px; /* 你可改 130~170 都可 */
                     min-width: 120px;
                 }
@@ -657,13 +657,13 @@
           <td class="text-muted">#${p.rank}</td>
           <td>
             <div class="d-flex flex-column">
-              <span class="font-weight-bold">${p.name}</span>
+              <span class="fw-bold">${p.name}</span>
               <small class="text-muted">SKU：${p.sku}　|　分類：${p.category}</small>
             </div>
           </td>
-          <td class="text-right">${fmtInt.format(p.qty)}</td>
-          <td class="text-right">${fmtMoney.format(p.revenue)}</td>
-          <td class="text-right">${p.share}%</td>`;
+          <td class="text-end">${fmtInt.format(p.qty)}</td>
+          <td class="text-end">${fmtMoney.format(p.revenue)}</td>
+          <td class="text-end">${p.share}%</td>`;
         tbody.appendChild(tr);
       });
     }
