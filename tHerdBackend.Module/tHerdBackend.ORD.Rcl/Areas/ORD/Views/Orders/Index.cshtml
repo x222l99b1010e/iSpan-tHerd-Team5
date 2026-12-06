@@ -4,7 +4,6 @@
 }
 
 @section Styles {
-    <link href="https://cdn.datatables.net/1.13.6/css/jquery.dataTables.min.css" rel="stylesheet" />
     <style>
         /* ===== 主題變數 ===== */
         :root {
@@ -13,9 +12,10 @@
             --brand-700: #4E225D;
             --bs-primary: var(--brand-500);
             --bs-primary-rgb: 101,45,119;
-            --row-odd: #ffffff;
-            --row-even: #efeaf2;
-            --row-hover: #f2e8f7;
+            /* 列底色跟著後台共用列表樣式（admin-common.css） */
+            --row-odd: var(--grid-row-odd);
+            --row-even: var(--grid-row-even);
+            --row-hover: var(--grid-row-hover);
             --row-selected: #eadff4;
         }
 
@@ -186,7 +186,7 @@
     </style>
 }
 
-<div class="card shadow mb-4">
+<div class="card mb-4">
     <div class="card-header py-3">
         <h6 class="m-0 text-purple2">訂單清單查詢</h6>
     </div>
@@ -268,7 +268,7 @@
 
         <!-- 主表格（移除操作欄） -->
         <div class="table-responsive">
-            <table id="ordersTable" class="dt-loading table table-bordered table-striped rcl-table" width="100%">
+            <table id="ordersTable" class="dt-loading table rcl-table" width="100%">
                 <thead>
                     <tr>
                         <th class="no-sort"><input type="checkbox" id="selectAll" /></th>
@@ -341,9 +341,6 @@
 </div>
 
 @section Scripts {
-    <script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
-    <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
     <!-- 準備狀態選項的 JavaScript 變數 -->
     <script>
