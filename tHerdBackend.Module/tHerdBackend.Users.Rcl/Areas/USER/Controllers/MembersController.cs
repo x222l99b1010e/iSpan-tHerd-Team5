@@ -15,6 +15,10 @@ public class MembersController : Controller
 
 	private const string MEMBER_ROLE_NAME = "Member";
 	private const string DEFAULT_MEMBER_RANK = "MR001";
+
+	// 黑名單的開始／結束日是台灣日期，「今天」也要用台灣時間算（UTC 在早上 8 點前還是前一天）
+	private static DateOnly TodayTw() => DateOnly.FromDateTime(
+		TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow, "Taipei Standard Time"));
 	private const string DEFAULT_PASSWORD = "Init@12345"; // 依你的實際政策調整
 
 	public MembersController(
@@ -70,13 +74,13 @@ public class MembersController : Controller
 
 		var recordsFiltered = await baseQ.CountAsync();
 
-		// 帶出黑名單旗標（只算現行紀錄；已結束的歷史紀錄不算黑名單）
-		var today = DateOnly.FromDateTime(DateTime.UtcNow);
+		// 帶出黑名單旗標（只算今天生效中的紀錄；已結束或還沒開始的不算黑名單）
+		var today = TodayTw();
 		IQueryable<MemberWithFlag> qWithFlag = baseQ.Select(u => new MemberWithFlag
 		{
 			U = u,
 			HasBlack = _db.UserBlockHistories.Any(b => b.UserNumberId == u.UserNumberId
-				&& b.Status == "Active" && (b.EndDate == null || b.EndDate >= today))
+				&& b.Status == "Active" && b.StartDate <= today && (b.EndDate == null || b.EndDate >= today))
 		});
 
 		// 解析 DataTables 排序（columns[n][data]）
@@ -155,7 +159,7 @@ public class MembersController : Controller
 		if (u == null) return NotFound();
 
 		// 只帶現行黑名單紀錄；已結束（Closed 或過了結束日）的紀錄視為非黑名單
-		var today = DateOnly.FromDateTime(DateTime.UtcNow);
+		var today = TodayTw();
 		var blk = await _db.UserBlockHistories
 			.Where(b => b.UserNumberId == u.UserNumberId
 				&& b.Status == "Active" && (b.EndDate == null || b.EndDate >= today))
@@ -249,7 +253,7 @@ public class MembersController : Controller
 
 			var histActive = hist != null
 				&& string.Equals(hist.Status, "Active", StringComparison.OrdinalIgnoreCase)
-				&& (hist.EndDate == null || hist.EndDate >= DateOnly.FromDateTime(DateTime.UtcNow));
+				&& (hist.EndDate == null || hist.EndDate >= TodayTw());
 			if (!histActive)
 			{
 				// 新增一筆
@@ -261,7 +265,7 @@ public class MembersController : Controller
 					Scope = string.IsNullOrWhiteSpace(block_scope) ? null : block_scope.Trim(),
 					StartDate = block_startDate.HasValue
 					? DateOnly.FromDateTime(block_startDate.Value)
-					: DateOnly.FromDateTime(DateTime.UtcNow),
+					: TodayTw(),
 					EndDate = block_endDate.HasValue
 					? DateOnly.FromDateTime(block_endDate.Value)
 					: (DateOnly?)null,
@@ -277,7 +281,7 @@ public class MembersController : Controller
 				hist.Scope = string.IsNullOrWhiteSpace(block_scope) ? null : block_scope.Trim();
 				hist.StartDate = block_startDate.HasValue
 					? DateOnly.FromDateTime(block_startDate.Value)
-					: DateOnly.FromDateTime(DateTime.UtcNow);
+					: TodayTw();
 				hist.EndDate = block_endDate.HasValue
 					? DateOnly.FromDateTime(block_endDate.Value)
 					: (DateOnly?)null;
@@ -292,7 +296,7 @@ public class MembersController : Controller
 			var actives = await _db.UserBlockHistories
 				.Where(b => b.UserNumberId == user.UserNumberId && (b.EndDate == null || b.Status == "Active"))
 				.ToListAsync();
-			var today = DateOnly.FromDateTime(DateTime.UtcNow);
+			var today = TodayTw();
 			foreach (var a in actives)
 			{
 				a.EndDate = a.EndDate ?? today;
