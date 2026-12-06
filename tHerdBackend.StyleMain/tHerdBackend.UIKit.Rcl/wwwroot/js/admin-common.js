@@ -55,12 +55,18 @@
     });
 
     // ---------- 長文字儲存格 ----------
-    // 被「…」省略的儲存格，滑鼠移上去時顯示完整內容
+    // 被「…」省略的儲存格，滑鼠移上去時顯示完整內容。
+    // 每次都重算，內容改過（例如行內編輯）提示也會跟著更新；頁面自己設的 title 不動。
     document.addEventListener('mouseover', function (e) {
         var cell = e.target.closest && e.target.closest('td.cell-truncate');
-        if (!cell || cell.hasAttribute('title')) return;
+        if (!cell) return;
+        if (cell.hasAttribute('title') && !cell.hasAttribute('data-auto-title')) return;
         if (cell.scrollWidth > cell.clientWidth) {
             cell.setAttribute('title', cell.textContent.trim());
+            cell.setAttribute('data-auto-title', '');
+        } else if (cell.hasAttribute('data-auto-title')) {
+            cell.removeAttribute('title');
+            cell.removeAttribute('data-auto-title');
         }
     });
 })();
