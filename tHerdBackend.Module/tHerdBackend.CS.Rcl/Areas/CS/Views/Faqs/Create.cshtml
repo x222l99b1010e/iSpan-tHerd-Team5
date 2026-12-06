@@ -133,8 +133,8 @@
     </div>
 </form>
 
-<!-- 先載 jQuery，再載 summernote（順序很重要） -->
-<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+@* 用後台版型已載入的 jQuery／Bootstrap，腳本放在 Scripts 區段才會在它們之後執行 *@
+@section Scripts {
 <script src="https://cdn.jsdelivr.net/npm/summernote@0.8.18/dist/summernote-lite.min.js"></script>
 
 <script>
@@ -199,3 +199,4 @@
       });
     });
 </script>
+}

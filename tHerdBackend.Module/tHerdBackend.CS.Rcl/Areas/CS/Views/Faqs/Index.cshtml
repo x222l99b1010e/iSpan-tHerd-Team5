@@ -5,18 +5,29 @@
     <!-- DataTables × Bootstrap 5 皮膚 -->
     <link href="https://cdn.datatables.net/2.3.3/css/dataTables.bootstrap5.min.css" rel="stylesheet" />
     <link href="https://cdn.datatables.net/fixedheader/4.0.3/css/fixedHeader.bootstrap5.min.css" rel="stylesheet" />
-    <!-- Font Awesome（圖示） -->
-    <link href="~/font-awesome/css/all.min.css" rel="stylesheet" />
 
     <style>
-        /* ===== 版面微調：更清爽的表頭、較緊湊列距 ===== */
-        .table thead th {
-            background: #f8f9fa;
-            font-weight: 600;
-        }
-
+        /* ===== 版面微調：較緊湊列距 ===== */
         .table-sm > :not(caption) > * > * {
             padding: .55rem .6rem;
+        }
+
+        /* 欄位多：1440 寬的螢幕也要整張放得下，不用左右捲動
+           標題／答案欄最小寬度縮小、分類 badge 過長以「…」省略、儲存格左右留白縮小 */
+        #faqTable td.cell-truncate {
+            min-width: 7rem;
+        }
+
+        #faqTable .badge-tag {
+            max-width: 7rem;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            vertical-align: middle;
+        }
+
+        #faqTable.table-sm > :not(caption) > * > * {
+            padding-left: .4rem;
+            padding-right: .4rem;
         }
 
         /* 答案欄行高與字色微調 */
@@ -64,29 +75,13 @@
         #faqTable td:nth-child(7) {
             width: 60px;
         }
-        /* FAQ 列：奇數列淺灰 */
-        #faqTable.table-striped > tbody > tr:nth-of-type(odd) > * {
-            --bs-table-accent-bg: #f6f7f9; /* 淺灰 */
-            color: inherit;
-        }
-
-        /* 滑過列時再深一點（可選） */
-        #faqTable.table-hover > tbody > tr:hover > * {
-            --bs-table-accent-bg: #eef1f5;
-        }
-
-        
-
-
-
+        /* 表頭、斑馬紋、hover 顏色用後台共用列表樣式（admin-common.css） */
     </style>
 }
 
 @{
     ViewData["Title"] = "FAQ內容管理";
 }
-
-<h1>@ViewData["Title"]</h1>
 
 <p class="d-flex gap-2">
     <a asp-action="Create" class="btn btn-primary">
@@ -108,7 +103,10 @@
      6 啟用、7 建立時間、8 修改時間、9 操作
 -->
 
-<table id="faqTable" class="dt-loading table table-sm table-hover table-striped table-clean align-middle">
+<div class="card mb-4">
+    <div class="card-body">
+        <h6 class="mb-3">FAQ 列表</h6>
+<table id="faqTable" class="dt-loading table table-sm align-middle">
     <thead>
         <tr>
             <th style="width:36px;" class="text-center"><input type="checkbox" id="chkAll" /></th>
@@ -192,6 +190,8 @@
         }
     </tbody>
 </table>
+    </div>
+</div>
 
 @{
     // 若 Controller 在 Area(CS) 下，建議用 Url.Action 產出正確路徑
@@ -200,13 +200,7 @@
 }
 
 @section Scripts {
-    <!-- jQuery / Bootstrap / SweetAlert2 / DataTables -->
-    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-    <script src="https://cdn.datatables.net/2.3.3/js/dataTables.min.js"></script>
     <script src="https://cdn.datatables.net/2.3.3/js/dataTables.bootstrap5.min.js"></script>
-    <script src="https://cdn.datatables.net/fixedheader/4.0.3/js/dataTables.fixedHeader.min.js"></script>
 
     <script>
         $(function () {
@@ -260,7 +254,7 @@
                         const name = ($('<div>').html(data || '').text() || '').trim();
                         if (!name) return '<span class="badge bg-secondary">未分類</span>';
                         const safe = $('<div>').text(name).html();
-                        return `<span class="badge badge-tag">${safe}</span>`;
+                        return `<span class="badge badge-tag" title="${safe}">${safe}</span>`;
                     }
                 },
 

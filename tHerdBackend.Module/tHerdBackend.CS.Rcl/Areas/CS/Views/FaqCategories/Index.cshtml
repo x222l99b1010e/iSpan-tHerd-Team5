@@ -8,8 +8,6 @@
     <!-- DataTables × Bootstrap 5 -->
     <link href="https://cdn.datatables.net/2.3.3/css/dataTables.bootstrap5.min.css" rel="stylesheet" />
     <link href="https://cdn.datatables.net/fixedheader/4.0.3/css/fixedHeader.bootstrap5.min.css" rel="stylesheet" />
-    <!-- Font Awesome -->
-    <link href="~/font-awesome/css/all.min.css" rel="stylesheet" />
 
     <style>
         /* 標題列更清爽 */
@@ -64,8 +62,6 @@
     </style>
 }
 
-<h1 class="mb-3">@ViewData["Title"]</h1>
-
 <p class="d-flex gap-2">
     <a asp-area="CS" asp-controller="FaqCategories" asp-action="Create" class="btn btn-primary">
         <i class="fa-solid fa-plus"></i> 新增分類
@@ -80,7 +76,10 @@
     @Html.AntiForgeryToken()
 </form>
 
-<table id="catTable" class="dt-loading table table-sm table-hover table-clean align-middle">
+<div class="card mb-4">
+    <div class="card-body">
+        <h6 class="mb-3">分類列表</h6>
+<table id="catTable" class="dt-loading table table-sm align-middle">
     <thead>
         <tr>
             <th class="text-center" style="width:36px;"><input type="checkbox" id="chkAll" /></th>
@@ -170,6 +169,8 @@
         }
     </tbody>
 </table>
+    </div>
+</div>
 
 @* ===== Razor 端先宣告好前端要用的 API URL（避免名稱不存在錯誤） ===== *@
 @{
@@ -180,15 +181,9 @@
 }
 
 @section Scripts {
-    <!-- jQuery / Bootstrap / SweetAlert2 -->
-    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
     <!-- DataTables × Bootstrap 5 (v2) -->
-    <script src="https://cdn.datatables.net/2.3.3/js/dataTables.min.js"></script>
     <script src="https://cdn.datatables.net/2.3.3/js/dataTables.bootstrap5.min.js"></script>
-    <script src="https://cdn.datatables.net/fixedheader/4.0.3/js/dataTables.fixedHeader.min.js"></script>
 
     <script>
         $(function () {
