@@ -93,6 +93,11 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 					break;
 
 				case "image":
+					if (imageFile == null || imageFile.Length == 0)
+					{
+						ModelState.AddModelError("imageFile", "請選擇圖片");
+						return View(model);
+					}
 					content = await UploadBlockImageAsync(imageFile);
 					if (!ModelState.IsValid) return View(model);
 					break;
@@ -182,6 +187,10 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 		{
 			var block = _db.CntPageBlocks.FirstOrDefault(b => b.PageBlockId == model.PageBlockId);
 			if (block == null) return NotFound();
+
+			// 表單有錯就先回編輯頁，不先把圖片傳上雲端；帶回目前內容，讓「目前圖片」預覽還在
+			model.Content = block.Content;
+			if (!ModelState.IsValid) return View(model);
 
 			string content = block.Content;
 

@@ -36,7 +36,8 @@
                             break;
 
                         case "image":
-                            if (!string.IsNullOrWhiteSpace(b.Content) && b.Content.StartsWith("/"))
+                            @* 新上傳的圖片存雲端完整網址（https），舊資料是站內相對路徑 *@
+                            if (!string.IsNullOrWhiteSpace(b.Content) && (b.Content.StartsWith("/") || b.Content.StartsWith("http", StringComparison.OrdinalIgnoreCase)))
                             {
                                 <img src="@b.Content" class="img-fluid rounded" style="max-height:160px;" />
                             }
