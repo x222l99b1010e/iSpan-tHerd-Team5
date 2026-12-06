@@ -14,7 +14,7 @@
         font-weight: 600;
         color: #2c3e50;
         margin-bottom: 1rem;
-        border-left: 4px solid #4a90e2;
+        border-left: 4px solid var(--admin-primary, #7a3a8f);
         padding-left: 0.5rem;
     }
 
@@ -51,11 +51,7 @@
     }
 
     /* ====== hover ====== */
-    .table tbody tr:hover td {
-        background-color: #4a87c4 !important;
-        color: #fff !important;
-        transition: background-color 0.2s ease;
-    }
+    /* hover 顏色改用後台共用列表樣式（admin-common.css），全後台一致 */
 
     .table td,
     .table th {
@@ -158,21 +154,6 @@ input[type='radio']:focus {
 #brandTable .supplier-btn:hover svg {
     transform: scale(1.3);
     transition: transform 0.2s ease, color 0.2s ease;
-    color: azure !important;
-}
-
-#supplierTable tr:hover .details-btn svg,
-#brandTable tr:hover .details-btn svg {
-    color: #89ffef !important;
-}
-
-#brandTable tr:hover .supplier-btn svg,
-#stockBatchTable tr:hover .brand-btn svg {
-    color: #88f2fd !important;
-}
-
-#logisticsTable tbody tr:hover > td.dt-control svg.fa-plus {
-    color: #88f2fd !important;
 }
 
 /* ====== 跳轉品牌btn動畫 ====== */
@@ -191,59 +172,12 @@ input[type='radio']:focus {
     font-weight: 600;
 }
 
-#brandTable tr:hover .no-supplier {
-    color: #ffc4c4;
-}
-
 /* ====== 品牌表格 折扣狀態文字 ====== */
-#brandTable tr:hover .text-success {
-    color: #6dff79 !important;
-}
-
-#brandTable tr:hover .text-warning {
-    color: #ffd061 !important;
-}
-
-#brandTable tr:hover .text-danger {
-    color: #ffc4e1 !important;
-}
-
-#brandTable tr:hover .text-secondary {
-    color: #d5daff !important;
-}
-
 #brandTable .text-warning {
     color: #ff8108 !important;
 }
 
-
-/* 品牌版面管理 */
-/*啟用中的*/
-#brandLayoutModalContent .table-success:hover .edit-layout-btn {
-    border: 1px solid #1b4574;
-    color: #1b4574 !important;
-}
-
-#brandLayoutModalContent .table-success:hover td {
-    color: #1b4574 !important;
-}
-
-/*未啟用的*/
-#brandLayoutModalContent tr:hover .edit-layout-btn {
-    border: 1px solid #97d8ee;
-    color: #97d8ee !important;
-}
-
-#brandLayoutModalContent tr:hover .delete-btn {
-    border: 1px solid #ff4b00f6;
-    color: #ff4b00f6 !important;
-}
-
-#brandLayoutModalContent tr:hover .activate-btn {
-    border: 1px solid #89d1b0 !important;
-    color: #78e579 !important;
-}
-
+/* 品牌版面管理：按鈕本身的 hover */
 #brandLayoutModalContent tr .edit-layout-btn:hover {
     border: 1px solid #1b4574 !important;
     color: #1a3b88 !important;
@@ -263,17 +197,6 @@ input[type='radio']:focus {
 
 #brandLayoutModalContent tr .delete-btn {
     color: #ff7d00 !important;
-}
-
-
-
-/* ====== 庫存表格 庫存量 ====== */
-#stockBatchTable tr:hover .stock-danger svg {
-    color: #ff707e !important;
-}
-
-#stockBatchTable tr:hover .stock-danger {
-    color: #ffb5bc !important;
 }
 
 /* ====== 控制元件: 顯示筆數 dropdown ====== */
@@ -537,8 +460,6 @@ button.dt-paging-button.current:not(:disabled):hover {
         background-color: #a349a4 !important;
         box-shadow: none;
     }
-
-
 
 /* 全螢幕時覆蓋 modal-content 及 container 限制，鋪滿整個 viewport */
 #brandLayoutModal .modal-dialog.custom-fullscreen {

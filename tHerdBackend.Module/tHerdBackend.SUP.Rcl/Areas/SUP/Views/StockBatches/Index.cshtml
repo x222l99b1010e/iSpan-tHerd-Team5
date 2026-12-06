@@ -7,12 +7,6 @@
     <link rel="stylesheet" href="~/_content/tHerdBackend.SUP.Rcl/css/supstylesheet.css" asp-append-version="true" />
 }
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h5 id="tableTitle" class="mb-0">庫存紀錄</h5>
-    <button id="btnToggleStock" class="btn btn-outline-secondary">
-        <span class="arrow"><i class="fa-solid fa-arrow-right"></i></span> 全站異動紀錄
-    </button>
-</div>
 
 <!-- 初始化批號 -->
 @* <button id="btnInitBatches" class="btn btn-primary">初始化批號</button>
@@ -20,135 +14,144 @@
 
 <!-- 主庫存表格*2區塊 (.stockbatch-card) -->
 <div class="card stockbatch-card">
-    <!-- 庫存紀錄 stockBatchTable -->
-    <div id="stockTableWrapper">
-        <div class="d-flex align-items-center mb-2">
-            <!-- 第一排：按鈕 -->
-            <div class="btn-group me-2">
-                <!-- 庫存操作 -->
-                <button id="createStockBatchBtn" class="btn btn-primary"><i class="fa-solid fa-boxes-stacked me-1"></i>庫存操作</button>
+    @* 標題放在卡片表頭，套用後台共用列表樣式（admin-common.css） *@
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 id="tableTitle" class="mb-0">庫存紀錄</h5>
+        <button id="btnToggleStock" class="btn btn-outline-secondary">
+            <span class="arrow"><i class="fa-solid fa-arrow-right"></i></span> 全站異動紀錄
+        </button>
+    </div>
+    <div class="card-body">
+        <!-- 庫存紀錄 stockBatchTable -->
+        <div id="stockTableWrapper">
+            <div class="d-flex align-items-center mb-2">
+                <!-- 第一排：按鈕 -->
+                <div class="btn-group me-2">
+                    <!-- 庫存操作 -->
+                    <button id="createStockBatchBtn" class="btn btn-primary"><i class="fa-solid fa-boxes-stacked me-1"></i>庫存操作</button>
 
-                <!-- 匯入下拉 -->
-                <div class="btn-group">
-                    <button id="importDropdownBtn" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown">
-                        匯入
-                    </button>
-                    <ul class="dropdown-menu">
-                        <li><a class="dropdown-item" id="downloadTemplateExcel">下載Excel匯入範例</a></li>
-                        <li><a class="dropdown-item" id="downloadTemplateCsv">下載CSV匯入範例</a></li>
-                        <li><a class="dropdown-item" id="importStockBatchExcel">匯入 Excel (.xlsx,.xls)</a></li>
-                        <li><a class="dropdown-item" id="importStockBatchCSV">匯入 CSV (.csv)</a></li>
-                    </ul>
+                    <!-- 匯入下拉 -->
+                    <div class="btn-group">
+                        <button id="importDropdownBtn" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown">
+                            匯入
+                        </button>
+                        <ul class="dropdown-menu">
+                            <li><a class="dropdown-item" id="downloadTemplateExcel">下載Excel匯入範例</a></li>
+                            <li><a class="dropdown-item" id="downloadTemplateCsv">下載CSV匯入範例</a></li>
+                            <li><a class="dropdown-item" id="importStockBatchExcel">匯入 Excel (.xlsx,.xls)</a></li>
+                            <li><a class="dropdown-item" id="importStockBatchCSV">匯入 CSV (.csv)</a></li>
+                        </ul>
+                    </div>
+                    <!-- 隱藏的檔案選擇器 -->
+                    <input type="file" id="fileInputExcel" accept=".xlsx,.xls" style="display:none" />
+                    <input type="file" id="fileInputCsv" accept=".csv" style="display:none" />
+
+                    <!-- 匯出下拉 -->
+                    <div class="btn-group">
+                        <button id="exportStockBatchBtn" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown">
+                            匯出
+                        </button>
+                        <ul class="dropdown-menu">
+                            <li><a class="dropdown-item" id="exportStockCsv">CSV</a></li>
+                            <li><a class="dropdown-item" id="exportStockExcel">Excel</a></li>
+                            <li><a class="dropdown-item" id="exportStockPdf">PDF</a></li>
+                        </ul>
+                    </div>
                 </div>
-                <!-- 隱藏的檔案選擇器 -->
-                <input type="file" id="fileInputExcel" accept=".xlsx,.xls" style="display:none" />
-                <input type="file" id="fileInputCsv" accept=".csv" style="display:none" />
 
-                <!-- 匯出下拉 -->
-                <div class="btn-group">
-                    <button id="exportStockBatchBtn" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown">
+                <!-- 標示圖例 -->
+                <div class="legend ms-auto">
+                    <span><span class="dot danger"></span> 危險（低於安全庫存）</span>
+                    <span><span class="dot low"></span> 須補貨（低於再訂購點）</span>
+                </div>
+            </div>
+
+            <!-- 第二排：篩選（條件併成一排，改了就立即套用） -->
+            <div class="input-group input-group-sm filter-bar mb-2">
+                <span class="input-group-text">過期與否</span>
+                <select id="stockExpireFilter" class="form-select" aria-label="過期與否">
+                    <option value="">全部</option>
+                    <option value="valid" selected>未過期</option>
+                    <option value="expired">已過期</option>
+                </select>
+
+                <span class="input-group-text">建立日期</span>
+                <input type="date" id="startDate" class="form-control" aria-label="建立日期起" />
+                <span class="input-group-text">~</span>
+                <input type="date" id="endDate" class="form-control" aria-label="建立日期迄" />
+            </div>
+
+            <!-- DataTable -->
+            <table id="stockBatchTable" class="display table rounded-0 " style="width:100%">
+                <thead>
+                    <tr>
+                        <th>#</th> <!-- 序號欄 -->
+                        <th>SKU</th>
+                        <th>批號</th>
+                        <th>品牌</th>
+                        <th>商品</th>
+                        <th>到期日</th>
+                        <th>批次庫存量</th>
+                        <th>再訂購點</th>
+                        <th>安全庫存</th>
+                        @* <th>規格</th> *@
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+
+        <!-- 異動紀錄 historyTable -->
+        <div id="historyTableWrapper" style="display:none;">
+            <!-- 第一排：匯出按鈕 -->
+            <div class="d-flex align-items-center mb-2">
+                <div class="btn-group me-2">
+                    <button id="exportHistoryBtn" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown">
                         匯出
                     </button>
                     <ul class="dropdown-menu">
-                        <li><a class="dropdown-item" id="exportStockCsv">CSV</a></li>
-                        <li><a class="dropdown-item" id="exportStockExcel">Excel</a></li>
-                        <li><a class="dropdown-item" id="exportStockPdf">PDF</a></li>
+                        <li><a class="dropdown-item" id="exportHistoryCsv">CSV</a></li>
+                        <li><a class="dropdown-item" id="exportHistoryExcel">Excel</a></li>
+                        <li><a class="dropdown-item" id="exportHistoryPdf">PDF</a></li>
                     </ul>
                 </div>
             </div>
 
-            <!-- 標示圖例 -->
-            <div class="legend ms-auto">
-                <span><span class="dot danger"></span> 危險（低於安全庫存）</span>
-                <span><span class="dot low"></span> 須補貨（低於再訂購點）</span>
+            <!-- 第二排：篩選（條件併成一排，改了就立即套用） -->
+            <div class="input-group input-group-sm filter-bar mb-2">
+                <span class="input-group-text">過期與否</span>
+                <select id="historyExpireFilter" class="form-select" aria-label="過期與否">
+                    <option value="">全部</option>
+                    <option value="valid" selected>未過期</option>
+                    <option value="expired">已過期</option>
+                </select>
+
+                <span class="input-group-text">最後異動日期</span>
+                <input type="date" id="historyStartDate" class="form-control" aria-label="最後異動日期起" />
+                <span class="input-group-text">~</span>
+                <input type="date" id="historyEndDate" class="form-control" aria-label="最後異動日期迄" />
             </div>
+
+            <!-- DataTable -->
+            <table id="historyTable" class="display table" style="width:100%">
+                <thead>
+                    <tr>
+                        <th>SKU</th>
+                        <th>批號</th>
+                        <th>到期日</th>
+                        <th>異動類型</th>
+                        <th>異動前數量</th>
+                        <th>異動數量</th>
+                        <th>異動後數量</th>
+                        <th>異動時間</th>
+                        <th>異動人員</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
         </div>
-
-        <!-- 第二排：篩選（條件併成一排，改了就立即套用） -->
-        <div class="input-group input-group-sm filter-bar mb-2">
-            <span class="input-group-text">過期與否</span>
-            <select id="stockExpireFilter" class="form-select" aria-label="過期與否">
-                <option value="">全部</option>
-                <option value="valid" selected>未過期</option>
-                <option value="expired">已過期</option>
-            </select>
-
-            <span class="input-group-text">建立日期</span>
-            <input type="date" id="startDate" class="form-control" aria-label="建立日期起" />
-            <span class="input-group-text">~</span>
-            <input type="date" id="endDate" class="form-control" aria-label="建立日期迄" />
-        </div>
-
-        <!-- DataTable -->
-        <table id="stockBatchTable" class="display table rounded-0 " style="width:100%">
-            <thead>
-                <tr>
-                    <th>#</th> <!-- 序號欄 -->
-                    <th>SKU</th>
-                    <th>批號</th>
-                    <th>品牌</th>
-                    <th>商品</th>
-                    <th>到期日</th>
-                    <th>批次庫存量</th>
-                    <th>再訂購點</th>
-                    <th>安全庫存</th>
-                    @* <th>規格</th> *@
-                    <th>操作</th>
-                </tr>
-            </thead>
-            <tbody></tbody>
-        </table>
-    </div>
-
-    <!-- 異動紀錄 historyTable -->
-    <div id="historyTableWrapper" style="display:none;">
-        <!-- 第一排：匯出按鈕 -->
-        <div class="d-flex align-items-center mb-2">
-            <div class="btn-group me-2">
-                <button id="exportHistoryBtn" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown">
-                    匯出
-                </button>
-                <ul class="dropdown-menu">
-                    <li><a class="dropdown-item" id="exportHistoryCsv">CSV</a></li>
-                    <li><a class="dropdown-item" id="exportHistoryExcel">Excel</a></li>
-                    <li><a class="dropdown-item" id="exportHistoryPdf">PDF</a></li>
-                </ul>
-            </div>
-        </div>
-
-        <!-- 第二排：篩選（條件併成一排，改了就立即套用） -->
-        <div class="input-group input-group-sm filter-bar mb-2">
-            <span class="input-group-text">過期與否</span>
-            <select id="historyExpireFilter" class="form-select" aria-label="過期與否">
-                <option value="">全部</option>
-                <option value="valid" selected>未過期</option>
-                <option value="expired">已過期</option>
-            </select>
-
-            <span class="input-group-text">最後異動日期</span>
-            <input type="date" id="historyStartDate" class="form-control" aria-label="最後異動日期起" />
-            <span class="input-group-text">~</span>
-            <input type="date" id="historyEndDate" class="form-control" aria-label="最後異動日期迄" />
-        </div>
-
-        <!-- DataTable -->
-        <table id="historyTable" class="display table" style="width:100%">
-            <thead>
-                <tr>
-                    <th>SKU</th>
-                    <th>批號</th>
-                    <th>到期日</th>
-                    <th>異動類型</th>
-                    <th>異動前數量</th>
-                    <th>異動數量</th>
-                    <th>異動後數量</th>
-                    <th>異動時間</th>
-                    <th>異動人員</th>
-                    <th>操作</th>
-                </tr>
-            </thead>
-            <tbody></tbody>
-        </table>
     </div>
 </div>
 
