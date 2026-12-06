@@ -4,7 +4,6 @@
 @section Styles {
     <!-- DataTables × Bootstrap 5 皮膚 -->
     <link href="https://cdn.datatables.net/2.3.3/css/dataTables.bootstrap5.min.css" rel="stylesheet" />
-    <link href="https://cdn.datatables.net/fixedheader/4.0.3/css/fixedHeader.bootstrap5.min.css" rel="stylesheet" />
 
     <style>
         /* ===== 版面微調：較緊湊列距 ===== */
@@ -208,7 +207,6 @@
 
                    // ====== DataTables 初始化 ======
         const table = new DataTable('#faqTable', {
-            fixedHeader: true,
             layout: {
                 topStart: 'pageLength',
                 topEnd: 'search',

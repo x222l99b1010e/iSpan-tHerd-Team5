@@ -30,6 +30,9 @@
      表頭：白底、深色粗體；列：單雙列交錯底色（斑馬紋，淡紫 / 白），滑鼠移過加深。
      卡片內含 DataTables 表格或 table-list 表格時自動套用，頁面不需要自己寫表頭、條紋、hover 顏色。
      表格不用 table-bordered（直線格線），也不要再包一層有邊框的容器。
+     捲軸：列表區有最大高度（依畫面高度），資料列放不下時右側出現可拖曳的捲軸、表頭固定不動，
+     欄位放不下時下方出現左右捲軸；高度依畫面計算，一般頁面的分頁列會留在畫面內。
+     自己設定 DataTables scrollY 的頁面（供應商、品牌、物流、庫存、圖片管理）沿用自己的高度。
 
    表格規範
      列表表格一律不換行；表頭、日期、數字、按鈕都維持一行。
@@ -377,9 +380,70 @@ table.dataTable > tbody > tr > td.cell-truncate,
     text-overflow: ellipsis;
 }
 
-/* 欄位多、畫面又窄時，表格在自己的區塊內左右捲動：不撐破版面，操作欄也不會被切掉 */
-body div.dt-container .dt-layout-table > .dt-layout-full {
-    overflow-x: auto;
+/* 列表捲動區：資料列放不下時右側出現捲軸（表頭固定），欄位放不下時下方出現左右捲軸，
+   不撐破版面，操作欄也不會被切掉。高度依畫面計算（查詢條件較多的頁面，分頁列可能要再往下捲一點）。
+   已用 DataTables scrollY 的表格（.dt-scroll）由 DataTables 自己捲動，這裡不再包一層。 */
+:root {
+    --grid-scroll-height: max(18rem, calc(100vh - 22rem));
+}
+
+body div.dt-container .dt-layout-table > .dt-layout-full:not(:has(.dt-scroll)),
+body .card-body:has(> table.table-list) {
+    max-height: var(--grid-scroll-height);
+    overflow: auto;
+    /* 固定的表頭貼在捲動區最上緣；上方留白的話，捲上去的資料列會從表頭上面那條縫露出來 */
+    padding-top: 0 !important;
+}
+
+/* 上面拿掉的留白改由卡片標題列補上 */
+body .card:has(> .card-body > table.table-list) > .card-header {
+    padding-bottom: .75rem;
+}
+
+/* 表頭固定在捲動區頂端（整個 thead 一起固定，兩層表頭也不會疊在一起） */
+body div.dt-container .dt-layout-full > table.dataTable > thead,
+body .card-body > table.table-list > thead {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+}
+
+/* 捲軸加粗、品牌淡紫色，看得出來可以拖曳 */
+body div.dt-container .dt-layout-table > .dt-layout-full::-webkit-scrollbar,
+body div.dt-container div.dt-scroll-body::-webkit-scrollbar,
+body .card-body:has(> table.table-list)::-webkit-scrollbar {
+    width: 12px;
+    height: 12px;
+}
+
+body div.dt-container .dt-layout-table > .dt-layout-full::-webkit-scrollbar-track,
+body div.dt-container div.dt-scroll-body::-webkit-scrollbar-track,
+body .card-body:has(> table.table-list)::-webkit-scrollbar-track {
+    background-color: #f3eef6;
+    border-radius: 6px;
+}
+
+body div.dt-container .dt-layout-table > .dt-layout-full::-webkit-scrollbar-thumb,
+body div.dt-container div.dt-scroll-body::-webkit-scrollbar-thumb,
+body .card-body:has(> table.table-list)::-webkit-scrollbar-thumb {
+    background-color: #c7a9d6;
+    border: 2px solid #f3eef6;
+    border-radius: 6px;
+}
+
+body div.dt-container .dt-layout-table > .dt-layout-full::-webkit-scrollbar-thumb:hover,
+body div.dt-container div.dt-scroll-body::-webkit-scrollbar-thumb:hover,
+body .card-body:has(> table.table-list)::-webkit-scrollbar-thumb:hover {
+    background-color: var(--admin-primary);
+}
+
+/* Firefox 沒有 ::-webkit-scrollbar，用 scrollbar-color */
+@supports not selector(::-webkit-scrollbar) {
+    body div.dt-container .dt-layout-table > .dt-layout-full,
+    body div.dt-container div.dt-scroll-body,
+    body .card-body:has(> table.table-list) {
+        scrollbar-color: #c7a9d6 #f3eef6;
+    }
 }
 
 /* 內容本身是多個項目（例如一排 badge）時允許換行 */

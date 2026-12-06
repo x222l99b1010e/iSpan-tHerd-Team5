@@ -7,7 +7,6 @@
 @section Styles {
     <!-- DataTables × Bootstrap 5 -->
     <link href="https://cdn.datatables.net/2.3.3/css/dataTables.bootstrap5.min.css" rel="stylesheet" />
-    <link href="https://cdn.datatables.net/fixedheader/4.0.3/css/fixedHeader.bootstrap5.min.css" rel="stylesheet" />
 
     <style>
         /* 標題列更清爽 */
@@ -192,7 +191,6 @@
 
             // ===== 初始化 DataTables (v2 語法) =====
             const table = new DataTable('#catTable', {
-                fixedHeader: true,
                 processing: true,
                 layout: {
                     topStart: ['pageLength'],   // 左上：每頁筆數下拉
