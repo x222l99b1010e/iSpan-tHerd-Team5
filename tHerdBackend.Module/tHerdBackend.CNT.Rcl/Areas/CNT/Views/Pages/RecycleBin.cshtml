@@ -109,11 +109,6 @@
     <div class="card-header">
         <h6 class="m-0">已刪除的文章</h6>
     </div>
-    @{
-        var currentPage = Model.PageNumber;
-        var currentPageSize = Model.PageSize;
-        var currentKeyword = ViewBag.Keyword as string ?? "";
-    }
     <div class="card-body">
         <div class="mb-2 text-muted">
             目前找到 <strong>@Model.TotalItemCount</strong> 筆已刪除的文章
@@ -156,30 +151,24 @@
 
                         <!-- ⚙️ 動作 -->
                         <td>
+                            @* 還原、永久刪除都用 POST 送出；網址帶著目前的查詢字串，處理完回到同一頁、同樣的篩選與排序 *@
                             <!-- ♻️ 還原 -->
-                            <a asp-area="CNT"
-                               asp-controller="Pages"
-                               asp-action="Restore"
-                               asp-route-id="@item.PageId"
-                               asp-route-page="@currentPage"
-                               asp-route-pageSize="@currentPageSize"
-                               asp-route-keyword="@currentKeyword"
-                               class="btn btn-sm btn-outline-success me-1"
-                               onclick="return confirm('確定要還原這篇文章嗎？');">
-                                <i class="fa-solid fa-rotate-left me-1"></i>還原
-                            </a>
-
-                            <!-- 💀 永久刪除 -->
-                            <form asp-area="CNT"
-                                  asp-controller="Pages"
-                                  asp-action="Destroy"
-                                  asp-route-id="@item.PageId"
+                            <form action="@(Url.Action("Restore", "Pages", new { area = "CNT", id = item.PageId }) + Context.Request.QueryString)"
                                   method="post"
                                   class="d-inline">
                                 @Html.AntiForgeryToken()
-                                <input type="hidden" name="page" value="@currentPage" />
-                                <input type="hidden" name="pageSize" value="@currentPageSize" />
-                                <input type="hidden" name="keyword" value="@currentKeyword" />
+                                <button type="submit"
+                                        class="btn btn-sm btn-outline-success me-1"
+                                        onclick="return confirm('確定要還原這篇文章嗎？');">
+                                    <i class="fa-solid fa-rotate-left me-1"></i>還原
+                                </button>
+                            </form>
+
+                            <!-- 💀 永久刪除 -->
+                            <form action="@(Url.Action("Destroy", "Pages", new { area = "CNT", id = item.PageId }) + Context.Request.QueryString)"
+                                  method="post"
+                                  class="d-inline">
+                                @Html.AntiForgeryToken()
                                 <button type="submit"
                                         class="btn btn-sm btn-outline-danger"
                                         onclick="return confirm('⚠️ 確定要永久刪除這篇文章嗎？此動作無法還原！');">

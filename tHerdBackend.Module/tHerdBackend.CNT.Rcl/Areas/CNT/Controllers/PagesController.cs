@@ -92,32 +92,6 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 			return items;
 		}
 
-		// ================================
-		// 共用方法：保留 QueryString 狀態
-		// ================================
-		private (int? page, int pageSize, string? keyword, string? status, int? pageTypeId)
-			GetListState(int defaultPageSize = 10)
-		{
-			var q = Request?.Query;
-			int? page = null;
-
-			if (int.TryParse(q?["page"], out var pageParsed) && pageParsed > 0)
-				page = pageParsed;
-
-			var pageSize = defaultPageSize;
-			if (int.TryParse(q?["pageSize"], out var sizeParsed) && sizeParsed > 0)
-				pageSize = sizeParsed;
-
-			var keyword = q?["keyword"].ToString();
-			var status = q?["status"].ToString();
-
-			int? pageTypeId = null;
-			if (int.TryParse(q?["pageTypeId"], out var typeParsed) && typeParsed > 0)
-				pageTypeId = typeParsed;
-
-			return (page, pageSize, keyword, status, pageTypeId);
-		}
-
 		// ======================================
 		// 文章列表 (Index)
 		// ======================================
@@ -671,13 +645,28 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 				new { Value = "deleted", Text = "已刪除" }
 			}, "Value", "Text", status);
 
-			return View(deletedPages.ToPagedList(pageNumber, pageSize));
+			var paged = deletedPages.ToPagedList(pageNumber, pageSize);
+
+			// 頁碼超出範圍（例如還原或刪除了最後一頁的最後一筆）→ 改到最後一頁
+			if (paged.PageCount > 0 && pageNumber > paged.PageCount)
+				return Redirect(ListQuery.Page(HttpContext, paged.PageCount));
+
+			return View(paged);
 		}
+
+		/// <summary>
+		/// 還原、永久刪除後回到回收桶。表單網址帶著回收桶當時的查詢字串
+		/// （頁碼、每頁筆數、篩選、排序），原樣帶回。
+		/// </summary>
+		private IActionResult BackToRecycleBin()
+			=> Redirect(Url.Action(nameof(RecycleBin)) + Request.QueryString);
 
 		// ======================================
 		// 復原 (Restore)
 		// ======================================
-		public IActionResult Restore(int id, int? page, int pageSize = 10, string? keyword = null, string? status = null)
+		[HttpPost]
+		[ValidateAntiForgeryToken]
+		public IActionResult Restore(int id)
 		{
 			var pageEntity = _db.CntPages.Find(id);
 			if (pageEntity == null) return NotFound();
@@ -689,15 +678,7 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 			_db.SaveChanges();
 			TempData["Msg"] = "文章已復原";
 
-			var (qPage, qSize, qKeyword, qStatus, qPageTypeId) = GetListState();
-
-			return RedirectToAction(nameof(RecycleBin), new
-			{
-				page = page ?? qPage,
-				pageSize = qSize,
-				keyword = string.IsNullOrWhiteSpace(keyword) ? qKeyword : keyword,
-				status = string.IsNullOrWhiteSpace(status) ? qStatus : status
-			});
+			return BackToRecycleBin();
 		}
 
 		// ======================================
@@ -705,29 +686,12 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 		// ======================================
 		[HttpPost]
 		[ValidateAntiForgeryToken]
-		public IActionResult Destroy(int id, int? page, int pageSize = 10, string? keyword = null, string? status = null)
+		public IActionResult Destroy(int id)
 		{
-			var (qPage, qSize, qKeyword, qStatus, qPageTypeId) = GetListState();
-
 			if (!_pageDeletionService.PermanentlyDeletePage(id, out var error))
-			{
 				TempData["Error"] = error;
-				return RedirectToAction(nameof(RecycleBin), new
-				{
-					page = page ?? qPage,
-					pageSize = qSize,
-					keyword = string.IsNullOrWhiteSpace(keyword) ? qKeyword : keyword,
-					status = string.IsNullOrWhiteSpace(status) ? qStatus : status
-				});
-			}
 
-			return RedirectToAction(nameof(RecycleBin), new
-			{
-				page = page ?? qPage,
-				pageSize = qSize,
-				keyword = string.IsNullOrWhiteSpace(keyword) ? qKeyword : keyword,
-				status = string.IsNullOrWhiteSpace(status) ? qStatus : status
-			});
+			return BackToRecycleBin();
 		}
 	}
 }
