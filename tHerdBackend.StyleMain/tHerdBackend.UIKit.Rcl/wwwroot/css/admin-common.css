@@ -36,8 +36,9 @@
 
    表格規範
      列表表格一律不換行；表頭、日期、數字、按鈕都維持一行。
-     內容很長的欄位（標題、名稱）加 cell-truncate：超出寬度以「…」省略，
-     滑鼠移上去會顯示完整內容。
+     內容很長的欄位（標題、名稱）加 cell-truncate：至少 15rem 寬（約 15 個中文字），畫面有空間時再加寬，
+     真的太長才以「…」省略，滑鼠移上去會顯示完整內容；欄位放不下時表格左右捲動，不會再擠窄。
+     商品名稱這類通常很長、又是辨認資料主要依據的欄位，再加 cell-wide（至少 24rem）。
      非 DataTables 的列表表格請加 table-list，才會套用不換行規則。
      開關 / 勾選欄置中（th、td 都加 text-center）。
      非 DataTables 的列表要排序時，表頭用 th-sort 連結（點一次升冪、再點一次降冪）。
@@ -370,14 +371,20 @@ table.dataTable > tbody > tr > td,
     white-space: nowrap;
 }
 
-/* 長文字欄：吃掉剩餘寬度，超出以「…」省略（完整內容由 admin-common.js 補成 title 提示） */
+/* 長文字欄：至少 15rem，畫面有空間時吃掉剩餘寬度，超出才以「…」省略（完整內容由 admin-common.js 補成 title 提示） */
 table.dataTable > tbody > tr > td.cell-truncate,
 .table-list > tbody > tr > td.cell-truncate {
     width: 100%;
     max-width: 0;
-    min-width: 10rem;
+    min-width: 15rem;
     overflow: hidden;
     text-overflow: ellipsis;
+}
+
+/* 通常很長的名稱欄（例如商品名稱）：再寬一點，大部分名稱可以完整顯示 */
+table.dataTable > tbody > tr > td.cell-truncate.cell-wide,
+.table-list > tbody > tr > td.cell-truncate.cell-wide {
+    min-width: 24rem;
 }
 
 /* 列表捲動區：資料列放不下時右側出現捲軸（表頭固定），欄位放不下時下方出現左右捲軸，

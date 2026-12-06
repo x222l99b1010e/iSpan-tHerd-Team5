@@ -11,14 +11,14 @@
             padding: .55rem .6rem;
         }
 
-        /* 欄位多：1440 寬的螢幕也要整張放得下，不用左右捲動
-           標題／答案欄最小寬度縮小、分類 badge 過長以「…」省略、儲存格左右留白縮小 */
-        #faqTable td.cell-truncate {
-            min-width: 7rem;
+        /* 標題用共用的長文字欄寬度（至少 15rem）；答案只是預覽，12rem 就好，全文看滑鼠提示或檢視頁。
+           分類 badge 太長才以「…」省略；儲存格左右留白縮小，多放一點字。放不下時表格左右捲動。 */
+        #faqTable td.answer-cell.cell-truncate {
+            min-width: 12rem;
         }
 
         #faqTable .badge-tag {
-            max-width: 7rem;
+            max-width: 10rem;
             overflow: hidden;
             text-overflow: ellipsis;
             vertical-align: middle;
