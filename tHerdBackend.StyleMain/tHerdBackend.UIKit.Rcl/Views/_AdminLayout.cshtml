@@ -142,8 +142,9 @@
 
                 <!-- Begin Page Content -->
                 <div class="container-fluid">
-                    <h1 class="h4 mb-3 text-gray-800">
-                        @if (IsSectionDefined("PageTitle"))
+                    @* 頁面標題：PageTitle 區段 > ViewData["PageTitle"] > 選單上的程式名稱（PageTitle VC）。
+                       都沒有時（例如新增／編輯頁自己放標題）h1 內不留任何字元，由 admin-common.css 的 .page-title:empty 隱藏，不佔空白 *@
+                    <h1 class="page-title">@if (IsSectionDefined("PageTitle"))
                         {
                             @RenderSection("PageTitle", required: false)
                         }
@@ -153,9 +154,8 @@
                         }
                         else
                         {
-                            @await Component.InvokeAsync("PageTitle")  <!-- 沒有 section/VD 就呼叫 VC -->
-                        }
-                    </h1>
+                            @await Component.InvokeAsync("PageTitle")
+                        }</h1>
 
                     <!--各程式頁面內容 -->
                     @RenderBody()

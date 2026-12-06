@@ -22,13 +22,21 @@
        需要一眼分出類別時（例如內容模組的文章分類）用 badge-cat-*，每個類別固定一色，
        這組顏色刻意避開上面的狀態色，不會跟狀態混在一起。
 
+   頁面標題
+     版型左上角的頁面標題（page-title）加粗、深色；頁面內不必再放一次同樣的大標題。
+
+   列表（datagrid）外觀：全後台一致，以供應商模組的品牌列表為準
+     外框：白底圓角卡片、淡陰影；卡片標題（h5 / h6）左側加品牌紫色條，不用灰底標題列。
+     表頭：白底、深色粗體；列：單雙列交錯底色（斑馬紋，淡紫 / 白），滑鼠移過加深。
+     卡片內含 DataTables 表格或 table-list 表格時自動套用，頁面不需要自己寫表頭、條紋、hover 顏色。
+     表格不用 table-bordered（直線格線），也不要再包一層有邊框的容器。
+
    表格規範
      列表表格一律不換行；表頭、日期、數字、按鈕都維持一行。
      內容很長的欄位（標題、名稱）加 cell-truncate：超出寬度以「…」省略，
      滑鼠移上去會顯示完整內容。
      非 DataTables 的列表表格請加 table-list，才會套用不換行規則。
      開關 / 勾選欄置中（th、td 都加 text-center）。
-     表頭一律淺色（thead 加 table-light），不用黑色表頭。
      非 DataTables 的列表要排序時，表頭用 th-sort 連結（點一次升冪、再點一次降冪）。
 
    查詢列規範
@@ -59,6 +67,14 @@
     --admin-danger-soft: #fef3f2;
     --admin-danger-soft-border: #fecdca;
     --admin-info: #2563eb;
+
+    /* 列表（datagrid） */
+    --grid-card-border: #e5e9f0;
+    --grid-head-color: #2c3e50;
+    --grid-row-odd: #f9f4fc;
+    --grid-row-even: #fff;
+    --grid-row-hover: #f1e6f6;
+    --grid-line: #eceff3;
 }
 
 /* ---------- 按鈕 ---------- */
@@ -399,8 +415,8 @@ table.dataTable > tbody > tr > td.cell-wrap,
     scroll-margin-top: 6rem;
 }
 
-.table > tbody > tr:target > * {
-    --bs-table-bg-state: rgba(var(--admin-primary-rgb), .12);
+body .table > tbody > tr:target > * {
+    background-color: #eadcf1 !important;
 }
 
 /* ---------- 表格：可排序的表頭（非 DataTables 列表） ---------- */
@@ -498,6 +514,100 @@ body div.dt-container .dt-input:focus {
     gap: .5rem;
     align-items: center;
     margin-bottom: 1rem;
+}
+
+/* ---------- 頁面標題（版型左上角） ---------- */
+.page-title {
+    font-size: 1.6rem;
+    font-weight: 700;
+    color: #1f2937;
+    letter-spacing: .02em;
+    line-height: 1.3;
+    margin-bottom: 1rem;
+}
+
+/* 選單上找不到這頁（新增、編輯等頁面自己放標題）時標題是空的，不留空白 */
+.page-title:empty {
+    display: none;
+}
+
+/* ---------- 列表（datagrid）：全後台同一種外觀 ---------- */
+/* 外框：包住列表的卡片（內含 DataTables 或 table-list 表格）一律白底、圓角、淡陰影。
+   頁面上的 shadow、border-0 等工具類別帶 !important，這裡也要用 !important 才蓋得過。 */
+body .card:has(table.dataTable, table.table-list) {
+    background-color: #fff;
+    border: 1px solid var(--grid-card-border) !important;
+    border-radius: .75rem;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, .08) !important;
+}
+
+/* 卡片標題列：不要灰底與分隔線，只留文字（和按鈕） */
+body .card:has(table.dataTable, table.table-list) > .card-header {
+    background-color: transparent !important;
+    border-bottom: 0;
+    padding: 1rem 1.5rem .25rem;
+}
+
+/* 卡片標題文字：深色粗體，左側品牌紫色條 */
+body .card:has(table.dataTable, table.table-list) > .card-header :is(h5, h6),
+body .card:has(table.dataTable, table.table-list) > :is(h5, h6),
+body .card:has(table.dataTable, table.table-list) > .card-body > :is(h5, h6):first-child {
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: var(--grid-head-color) !important;
+    border-left: 4px solid var(--admin-primary);
+    padding-left: .5rem;
+}
+
+/* 卡片底部（分頁列）：同樣白底、不加分隔線 */
+body .card:has(table.dataTable, table.table-list) > .card-footer {
+    background-color: transparent;
+    border-top: 0;
+    padding: .25rem 1.5rem 1.25rem;
+}
+
+body .card:has(table.dataTable, table.table-list) > .card-body {
+    padding: 1rem 1.5rem 1.25rem;
+}
+
+/* 表頭：白底、深色粗體，與內容之間一條分隔線 */
+body table.dataTable > thead > tr > th,
+body .table-list > thead > tr > th {
+    background-color: #fff;
+    color: var(--grid-head-color);
+    font-weight: 600;
+    border-bottom: 2px solid var(--grid-card-border);
+    box-shadow: none;
+}
+
+/* 列：斑馬紋（單雙列交錯底色），滑鼠移過加深。
+   Bootstrap 與 DataTables 的條紋 / hover 是用 box-shadow 疊色，這裡關掉，改用底色統一。 */
+body table.dataTable > tbody > tr > *,
+body .table-list > tbody > tr > * {
+    background-color: var(--grid-row-even);
+    box-shadow: none;
+    border-bottom: 1px solid var(--grid-line);
+}
+
+body table.dataTable > tbody > tr:nth-child(odd) > *,
+body .table-list > tbody > tr:nth-child(odd) > * {
+    background-color: var(--grid-row-odd);
+}
+
+body table.dataTable > tbody > tr:hover > *,
+body .table-list > tbody > tr:hover > * {
+    background-color: var(--grid-row-hover);
+}
+
+/* 表格本身不再加外框與直線格線（外框由卡片負責，避免兩層框） */
+body table.dataTable,
+body .table-list {
+    border: 0;
+}
+
+body .table-list.table-bordered > :not(caption) > * > * {
+    border-left-width: 0;
+    border-right-width: 0;
 }
 
 /* ---------- Bootstrap 4 移除後的相容 ---------- */
