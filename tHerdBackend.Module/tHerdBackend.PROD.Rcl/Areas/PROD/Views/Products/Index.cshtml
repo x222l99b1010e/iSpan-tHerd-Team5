@@ -2,23 +2,9 @@
 @using tHerdBackend.Core.Models
 @model IEnumerable<ProdProductDto>
 
-@section Styles {
-    <style>
-        #dataTable tbody tr:nth-child(even) { background-color: #fff; }
-        #dataTable tbody tr:hover { background-color: #FFF2CC !important; }
-        table thead th {
-            background-color: #652D77 !important;
-            color: #fff !important;
-            position: relative;
-            padding-right: 20px !important;
-            white-space: nowrap;
-        }
-        .publish-toggle:checked { background-color: #28a745 !important; border-color: #28a745 !important; }
-        #dataTable { border-radius: 0.5rem; overflow: hidden; font-size: 0.95rem; background-color: #ffffff; }
-    </style>
-}
+@* 表頭、斑馬紋、hover 顏色用後台共用列表樣式（admin-common.css） *@
 
-<div class="card shadow mb-4">
+<div class="card mb-4">
     <div class="card-header py-3 d-flex justify-content-between align-items-center">
         <h6 class="m-0 text-purple2">清單查詢</h6>
         <a asp-area="PROD" asp-controller="Products" asp-action="Upsert" class="btn btn-primary">
