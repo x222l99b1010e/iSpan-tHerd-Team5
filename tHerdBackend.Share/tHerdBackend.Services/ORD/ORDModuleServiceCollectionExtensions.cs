@@ -15,7 +15,6 @@ namespace tHerdBackend.Services.ORD
             this IServiceCollection services,
             IConfiguration configuration)
         {
-            services.AddScoped<OrderService>();
             services.AddHttpClient();
             services.AddHttpContextAccessor();
 
