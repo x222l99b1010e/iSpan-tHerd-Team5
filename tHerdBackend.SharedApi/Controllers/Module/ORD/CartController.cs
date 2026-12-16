@@ -402,15 +402,16 @@ namespace tHerdBackend.SharedApi.Controllers.Module.ORD
 					return Ok(new { success = false, errors = errorList });
 				}
 
-				// 2) 計算金額
+				// 2) 計算金額：單價、運費、折扣都由後端計算（CalculateAsync 會改用資料庫售價），不採用前端送來的金額
+				var logisticsId = request.LogisticsId > 0 ? request.LogisticsId : 1000;
 				var items = request.CartItems.Select(x => new OrderItemDto
 				{
 					SkuId = x.SkuId,
-					SalePrice = x.SalePrice,
 					Quantity = x.Quantity
 				}).ToList();
 
-				var calculation = await _calculationService.CalculateAsync(auth.UserNumberId, items, request.CouponCode);
+				var calculation = await _calculationService.CalculateAsync(auth.UserNumberId, items, request.CouponCode, logisticsId);
+				var priceBySku = items.GroupBy(x => x.SkuId).ToDictionary(g => g.Key, g => g.First().SalePrice);
 
 				// 3) 取 PaymentConfig
 				var paymentConfigId = await _context.OrdPaymentConfigs
@@ -436,8 +437,8 @@ namespace tHerdBackend.SharedApi.Controllers.Module.ORD
 					ShippingStatusId = "unshipped",
 					Subtotal = calculation.Subtotal,
 					DiscountTotal = calculation.Discount,
-					ShippingFee = request.ShippingFee,
-					LogisticsId = request.LogisticsId > 0 ? request.LogisticsId : 1000,
+					ShippingFee = calculation.ShippingFee, // 和送綠界的總額一致，付款通知才比對得起來
+					LogisticsId = logisticsId,
 					PaymentConfigId = paymentConfigId.Value,
 					ReceiverName = receiverName,
 					ReceiverPhone = receiverPhone,
@@ -459,7 +460,7 @@ namespace tHerdBackend.SharedApi.Controllers.Module.ORD
 						ProductId = it.ProductId,
 						SkuId = it.SkuId,
 						Qty = it.Quantity,
-						UnitPrice = it.SalePrice
+						UnitPrice = priceBySku[it.SkuId]
 					});
 				}
 				// 🔥 關鍵：明細加入後立即保存
@@ -515,56 +516,55 @@ namespace tHerdBackend.SharedApi.Controllers.Module.ORD
 					await _context.SaveChangesAsync();
 				}
 
-				// 6.5) 核銷優惠券
-				if (!string.IsNullOrEmpty(appliedCode) &&
-					calculation.Discount > 0 &&
-					(request.CouponWalletId.HasValue || !string.IsNullOrWhiteSpace(sentCode)) &&
-					(string.IsNullOrWhiteSpace(sentCode) ||
-					 string.Equals(appliedCode, sentCode, StringComparison.OrdinalIgnoreCase)))
+				// 6.5) 核銷優惠券：有折扣就一定要核銷會員錢包裡的一張券，核銷不到就整筆不成立
+				if (calculation.Discount > 0)
 				{
-					var now = DateTime.Now;
-					UserCouponWallet? wallet = null;
-
+					var walletCode = !string.IsNullOrWhiteSpace(appliedCode) ? appliedCode : sentCode;
+					var walletQuery = from w in _context.UserCouponWallets
+									  join c in _context.MktCoupons on w.CouponId equals c.CouponId
+									  where w.UserNumberId == auth.UserNumberId
+											&& w.Status == "unuse"
+											&& c.CouponCode == walletCode
+									  select w;
 					if (request.CouponWalletId.HasValue)
-					{
-						wallet = await _context.UserCouponWallets
-							.SingleOrDefaultAsync(w =>
-								w.CouponWalletId == request.CouponWalletId.Value &&
-								w.UserNumberId == auth.UserNumberId &&
-								w.Status == "unuse");
-					}
+						walletQuery = walletQuery.Where(w => w.CouponWalletId == request.CouponWalletId.Value);
 
-					if (wallet is null && !string.IsNullOrWhiteSpace(appliedCode))
-					{
-						wallet = await (from w in _context.UserCouponWallets
-										join c in _context.MktCoupons on w.CouponId equals c.CouponId
-										where w.UserNumberId == auth.UserNumberId
-											  && w.Status == "unuse"
-											  && c.CouponCode == appliedCode
-										orderby w.ClaimedDate ascending
-										select w).FirstOrDefaultAsync();
-					}
+					var walletId = await walletQuery
+						.OrderBy(w => w.ClaimedDate)
+						.Select(w => (int?)w.CouponWalletId)
+						.FirstOrDefaultAsync();
 
-					if (wallet != null)
+					// 條件式更新：同一張券被兩筆結帳同時使用時，只有一筆會成功
+					var now = DateTime.Now;
+					var used = walletId.HasValue
+						? await _context.UserCouponWallets
+							.Where(w => w.CouponWalletId == walletId.Value && w.Status == "unuse")
+							.ExecuteUpdateAsync(u => u
+								.SetProperty(w => w.Status, "used")
+								.SetProperty(w => w.UsedDate, now))
+						: 0;
+
+					if (used == 0)
 					{
-						wallet.Status = "used";
-						wallet.UsedDate = now;
-						_context.UserCouponWallets.Update(wallet);
-						await _context.SaveChangesAsync();
+						await transaction.RollbackAsync();
+						return Ok(new { success = false, message = "優惠券已使用或不屬於這個帳號，請重新選擇優惠券。" });
 					}
 				}
 
-				// 7) 扣庫存
+				// 7) 扣庫存：條件式更新（庫存夠才扣），兩人同時買最後一件時只有一筆成功，不足就整筆回滾
 				foreach (var it in request.CartItems)
 				{
-					var sku = await _context.ProdProductSkus.FindAsync(it.SkuId);
-					if (sku != null)
+					var qty = it.Quantity;
+					var deducted = await _context.ProdProductSkus
+						.Where(s => s.SkuId == it.SkuId && s.StockQty >= qty)
+						.ExecuteUpdateAsync(u => u.SetProperty(s => s.StockQty, s => s.StockQty - qty));
+
+					if (deducted == 0)
 					{
-						sku.StockQty -= it.Quantity;
-						if (sku.StockQty < 0) sku.StockQty = 0;
+						await transaction.RollbackAsync();
+						return Ok(new { success = false, errors = new[] { $"庫存不足: SKU {it.SkuId}" } });
 					}
 				}
-				await _context.SaveChangesAsync();
 
 				// 8) 清空購物車
 				await _context.Database.ExecuteSqlRawAsync(@"
@@ -591,7 +591,7 @@ namespace tHerdBackend.SharedApi.Controllers.Module.ORD
 						orderId = order.OrderId,
 						orderNo,
 						subtotal = calculation.Subtotal,
-						shippingFee = request.ShippingFee,
+						shippingFee = calculation.ShippingFee,
 						discount = calculation.Discount,
 						total = calculation.Total
 					},

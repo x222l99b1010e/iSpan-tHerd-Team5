@@ -5,6 +5,7 @@ using System.Net.Http;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
 using tHerdBackend.Core.DTOs.ORD;
 using tHerdBackend.Infra.Models;
 
@@ -12,7 +13,11 @@ namespace tHerdBackend.Services.ORD
 {
     public interface IOrderCalculationService
     {
-        Task<CalculationResult> CalculateAsync(int? userNumberId, List<OrderItemDto> items, string? couponCode);
+        /// <summary>
+        /// 試算訂單金額。單價一律依 SkuId 從資料庫讀（忽略 items 帶的 SalePrice），
+        /// 優惠券只有會員錢包裡有一張未使用的才給折扣。
+        /// </summary>
+        Task<CalculationResult> CalculateAsync(int? userNumberId, List<OrderItemDto> items, string? couponCode, int? logisticsId = null);
     }
 
     public class OrderCalculationService : IOrderCalculationService
@@ -107,8 +112,22 @@ namespace tHerdBackend.Services.ORD
 		//          };
 		//      }
 
-		public async Task<CalculationResult> CalculateAsync(int? userNumberId, List<OrderItemDto> items, string? couponCode)
+		public async Task<CalculationResult> CalculateAsync(int? userNumberId, List<OrderItemDto> items, string? couponCode, int? logisticsId = null)
 		{
+			// 單價以資料庫為準：前端送來的 SalePrice 可以被竄改，不能拿來算錢
+			var skuIds = items.Select(x => x.SkuId).Distinct().ToList();
+			var dbPrices = await _context.ProdProductSkus
+				.AsNoTracking()
+				.Where(s => skuIds.Contains(s.SkuId))
+				.Select(s => new { s.SkuId, Price = s.SalePrice ?? s.UnitPrice })
+				.ToDictionaryAsync(s => s.SkuId, s => s.Price);
+			foreach (var item in items)
+			{
+				if (!dbPrices.TryGetValue(item.SkuId, out var price) || price == null)
+					throw new InvalidOperationException($"商品沒有售價：SKU {item.SkuId}");
+				item.SalePrice = price.Value;
+			}
+
 			decimal subtotal = items.Sum(x => x.SalePrice * x.Quantity);
 
 			// === 運費（略，保留你現有邏輯） ===
@@ -122,7 +141,7 @@ namespace tHerdBackend.Services.ORD
 					{
 						skuId = firstItem.SkuId,
 						qty = items.Sum(x => x.Quantity),
-						logisticsId = 1000
+						logisticsId = logisticsId ?? 1000
 					});
 					if (respShip.IsSuccessStatusCode)
 					{
@@ -141,7 +160,20 @@ namespace tHerdBackend.Services.ORD
 			decimal discount = 0;
 			string? appliedCouponCode = null;
 
-			if (!string.IsNullOrWhiteSpace(couponCode))
+			// 優惠券要會員自己持有、而且還沒用過；訪客或沒有這張券的一律不折扣
+			var ownsCoupon = false;
+			if (!string.IsNullOrWhiteSpace(couponCode) && userNumberId.HasValue)
+			{
+				var code = couponCode.Trim();
+				ownsCoupon = await (from w in _context.UserCouponWallets
+									  join c in _context.MktCoupons on w.CouponId equals c.CouponId
+									  where w.UserNumberId == userNumberId.Value
+											&& w.Status == "unuse"
+											&& c.CouponCode == code
+									  select w.CouponWalletId).AnyAsync();
+			}
+
+			if (ownsCoupon)
 			{
 				try
 				{
@@ -195,6 +227,8 @@ namespace tHerdBackend.Services.ORD
 				}
 			}
 
+			// 折扣最多折到商品小計為止，總額不會變負數
+			discount = Math.Min(Math.Max(discount, 0), subtotal);
 			var total = subtotal + shippingFee - discount;
 
 			return new CalculationResult
