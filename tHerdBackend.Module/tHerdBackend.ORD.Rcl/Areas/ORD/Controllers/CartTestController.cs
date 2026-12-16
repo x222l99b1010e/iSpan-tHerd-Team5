@@ -1,32 +1,49 @@
-﻿using tHerdBackend.Infra.Models;
+﻿using tHerdBackend.Core.Interfaces.SUP;
+using tHerdBackend.Infra.Models;
 using tHerdBackend.ORD.Rcl.Areas.ORD.ViewModels;
-using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Hosting;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text.Json;
+using System.Security.Claims;
 using System.Threading.Tasks;
 
 namespace tHerdBackend.ORD.Rcl.Areas.ORD.Controllers
 {
+    /// <summary>
+    /// 後台購物車模擬測試：只在開發環境開放。
+    /// 會在正式資料表建立訂單，正式環境一律回 404，避免測試訂單混進訂單管理。
+    /// </summary>
     [Area("ORD")]
     [Route("ORD/[controller]/[action]")]
     public class CartTestController : Controller
     {
         private readonly tHerdDBContext _context;
-        private readonly IHttpClientFactory _httpClientFactory;
-        private readonly IHttpContextAccessor _httpContextAccessor;
+        private readonly IStockService _stockService;
+        private readonly IWebHostEnvironment _env;
 
         public CartTestController(
             tHerdDBContext context,
-            IHttpClientFactory httpClientFactory,
-            IHttpContextAccessor httpContextAccessor)
+            IStockService stockService,
+            IWebHostEnvironment env)
         {
             _context = context;
-            _httpClientFactory = httpClientFactory;
-            _httpContextAccessor = httpContextAccessor;
+            _stockService = stockService;
+            _env = env;
+        }
+
+        public override void OnActionExecuting(ActionExecutingContext context)
+        {
+            if (!_env.IsDevelopment())
+            {
+                context.Result = NotFound();
+                return;
+            }
+            base.OnActionExecuting(context);
         }
 
         [HttpGet]
@@ -88,9 +105,10 @@ namespace tHerdBackend.ORD.Rcl.Areas.ORD.Controllers
 
         // ======================================================
         // POST: ORD/CartTest/Checkout
-        // Step 1~5 全流程（含呼叫 SUP 出庫）
+        // Step 1~5 全流程（含 SUP 出庫），全部在同一個交易裡，任何一步失敗整筆回滾
         // ======================================================
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> Checkout([FromBody] CheckoutRequestVM request)
         {
             using var transaction = await _context.Database.BeginTransactionAsync();
@@ -103,8 +121,9 @@ namespace tHerdBackend.ORD.Rcl.Areas.ORD.Controllers
 
                 var errorList = new List<(string Product, string Option, string Status)>();
                 decimal subtotal = 0;
+                var prices = new Dictionary<int, decimal>();
 
-                // Step 2: 檢查商品與庫存
+                // Step 2: 檢查商品與庫存；單價以資料庫為準，不採用頁面送來的金額
                 foreach (var item in request.CartItems)
                 {
                     var sku = await _context.ProdProductSkus
@@ -130,13 +149,21 @@ namespace tHerdBackend.ORD.Rcl.Areas.ORD.Controllers
                         status += $"庫存不足 (庫存:{sku.StockQty}, 需求:{item.Quantity})";
                     }
 
+                    var price = sku.SalePrice ?? sku.UnitPrice;
+                    if (price == null)
+                    {
+                        if (!string.IsNullOrEmpty(status)) status += "、";
+                        status += "沒有售價";
+                    }
+
                     if (!string.IsNullOrEmpty(status))
                     {
                         errorList.Add((sku.Product?.ProductName ?? "未知商品", optionNames, status));
                         continue;
                     }
 
-                    subtotal += item.SalePrice * item.Quantity;
+                    prices[item.SkuId] = price!.Value;
+                    subtotal += price.Value * item.Quantity;
                 }
 
                 if (errorList.Any())
@@ -146,14 +173,14 @@ namespace tHerdBackend.ORD.Rcl.Areas.ORD.Controllers
                     return Json(new CheckoutResponseVM { Success = false, Message = "以下商品庫存不足或無法結帳：" + formattedErrors });
                 }
 
-                // Step 3: 建立訂單主檔
+                // Step 3: 建立訂單主檔（測試訂單一律未付款）
                 string orderNo = await GenerateOrderNoAsync();
                 var order = new OrdOrder
                 {
                     OrderNo = orderNo,
                     UserNumberId = 1056,
                     OrderStatusId = "pending",
-                    PaymentStatus = "paid",
+                    PaymentStatus = "pending",
                     ShippingStatusId = "unshipped",
                     Subtotal = subtotal,
                     DiscountTotal = 0,
@@ -176,20 +203,35 @@ namespace tHerdBackend.ORD.Rcl.Areas.ORD.Controllers
                     OrderId = order.OrderId,
                     ProductId = i.ProductId,
                     SkuId = i.SkuId,
-                    UnitPrice = i.SalePrice,
+                    UnitPrice = prices[i.SkuId],
                     Qty = i.Quantity
                 }).ToList();
 
                 _context.OrdOrderItems.AddRange(orderItems);
                 await _context.SaveChangesAsync();
 
-                // Step 5: 呼叫 SUP API 扣庫存
-                var stockResult = await CallSupSaleStockAsync(orderItems, orderNo);
-
-                if (!stockResult.Success)
+                // Step 5: SUP 出庫。直接呼叫庫存服務（同一個 DbContext、同一個交易），
+                // 不用 HTTP 呼叫自己的 API：那樣扣庫存不在這個交易裡，後面失敗回滾時前面已扣的庫存回不來。
+                var reviserId = await GetCurrentUserNumberIdAsync();
+                foreach (var item in orderItems)
                 {
-                    await transaction.RollbackAsync();
-                    return Json(new CheckoutResponseVM { Success = false, Message = "庫存扣減失敗：" + stockResult.Message });
+                    var result = await _stockService.AdjustStockAsync(
+                        batchId: 0,
+                        skuId: item.SkuId,
+                        changeQty: item.Qty,
+                        isAdd: false,
+                        movementType: "Sale",
+                        reviserId: reviserId,
+                        remark: $"訂單編號：{orderNo}",
+                        orderItemId: item.OrderItemId);
+
+                    // 批次庫存不夠時服務不會回失敗，只會留下 RemainingQty，要一併檢查
+                    if (!result.Success || result.RemainingQty > 0)
+                    {
+                        await transaction.RollbackAsync();
+                        var reason = result.RemainingQty > 0 ? $"批次庫存不足，還差 {result.RemainingQty}" : result.Message;
+                        return Json(new CheckoutResponseVM { Success = false, Message = $"庫存扣減失敗：SKU {item.SkuId} {reason}" });
+                    }
                 }
 
                 // Step 6: 完成交易
@@ -213,86 +255,15 @@ namespace tHerdBackend.ORD.Rcl.Areas.ORD.Controllers
             }
         }
 
-        // ======================================================
-        // Step 5 子程序：呼叫 SUP 出庫 API
-        // ======================================================
-        private async Task<SupApiResult> CallSupSaleStockAsync(List<OrdOrderItem> orderItems, string orderNo)
+        // 目前登入者的會員編號（寫進庫存異動紀錄的異動人員）
+        private async Task<int> GetCurrentUserNumberIdAsync()
         {
-            try
-            {
-                var client = _httpClientFactory.CreateClient();
-
-                var httpContext = _httpContextAccessor.HttpContext;
-                var baseUrl = $"{httpContext.Request.Scheme}://{httpContext.Request.Host}";
-                client.BaseAddress = new Uri(baseUrl);
-
-                // 攜帶登入 cookie
-                if (httpContext.Request.Headers.TryGetValue("Cookie", out var cookies))
-                {
-                    client.DefaultRequestHeaders.Add("Cookie", cookies.ToString());
-                }
-
-                // 先 GET SUP 的頁面拿到真實 AntiForgery token
-                var tokenResponse = await client.GetAsync("/SUP/StockBatches/SaleStock");
-                var html = await tokenResponse.Content.ReadAsStringAsync();
-                var match = System.Text.RegularExpressions.Regex.Match(
-                    html, "name=\"__RequestVerificationToken\" type=\"hidden\" value=\"(.+?)\"");
-                string realToken = match.Success ? match.Groups[1].Value : "";
-                Console.WriteLine($"[ORD→SUP] 抓到 token={realToken}");
-
-                bool allSuccess = true;
-                var errors = new List<string>();
-
-                foreach (var item in orderItems)
-                {
-                    var form = new Dictionary<string, string>
-                    {
-                        { "SkuId", item.SkuId.ToString() },
-                        { "ChangeQty", item.Qty.ToString() },
-                        { "OrderItemId", item.OrderItemId.ToString() },
-                        { "Remark", $"訂單編號：{orderNo}" },
-                        { "ManufactureDate", DateTime.Now.ToString("yyyy-MM-dd") }, 
-                        { "__RequestVerificationToken", realToken }
-                    };
-
-
-                    var content = new FormUrlEncodedContent(form);
-
-                    var response = await client.PostAsync("/SUP/StockBatches/SaleStock", content);
-
-                    var raw = await response.Content.ReadAsStringAsync();
-
-                    if (!response.IsSuccessStatusCode)
-                    {
-                        allSuccess = false;
-                        errors.Add($"SKU {item.SkuId} 扣庫失敗：HTTP {response.StatusCode}");
-                        continue;
-                    }
-
-                    var result = JsonSerializer.Deserialize<SupApiResult>(
-                        raw, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
-
-                    if (result == null || !result.Success)
-                    {
-                        allSuccess = false;
-                        errors.Add($"SKU {item.SkuId}: {result?.Message ?? "未知錯誤"}");
-                    }
-                }
-
-                return new SupApiResult
-                {
-                    Success = allSuccess,
-                    Message = allSuccess ? "所有庫存扣減成功" : string.Join("; ", errors)
-                };
-            }
-            catch (Exception ex)
-            {
-                return new SupApiResult
-                {
-                    Success = false,
-                    Message = "呼叫 SUP API 發生錯誤：" + ex.Message
-                };
-            }
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            var number = await _context.AspNetUsers
+                .Where(u => u.Id == userId)
+                .Select(u => (int?)u.UserNumberId)
+                .FirstOrDefaultAsync();
+            return number ?? 0;
         }
 
         // ======================================================
@@ -311,15 +282,6 @@ namespace tHerdBackend.ORD.Rcl.Areas.ORD.Controllers
                 next = lastNum + 1;
 
             return $"{prefix}{next:D7}";
-        }
-
-        // ======================================================
-        // SUP API 回傳模型
-        // ======================================================
-        public class SupApiResult
-        {
-            public bool Success { get; set; }
-            public string Message { get; set; }
         }
     }
 }

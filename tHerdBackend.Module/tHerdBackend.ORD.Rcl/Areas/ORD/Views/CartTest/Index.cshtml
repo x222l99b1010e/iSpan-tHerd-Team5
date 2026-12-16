@@ -215,6 +215,7 @@
 }
 
 @section Scripts {
+    @Html.AntiForgeryToken()
     <script src="https://cdn.jsdelivr.net/npm/vue@3.3.4/dist/vue.global.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script>
@@ -254,7 +255,7 @@
               this.isProcessing = true;
               try{
                 const res = await fetch('/ORD/CartTest/Checkout',{
-                  method:'POST', headers:{'Content-Type':'application/json'},
+                  method:'POST', headers:{'Content-Type':'application/json', 'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]').value},
                   body: JSON.stringify({ cartItems:this.cartItems })
                 });
                 const result = await res.json();
