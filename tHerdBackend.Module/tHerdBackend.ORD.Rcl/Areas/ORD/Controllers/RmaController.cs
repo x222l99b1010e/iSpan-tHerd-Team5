@@ -52,9 +52,14 @@ namespace tHerdBackend.ORD.Rcl.Areas.ORD.Controllers
                 default: break;
             }
 
+            // 頁碼與每頁筆數夾在合法範圍，超過最後一頁就停在最後一頁
+            pageSize = Math.Clamp(pageSize, 10, 100);
             var total = q.Count();
+            var lastPage = Math.Max(1, (int)Math.Ceiling(total / (double)pageSize));
+            page = Math.Clamp(page, 1, lastPage);
 
             var list = q.OrderByDescending(r => r.CreatedDate)
+                .ThenByDescending(r => r.ReturnRequestId)
                 .Skip((page - 1) * pageSize)
                 .Take(pageSize)
                 .Select(r => new ReturnListVM

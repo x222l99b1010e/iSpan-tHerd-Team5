@@ -611,7 +611,7 @@
         function jumpToPage(page) {
             const pageNum = parseInt(page);
             if (pageNum >= 1 && pageNum <= @Model.Pages) {
-                location.href = '@Url.Action("Index", new { group = Model.Group, pageSize = Model.PageSize, keyword = Model.Keyword })&page=' + pageNum;
+                location.href = @Json.Serialize(Url.Action("Index", new { group = Model.Group, pageSize = Model.PageSize, keyword = Model.Keyword })) + '&page=' + pageNum;
             }
         }
 
