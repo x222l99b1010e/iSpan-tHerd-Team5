@@ -563,7 +563,11 @@
 
 @section Scripts {
 
+    @* 核准、駁回、結單的 POST 都要帶防偽 token *@
+    @Html.AntiForgeryToken()
     <script>
+        $.ajaxSetup({ headers: { 'RequestVerificationToken': $('input[name="__RequestVerificationToken"]').val() } });
+
         // RMA Modal 相關變數
         let currentRmaId = 0;
 

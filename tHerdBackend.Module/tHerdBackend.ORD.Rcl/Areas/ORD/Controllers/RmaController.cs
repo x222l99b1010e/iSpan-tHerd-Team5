@@ -250,12 +250,23 @@ namespace tHerdBackend.ORD.Rcl.Areas.ORD.Controllers
 
 
 
+        // 狀態只能照流程走：待審核／審核中 → 退款中／補寄中 或 駁回；退款中／補寄中 → 結單。
+        // 前端會依狀態隱藏按鈕，但後端也要擋，避免已結單的再被核准（重複退款）。
+        private static bool IsStatus(string? status, params string[] allowed)
+            => allowed.Contains((status ?? "").ToLowerInvariant());
+
         // 核准（退款/補寄）
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public IActionResult Approve(int id, string nextStatus)
         {
+            if (nextStatus != "refunding" && nextStatus != "reshipping")
+                return Json(new { ok = false, message = "核准狀態只能是退款或補寄。" });
+
             var r = _db.OrdReturnRequests.FirstOrDefault(x => x.ReturnRequestId == id);
             if (r == null) return Json(new { ok = false, message = "RMA not found." });
+            if (!IsStatus(r.Status, "pending", "review"))
+                return Json(new { ok = false, message = "只有待審核或審核中的申請可以核准。" });
 
             r.Status = nextStatus; // "refunding" / "reshipping"
             r.RevisedDate = DateTime.UtcNow;
@@ -282,10 +293,13 @@ namespace tHerdBackend.ORD.Rcl.Areas.ORD.Controllers
 
         // 駁回
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public IActionResult Reject(int id, string? reason)
         {
             var r = _db.OrdReturnRequests.FirstOrDefault(x => x.ReturnRequestId == id);
             if (r == null) return Json(new { ok = false, message = "RMA not found." });
+            if (!IsStatus(r.Status, "pending", "review"))
+                return Json(new { ok = false, message = "只有待審核或審核中的申請可以駁回。" });
 
             r.Status = "rejected";
             if (!string.IsNullOrWhiteSpace(reason)) r.ReviewComment = reason;
@@ -296,10 +310,13 @@ namespace tHerdBackend.ORD.Rcl.Areas.ORD.Controllers
 
         // 結單
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public IActionResult Complete(int id)
         {
             var r = _db.OrdReturnRequests.FirstOrDefault(x => x.ReturnRequestId == id);
             if (r == null) return Json(new { ok = false, message = "RMA not found." });
+            if (!IsStatus(r.Status, "refunding", "reshipping"))
+                return Json(new { ok = false, message = "只有退款中或補寄中的申請可以結單。" });
 
             r.Status = "done";
             r.RevisedDate = DateTime.UtcNow;

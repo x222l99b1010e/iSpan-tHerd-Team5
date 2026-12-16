@@ -235,6 +235,7 @@ namespace tHerdBackend.ORD.Rcl.Areas.ORD.Controllers
 
         // 即點即改訂單狀態 (AJAX)
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> UpdateOrderStatus(int orderId, string field, string value)
         {
             var order = await _db.OrdOrders.FirstOrDefaultAsync(o => o.OrderId == orderId);
@@ -303,6 +304,7 @@ namespace tHerdBackend.ORD.Rcl.Areas.ORD.Controllers
 
         // 批量更新訂單狀態
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> BulkUpdateOrders(
 		[FromForm] List<int> orderIds,
 		[FromForm] string? shippingStatusId,
@@ -401,6 +403,7 @@ namespace tHerdBackend.ORD.Rcl.Areas.ORD.Controllers
         // ======================
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> ToggleVisible(int orderId, bool visible)
         {
             var order = await _db.OrdOrders.FirstOrDefaultAsync(o => o.OrderId == orderId);
