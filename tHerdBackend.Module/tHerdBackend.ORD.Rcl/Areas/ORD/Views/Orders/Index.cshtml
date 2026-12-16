@@ -345,7 +345,10 @@
     @* 修改訂單的 POST 都要帶防偽 token（後台 cookie 是 SameSite=None，沒有 token 會被外部網頁代送） *@
     @Html.AntiForgeryToken()
     <script>
-        $.ajaxSetup({ headers: { 'RequestVerificationToken': $('input[name="__RequestVerificationToken"]').val() } });
+        // 只在同網站的請求帶防偽 token；跨網站（例如 CDN 語系檔）帶自訂標頭會被 CORS 擋下
+        $.ajaxPrefilter(function (options, originalOptions, xhr) {
+            if (!options.crossDomain) xhr.setRequestHeader('RequestVerificationToken', $('input[name="__RequestVerificationToken"]').val());
+        });
 
         // 收件人、地址、商品名稱來自前台會員輸入，組 HTML 前一律編碼
         function escapeHtml(value) {
