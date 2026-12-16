@@ -65,7 +65,7 @@ namespace tHerdBackend.ORD.Rcl.Areas.ORD.Controllers
 
 
             // 排序
-            query = (SortBy?.ToLower(), SortDirection?.ToUpper()) switch
+            var ordered = (SortBy?.ToLower(), SortDirection?.ToUpper()) switch
 			{
 				("orderno", "ASC") => query.OrderBy(o => o.OrderNo),
 				("orderno", _) => query.OrderByDescending(o => o.OrderNo),
@@ -82,6 +82,8 @@ namespace tHerdBackend.ORD.Rcl.Areas.ORD.Controllers
 				("createddate", "ASC") => query.OrderBy(o => o.CreatedDate),
 				_ => query.OrderByDescending(o => o.CreatedDate),
 			};
+			// 排序欄位相同時用訂單編號排，翻頁才不會重複或漏掉
+			query = ordered.ThenByDescending(o => o.OrderId);
 
 			// 分頁
 			PageNumber = Math.Max(1, PageNumber);
@@ -220,6 +222,34 @@ namespace tHerdBackend.ORD.Rcl.Areas.ORD.Controllers
 
 
         private const string SHIPPING_SHIPPED_CODE = "shipped";
+        // 出貨前的物流狀態；改回這些狀態時清掉出貨單號，配送中、已送達、退回則保留
+        private static readonly string[] PRE_SHIPMENT_CODES = { "unshipped", "pending", "picking", "packed" };
+
+        // 單筆與批次共用的出貨單號規則；有新產生單號時回傳 true
+        private static bool ApplyTrackingNumber(OrdOrder order, string shippingStatusId)
+        {
+            if (string.Equals(shippingStatusId, SHIPPING_SHIPPED_CODE, StringComparison.OrdinalIgnoreCase))
+            {
+                if (!string.IsNullOrEmpty(order.TrackingNumber)) return false;
+                order.TrackingNumber = GenerateTrackingNo(order.OrderId);
+                return true;
+            }
+            if (PRE_SHIPMENT_CODES.Contains(shippingStatusId, StringComparer.OrdinalIgnoreCase))
+                order.TrackingNumber = null;
+            return false;
+        }
+
+        // 欄位對應的系統代碼類別；不在清單內的欄位不能改
+        private static string? StatusCodeIdOf(string? field) => field switch
+        {
+            "PaymentStatus" => "04",
+            "ShippingStatusId" => "05",
+            "OrderStatusId" => "07",
+            _ => null
+        };
+
+        private Task<bool> IsValidStatusAsync(string codeId, string? value) =>
+            _db.SysCodes.AnyAsync(c => c.ModuleId == "ORD" && c.CodeId == codeId && c.CodeNo == value && c.IsActive);
         // 修復後的出貨單號產生方法
         private static string GenerateTrackingNo(int orderId)
         {
@@ -238,6 +268,10 @@ namespace tHerdBackend.ORD.Rcl.Areas.ORD.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> UpdateOrderStatus(int orderId, string field, string value)
         {
+            var codeId = StatusCodeIdOf(field);
+            if (codeId == null) return Json(new { success = false, message = "不能修改這個欄位" });
+            if (!await IsValidStatusAsync(codeId, value)) return Json(new { success = false, message = "狀態代碼不正確" });
+
             var order = await _db.OrdOrders.FirstOrDefaultAsync(o => o.OrderId == orderId);
             if (order == null) return Json(new { success = false, message = "找不到訂單" });
 
@@ -253,30 +287,7 @@ namespace tHerdBackend.ORD.Rcl.Areas.ORD.Controllers
 
                     case "ShippingStatusId":
                         order.ShippingStatusId = value;
-
-                        // 檢查多種可能的「已出貨」狀態代碼
-                        var shippedCodes = new[] { "shipped" };
-
-                        if (shippedCodes.Any(code => string.Equals(value, code, StringComparison.OrdinalIgnoreCase)))
-                        {
-                            if (string.IsNullOrEmpty(order.TrackingNumber))
-                            {
-                                order.TrackingNumber = GenerateTrackingNo(order.OrderId);
-                                isShippedStatus = true;
-
-                                // 記錄到 log 以便偵錯
-                                System.Diagnostics.Debug.WriteLine($"訂單 {orderId} 狀態改為 {value}，產生出貨單號: {order.TrackingNumber}");
-                            }
-                        }
-                        else
-                        {
-                            // 非已出貨狀態，清除出貨單號
-                            if (!string.IsNullOrEmpty(order.TrackingNumber))
-                            {
-                                System.Diagnostics.Debug.WriteLine($"訂單 {orderId} 狀態改為 {value}，清除出貨單號");
-                                order.TrackingNumber = null;
-                            }
-                        }
+                        isShippedStatus = ApplyTrackingNumber(order, value);
                         break;
 
                     case "OrderStatusId":
@@ -312,6 +323,10 @@ namespace tHerdBackend.ORD.Rcl.Areas.ORD.Controllers
         {
             if (orderIds == null || !orderIds.Any())
                 return Json(new { success = false, message = "沒有選擇訂單" });
+            if (!string.IsNullOrEmpty(shippingStatusId) && !await IsValidStatusAsync("05", shippingStatusId))
+                return Json(new { success = false, message = "物流狀態代碼不正確" });
+            if (!string.IsNullOrEmpty(orderStatusId) && !await IsValidStatusAsync("07", orderStatusId))
+                return Json(new { success = false, message = "訂單狀態代碼不正確" });
 
             try
             {
@@ -327,12 +342,7 @@ namespace tHerdBackend.ORD.Rcl.Areas.ORD.Controllers
                     if (!string.IsNullOrEmpty(shippingStatusId))
                     {
                         order.ShippingStatusId = shippingStatusId;
-
-                        if (string.Equals(shippingStatusId, SHIPPING_SHIPPED_CODE, StringComparison.OrdinalIgnoreCase)
-                            && string.IsNullOrEmpty(order.TrackingNumber))
-                        {
-                            order.TrackingNumber = GenerateTrackingNo(order.OrderId);
-                        }
+                        ApplyTrackingNumber(order, shippingStatusId);
                     }
 
                     if (!string.IsNullOrEmpty(orderStatusId))
