@@ -321,11 +321,12 @@ namespace tHerdBackend.SharedApi.Controllers.Module.ORD
                 var expected = (int)Math.Round(order.Subtotal + order.ShippingFee - order.DiscountTotal);
                 _logger.LogInformation("💰 金額比對: 綠界={TradeAmt}, 預期={Expected}", tradeAmt, expected);
 
+                // 金額不符就不改付款狀態（通知已存進通知表可供查核）。
+                // 結帳時訂單的運費已改存後端試算值，和送綠界的總額一致，正常訂單不會在這裡被擋。
                 if (tradeAmt != expected)
                 {
                     _logger.LogWarning("❌ 金額不一致 (Return): got={Got} expected={Exp}", tradeAmt, expected);
-                    // 金額不符時，仍然記錄但標記為異常
-                    // return Content("0|AmtMismatch"); // ← 先註解，允許通過
+                    return Content("0|AmtMismatch");
                 }
 
                 // 5) Upsert 付款紀錄
@@ -340,8 +341,13 @@ namespace tHerdBackend.SharedApi.Controllers.Module.ORD
                     return Content("0|UpdatePaymentError");
                 }
 
-                // 6) 成功時更新訂單
-                if (rtnCode == "1")
+                // 6) 成功時更新訂單；綠界後台的「模擬付款」(SimulatePaid=1) 不是真的收到款，不改成已付款
+                var simulatePaid = form["SimulatePaid"].ToString() == "1";
+                if (rtnCode == "1" && simulatePaid)
+                {
+                    _logger.LogWarning("⚠️ 模擬付款通知，不更新訂單付款狀態: OrderNo={OrderNo}", merchantTradeNo);
+                }
+                else if (rtnCode == "1")
                 {
                     order.PaymentStatus = "paid";
                     await _db.SaveChangesAsync();

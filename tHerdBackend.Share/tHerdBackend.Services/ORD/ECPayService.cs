@@ -95,7 +95,7 @@ namespace tHerdBackend.Services.ORD
         {
             // 1️⃣ 組原始字串
             var raw = $"HashKey={_config.HashKey}&{string.Join("&", parameters.Select(p => $"{p.Key}={p.Value}"))}&HashIV={_config.HashIV}";
-            _logger.LogInformation($"[CheckMac Step1 原始] {raw}");
+            // 原始字串含 HashKey／HashIV，不能寫進 log（拿到就能偽造付款通知）
 
             // 2️⃣ URL Encode（依照官方規範）
             string encoded = HttpUtility.UrlEncode(raw).ToLower();
@@ -109,8 +109,6 @@ namespace tHerdBackend.Services.ORD
                 .Replace("%2a", "*")
                 .Replace("%28", "(")
                 .Replace("%29", ")");
-
-            _logger.LogInformation($"[CheckMac Step2 Encode修正] {encoded}");
 
             // 4️⃣ 使用 SHA256（因為 EncryptType=1）
             using var sha256 = System.Security.Cryptography.SHA256.Create();
