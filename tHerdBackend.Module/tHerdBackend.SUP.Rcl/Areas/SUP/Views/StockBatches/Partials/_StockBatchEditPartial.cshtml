@@ -53,7 +53,7 @@
 
     <div class="mb-2">
         <label>異動數量</label>
-        <input type="number" class="form-control stock-edit-changeQty" name="ChangeQty" value="@Model.ChangeQty" data-max="@Model.MaxStockQty" min="0" />
+        <input type="number" class="form-control stock-edit-changeQty" name="ChangeQty" value="@Model.ChangeQty" data-max="@Model.MaxStockQty" min="1" step="1" />
         <small class="text-muted stock-edit-predicted">
             最大可庫存量: <span class="stock-edit-maxAllowed">@Model.MaxStockQty</span> /
             預計庫存: <span class="stock-edit-predictedQty">@Model.CurrentQty</span>
@@ -63,7 +63,7 @@
 
     <div class="mb-2">
         <label>備註</label>
-        <textarea class="form-control stock-edit-remark" name="Remark">@Model.Remark</textarea>
+        <textarea class="form-control stock-edit-remark" name="Remark" maxlength="500">@Model.Remark</textarea>
     </div>
 
     <div class="text-end mt-3">

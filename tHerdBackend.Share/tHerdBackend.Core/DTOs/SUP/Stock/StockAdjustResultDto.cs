@@ -27,5 +27,6 @@ namespace tHerdBackend.Core.DTOs.SUP.Stock
 		public List<SupStockMovementDto> BatchMovements { get; set; } = new();  // 每個批次扣庫明細
 		public int ReturnedToOriginal { get; set; }   // 實際退回原批次的數量
 		public int ExpiredQty { get; set; }           // 超過最大庫存報廢的數量
+		public string? NewBatchNumber { get; set; }   // 建立新批號入庫時的批號
 	}
 }

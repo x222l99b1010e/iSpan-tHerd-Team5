@@ -7,7 +7,6 @@ namespace tHerdBackend.Core.Interfaces.SUP
 	{
 		Task<SupStockBatchDto?> GetStockBatchForEditAsync(int id);
 		Task<string?> GetLastRemarkAsync(int stockBatchId);
-		Task<SupStockMovementDto> SaveStockMovementAsync(SupStockMovementDto dto);
 	}
 
 }

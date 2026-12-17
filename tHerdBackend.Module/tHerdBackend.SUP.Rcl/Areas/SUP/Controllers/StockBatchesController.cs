@@ -8,10 +8,10 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using OfficeOpenXml;
 using System.Globalization;
 using System.Text;
-using System.Text.Json;
 using tHerdBackend.Core.Abstractions;
 using tHerdBackend.Core.DTOs.SUP.Stock;
 using tHerdBackend.Core.DTOs.USER;
@@ -27,23 +27,53 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 	public class StockBatchesController : Controller
 	{
 		private readonly tHerdDBContext _context;
-		private readonly IStockBatchService _stockBatchService;
 		private readonly IStockService _stockService;
 		private readonly ICurrentUser _me;
 		private readonly UserManager<ApplicationUser> _userMgr;
+		private readonly ILogger<StockBatchesController> _logger;
+
+		// 列表每頁上限、匯出筆數上限、匯入檔案大小與列數上限
+		private const int MaxPageSize = 100;
+		private const int MaxExportRows = 10000;
+		private const long MaxImportBytes = 2 * 1024 * 1024;
+		private const int MaxImportRows = 500;
 
 		public StockBatchesController(
 			tHerdDBContext context,
-			IStockBatchService stockBatchService,
 			IStockService stockService,
 			ICurrentUser me,
-			UserManager<ApplicationUser> userMgr)
+			UserManager<ApplicationUser> userMgr,
+			ILogger<StockBatchesController> logger)
 		{
 			_context = context;
-			_stockBatchService = stockBatchService;
 			_stockService = stockService;
 			_me = me;
 			_userMgr = userMgr;
+			_logger = logger;
+		}
+
+		// 目前登入者的人員編號；找不到時回 null（呼叫端拒絕操作，不用預設值）
+		private async Task<int?> GetCurrentUserNumberIdAsync()
+		{
+			var userId = _me.Id;
+			if (string.IsNullOrEmpty(userId)) return null;
+			var user = await _userMgr.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId);
+			return user?.UserNumberId;
+		}
+
+		// DataTables 分頁參數：非數字或超出範圍時用預設值，每頁最多 MaxPageSize 筆
+		private (int Start, int Length, int SortColumn, string SortDir, string Draw, string Search) ReadDataTablesParams()
+		{
+			var form = Request.Form;
+			int.TryParse(form["start"].FirstOrDefault(), out var start);
+			if (!int.TryParse(form["length"].FirstOrDefault(), out var length) || length <= 0 || length > MaxPageSize)
+				length = length <= 0 ? 10 : MaxPageSize;
+			int.TryParse(form["order[0][column]"].FirstOrDefault(), out var sortColumn);
+			var sortDir = form["order[0][dir]"].FirstOrDefault() == "desc" ? "desc" : "asc";
+			int.TryParse(form["draw"].FirstOrDefault(), out var draw);
+			var search = (form["search[value]"].FirstOrDefault() ?? "").Trim();
+			if (search.Length > 100) search = search[..100];
+			return (Math.Max(start, 0), length, sortColumn, sortDir, draw.ToString(), search);
 		}
 
 		// GET: /SUP/StockBatches/Index
@@ -63,15 +93,8 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 		{
 			try
 			{
-				// 從 DataTables POST 取得參數
-				var draw = Request.Form["draw"].FirstOrDefault() ?? "1";
-				var start = Convert.ToInt32(Request.Form["start"].FirstOrDefault() ?? "0");
-				var length = Convert.ToInt32(Request.Form["length"].FirstOrDefault() ?? "10");
-				var searchValue = Request.Form["search[value]"].FirstOrDefault() ?? "";
-
-				// 取得排序資訊
-				var sortColumnIndex = Convert.ToInt32(Request.Form["order[0][column]"].FirstOrDefault() ?? "0");
-				var sortDirection = Request.Form["order[0][dir]"].FirstOrDefault() ?? "asc";
+				// 從 DataTables POST 取得參數（每頁最多 MaxPageSize 筆）
+				var (start, length, sortColumnIndex, sortDirection, draw, searchValue) = ReadDataTablesParams();
 
 				// 建立 join 查詢（SupStockBatches → Prod_ProductSku → ProdProducts → SupBrands）
 				var query = from sb in _context.SupStockBatches
@@ -233,11 +256,6 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 
 				}).ToList();
 
-				// ====== 測試輸出 JSON 到 Debug ======
-				System.Diagnostics.Debug.WriteLine(
-					JsonSerializer.Serialize(result, new JsonSerializerOptions { WriteIndented = true })
-				);
-
 				return Json(new
 				{
 					draw,
@@ -248,9 +266,8 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 			}
 			catch (Exception ex)
 			{
-				Console.WriteLine(ex.Message);
-				System.Diagnostics.Debug.WriteLine(ex.ToString());
-				return StatusCode(500, ex.Message);
+				_logger.LogError(ex, "庫存列表查詢失敗");
+				return StatusCode(500, "庫存列表查詢失敗，請稍後再試");
 			}
 		}
 
@@ -269,7 +286,8 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 			}
 			catch (Exception ex)
 			{
-				return Content("錯誤：" + ex.Message);
+				_logger.LogError(ex, "載入新增庫存表單失敗");
+				return Content("載入表單失敗，請稍後再試");
 			}
 		}
 
@@ -289,176 +307,48 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 					return Json(new { success = false, message = "資料格式錯誤", errors });
 				}
 
-				var sku = await _context.ProdProductSkus
-					.Include(s => s.Product)
-						.ThenInclude(p => p.Brand)
-					.FirstOrDefaultAsync(s => s.SkuId == vm.SkuId && s.IsActive);
-
-				if (sku == null)
-					return Json(new { success = false, message = "找不到 SKU" });
+				var movementType = vm.MovementType;
+				if (movementType != "Purchase" && movementType != "Adjust")
+					return Json(new { success = false, message = "異動類型只能是採購入庫或手動調整" });
 
 				if (!vm.ManufactureDate.HasValue)
 					return Json(new { success = false, message = "請選擇製造日期" });
 
-				if ((vm.ChangeQty ?? 0) <= 0)
+				int requestedQty = vm.ChangeQty ?? 0;
+				if (requestedQty <= 0)
 					return Json(new { success = false, message = "異動數量必須大於 0" });
 
-				// 上限
-				int requestedQty = vm.ChangeQty ?? 0;
+				// 採購入庫一律是增加；手動調整依畫面選擇
+				bool isAdd = movementType == "Purchase" || vm.IsAdd;
 
-				// 非Adjust視為增加 (例如 Purchase)
-				bool isAdd = vm.MovementType != "Adjust" || vm.IsAdd;
-
-				// 計算上限
-				int maxAllowed;
-				if (isAdd)
-				{
-					// 採購入庫及手動調整(增加)
-					maxAllowed = sku.MaxStockQty - sku.StockQty;
-					if (maxAllowed < 0) maxAllowed = 0;
-				}
-				else
-				{
-					// 手動調整(減少)
-					maxAllowed = sku.StockQty;
-					if (maxAllowed < 0) maxAllowed = 0;
-				}
-
-				// 如果 requestedQty 超過上限，直接矯正為上限（後端保險）
-				if (requestedQty > maxAllowed)
-					requestedQty = maxAllowed;
-
-				// 如果矯正後為 0，代表沒有可操作數量 -> 回傳錯誤
-				if (requestedQty <= 0)
-				{
-					string errMsg = isAdd
-						? "已達最大庫存，無法再增加。"
-						: "庫存不足，無法執行減少。";
-					return Json(new { success = false, message = errMsg });
-				}
-
-				// 把 vm.ChangeQty 換成實際套用值
-				vm.ChangeQty = requestedQty;
-
-				string brandCode = sku?.Product?.Brand?.BrandCode ?? "XXX";
-
-				var userId = _me.Id; // Claims 裡的 Id
-				var user = await _userMgr.Users
-					.AsNoTracking()
-					.FirstOrDefaultAsync(u => u.Id == userId);
-
-				if (user == null)
+				var currentUserId = await GetCurrentUserNumberIdAsync();
+				if (currentUserId == null)
 					return Json(new { success = false, message = "找不到使用者資料" });
 
-				int currentUserId = user.UserNumberId;
-				//int currentUserId = 1004;
+				var remark = vm.Remark ?? string.Empty;
 
-				var stockBatch = new SupStockBatch
-				{
-					SkuId = sku.SkuId,
-					Qty = 0,
-					ManufactureDate = vm.ManufactureDate,
-					Creator = currentUserId,
-					CreatedDate = DateTime.Now,
-					BatchNumber = GenerateBatchNumber(brandCode)
-				};
+				// 增加：建立新批號並入庫（同一個交易，失敗不留空批號）；減少：依 FIFO 從現有批號扣，不建新批號
+				var result = isAdd
+					? await _stockService.StockInNewBatchAsync(vm.SkuId, requestedQty, movementType, vm.ManufactureDate, currentUserId.Value, remark)
+					: await _stockService.AdjustStockAsync(0, vm.SkuId, requestedQty, false, "Adjust", currentUserId.Value, remark);
 
-				if (sku.ShelfLifeDays > 0)
-					stockBatch.ExpireDate = vm.ManufactureDate.Value.AddDays(sku.ShelfLifeDays);
+				if (!result.Success)
+					return Json(new { success = false, message = result.Message });
 
-				_context.SupStockBatches.Add(stockBatch);
-
-				try
-				{
-					await _context.SaveChangesAsync();
-				}
-				catch (Exception ex)
-				{
-					return Json(new { success = false, message = "儲存失敗：" + ex.Message });
-				}
-
-				// 初始化回傳
-				List<SupStockMovementDto> batchMovements = [];
-				int appliedChangeQty = 0;
-				int totalStockQty = sku.StockQty;
-
-				// 處理異動
-				if (!string.IsNullOrEmpty(vm.MovementType))
-				{
-					try
-					{
-						var result = await _stockService.AdjustStockAsync(
-							stockBatch.StockBatchId,
-							sku.SkuId,
-							requestedQty,   // <-- 已被上限限制判斷過的正整數
-							vm.IsAdd,
-							vm.MovementType, // 傳入異動類型
-							currentUserId,
-							vm.Remark ?? string.Empty
-						);
-
-						if (!result.Success)
-						{
-							return Json(new { success = false, message = result.Message });
-						}
-
-						// 使用服務回傳的 BatchMovements
-						batchMovements = result.BatchMovements ?? new List<SupStockMovementDto>();
-
-						appliedChangeQty = result.AdjustedQty;
-						totalStockQty = result.TotalStock;
-					}
-					catch (NotImplementedException ex)
-					{
-						return Json(new { success = false, message = ex.Message });
-					}
-				}
-
-				// 統一回傳格式
 				return Json(new
 				{
 					success = true,
-					batchMovements,
-					batchNumber = stockBatch.BatchNumber,
-					newQty = stockBatch.Qty,
-					appliedChangeQty,   // 實際套用數量
-					totalStockQty       // 實際總庫存
+					batchMovements = result.BatchMovements,
+					batchNumber = result.NewBatchNumber,
+					appliedChangeQty = result.AdjustedQty,
+					totalStockQty = result.TotalStock
 				});
 			}
 			catch (Exception ex)
 			{
-				return Json(new { success = false, message = "伺服器錯誤：" + ex.Message });
+				_logger.LogError(ex, "新增庫存異動失敗 SkuId={SkuId}", vm?.SkuId);
+				return Json(new { success = false, message = "庫存異動失敗，請稍後再試" });
 			}
-		}
-
-		// 自動產生批號
-		// 批號{BrandCode}{yyyymmdd}-{流水號}
-		// 流水號每日統一遞增，不分品牌
-		private string GenerateBatchNumber(string brandCode)
-		{
-			if (string.IsNullOrEmpty(brandCode))
-				brandCode = "XX"; // 若無品牌簡碼，預設 XX
-
-			var today = DateTime.Today;
-			var datePart = today.ToString("yyyyMMdd");
-
-			// 查詢今日所有批號（不分品牌）
-			var todayBatchNumbers = _context.SupStockBatches
-				.Where(sb => sb.CreatedDate >= today && sb.CreatedDate < today.AddDays(1))
-				.Select(sb => sb.BatchNumber)
-				.ToList(); // 不篩品牌
-
-			int maxSeq = 0;
-			foreach (var bn in todayBatchNumbers)
-			{
-				var seqStr = bn.Split('-').Last();
-				if (int.TryParse(seqStr, out int seqNum))
-					maxSeq = Math.Max(maxSeq, seqNum);
-			}
-
-			int nextSeq = maxSeq + 1;
-
-			return $"{brandCode}{datePart}-{nextSeq:000}";
 		}
 
 		#region 新增庫存表單用 API
@@ -603,121 +493,108 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 			[FromForm] string? startDate = null,
 			[FromForm] string? endDate = null)
 		{
-			// 1. DataTables 參數
-			var draw = Request.Form["draw"].FirstOrDefault() ?? "1";
-			var start = Convert.ToInt32(Request.Form["start"].FirstOrDefault() ?? "0");
-			var length = Convert.ToInt32(Request.Form["length"].FirstOrDefault() ?? "10");
-			var searchValue = Request.Form["search[value]"].FirstOrDefault() ?? "";
-			var sortColumnIndex = Convert.ToInt32(Request.Form["order[0][column]"].FirstOrDefault() ?? "0");
-			var sortDirection = Request.Form["order[0][dir]"].FirstOrDefault() ?? "asc";
+			// 1. DataTables 參數（每頁最多 MaxPageSize 筆）
+			var (start, length, sortColumnIndex, sortDirection, draw, searchValue) = ReadDataTablesParams();
 
-			// 2. 基本查詢（join 相關表）
-			var query = from h in _context.SupStockHistories
-						join sb in _context.SupStockBatches on h.StockBatchId equals sb.StockBatchId
-						join sku in _context.ProdProductSkus on sb.SkuId equals sku.SkuId
-						join p in _context.ProdProducts on sku.ProductId equals p.ProductId
-						join b in _context.SupBrands on p.BrandId equals b.BrandId
-						select new
-						{
-							h.StockHistoryId,
-							sb.StockBatchId,
-							sku.SkuCode,
-							sb.BatchNumber,
-							b.BrandName,
-							sb.ExpireDate,
-							h.ChangeType,
-							h.BeforeQty,
-							h.ChangeQty,
-							h.AfterQty,
-							h.RevisedDate,
-							h.Reviser,
-							b.BrandCode,
-							b.SupplierId
-						};
-
-			// 3. 篩選供應商
-			if (!string.IsNullOrEmpty(supplierId) && int.TryParse(supplierId, out int sId))
-			{
-				query = query.Where(x => x.SupplierId == sId);
-			}
-
-			// 4. 到期日篩選
-			if (!string.IsNullOrEmpty(expireFilter))
-			{
-				var today = DateTime.Today;
-				if (expireFilter == "valid")
-					query = query.Where(x => !x.ExpireDate.HasValue || x.ExpireDate.Value.Date >= today);
-				else if (expireFilter == "expired")
-					query = query.Where(x => x.ExpireDate.HasValue && x.ExpireDate.Value.Date < today);
-			}
-
-			// RevisedDate 篩選
-			if (DateTime.TryParse(startDate, out var sDate))
-			{
-				query = query.Where(x => x.RevisedDate >= sDate);
-			}
-			if (DateTime.TryParse(endDate, out var eDate))
-			{
-				// 包含當天整天
-				var endOfDay = eDate.AddDays(1);
-				query = query.Where(x => x.RevisedDate < endOfDay);
-			}
-
-			// 5. 搜尋
-			if (!string.IsNullOrEmpty(searchValue))
-			{
-				query = query.Where(x =>
-					EF.Functions.Like(x.SkuCode, $"%{searchValue}%") ||
-					EF.Functions.Like(x.BrandName, $"%{searchValue}%") ||
-					EF.Functions.Like(x.BatchNumber, $"%{searchValue}%") ||
-					EF.Functions.Like(x.ChangeType, $"%{searchValue}%") ||
-					EF.Functions.Like((x.Reviser.HasValue ? x.Reviser.Value.ToString() : ""), $"%{searchValue}%")
-				);
-			}
-
-			var totalRecords = await query.CountAsync();
-
-			// 6. 排序
-			query = sortColumnIndex switch
-			{
-				0 => sortDirection == "asc" ? query.OrderBy(x => x.SkuCode) : query.OrderByDescending(x => x.SkuCode),
-				1 => sortDirection == "asc" ? query.OrderBy(x => x.BatchNumber) : query.OrderByDescending(x => x.BatchNumber),
-				2 => sortDirection == "asc" ? query.OrderBy(x => x.ExpireDate) : query.OrderByDescending(x => x.ExpireDate),
-				3 => sortDirection == "asc" ? query.OrderBy(x => x.ChangeType) : query.OrderByDescending(x => x.ChangeType),
-				4 => sortDirection == "asc" ? query.OrderBy(x => x.BeforeQty) : query.OrderByDescending(x => x.BeforeQty),
-				5 => sortDirection == "asc" ? query.OrderBy(x => x.ChangeQty) : query.OrderByDescending(x => x.ChangeQty),
-				6 => sortDirection == "asc" ? query.OrderBy(x => x.AfterQty) : query.OrderByDescending(x => x.AfterQty),
-				7 => sortDirection == "asc" ? query.OrderBy(x => x.RevisedDate) : query.OrderByDescending(x => x.RevisedDate),
-				8 => sortDirection == "asc" ? query.OrderBy(x => x.Reviser) : query.OrderByDescending(x => x.Reviser),
-				_ => sortDirection == "asc" ? query.OrderBy(x => x.StockHistoryId) : query.OrderByDescending(x => x.StockHistoryId),
-			};
-
-			// 7. 分頁
-			var data = await query.Skip(start).Take(length).ToListAsync();
-
-			// 8. 回傳 JSON
-			return Json(new
-			{
-				draw,
-				recordsTotal = totalRecords,
-				recordsFiltered = totalRecords,
-				data
-			});
-		}
-
-		// POST： /SUP/StockBatches/SaveStockMovement
-		[HttpPost]
-		[ValidateAntiForgeryToken]
-		public async Task<IActionResult> SaveStockMovement(SupStockMovementDto dto)
-		{
 			try
 			{
-				var result = await _stockBatchService.SaveStockMovementAsync(dto);
-				return Json(new { success = true, result });
+				// 2. 基本查詢（join 相關表）
+				var query = from h in _context.SupStockHistories
+							join sb in _context.SupStockBatches on h.StockBatchId equals sb.StockBatchId
+							join sku in _context.ProdProductSkus on sb.SkuId equals sku.SkuId
+							join p in _context.ProdProducts on sku.ProductId equals p.ProductId
+							join b in _context.SupBrands on p.BrandId equals b.BrandId
+							select new
+							{
+								h.StockHistoryId,
+								sb.StockBatchId,
+								sku.SkuCode,
+								sb.BatchNumber,
+								b.BrandName,
+								sb.ExpireDate,
+								h.ChangeType,
+								h.BeforeQty,
+								h.ChangeQty,
+								h.AfterQty,
+								h.RevisedDate,
+								h.Reviser,
+								b.BrandCode,
+								b.SupplierId
+							};
+
+				// 3. 篩選供應商
+				if (!string.IsNullOrEmpty(supplierId) && int.TryParse(supplierId, out int sId))
+				{
+					query = query.Where(x => x.SupplierId == sId);
+				}
+
+				// 4. 到期日篩選
+				if (!string.IsNullOrEmpty(expireFilter))
+				{
+					var today = DateTime.Today;
+					if (expireFilter == "valid")
+						query = query.Where(x => !x.ExpireDate.HasValue || x.ExpireDate.Value.Date >= today);
+					else if (expireFilter == "expired")
+						query = query.Where(x => x.ExpireDate.HasValue && x.ExpireDate.Value.Date < today);
+				}
+
+				// RevisedDate 篩選
+				if (DateTime.TryParse(startDate, out var sDate))
+				{
+					query = query.Where(x => x.RevisedDate >= sDate);
+				}
+				if (DateTime.TryParse(endDate, out var eDate))
+				{
+					// 包含當天整天
+					var endOfDay = eDate.AddDays(1);
+					query = query.Where(x => x.RevisedDate < endOfDay);
+				}
+
+				// 5. 搜尋
+				if (!string.IsNullOrEmpty(searchValue))
+				{
+					query = query.Where(x =>
+						EF.Functions.Like(x.SkuCode, $"%{searchValue}%") ||
+						EF.Functions.Like(x.BrandName, $"%{searchValue}%") ||
+						EF.Functions.Like(x.BatchNumber, $"%{searchValue}%") ||
+						EF.Functions.Like(x.ChangeType, $"%{searchValue}%") ||
+						EF.Functions.Like((x.Reviser.HasValue ? x.Reviser.Value.ToString() : ""), $"%{searchValue}%")
+					);
+				}
+
+				var totalRecords = await query.CountAsync();
+
+				// 6. 排序
+				query = sortColumnIndex switch
+				{
+					0 => sortDirection == "asc" ? query.OrderBy(x => x.SkuCode) : query.OrderByDescending(x => x.SkuCode),
+					1 => sortDirection == "asc" ? query.OrderBy(x => x.BatchNumber) : query.OrderByDescending(x => x.BatchNumber),
+					2 => sortDirection == "asc" ? query.OrderBy(x => x.ExpireDate) : query.OrderByDescending(x => x.ExpireDate),
+					3 => sortDirection == "asc" ? query.OrderBy(x => x.ChangeType) : query.OrderByDescending(x => x.ChangeType),
+					4 => sortDirection == "asc" ? query.OrderBy(x => x.BeforeQty) : query.OrderByDescending(x => x.BeforeQty),
+					5 => sortDirection == "asc" ? query.OrderBy(x => x.ChangeQty) : query.OrderByDescending(x => x.ChangeQty),
+					6 => sortDirection == "asc" ? query.OrderBy(x => x.AfterQty) : query.OrderByDescending(x => x.AfterQty),
+					7 => sortDirection == "asc" ? query.OrderBy(x => x.RevisedDate) : query.OrderByDescending(x => x.RevisedDate),
+					8 => sortDirection == "asc" ? query.OrderBy(x => x.Reviser) : query.OrderByDescending(x => x.Reviser),
+					_ => sortDirection == "asc" ? query.OrderBy(x => x.StockHistoryId) : query.OrderByDescending(x => x.StockHistoryId),
+				};
+
+				// 7. 分頁
+				var data = await query.Skip(start).Take(length).ToListAsync();
+
+				// 8. 回傳 JSON
+				return Json(new
+				{
+					draw,
+					recordsTotal = totalRecords,
+					recordsFiltered = totalRecords,
+					data
+				});
 			}
 			catch (Exception ex)
 			{
-				return Json(new { success = false, message = ex.Message });
+				_logger.LogError(ex, "查詢庫存異動紀錄失敗");
+				return StatusCode(500, new { success = false, message = "查詢庫存異動紀錄失敗，請稍後再試" });
 			}
 		}
 
@@ -765,7 +642,7 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 			}
 			catch (Exception ex)
 			{
-				Console.WriteLine(ex.Message, "Edit 發生錯誤 (StockBatchId={id})", id);
+				_logger.LogError(ex, "載入批號編輯失敗 StockBatchId={Id}", id);
 				return StatusCode(500, "發生內部錯誤");
 			}
 		}
@@ -778,53 +655,31 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 		}
 
 		// POST: /SUP/StockBatches/Update
+		// 調整指定批號的庫存（增加或減少都只動這個批號），走庫存服務：鎖 SKU、檢查上下限、寫異動紀錄
 		[HttpPost]
+		[ValidateAntiForgeryToken]
 		public async Task<JsonResult> Update(int id, StockBatchUpdateDto dto)
 		{
-			// 取得批號
-			var batch = await _context.SupStockBatches.FindAsync(id);
-			if (batch == null)
-				return Json(new { success = false, message = "找不到批號" });
-
-			int beforeQty = batch.Qty;
-
-			// 增加/減少批號庫存
-			int changeQty = dto.IsAdd ? dto.ChangeQty : -dto.ChangeQty;
-			batch.Qty += changeQty;
-			int afterQty = batch.Qty;
-
-			// 使用者資訊
-			var userId = _me.Id;
-			var user = await _userMgr.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId);
-			if (user == null)
-				return Json(new { success = false, message = "找不到使用者資料" });
-			int currentUserId = user.UserNumberId;
-
-			// 異動紀錄
-			_context.SupStockHistories.Add(new SupStockHistory
+			try
 			{
-				StockBatchId = id,
-				ChangeType = "Adjust",
-				ChangeQty = changeQty,
-				BeforeQty = beforeQty,
-				AfterQty = afterQty,
-				Remark = dto.Remark,
-				Reviser = currentUserId,
-				RevisedDate = DateTime.Now
-			});
+				if (dto == null || dto.ChangeQty <= 0)
+					return Json(new { success = false, message = "異動數量必須大於 0" });
 
-			// 更新 SKU 總庫存：依異動量增減，而不是重新 sum
-			var sku = await _context.ProdProductSkus.FirstOrDefaultAsync(s => s.SkuId == batch.SkuId);
-			if (sku != null)
-			{
-				sku.StockQty += changeQty; // 直接累加變動量
-				_context.Update(sku);
+				var currentUserId = await GetCurrentUserNumberIdAsync();
+				if (currentUserId == null)
+					return Json(new { success = false, message = "找不到使用者資料" });
+
+				var result = await _stockService.AdjustBatchAsync(id, dto.ChangeQty, dto.IsAdd, currentUserId.Value, dto.Remark ?? string.Empty);
+				if (!result.Success)
+					return Json(new { success = false, message = result.Message });
+
+				return Json(new { success = true, totalStockQty = result.TotalStock });
 			}
-
-			// 一次提交：批號 + 異動紀錄 + SKU 總庫存
-			await _context.SaveChangesAsync();
-
-			return Json(new { success = true });
+			catch (Exception ex)
+			{
+				_logger.LogError(ex, "批號庫存調整失敗 StockBatchId={Id}", id);
+				return Json(new { success = false, message = "批號庫存調整失敗，請稍後再試" });
+			}
 		}
 
 		// GET: /SUP/StockBatches/Remark/5
@@ -878,30 +733,34 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 		}
 
 		// POST: /SUP/StockBatches/UpdateHistoryRemark
+		// 只改備註；異動紀錄的時間與人員是稽核資料，不覆寫
 		[HttpPost]
+		[ValidateAntiForgeryToken]
 		public async Task<JsonResult> UpdateHistoryRemark(StockHistoryRemarkDto dto)
 		{
-			// 前端直接傳最後一次異動的ID
-			var history = await _context.SupStockHistories.FindAsync(dto.StockHistoryId);
-			if (history == null)
-				return Json(new { success = false, message = "找不到該異動紀錄" });
+			try
+			{
+				if (dto == null || dto.StockHistoryId <= 0)
+					return Json(new { success = false, message = "找不到該異動紀錄" });
 
-			history.Remark = dto.Remark;
-			history.RevisedDate = DateTime.Now;
+				var remark = dto.Remark?.Trim() ?? string.Empty;
+				if (remark.Length > 500)
+					return Json(new { success = false, message = "備註最多 500 字" });
 
-			var userId = _me.Id;
-			var user = await _userMgr.Users
-				.AsNoTracking()
-				.FirstOrDefaultAsync(u => u.Id == userId);
+				var history = await _context.SupStockHistories.FindAsync(dto.StockHistoryId);
+				if (history == null)
+					return Json(new { success = false, message = "找不到該異動紀錄" });
 
-			if (user == null)
-				return Json(new { success = false, message = "找不到使用者資料" });
+				history.Remark = remark;
+				await _context.SaveChangesAsync();
 
-			history.Reviser = user.UserNumberId;
-
-			await _context.SaveChangesAsync();
-
-			return Json(new { success = true, stockHistoryId = history.StockHistoryId });
+				return Json(new { success = true, stockHistoryId = history.StockHistoryId });
+			}
+			catch (Exception ex)
+			{
+				_logger.LogError(ex, "修改異動備註失敗 StockHistoryId={Id}", dto?.StockHistoryId);
+				return Json(new { success = false, message = "修改備註失敗，請稍後再試" });
+			}
 		}
 
 		private bool SupStockBatchExists(int id)
@@ -911,13 +770,93 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 
 		#region 匯入功能
 
+		// EPPlus 8 需要宣告授權；本專案為非商業用途
+		private const string EpplusLicenseName = "tHerd";
+
+		// 匯入的每一列：建新批號採購入庫。SKU 一次查完，每列各自一個交易（某列失敗不影響其他列）
+		private async Task<(List<(int Row, string Message)> Ok, List<(int Row, string Message)> Fail)> ImportRowsAsync(
+			List<(int Row, string SkuCode, int Qty, DateTime? MfgDate, string Remark)> list,
+			List<(int Row, string Message)> failResults)
+		{
+			var successResults = new List<(int Row, string Message)>();
+			if (list.Count == 0)
+				return (successResults, failResults);
+
+			var currentUserId = await GetCurrentUserNumberIdAsync();
+			if (currentUserId == null)
+			{
+				failResults.Add((0, "找不到使用者資料，全部未匯入"));
+				return (successResults, failResults);
+			}
+
+			var codes = list.Select(x => x.SkuCode).Distinct().ToList();
+			var skuIds = await _context.ProdProductSkus.AsNoTracking()
+				.Where(s => codes.Contains(s.SkuCode))
+				.Select(s => new { s.SkuCode, s.SkuId })
+				.ToDictionaryAsync(s => s.SkuCode, s => s.SkuId);
+
+			foreach (var item in list)
+			{
+				if (!skuIds.TryGetValue(item.SkuCode, out var skuId))
+				{
+					failResults.Add((item.Row, $"第 {item.Row} 列找不到 SKU：{item.SkuCode}"));
+					continue;
+				}
+
+				try
+				{
+					var result = await _stockService.StockInNewBatchAsync(
+						skuId, item.Qty, "Purchase", item.MfgDate, currentUserId.Value,
+						string.IsNullOrWhiteSpace(item.Remark) ? "Import" : item.Remark);
+
+					if (!result.Success)
+						failResults.Add((item.Row, $"第 {item.Row} 列匯入失敗。SkuCode：{item.SkuCode}，原因：{result.Message}"));
+					else
+						successResults.Add((item.Row, $"第 {item.Row} 列匯入成功。SkuCode：{item.SkuCode}，數量：{result.AdjustedQty}，批號：{result.NewBatchNumber}"));
+				}
+				catch (Exception ex)
+				{
+					_logger.LogError(ex, "匯入第 {Row} 列失敗 SkuCode={SkuCode}", item.Row, item.SkuCode);
+					failResults.Add((item.Row, $"第 {item.Row} 列匯入失敗，請稍後再試"));
+				}
+			}
+
+			return (successResults, failResults);
+		}
+
+		private static List<string> BuildImportMessages(List<(int Row, string Message)> ok, List<(int Row, string Message)> fail)
+		{
+			var messages = new List<string>();
+			if (ok.Any())
+			{
+				messages.Add("----匯入成功----");
+				messages.AddRange(ok.OrderBy(r => r.Row).Select(r => r.Message));
+			}
+			if (fail.Any())
+			{
+				messages.Add("----匯入失敗----");
+				messages.AddRange(fail.OrderBy(r => r.Row).Select(r => r.Message));
+			}
+			return messages;
+		}
+
+		private string? CheckImportFile(IFormFile? file, string ext)
+		{
+			if (file == null || file.Length == 0)
+				return "沒有收到檔案，請選擇檔案";
+			if (file.Length > MaxImportBytes)
+				return $"檔案不可超過 {MaxImportBytes / 1024 / 1024} MB";
+			if (!string.Equals(Path.GetExtension(file.FileName), ext, StringComparison.OrdinalIgnoreCase))
+				return $"請上傳 {ext} 檔";
+			return null;
+		}
+
 		// 下載匯入範例(.xlsx)
 		// GET: /SUP/StockBatches/DownloadStockBatchTemplateExcel
 		[HttpGet]
 		public IActionResult DownloadStockBatchTemplateExcel()
 		{
-			// 設定 EPPlus 非商業授權（個人）
-			ExcelPackage.License.SetNonCommercialPersonal("<Your Name>");
+			ExcelPackage.License.SetNonCommercialOrganization(EpplusLicenseName);
 
 			using var package = new ExcelPackage();
 			var ws = package.Workbook.Worksheets.Add("StockBatchTemplate");
@@ -989,18 +928,16 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 		// 回傳每筆成功或失敗訊息
 		// POST: /SUP/StockBatches/ImportStockBatchExcel
 		[HttpPost]
+		[ValidateAntiForgeryToken]
 		public async Task<IActionResult> ImportStockBatchExcel(IFormFile file)
 		{
-			// 設定 EPPlus 非商業授權（個人）
-			ExcelPackage.License.SetNonCommercialPersonal("<Your Name>");
+			var fileError = CheckImportFile(file, ".xlsx");
+			if (fileError != null)
+				return Json(new { success = false, message = fileError });
 
-			if (file == null || file.Length == 0)
-				return Json(new { success = false, message = "沒有收到檔案，請選擇檔案" });
+			ExcelPackage.License.SetNonCommercialOrganization(EpplusLicenseName);
 
-			// 在 list 中存原始 Excel 列號
 			var list = new List<(int Row, string SkuCode, int Qty, DateTime? MfgDate, string Remark)>();
-
-			var successResults = new List<(int Row, string Message)>();
 			var failResults = new List<(int Row, string Message)>();
 
 			try
@@ -1010,17 +947,16 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 					await file.CopyToAsync(stream);
 					using var package = new ExcelPackage(stream);
 					var ws = package.Workbook.Worksheets.FirstOrDefault();
-					if (ws == null)
-						return Json(new { success = false, message = "Excel 無工作表" });
+					if (ws == null || ws.Dimension == null)
+						return Json(new { success = false, message = "Excel 沒有資料" });
 
-					//int row = 3; // 第一列是標題，第二列是範例，從第三列開始讀
-
-					// 讀Excel，檢查SKU與數量必填					
 					int startRow = 3; // 第一列標題，第二列範例
-					int endRow = ws.Dimension.End.Row; // 最後一列
+					int endRow = ws.Dimension.End.Row;
+					if (endRow - startRow + 1 > MaxImportRows)
+						return Json(new { success = false, message = $"一次最多匯入 {MaxImportRows} 列" });
+
 					for (int row = startRow; row <= endRow; row++)
 					{
-						// 判斷該列是否完全為空 (前四欄)
 						bool isEmpty = true;
 						for (int col = 1; col <= 4; col++)
 						{
@@ -1031,130 +967,53 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 							}
 						}
 						if (isEmpty)
-							continue; // 整列空就跳過
-
-						string skuCode = ws.Cells[row, 1].Text.Trim();
-						string qtyText = ws.Cells[row, 2].Text.Trim();
-						int qty = int.TryParse(qtyText, out int q) ? q : 0;
-
-						DateTime? mfgDate = null;
-						if (DateTime.TryParse(ws.Cells[row, 3]?.Text?.Trim(), out var dt))
-							mfgDate = dt;
-
-						string remark = ws.Cells[row, 4]?.Text?.Trim() ?? "";
-
-						if (string.IsNullOrEmpty(skuCode) || qty <= 0)
-						{
-							failResults.Add((row, $"第 {row} 列資料格式錯誤，必須同時填寫 SkuCode 與數量"));
 							continue;
-						}
 
-						list.Add((row, skuCode, qty, mfgDate, remark));
+						var parsed = ParseImportRow(row, ws.Cells[row, 1].Text, ws.Cells[row, 2].Text, ws.Cells[row, 3]?.Text, ws.Cells[row, 4]?.Text);
+						if (parsed.Error != null) failResults.Add((row, parsed.Error));
+						else list.Add((row, parsed.SkuCode, parsed.Qty, parsed.MfgDate, parsed.Remark));
 					}
 				}
 
-				foreach (var item in list)
-				{
-					try
-					{
-						var sku = await _context.ProdProductSkus
-							.Include(s => s.Product)
-								.ThenInclude(p => p.Brand)
-							.FirstOrDefaultAsync(s => s.SkuCode == item.SkuCode);
-
-						if (sku == null)
-						{
-							failResults.Add((item.Row, $"找不到 SKU: {item.SkuCode}"));
-							continue;
-						}
-
-						string batchNumber = GenerateBatchNumber(sku.Product?.Brand?.BrandCode ?? "XX");
-
-						var userId = _me.Id;
-						var user = await _userMgr.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId);
-						if (user == null)
-						{
-							failResults.Add((item.Row, $"找不到 userId"));
-							continue;
-						}
-						int currentUserId = user.UserNumberId;
-
-						DateTime? expireDate = null;
-						if (item.MfgDate.HasValue && sku.ShelfLifeDays > 0)
-							expireDate = item.MfgDate.Value.AddDays(sku.ShelfLifeDays);
-
-						// 建立最少資訊批次
-						var stockBatch = new SupStockBatch
-						{
-							SkuId = sku.SkuId,
-							BatchNumber = batchNumber,
-							Qty = 0, // Qty 交給 service 更新
-							ManufactureDate = item.MfgDate,
-							ExpireDate = expireDate,
-							Creator = currentUserId,
-							CreatedDate = DateTime.Now
-						};
-						_context.SupStockBatches.Add(stockBatch);
-						await _context.SaveChangesAsync();
-
-						// 呼叫 service 入庫 + 異動紀錄
-						var adjustResult = await _stockService.AdjustStockAsync(
-							stockBatch.StockBatchId,
-							sku.SkuId,
-							item.Qty,
-							isAdd: true,
-							movementType: "Purchase",
-							reviserId: currentUserId,
-							remark: string.IsNullOrWhiteSpace(item.Remark) ? "Import" : item.Remark
-						);
-
-						if (!adjustResult.Success)
-						{
-							failResults.Add((item.Row, $"第 {item.Row} 列匯入失敗。SkuCode：{item.SkuCode}, 原因: {adjustResult.Message}"));
-							continue;
-						}
-
-						successResults.Add((item.Row, $"第 {item.Row} 列匯入成功。SkuCode：{item.SkuCode}, 數量：{item.Qty}"));
-					}
-					catch (Exception ex)
-					{
-						failResults.Add((item.Row, $"第 {item.Row} 列匯入失敗, 原因: {ex.Message}"));
-					}
-				}
-
-				// 依行號排序
-				successResults = successResults.OrderBy(r => r.Row).ToList();
-				failResults = failResults.OrderBy(r => r.Row).ToList();
-
-				var messages = new List<string>();
-				if (successResults.Any())
-				{
-					messages.Add("----匯入成功----");
-					messages.AddRange(successResults.Select(r => r.Message));
-				}
-				if (failResults.Any())
-				{
-					messages.Add("----匯入失敗----");
-					messages.AddRange(failResults.Select(r => r.Message));
-				}
-
-				return Json(new { success = true, messages });
+				var (ok, fail) = await ImportRowsAsync(list, failResults);
+				return Json(new { success = true, messages = BuildImportMessages(ok, fail) });
 			}
 			catch (Exception ex)
 			{
-				return Json(new { success = false, message = "匯入過程發生錯誤: " + ex.Message });
+				_logger.LogError(ex, "Excel 匯入失敗");
+				return Json(new { success = false, message = "匯入失敗，請確認檔案格式" });
 			}
+		}
+
+		private static (string SkuCode, int Qty, DateTime? MfgDate, string Remark, string? Error) ParseImportRow(
+			int row, string? skuText, string? qtyText, string? mfgText, string? remarkText)
+		{
+			var skuCode = (skuText ?? "").Trim();
+			var qtyOk = int.TryParse((qtyText ?? "").Trim(), out var qty);
+			DateTime? mfgDate = DateTime.TryParse(mfgText?.Trim(), out var dt) ? dt.Date : null;
+			var remark = (remarkText ?? "").Trim();
+
+			if (string.IsNullOrEmpty(skuCode) || !qtyOk || qty <= 0)
+				return (skuCode, 0, null, remark, $"第 {row} 列資料格式錯誤，必須同時填寫 SkuCode 與大於 0 的數量");
+			if (skuCode.Length > 50)
+				return (skuCode, 0, null, remark, $"第 {row} 列 SkuCode 過長");
+			if (!string.IsNullOrWhiteSpace(mfgText) && mfgDate == null)
+				return (skuCode, 0, null, remark, $"第 {row} 列製造日期格式錯誤");
+			if (remark.Length > 500)
+				return (skuCode, 0, null, remark, $"第 {row} 列備註最多 500 字");
+			return (skuCode, qty, mfgDate, remark, null);
 		}
 
 		// POST: /SUP/StockBatches/ImportStockBatchCsv
 		[HttpPost]
+		[ValidateAntiForgeryToken]
 		public async Task<IActionResult> ImportStockBatchCsv(IFormFile file)
 		{
-			if (file == null || file.Length == 0)
-				return Json(new { success = false, message = "沒有收到檔案，請選擇檔案" });
+			var fileError = CheckImportFile(file, ".csv");
+			if (fileError != null)
+				return Json(new { success = false, message = fileError });
 
 			var list = new List<(int Row, string SkuCode, int Qty, DateTime? MfgDate, string Remark)>();
-			var successResults = new List<(int Row, string Message)>();
 			var failResults = new List<(int Row, string Message)>();
 
 			try
@@ -1166,124 +1025,30 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 					{
 						row++;
 						var line = await reader.ReadLineAsync();
-						if (string.IsNullOrWhiteSpace(line))
-							continue;
+						if (row <= 2 || string.IsNullOrWhiteSpace(line))
+							continue; // 第一列是表頭，第二列是範例
 
-						// CSV 拆欄
+						if (row - 2 > MaxImportRows)
+							return Json(new { success = false, message = $"一次最多匯入 {MaxImportRows} 列" });
+
 						var columns = line.Split(',');
-
-						// 第一列是表頭，第二列是範例
-						if (row <= 2)
-							continue;
-
-						string skuCode = columns.Length > 0 ? columns[0].Trim() : "";
-						string qtyText = columns.Length > 1 ? columns[1].Trim() : "";
-						int qty = int.TryParse(qtyText, out int q) ? q : 0;
-
-						DateTime? mfgDate = null;
-						if (columns.Length > 2 && DateTime.TryParse(columns[2]?.Trim(), out var dt))
-							mfgDate = dt;
-
-						string remark = columns.Length > 3 ? columns[3].Trim() : "";
-
-						if (string.IsNullOrEmpty(skuCode) || qty <= 0)
-						{
-							failResults.Add((row, $"第 {row} 列資料格式錯誤，必須同時填寫 SkuCode 與數量"));
-							continue;
-						}
-
-						list.Add((row, skuCode, qty, mfgDate, remark));
+						var parsed = ParseImportRow(row,
+							columns.Length > 0 ? columns[0] : null,
+							columns.Length > 1 ? columns[1] : null,
+							columns.Length > 2 ? columns[2] : null,
+							columns.Length > 3 ? columns[3] : null);
+						if (parsed.Error != null) failResults.Add((row, parsed.Error));
+						else list.Add((row, parsed.SkuCode, parsed.Qty, parsed.MfgDate, parsed.Remark));
 					}
 				}
 
-				foreach (var item in list)
-				{
-					try
-					{
-						var sku = await _context.ProdProductSkus
-							.Include(s => s.Product)
-								.ThenInclude(p => p.Brand)
-							.FirstOrDefaultAsync(s => s.SkuCode == item.SkuCode);
-
-						if (sku == null)
-						{
-							failResults.Add((item.Row, $"找不到 SKU: {item.SkuCode}"));
-							continue;
-						}
-
-						string batchNumber = GenerateBatchNumber(sku.Product?.Brand?.BrandCode ?? "XX");
-
-						var userId = _me.Id;
-						var user = await _userMgr.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId);
-						if (user == null)
-						{
-							failResults.Add((item.Row, $"找不到 userId"));
-							continue;
-						}
-						int currentUserId = user.UserNumberId;
-
-						DateTime? expireDate = null;
-						if (item.MfgDate.HasValue && sku.ShelfLifeDays > 0)
-							expireDate = item.MfgDate.Value.AddDays(sku.ShelfLifeDays);
-
-						var stockBatch = new SupStockBatch
-						{
-							SkuId = sku.SkuId,
-							BatchNumber = batchNumber,
-							Qty = 0,
-							ManufactureDate = item.MfgDate,
-							ExpireDate = expireDate,
-							Creator = currentUserId,
-							CreatedDate = DateTime.Now
-						};
-						_context.SupStockBatches.Add(stockBatch);
-						await _context.SaveChangesAsync();
-
-						var adjustResult = await _stockService.AdjustStockAsync(
-							stockBatch.StockBatchId,
-							sku.SkuId,
-							item.Qty,
-							isAdd: true,
-							movementType: "Purchase",
-							reviserId: currentUserId,
-							remark: string.IsNullOrWhiteSpace(item.Remark) ? "Import" : item.Remark
-						);
-
-						if (!adjustResult.Success)
-						{
-							failResults.Add((item.Row, $"第 {item.Row} 列匯入失敗。SkuCode：{item.SkuCode}, 原因: {adjustResult.Message}"));
-							continue;
-						}
-
-						successResults.Add((item.Row, $"第 {item.Row} 列匯入成功。SkuCode：{item.SkuCode}, 數量：{item.Qty}"));
-					}
-					catch (Exception ex)
-					{
-						failResults.Add((item.Row, $"第 {item.Row} 列匯入失敗, 原因: {ex.Message}"));
-					}
-				}
-
-				// 排序
-				successResults = successResults.OrderBy(r => r.Row).ToList();
-				failResults = failResults.OrderBy(r => r.Row).ToList();
-
-				var messages = new List<string>();
-				if (successResults.Any())
-				{
-					messages.Add("----匯入成功----");
-					messages.AddRange(successResults.Select(r => r.Message));
-				}
-				if (failResults.Any())
-				{
-					messages.Add("----匯入失敗----");
-					messages.AddRange(failResults.Select(r => r.Message));
-				}
-
-				return Json(new { success = true, messages });
+				var (ok, fail) = await ImportRowsAsync(list, failResults);
+				return Json(new { success = true, messages = BuildImportMessages(ok, fail) });
 			}
 			catch (Exception ex)
 			{
-				return Json(new { success = false, message = "匯入過程發生錯誤: " + ex.Message });
+				_logger.LogError(ex, "CSV 匯入失敗");
+				return Json(new { success = false, message = "匯入失敗，請確認檔案格式" });
 			}
 		}
 
@@ -1355,12 +1120,12 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 				);
 			}
 
-			var data = await query.ToListAsync();
+			var data = await query.OrderBy(x => x.StockBatchId).Take(MaxExportRows).ToListAsync();
 
-			return type.ToLower() switch
+			return (type ?? "").ToLower() switch
 			{
-				"csv" => ExportCsv(data),
-				"excel" => ExportExcel(data),
+				"csv" => ExportCsv(data, "StockBatch"),
+				"excel" => ExportExcel(data, "StockBatch"),
 				"pdf" => await ExportPdf(
 					searchValue ?? string.Empty,
 					startDate ?? string.Empty,
@@ -1434,13 +1199,13 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 				);
 			}
 
-			var data = await query.ToListAsync();
+			var data = await query.OrderBy(x => x.StockHistoryId).Take(MaxExportRows).ToListAsync();
 
-			return type.ToLower() switch
+			return (type ?? "").ToLower() switch
 			{
-				"csv" => ExportCsv(data),
-				"excel" => ExportExcel(data),
-				"pdf" => await ExportPdf(
+				"csv" => ExportCsv(data, "StockHistory"),
+				"excel" => ExportExcel(data, "StockHistory"),
+				"pdf" => await ExportHistoryPdf(
 					searchValue ?? string.Empty,
 					startDate ?? string.Empty,
 					endDate ?? string.Empty,
@@ -1452,7 +1217,7 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 		#endregion
 
 		#region 匯出API (CSV/Excel/PDF)
-		private IActionResult ExportCsv(IEnumerable<dynamic> data)
+		private IActionResult ExportCsv(IEnumerable<dynamic> data, string fileName)
 		{
 			var sb = new StringBuilder();
 			using (var writer = new StringWriter(sb))
@@ -1460,17 +1225,17 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 				csv.WriteRecords(data);
 
 			var bytes = Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(sb.ToString())).ToArray();
-			return File(bytes, "text/csv", "StockBatch.csv");
+			return File(bytes, "text/csv", fileName + ".csv");
 		}
 
-		private IActionResult ExportExcel(IEnumerable<dynamic> data)
+		private IActionResult ExportExcel(IEnumerable<dynamic> data, string fileName)
 		{
 			using var workbook = new ClosedXML.Excel.XLWorkbook();
-			var ws = workbook.Worksheets.Add("StockBatch");
+			var ws = workbook.Worksheets.Add(fileName);
 			ws.Cell(1, 1).InsertTable(data);
 			using var ms = new MemoryStream();
 			workbook.SaveAs(ms);
-			return File(ms.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "StockBatch.xlsx");
+			return File(ms.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName + ".xlsx");
 		}
 
 		private static PdfFont GetChineseFont()
@@ -1554,6 +1319,8 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 			}
 
 			var data = await query
+				.OrderBy(x => x.StockBatchId)
+				.Take(MaxExportRows)
 				.Select(x => new
 				{
 					x.SkuCode,
@@ -1567,7 +1334,7 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 
 			// 2️ 匯出 PDF
 			if (!data.Any())
-				return Content("No data to export");
+				return Content("沒有資料可匯出");
 
 			// 建立 PDF
 			using var ms = new MemoryStream();
@@ -1626,6 +1393,7 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 						join b in _context.SupBrands on p.BrandId equals b.BrandId
 						select new
 						{
+							h.StockHistoryId,
 							sku.SkuCode,
 							sb.BatchNumber,
 							b.BrandName,
@@ -1675,10 +1443,10 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 				);
 			}
 
-			var data = await query.ToListAsync();
+			var data = await query.OrderBy(x => x.StockHistoryId).Take(MaxExportRows).ToListAsync();
 
 			if (!data.Any())
-				return Content("No data to export");
+				return Content("沒有資料可匯出");
 
 			using var ms = new MemoryStream();
 			var writer = new PdfWriter(ms);
@@ -1738,32 +1506,32 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 		{
 			try
 			{
-				await InitializeStockBatchesAsync(); // 呼叫內部方法
-				return Json(new { success = true, message = "已初始化所有 SKU 批號" });
+				var currentUserId = await GetCurrentUserNumberIdAsync();
+				if (currentUserId == null)
+					return Json(new { success = false, message = "找不到使用者資料" });
+
+				var created = await InitializeStockBatchesAsync(currentUserId.Value);
+				return Json(new { success = true, message = $"已初始化 {created} 個 SKU 的批號" });
 			}
 			catch (Exception ex)
 			{
-				Console.WriteLine("❌ InitializeBatches error: " + ex);
-				return Json(new { success = false, message = "初始化失敗：" + ex.Message });
+				_logger.LogError(ex, "初始化批號失敗");
+				return Json(new { success = false, message = "初始化失敗，請稍後再試" });
 			}
 		}
 
-		private async Task InitializeStockBatchesAsync(int? brandId = null, int? productId = null)
+		// 為「有 SKU 庫存但沒有任何正數批號」的啟用 SKU 補一個批號；整段一個交易，流水號加鎖取號
+		private async Task<int> InitializeStockBatchesAsync(int creatorId)
 		{
-			var skus = _context.ProdProductSkus
-				.Include(s => s.Product)
-					.ThenInclude(p => p.Brand)
-				.Where(s => s.IsActive);
+			await using var tx = await _context.Database.BeginTransactionAsync();
+			await _context.Database.ExecuteSqlRawAsync(
+				"EXEC sp_getapplock @Resource = 'SUP_StockBatchNumber', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 10000");
 
-			if (brandId.HasValue)
-				skus = skus.Where(s => s.Product.BrandId == brandId.Value);
+			var skuList = await _context.ProdProductSkus
+				.Where(s => s.IsActive && s.StockQty > 0 && !s.SupStockBatches.Any(b => b.Qty > 0))
+				.Select(s => new { s.SkuId, s.StockQty, BrandCode = s.Product.Brand.BrandCode })
+				.ToListAsync();
 
-			if (productId.HasValue)
-				skus = skus.Where(s => s.ProductId == productId.Value);
-
-			var skuList = await skus.ToListAsync();
-
-			// 先查今天最大流水號
 			var today = DateTime.Today;
 			var todayBatchNumbers = await _context.SupStockBatches
 				.Where(sb => sb.CreatedDate >= today && sb.CreatedDate < today.AddDays(1))
@@ -1777,33 +1545,24 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 				if (int.TryParse(seqStr, out int seqNum))
 					maxSeq = Math.Max(maxSeq, seqNum);
 			}
-
 			int nextSeq = maxSeq + 1;
 
 			foreach (var sku in skuList)
 			{
-				bool hasBatch = await _context.SupStockBatches
-					.AnyAsync(b => b.SkuId == sku.SkuId && b.Qty > 0);
-
-				if (!hasBatch && sku.StockQty > 0)
+				_context.SupStockBatches.Add(new SupStockBatch
 				{
-					var batch = new SupStockBatch
-					{
-						SkuId = sku.SkuId,
-						Qty = sku.StockQty,
-						BatchNumber = GenerateBatchNumber(sku.Product.Brand.BrandCode, today, ref nextSeq),
-						ManufactureDate = DateTime.Now,
-						Creator = 1004,
-						CreatedDate = DateTime.Now
-					};
-
-					_context.SupStockBatches.Add(batch);
-
-					Console.WriteLine($"初始化批號: SkuId={sku.SkuId}, Qty={sku.StockQty}, BatchNumber={batch.BatchNumber}");
-				}
+					SkuId = sku.SkuId,
+					Qty = sku.StockQty,
+					BatchNumber = GenerateBatchNumber(sku.BrandCode, today, ref nextSeq),
+					ManufactureDate = today,
+					Creator = creatorId,
+					CreatedDate = DateTime.Now
+				});
 			}
 
 			await _context.SaveChangesAsync();
+			await tx.CommitAsync();
+			return skuList.Count;
 		}
 
 		private static string GenerateBatchNumber(string brandCode, DateTime today, ref int nextSeq)
@@ -1822,9 +1581,9 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 
 		/// <summary>
 		/// 到期報廢 (Expire)，自動 FIFO 扣庫
-		/// 不指定批號，AdjustStockAsync 會自動按 FIFO 扣庫
 		/// 前端只需要傳 SkuId 與 ChangeQty，可選 Remark
 		/// 回傳結果包含每個批次的扣庫紀錄 (batchMovements) 以及總扣庫數量 (expiredQty)
+		/// 銷售出庫與退貨入庫由訂單流程帶真實訂單明細呼叫庫存服務，後台不提供手動入口
 		/// </summary>
 		[HttpPost]
 		[ValidateAntiForgeryToken]
@@ -1832,37 +1591,21 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 		{
 			try
 			{
-				if (!ModelState.IsValid)
-				{
-					var errors = ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage);
-					return Json(new { success = false, message = "資料格式錯誤", errors });
-				}
-
-				var sku = await _context.ProdProductSkus
-					.Include(s => s.Product)
-						.ThenInclude(p => p.Brand)
-					.FirstOrDefaultAsync(s => s.SkuId == vm.SkuId && s.IsActive);
-
-				if (sku == null)
-					return Json(new { success = false, message = "找不到 SKU" });
-
-				if ((vm.ChangeQty ?? 0) <= 0)
+				int expireQty = vm.ChangeQty ?? 0;
+				if (expireQty <= 0)
 					return Json(new { success = false, message = "異動數量必須大於 0" });
 
-				int expireQty = vm.ChangeQty ?? 0;
+				var currentUserId = await GetCurrentUserNumberIdAsync();
+				if (currentUserId == null)
+					return Json(new { success = false, message = "找不到使用者資料" });
 
-				var userId = _me.Id;
-				var user = await _userMgr.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId);
-				int currentUserId = user?.UserNumberId ?? 1006;
-
-				// 使用 AdjustStockAsync，服務自動處理 FIFO 扣庫
 				var result = await _stockService.AdjustStockAsync(
-					batchId: 0,          // 不指定批號
-					skuId: sku.SkuId,
+					batchId: 0,
+					skuId: vm.SkuId,
 					changeQty: expireQty,
 					isAdd: false,
 					movementType: "Expire",
-					reviserId: currentUserId,
+					reviserId: currentUserId.Value,
 					remark: vm.Remark ?? string.Empty
 				);
 
@@ -1879,164 +1622,10 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 			}
 			catch (Exception ex)
 			{
-				return Json(new { success = false, message = "伺服器錯誤：" + ex.Message });
+				_logger.LogError(ex, "到期報廢失敗 SkuId={SkuId}", vm?.SkuId);
+				return Json(new { success = false, message = "報廢失敗，請稍後再試" });
 			}
 		}
-
-
-		#region 處理出庫 / 退貨
-		//前端只需傳：
-		//ExpireStock: SkuId, ChangeQty, 可選 Remark
-		//SaleStock: SkuId, ChangeQty, OrderItemId, 可選 Remark
-		//ReturnStock: SkuId, ChangeQty, OrderItemId, 可選 Remark
-
-		/// <summary>
-		/// 銷售出庫 (Sale)
-		/// </summary>
-		[HttpPost]
-		[ValidateAntiForgeryToken]
-		public async Task<IActionResult> SaleStock([FromForm] StockBatchContactViewModel vm)
-		{
-			try
-			{
-
-				if (!ModelState.IsValid)
-				{
-					var errors = ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage);
-					return Json(new { success = false, message = "資料格式錯誤", errors });
-				}
-
-				var sku = await _context.ProdProductSkus
-					.Include(s => s.Product)
-						.ThenInclude(p => p.Brand)
-					.FirstOrDefaultAsync(s => s.SkuId == vm.SkuId && s.IsActive);
-
-				if (sku == null)
-					return Json(new { success = false, message = "找不到 SKU" });
-
-				if ((vm.ChangeQty ?? 0) <= 0)
-					return Json(new { success = false, message = "異動數量必須大於 0" });
-
-				int requestedQty = vm.ChangeQty ?? 0;
-
-				if (sku.StockQty < requestedQty)
-					return Json(new { success = false, message = "庫存不足，無法出庫" });
-
-				var userId = _me.Id;
-				var user = await _userMgr.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId);
-				int currentUserId = user?.UserNumberId ?? 1006;
-
-				// 使用 AdjustStockAsync，服務自動處理 FIFO 扣庫
-				var result = await _stockService.AdjustStockAsync(
-					batchId: 0,          // 不指定批號
-					skuId: sku.SkuId,
-					changeQty: requestedQty,
-					isAdd: false,
-					movementType: "Sale",
-					reviserId: currentUserId,
-					remark: vm.Remark ?? string.Empty,
-					//orderItemId: vm.OrderItemId
-					orderItemId: 2521  // TODO:目前寫死對應訂單明細
-
-				);
-				//var result = await _stockService.AdjustStockAsync(
-				//	batchId: 9131,      // 指定已存在的批號
-				//	skuId: 1084,
-				//	changeQty: 1,
-				//	isAdd: false,
-				//	movementType: "Sale",
-				//	reviserId: 1004,
-				//	remark: null,
-				//	orderItemId: 2521  // 對應訂單明細
-				//);
-
-
-				if (!result.Success)
-					return Json(new { success = false, message = result.Message });
-
-				return Json(new
-				{
-					success = true,
-					batchMovements = result.BatchMovements,
-					appliedChangeQty = result.AdjustedQty,
-					totalStockQty = result.TotalStock
-				});
-			}
-			catch (Exception ex)
-			{
-				var inner = ex.InnerException != null ? ex.InnerException.Message : "";
-				var fullMessage = $"伺服器錯誤: {ex.Message}" + (string.IsNullOrEmpty(inner) ? "" : " | Inner: " + inner);
-				return Json(new { success = false, message = fullMessage });
-			}
-		}
-
-		/// <summary>
-		/// 退貨入庫 (Return)
-		/// 先入庫能存的量
-		/// 超過 SKU 最大庫存，依 FIFO 報廢（Expire）
-		/// </summary>
-		[HttpPost]
-		[ValidateAntiForgeryToken]
-		public async Task<IActionResult> ReturnStock([FromForm] StockBatchContactViewModel vm)
-		{
-			try
-			{
-				if (!ModelState.IsValid)
-				{
-					var errors = ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage);
-					return Json(new { success = false, message = "資料格式錯誤", errors });
-				}
-
-				var sku = await _context.ProdProductSkus
-					.Include(s => s.Product)
-						.ThenInclude(p => p.Brand)
-					.FirstOrDefaultAsync(s => s.SkuId == vm.SkuId && s.IsActive);
-
-				if (sku == null)
-					return Json(new { success = false, message = "找不到 SKU" });
-
-				if ((vm.ChangeQty ?? 0) <= 0)
-					return Json(new { success = false, message = "異動數量必須大於 0" });
-
-				int requestedQty = vm.ChangeQty ?? 0;
-
-				var userId = _me.Id;
-				var user = await _userMgr.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId);
-				int currentUserId = user?.UserNumberId ?? 1006;
-
-				// 呼叫 AdjustStockAsync，讓服務自動處理：
-				// 1️ 回原銷售批次
-				// 2️ 超過 SKU.MaxStockQty → FIFO 報廢
-				var result = await _stockService.AdjustStockAsync(
-					batchId: 0,          // 不指定批號，由服務端找原批次
-					skuId: sku.SkuId,
-					changeQty: requestedQty,
-					isAdd: true,
-					movementType: "Return",
-					reviserId: currentUserId,
-					remark: vm.Remark ?? string.Empty,
-					//orderItemId: vm.OrderItemId
-					orderItemId: 2521  // TODO:目前寫死對應訂單明細
-				);
-
-				if (!result.Success)
-					return Json(new { success = false, message = result.Message });
-
-				return Json(new
-				{
-					success = true,
-					batchMovements = result.BatchMovements,
-					appliedChangeQty = result.AdjustedQty,
-					totalStockQty = result.TotalStock
-				});
-			}
-			catch (Exception ex)
-			{
-				return Json(new { success = false, message = "伺服器錯誤：" + ex.Message });
-			}
-		}
-
-		#endregion
 
 	}
 }

@@ -43,7 +43,7 @@
                         </ul>
                     </div>
                     <!-- 隱藏的檔案選擇器 -->
-                    <input type="file" id="fileInputExcel" accept=".xlsx,.xls" style="display:none" />
+                    <input type="file" id="fileInputExcel" accept=".xlsx" style="display:none" />
                     <input type="file" id="fileInputCsv" accept=".csv" style="display:none" />
 
                     <!-- 匯出下拉 -->
@@ -251,9 +251,20 @@
     </div>
 </div>
 
+<div id="supAntiForgery">@Html.AntiForgeryToken()</div>
 
 @section Scripts {
     <script>
+        // 這頁的 POST 都帶防偽 token
+        function supCsrfToken() {
+            return $('#supAntiForgery input[name="__RequestVerificationToken"]').val();
+        }
+        $.ajaxPrefilter(function (options) {
+            if ((options.type || 'GET').toUpperCase() === 'GET') return;
+            options.headers = options.headers || {};
+            if (!options.headers['RequestVerificationToken']) options.headers['RequestVerificationToken'] = supCsrfToken();
+        });
+
         // 初始化庫存操作表單事件
         function initStockBatchForm(selectedBrandId = null, selectedProductId = null, selectedSkuId = null, options = {}) {
             options = options || {};
@@ -465,7 +476,6 @@
                 $.ajax({
                     type: "POST",
                     url: '@Url.Action("InitializeBatches", "StockBatches")',
-                    headers: { "RequestVerificationToken": $('input[name="__RequestVerificationToken"]').val() },
                     success: function(res) {
                         if(res.success){
                             $('#initResult').text(res.message).css('color','green');
@@ -998,18 +1008,8 @@
                 formData.set('IsAdd', isAdd);
                 console.log("異動類型:", movementType, "加減選擇:", isAdd ? "增加" : "減少");
 
-                // 根據異動類型動態決定 URL
-                let url;
-                switch (movementType) {
-                    case 'Sale':
-                        url = '/SUP/StockBatches/SaleStock';
-                        break;
-                    case 'Return':
-                        url = '/SUP/StockBatches/ReturnStock';
-                        break;
-                    default:
-                        url = form.attr('action'); // Adjust 或其他共用
-                }
+                // 採購入庫與手動調整共用同一個端點
+                let url = form.attr('action');
 
                 $.ajax({
                     url: url,
@@ -1161,6 +1161,7 @@
             try {
                 const res = await fetch('/SUP/StockBatches/ImportStockBatchExcel', {
                     method: 'POST',
+                    headers: { 'RequestVerificationToken': supCsrfToken() },
                     body: formData
                 });
                 const data = await res.json();
@@ -1189,6 +1190,7 @@
             try {
                 const res = await fetch('/SUP/StockBatches/ImportStockBatchCsv', {
                     method: 'POST',
+                    headers: { 'RequestVerificationToken': supCsrfToken() },
                     body: formData
                 });
                 const data = await res.json();
