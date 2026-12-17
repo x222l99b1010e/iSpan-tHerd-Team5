@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Configuration;
 
 namespace tHerdBackend.PROD.Rcl.Areas.PROD.Controllers
 {
@@ -7,38 +8,50 @@ namespace tHerdBackend.PROD.Rcl.Areas.PROD.Controllers
 	[Route("api/[area]/[controller]")]
 	public class ImagesController : Controller  // 或 ControllerBase
 	{
-        // GET: api/PROD/Products/Image?fileName=1178_main.avif
+        // 只開放圖片副檔名
+        private static readonly Dictionary<string, string> MimeByExt = new(StringComparer.OrdinalIgnoreCase)
+        {
+            [".jpg"] = "image/jpeg",
+            [".jpeg"] = "image/jpeg",
+            [".png"] = "image/png",
+            [".gif"] = "image/gif",
+            [".webp"] = "image/webp",
+            [".avif"] = "image/avif"
+        };
+
+        private readonly IConfiguration _cfg;
+
+        public ImagesController(IConfiguration cfg)
+        {
+            _cfg = cfg;
+        }
+
+        // GET: api/PROD/Images/Image?fileName=1178_main.avif
+        // 只接受單純的檔名：不能帶磁碟代號、資料夾或 ..，讀取範圍限在根目錄內
         [HttpGet("Image")]
-        public async Task<IActionResult> GetImage([FromQuery] string fileName)
+        public IActionResult GetImage([FromQuery] string fileName)
         {
             if (string.IsNullOrWhiteSpace(fileName))
                 return BadRequest("檔案名稱不可為空");
 
-            // 統一根目錄 (建議寫到設定檔 appsettings.json)
-            string rootPath = @"C:\Images\PROD\";
+            var name = fileName.Trim();
+            if (name != Path.GetFileName(name)
+                || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0
+                || !MimeByExt.TryGetValue(Path.GetExtension(name), out var mime))
+                return BadRequest("檔案名稱格式不正確");
 
-            // 組合完整路徑
-            string filePath = Path.Combine(rootPath, fileName);
+            // 根目錄可在設定檔 PROD:ImageRoot 指定
+            var root = Path.GetFullPath(_cfg["PROD:ImageRoot"] ?? @"C:\Images\PROD\");
+            root = Path.TrimEndingDirectorySeparator(root) + Path.DirectorySeparatorChar;
+
+            var filePath = Path.GetFullPath(Path.Combine(root, name));
+            if (!filePath.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+                return BadRequest("檔案名稱格式不正確");
 
             if (!System.IO.File.Exists(filePath))
-                return NotFound($"找不到檔案: {fileName}");
+                return NotFound("找不到檔案");
 
-            // 讀取檔案
-            var bytes = await System.IO.File.ReadAllBytesAsync(filePath);
-
-            // 判斷 MIME Type
-            var ext = Path.GetExtension(filePath).ToLowerInvariant();
-            var mime = ext switch
-            {
-                ".jpg" or ".jpeg" => "image/jpeg",
-                ".png" => "image/png",
-                ".gif" => "image/gif",
-                ".webp" => "image/webp",
-                ".avif" => "image/avif",
-                _ => "application/octet-stream"
-            };
-
-            return File(bytes, mime);
+            return PhysicalFile(filePath, mime);
         }
 
         // 模組代號（可依 Area 自動判斷或從設定檔取出）
