@@ -24,13 +24,13 @@
     </div>
 
     <div class="card p-3 mb-3">
-      <h5 class="mb-2">步驟 2：輸入 6 位數驗證碼以啟用</h5>
+      <h5 class="mb-2">步驟 2：輸入 6 位數驗證碼以啟用或停用</h5>
       <div class="d-flex gap-2">
         <input class="form-control" v-model.trim="code" maxlength="6" placeholder="000000" style="max-width:160px" />
         <button class="btn btn-primary" :disabled="busyEnable || code.length !== 6" @click="enable2fa">
           {{ busyEnable ? '驗證中…' : '啟用 2FA' }}
         </button>
-        <button class="btn btn-outline-danger ms-auto" :disabled="busyDisable" @click="disable2fa">停用 2FA</button>
+        <button class="btn btn-outline-danger ms-auto" :disabled="busyDisable || code.length !== 6" @click="disable2fa">停用 2FA</button>
       </div>
       <div v-if="msg" :class="['alert', isErr ? 'alert-danger' : 'alert-success', 'mt-3', 'py-2']">{{ msg }}</div>
     </div>
@@ -120,7 +120,7 @@ async function disable2fa() {
   isErr.value = false
   busyDisable.value = true
   try {
-    await http.post('/auth/2fa/disable')
+    await http.post('/auth/2fa/disable', { code: code.value })
     msg.value = '已停用 2FA。'
     await loadSetup()
     await refreshMeDetailBadge() // 可選

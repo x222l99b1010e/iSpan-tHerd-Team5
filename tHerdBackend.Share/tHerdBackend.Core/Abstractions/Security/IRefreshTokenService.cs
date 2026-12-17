@@ -22,5 +22,8 @@ namespace tHerdBackend.Core.Abstractions.Security
 
 		// 撤銷：用 tokenId（或你要改用 Hash/明文都可以）
 		Task RevokeAsync(long tokenId, string reason = "revoked");
+
+		// 撤銷這個使用者所有還有效的 refresh token（重設密碼、偵測到重放時用）
+		Task RevokeAllForUserAsync(string userId, string reason = "revoked");
 	}
 }

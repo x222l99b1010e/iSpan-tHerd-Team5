@@ -50,7 +50,11 @@ namespace tHerdBackend.Services.Common.Auth
 				?? throw new SecurityTokenException("Refresh token 不存在");
 
 			if (entity.RevokedAtUtc.HasValue)
+			{
+				// 已撤銷的 token 又被拿來用，表示可能外洩：把這個使用者的 refresh token 全部撤銷
+				await RevokeAllForUserAsync(entity.UserId, "reuse detected");
 				throw new SecurityTokenException("Refresh token 已撤銷（疑似重放）");
+			}
 
 			if (entity.ExpiresAtUtc < now)
 				throw new SecurityTokenException("Refresh token 已過期");
@@ -61,18 +65,21 @@ namespace tHerdBackend.Services.Common.Auth
 		public async Task<(string plainToken, RefreshTokenInfo saved)> RotateAsync(
 			RefreshTokenInfo current, string newJwtId, string userId, TimeSpan? lifetime = null)
 		{
-			var entity = await _db.RefreshTokens.FindAsync(current.Id)
-				?? throw new InvalidOperationException("Refresh token 不存在");
-
-			// 撤銷舊 token
-			entity.RevokedAtUtc = DateTime.UtcNow;
+			// 條件式撤銷舊 token：只有還沒撤銷的那筆會被更新；0 筆表示同時有別的請求先換走了
+			var now = DateTime.UtcNow;
+			var revoked = await _db.RefreshTokens
+				.Where(x => x.Id == current.Id && x.RevokedAtUtc == null)
+				.ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAtUtc, (DateTime?)now));
+			if (revoked == 0)
+				throw new SecurityTokenException("Refresh token 已被使用");
 
 			// 建新 token
 			var (plain, saved) = await IssueAsync(userId, newJwtId, lifetime);
 
 			// chain 關聯
-			entity.ReplacedByTokenId = saved.Id;
-			await _db.SaveChangesAsync();
+			await _db.RefreshTokens
+				.Where(x => x.Id == current.Id)
+				.ExecuteUpdateAsync(s => s.SetProperty(x => x.ReplacedByTokenId, (long?)saved.Id));
 
 			return (plain, saved);
 		}
@@ -87,6 +94,11 @@ namespace tHerdBackend.Services.Common.Auth
 				await _db.SaveChangesAsync();
 			}
 		}
+
+		public Task RevokeAllForUserAsync(string userId, string reason = "revoked")
+			=> _db.RefreshTokens
+				.Where(x => x.UserId == userId && x.RevokedAtUtc == null && x.ExpiresAtUtc > DateTime.UtcNow)
+				.ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAtUtc, (DateTime?)DateTime.UtcNow));
 
 		// ===== helpers =====
 		private static string GenerateSecureRandom(int bytes)

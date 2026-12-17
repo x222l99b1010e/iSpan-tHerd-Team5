@@ -254,6 +254,9 @@ namespace tHerdBackend.SharedApi
 														 //options.CallbackPath = builder.Configuration["Authentication:Google:CallbackPath"];
 				options.SignInScheme = IdentityConstants.ExternalScheme; // ★ 重點：外部 Cookie
 				options.SaveTokens = true;
+				// 帶出 Google 是否確認過這個 email（userinfo v2 是 verified_email、OpenID 是 email_verified）
+				options.ClaimActions.MapJsonKey("email_verified", "verified_email");
+				options.ClaimActions.MapJsonKey("email_verified", "email_verified");
 				// options.Scope.Add("profile"); // 預設已含
 				// options.Scope.Add("email");   // 預設已含
 			});

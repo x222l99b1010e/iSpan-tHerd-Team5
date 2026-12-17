@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Distributed;
+using Microsoft.IdentityModel.Tokens;
 using System.Net.Sockets;
 using System.Security.Claims;
 using System.Text;
@@ -81,6 +82,27 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 		private Task DeleteTwoFaSessionAsync(string sessionId)
 			=> _cache.RemoveAsync(TwoFaCacheKey(sessionId));
 
+		private static string TwoFaFailKey(string sessionId) => $"2fa:session:fail:{sessionId}";
+
+		// 6 位數驗證碼最多錯 5 次，超過就作廢
+		private const int MaxCodeAttempts = 5;
+
+		// 記一次驗證碼錯誤，回傳目前累計次數
+		private async Task<int> AddCodeFailureAsync(string key, TimeSpan ttl)
+		{
+			var count = int.TryParse(await _cache.GetStringAsync(key), out var n) ? n + 1 : 1;
+			await _cache.SetStringAsync(key, count.ToString(),
+				new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = ttl });
+			return count;
+		}
+
+		// 目前登入者（JWT 的 sub）；前台 API 沒有把 sub 對應成 Identity 的使用者編號，GetUserAsync 找不到人
+		private async Task<ApplicationUser?> GetJwtUserAsync()
+		{
+			var sub = User.FindFirstValue("sub");
+			return string.IsNullOrEmpty(sub) ? null : await _userMgr.FindByIdAsync(sub);
+		}
+
 		[AllowAnonymous]
 		[HttpGet("guest")]
 		public IActionResult Guest()
@@ -131,6 +153,11 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 
 			if (!signInResult.Succeeded)
 			{
+				// Google 沒確認過這個 email，就不能用它建立或綁定帳號
+				var emailVerified = string.Equals(info.Principal.FindFirstValue("email_verified"), "true", StringComparison.OrdinalIgnoreCase);
+				if (!emailVerified)
+					return Redirect($"{(redirect ?? "/")}?login=failed");
+
 				// 沒綁定過 → 用 email 找；沒有就新建（對齊 register：IsActive / MemberRankId / ReferralCode）
 				user = await _userMgr.FindByEmailAsync(email);
 				if (user == null)
@@ -159,6 +186,11 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 				}
 				else
 				{
+					// 員工帳號不自動綁定 Google，避免同 email 的 Google 帳號接管員工帳號
+					var existingRoles = await _userMgr.GetRolesAsync(user);
+					if (existingRoles.Any(r => r != "Member"))
+						return Redirect($"{(redirect ?? "/")}?login=failed");
+
 					// 帳號已存在但未有推薦碼 → 回填一次（與 register 規則一致）
 					if (string.IsNullOrEmpty(user.ReferralCode))
 					{
@@ -224,11 +256,7 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 			if (string.IsNullOrWhiteSpace(dto?.Email) || string.IsNullOrWhiteSpace(dto?.Password))
 				return BadRequest(new { error_code = "missing_fields", message = "請輸入帳號與密碼" });
 
-			var user = await _userMgr.FindByEmailAsync(dto.Email.Trim());
-			if (user == null || !user.IsActive)
-				return Unauthorized(new { error_code = "not_found_or_inactive", message = "帳號不存在或已停用" });
-
-			// ---- 建議：先驗 recaptcha ----
+			// ---- 先驗 reCAPTCHA，再查帳號：沒通過機器人驗證就不能試出 email 有沒有註冊 ----
 			var secret = cfg["Recaptcha:Secret"];
 			using (var http = httpClientFactory.CreateClient())
 			{
@@ -242,6 +270,11 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 				if (json is null || !json.success)
 					return BadRequest(new { error_code = "recaptcha_failed", message = "reCAPTCHA 驗證失敗" });
 			}
+
+			// 帳號不存在、已停用、密碼錯誤都回同一個訊息
+			var user = await _userMgr.FindByEmailAsync(dto.Email.Trim());
+			if (user == null || !user.IsActive)
+				return Unauthorized(new { error_code = "bad_credentials", message = "帳號或密碼錯誤" });
 
 			// ---- 驗密碼（會計數與鎖定）----
 			var signIn = await _signInMgr.CheckPasswordSignInAsync(user, dto.Password, lockoutOnFailure: true);
@@ -270,16 +303,7 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 			}
 
 			if (!signIn.Succeeded)
-			{
-				var max = _signInMgr.Options.Lockout.MaxFailedAccessAttempts;
-				var remaining = Math.Max(0, max - user.AccessFailedCount);
-				return Unauthorized(new
-				{
-					error_code = "bad_credentials",
-					message = "帳號或密碼錯誤",
-					remainingAttempts = remaining
-				});
-			}
+				return Unauthorized(new { error_code = "bad_credentials", message = "帳號或密碼錯誤" });
 
 			// ★ 密碼正確 → 需要 2FA？
 			if (signIn.RequiresTwoFactor || user.TwoFactorEnabled)
@@ -320,6 +344,7 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 
 		private static string ForgotOtpKey(string email) => $"forgot:otp:{email.ToLower()}";
 		private static string ForgotThrottleKey(string email) => $"forgot:otp:throttle:{email.ToLower()}";
+		private static string ForgotFailKey(string email) => $"forgot:otp:fail:{email.ToLower()}";
 
 		[AllowAnonymous]
 		[HttpPost("forgot")]
@@ -345,6 +370,7 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 					AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10)
 				};
 				await _cache.SetStringAsync(ForgotOtpKey(email), code, options);
+				await _cache.RemoveAsync(ForgotFailKey(email)); // 新的驗證碼重新計算錯誤次數
 
 				// 節流 key，存活 60 秒
 				await _cache.SetStringAsync(throttleKey, "1",
@@ -369,12 +395,24 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 
 			var email = dto.Email.Trim();
 			var user = await _userMgr.FindByEmailAsync(email);
+			// 不透露帳號是否存在，和驗證碼錯誤回同一個訊息
 			if (user is null || !user.IsActive)
-				return Unauthorized(new { error = "帳號不存在或已停用" });
+				return BadRequest(new { error = "驗證碼錯誤或已過期" });
 
 			var cached = await _cache.GetStringAsync(ForgotOtpKey(email));
-			if (string.IsNullOrEmpty(cached) || !string.Equals(cached, dto.Code.Trim(), StringComparison.Ordinal))
+			if (string.IsNullOrEmpty(cached))
 				return BadRequest(new { error = "驗證碼錯誤或已過期" });
+			if (!string.Equals(cached, dto.Code.Trim(), StringComparison.Ordinal))
+			{
+				// 錯太多次就作廢這組驗證碼，要重新索取
+				if (await AddCodeFailureAsync(ForgotFailKey(email), TimeSpan.FromMinutes(10)) >= MaxCodeAttempts)
+				{
+					await _cache.RemoveAsync(ForgotOtpKey(email));
+					await _cache.RemoveAsync(ForgotFailKey(email));
+					return BadRequest(new { error = "驗證碼錯誤次數過多，請重新索取驗證碼" });
+				}
+				return BadRequest(new { error = "驗證碼錯誤或已過期" });
+			}
 
 			// 產生臨時密碼 & 重設
 			var tempPwd = GenerateMailPassword.GenerateTempPassword(12);
@@ -392,6 +430,10 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 
 			// 刪除 OTP（避免重放）
 			await _cache.RemoveAsync(ForgotOtpKey(email));
+			await _cache.RemoveAsync(ForgotFailKey(email));
+
+			// 密碼重設了，舊的登入狀態全部失效
+			await _refreshSvc.RevokeAllForUserAsync(user.Id, "password reset");
 
 			// 寄送臨時密碼
 			var html = $@"
@@ -424,7 +466,16 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 			var code = dto.Code.Replace(" ", "").Replace("-", "");
 			var valid = await _userMgr.VerifyTwoFactorTokenAsync(user, TokenOptions.DefaultAuthenticatorProvider, code);
 			if (!valid)
+			{
+				// 錯太多次就作廢這次的 2FA 會話，要重新輸入帳密
+				if (await AddCodeFailureAsync(TwoFaFailKey(dto.TwoFactorSession), TimeSpan.FromMinutes(5)) >= MaxCodeAttempts)
+				{
+					await DeleteTwoFaSessionAsync(dto.TwoFactorSession);
+					await _cache.RemoveAsync(TwoFaFailKey(dto.TwoFactorSession));
+					return Unauthorized(new { error = "驗證碼錯誤次數過多，請重新登入" });
+				}
 				return BadRequest(new { error = "驗證碼錯誤或已過期" });
+			}
 
 			// （可選）成功後重置密碼失敗次數
 			await _userMgr.ResetAccessFailedCountAsync(user);
@@ -435,6 +486,7 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 
 			// 用完即丟，避免重放
 			await DeleteTwoFaSessionAsync(dto.TwoFactorSession);
+			await _cache.RemoveAsync(TwoFaFailKey(dto.TwoFactorSession));
 
 			return Ok(new
 			{
@@ -466,18 +518,23 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 			if (string.IsNullOrWhiteSpace(dto?.RefreshToken))
 				return BadRequest(new { error = "缺少 refresh token" });
 
-			// 1) 先驗證 refresh（新介面：回傳 userId 與 RefreshTokenInfo）
-			var (userId, current) = await _refreshSvc.ValidateAsync(dto.RefreshToken);
+			// 1) 先驗證 refresh（新介面：回傳 userId 與 RefreshTokenInfo）；無效、過期、已撤銷都回 401
+			string userId;
+			RefreshTokenInfo current;
+			try { (userId, current) = await _refreshSvc.ValidateAsync(dto.RefreshToken); }
+			catch (SecurityTokenException) { return Unauthorized(new { error = "refresh token 無效或已過期" }); }
 
 			// 2) 依 userId 取 Identity 使用者與角色，產新 access（新 jti）
-			var user = await _userMgr.FindByIdAsync(userId) ?? throw new InvalidOperationException("User not found");
-			if (!user.IsActive) return Unauthorized(new { error = "帳號不存在或已停用" });
+			var user = await _userMgr.FindByIdAsync(userId);
+			if (user == null || !user.IsActive) return Unauthorized(new { error = "帳號不存在或已停用" });
 
 			var roles = await _userMgr.GetRolesAsync(user);
 			var (accessToken, accessExpiresUtc, newJti) = _jwt.Generate(user, roles);
 
 			// 3) 旋轉 refresh（新介面：傳入 RefreshTokenInfo + userId）
-			var (newRefreshPlain, _) = await _refreshSvc.RotateAsync(current, newJti, user.Id);
+			string newRefreshPlain;
+			try { (newRefreshPlain, _) = await _refreshSvc.RotateAsync(current, newJti, user.Id); }
+			catch (SecurityTokenException) { return Unauthorized(new { error = "refresh token 無效或已過期" }); }
 
 			return Ok(new
 			{
@@ -498,8 +555,18 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 				return BadRequest(new { error = "缺少 refresh token" });
 
 			// 先驗證拿到 RefreshTokenInfo，再用其 Id 撤銷（介面不暴露 EF 實體）
-			var (_, current) = await _refreshSvc.ValidateAsync(dto.RefreshToken);
-			await _refreshSvc.RevokeAsync(current.Id, "user logout");
+			try
+			{
+				var (ownerId, current) = await _refreshSvc.ValidateAsync(dto.RefreshToken);
+				// 只能撤銷自己的 refresh token
+				if (ownerId != User.FindFirstValue("sub"))
+					return StatusCode(StatusCodes.Status403Forbidden, new { error = "只能登出自己的登入狀態" });
+				await _refreshSvc.RevokeAsync(current.Id, "user logout");
+			}
+			catch (SecurityTokenException)
+			{
+				// 已失效的 token 當作已經登出
+			}
 
 			return Ok(new { ok = true });
 		}
@@ -746,7 +813,7 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 		[HttpGet("2fa/setup")]
 		public async Task<IActionResult> TwoFaSetup()
 		{
-			var user = await _userMgr.GetUserAsync(User);
+			var user = await GetJwtUserAsync();
 			if (user == null) return Unauthorized();
 
 			var key = await _userMgr.GetAuthenticatorKeyAsync(user);
@@ -770,7 +837,7 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 		[HttpPost("2fa/enable")]
 		public async Task<IActionResult> TwoFaEnable([FromBody] TwoFaEnableDto dto)
 		{
-			var user = await _userMgr.GetUserAsync(User);
+			var user = await GetJwtUserAsync();
 			if (user == null) return Unauthorized();
 			if (string.IsNullOrWhiteSpace(dto?.Code)) return BadRequest(new { error = "請輸入驗證碼" });
 
@@ -785,10 +852,16 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 
 		[Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
 		[HttpPost("2fa/disable")]
-		public async Task<IActionResult> TwoFaDisable()
+		public async Task<IActionResult> TwoFaDisable([FromBody] TwoFaEnableDto? dto)
 		{
-			var user = await _userMgr.GetUserAsync(User);
+			var user = await GetJwtUserAsync();
 			if (user == null) return Unauthorized();
+			// 關閉前要輸入驗證器上的驗證碼，只拿到 access token 的人不能直接關掉
+			if (string.IsNullOrWhiteSpace(dto?.Code)) return BadRequest(new { error = "請輸入驗證器上的 6 位數驗證碼" });
+			var code = dto.Code.Replace(" ", "").Replace("-", "");
+			if (!await _userMgr.VerifyTwoFactorTokenAsync(user, TokenOptions.DefaultAuthenticatorProvider, code))
+				return BadRequest(new { error = "驗證碼錯誤，請重試" });
+
 			await _userMgr.SetTwoFactorEnabledAsync(user, false);
 			return Ok(new { ok = true });
 		}
