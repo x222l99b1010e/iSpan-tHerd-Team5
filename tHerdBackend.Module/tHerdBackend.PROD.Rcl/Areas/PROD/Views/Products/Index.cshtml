@@ -78,6 +78,15 @@
 
 <script>
 $(function () {
+    // 名稱類欄位是管理者輸入的資料，DataTables 預設以 HTML 顯示，先編碼
+    const escapeHtml = (value) => String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    const textCell = (data, type) => type === "display" && data != null ? escapeHtml(data) : data;
+
     const apiUrl = '@Url.Action("GetProducts", "Products", new { area = "PROD" })';
     const upsertBase = '@Url.Action("Upsert", "Products", new { area = "PROD" })';
 
@@ -123,19 +132,19 @@ $(function () {
                             </a>`;
                 }
             },
-            { data: "brandName", name: "brand", defaultContent: "-" },
+            { data: "brandName", name: "brand", defaultContent: "-", render: textCell },
             { data: "productId", name: "id" },
             {
                 data: "productTypeDesc",
                 className: "cell-truncate",
                 orderable: false, // 一個商品可有多個分類，不提供排序
                 render: function (data) {
-                    return data && data.length ? data.join(", ") : "-";
+                    return data && data.length ? data.map(escapeHtml).join(", ") : "-";
                 }
             },
-            { data: "productCode", name: "code" },
-            { data: "productName", name: "name", className: "cell-truncate cell-wide" },
-            { data: "supplierName", name: "supplier" },
+            { data: "productCode", name: "code", render: textCell },
+            { data: "productName", name: "name", className: "cell-truncate cell-wide", render: textCell },
+            { data: "supplierName", name: "supplier", render: textCell },
             {
                 data: "isPublished",
                 name: "published",
@@ -146,7 +155,7 @@ $(function () {
                             </div>`;
                 }
             },
-            { data: "creatorNm", orderable: false }, // 建檔人員名稱在程式端才補上，資料庫無法依名稱排序
+            { data: "creatorNm", orderable: false, render: textCell }, // 建檔人員名稱在程式端才補上，資料庫無法依名稱排序
             { data: "formateCreatedDate", name: "created" }
         ],
         columnDefs: [

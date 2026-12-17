@@ -752,6 +752,16 @@
     <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
 
     <script>
+         // 分類名稱、規格群組與規格值是管理者輸入並存進資料庫的，插入 HTML 前先編碼
+         function escapeHtml(value) {
+             return String(value ?? "")
+                 .replace(/&/g, "&amp;")
+                 .replace(/</g, "&lt;")
+                 .replace(/>/g, "&gt;")
+                 .replace(/"/g, "&quot;")
+                 .replace(/'/g, "&#39;");
+         }
+
          // 刪除圖片（改為用 hidden input）
          function removeExistingImage(btn) {
              const imgId = btn.dataset.imgId;
@@ -864,7 +874,7 @@
             Model.Types.forEach((t, i) => {
                 inputContainer.insertAdjacentHTML("beforeend", `
                     <input type="hidden" name="Types[${i}].ProductTypeId" value="${t.ProductTypeId}" />
-                    <input type="hidden" name="Types[${i}].TypeName" value="${t.TypeName}" />
+                    <input type="hidden" name="Types[${i}].TypeName" value="${escapeHtml(t.TypeName)}" />
                     <input type="hidden" name="Types[${i}].IsPrimary" value="${t.IsPrimary}" />
                 `);
             });
@@ -884,7 +894,7 @@
             // 動態新增顯示列
             const tbody = document.querySelector("#categoryTable tbody");
             const row = document.createElement("tr");
-            row.innerHTML = `<td>${name}</td>`;
+            row.innerHTML = `<td>${escapeHtml(name)}</td>`;
             tbody.appendChild(row);
 
             // 動態新增隱藏 input
@@ -933,14 +943,14 @@
             const row = document.createElement("tr");
             row.setAttribute("data-index", index);
             row.classList.toggle("table-warning", isPrimary);
-            row.innerHTML = `<td>${selectedName}</td>`;
+            row.innerHTML = `<td>${escapeHtml(selectedName)}</td>`;
             document.querySelector("#categoryTable tbody").appendChild(row);
 
             // 同步 hidden input
             const inputContainer = document.getElementById("categoryInputs");
             inputContainer.insertAdjacentHTML("beforeend", `
                 <input type="hidden" name="Types[${index}].ProductTypeId" value="${id}" />
-                <input type="hidden" name="Types[${index}].TypeName" value="${selectedName}" />
+                <input type="hidden" name="Types[${index}].TypeName" value="${escapeHtml(selectedName)}" />
                 <input type="hidden" name="Types[${index}].IsPrimary" value="${isPrimary}" />
             `);
 
@@ -1028,9 +1038,9 @@
           const span = document.createElement("span");
           span.className = "badge bg-purple2 draggable-tag";
             span.innerHTML = `
-              ${cfg.GroupName}
+              ${escapeHtml(cfg.GroupName)}
               <button type="button" class="btn-close btn-close-white ms-1" onclick="removeTag(this)"></button>
-              <input type="hidden" name="SpecConfigs[${i}].GroupName" value="${cfg.GroupName}" />
+              <input type="hidden" name="SpecConfigs[${i}].GroupName" value="${escapeHtml(cfg.GroupName)}" />
               <input type="hidden" name="SpecConfigs[${i}].OrderSeq" value="${i}" />
               <input type="hidden" name="SpecConfigs[${i}].SpecificationConfigId" value="${cfg.SpecificationConfigId || cfg._tempId}" />
             `;
@@ -1052,9 +1062,9 @@
             const span = document.createElement("span");
             span.className = "badge bg-purple2 draggable-tag";
             span.innerHTML = `
-              ${cfg.GroupName}
+              ${escapeHtml(cfg.GroupName)}
               <button type="button" class="btn-close btn-close-white ms-1" onclick="removeTag(this)"></button>
-              <input type="hidden" name="SpecConfigs[${i}].GroupName" value="${cfg.GroupName}" />
+              <input type="hidden" name="SpecConfigs[${i}].GroupName" value="${escapeHtml(cfg.GroupName)}" />
               <input type="hidden" name="SpecConfigs[${i}].OrderSeq" value="${i}" />
               <input type="hidden" name="SpecConfigs[${i}].SpecificationConfigId" value="${cfg.SpecificationConfigId || cfg._tempId}" />
             `;
@@ -1138,7 +1148,7 @@
                   return `
                     <div class="card p-2 flex-fill bg-warning bg-opacity-25 spec-values" 
                          style="min-width:120px; max-width:200px;">
-                      <label class="form-label fw-bold small mb-1">${cfg.GroupName}</label>
+                      <label class="form-label fw-bold small mb-1">${escapeHtml(cfg.GroupName)}</label>
 
                       <input type="hidden"
                              name="SpecConfigs[${j}].SpecOptions[${skuIndex}].SpecificationConfigId"
@@ -1146,15 +1156,15 @@
 
                       <input type="hidden"
                              name="SpecConfigs[${j}].SpecOptions[${skuIndex}].SpecificationOptionId"
-                             value="${val.SpecificationOptionId || 0}" />
+                             value="${escapeHtml(val.SpecificationOptionId || 0)}" />
 
                       <input type="hidden"
                              name="SpecConfigs[${j}].SpecOptions[${skuIndex}].SkuId"
-                             value="${skuId}" />
+                             value="${escapeHtml(skuId)}" />
 
                       <input type="text" class="form-control form-control-sm"
                              name="SpecConfigs[${j}].SpecOptions[${skuIndex}].OptionName"
-                             value="${val.OptionName || existingVal}" />
+                             value="${escapeHtml(val.OptionName || existingVal)}" />
                     </div>
                   `;
                 })
