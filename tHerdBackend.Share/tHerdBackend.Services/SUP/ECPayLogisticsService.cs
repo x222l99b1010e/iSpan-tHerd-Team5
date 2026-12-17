@@ -2,6 +2,7 @@
 using Microsoft.Extensions.Options;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using System.Web;
@@ -22,6 +23,13 @@ namespace tHerdBackend.Services.SUP
 		// 正式環境請改為: https://logistics.ecpay.com.tw/Express/map
 
 		private const string MAP_URL_STAGE = "https://logistics-stage.ecpay.com.tw/Express/map";
+
+		/// <summary>允許的超商物流子類型（綠界規格）</summary>
+		public static readonly IReadOnlySet<string> AllowedSubTypes = new HashSet<string>(StringComparer.Ordinal)
+		{
+			"FAMI", "UNIMART", "UNIMARTFREEZE", "HILIFE",
+			"FAMIC2C", "UNIMARTC2C", "HILIFEC2C", "OKMARTC2C"
+		};
 		public ECPayLogisticsService(
 			IOptions<ECPayLogisticsConfig> config, // 👈 注入物流設定
 			ILogger<ECPayLogisticsService> logger)  // 👈 注入 Logger
@@ -35,6 +43,15 @@ namespace tHerdBackend.Services.SUP
 		/// </summary>
 		public string CreateMapForm(string logisticsSubType, bool isCollection, string serverReplyUrl, int device = 0)
 		{
+			if (string.IsNullOrWhiteSpace(logisticsSubType) || !AllowedSubTypes.Contains(logisticsSubType))
+				throw new ArgumentException("不支援的物流類型");
+			if (device != 0 && device != 1)
+				throw new ArgumentException("裝置類型只能是 0 或 1");
+			if (!Uri.TryCreate(serverReplyUrl, UriKind.Absolute, out var replyUri) ||
+				(replyUri.Scheme != Uri.UriSchemeHttps && replyUri.Scheme != Uri.UriSchemeHttp))
+				throw new ArgumentException("回傳網址設定錯誤");
+
+			var mapUrl = string.IsNullOrWhiteSpace(_config.MapUrl) ? MAP_URL_STAGE : _config.MapUrl;
 			// 1. 準備參數
 			var parameters = new Dictionary<string, string>
 			{
@@ -53,16 +70,16 @@ namespace tHerdBackend.Services.SUP
 
 			// 2. 組建 HTML Form
 			var formHtml = new StringBuilder();
-			formHtml.AppendLine($"<form id='ecpayLogisticsForm' method='POST' action='{MAP_URL_STAGE}'>");
+			formHtml.AppendLine($"<form id='ecpayLogisticsForm' method='POST' action='{WebUtility.HtmlEncode(mapUrl)}'>");
 			foreach (var param in parameters)
 			{
-				formHtml.AppendLine($"<input type='hidden' name='{param.Key}' value='{param.Value}' />");
+				formHtml.AppendLine($"<input type='hidden' name='{WebUtility.HtmlEncode(param.Key)}' value='{WebUtility.HtmlEncode(param.Value ?? "")}' />");
 			}
 			// 自動送出 script
 			formHtml.AppendLine("<script>document.getElementById('ecpayLogisticsForm').submit();</script>");
 			formHtml.AppendLine("</form>");
 
-			_logger.LogInformation($"建立物流地圖表單: Type={logisticsSubType}, ReplyURL={serverReplyUrl}");
+			_logger.LogInformation("建立物流地圖表單: Type={Type}, ReplyURL={ReplyUrl}", logisticsSubType, serverReplyUrl);
 
 			return formHtml.ToString();
 		}
