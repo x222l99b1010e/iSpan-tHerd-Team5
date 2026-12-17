@@ -150,7 +150,11 @@
         });
 
         try {
-            const res = await fetch('/MKT/Ads/UploadToCloud', { method: 'POST', body: formData });
+            const res = await fetch('/MKT/Ads/UploadToCloud', {
+                method: 'POST',
+                headers: { 'RequestVerificationToken': $('#createAdForm input[name="__RequestVerificationToken"]').val() },
+                body: formData
+            });
             const result = await res.json();
             Swal.close();
 

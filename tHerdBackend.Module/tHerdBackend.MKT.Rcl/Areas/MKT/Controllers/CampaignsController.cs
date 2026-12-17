@@ -8,6 +8,7 @@ using tHerdBackend.MKT.Rcl.Areas.MKT.Utils;
 namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
 {
     [Area("MKT")]
+    [AutoValidateAntiforgeryToken] // POST 都要驗防偽 token（開發規範 3.1）
     public class CampaignsController : Controller
     {
         private readonly tHerdDBContext _context;

@@ -113,7 +113,11 @@
         Swal.fire({ title: '上傳中...', didOpen: () => Swal.showLoading(), allowOutsideClick: false });
 
         try {
-            const res = await fetch('/MKT/Ads/UploadToCloud', { method: 'POST', body: formData });
+            const res = await fetch('/MKT/Ads/UploadToCloud', {
+                method: 'POST',
+                headers: { 'RequestVerificationToken': $('#editAdForm input[name="__RequestVerificationToken"]').val() },
+                body: formData
+            });
             const result = await res.json();
             Swal.close();
 
@@ -209,7 +213,7 @@
         if (!confirm.isConfirmed) return;
 
         try {
-            const token = $('input[name="__RequestVerificationToken"]').val();
+            const token = $('#editAdForm input[name="__RequestVerificationToken"]').val();
             const res = await fetch(`/MKT/Ads/Delete/${adId}`, {
                 method: 'POST',
                 headers: { 'RequestVerificationToken': token }

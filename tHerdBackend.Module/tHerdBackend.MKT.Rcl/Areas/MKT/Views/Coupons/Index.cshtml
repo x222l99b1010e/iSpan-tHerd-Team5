@@ -153,11 +153,20 @@
 @Html.Partial("~/Areas/MKT/Views/Partial/_CreateCouponModal.cshtml", new MktCoupon())
 @Html.Partial("~/Areas/MKT/Views/Partial/_EditCouponModal.cshtml", new MktCoupon())
 
+<div id="mktAntiForgery">@Html.AntiForgeryToken()</div>
+
 @section Scripts {
     <script src="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/locales/zh-tw.js"></script>
 
     <script>
+        // 這頁的 POST 都帶防偽 token（後端 AutoValidateAntiforgeryToken）
+        $.ajaxPrefilter(function (options, originalOptions, xhr) {
+            if ((options.type || 'GET').toUpperCase() !== 'GET') {
+                xhr.setRequestHeader('RequestVerificationToken', $('#mktAntiForgery input[name="__RequestVerificationToken"]').val());
+            }
+        });
+
                 function formatDateTimeLocal(dt) {
             // if (!dt) return "";
             // const d = new Date(dt);
