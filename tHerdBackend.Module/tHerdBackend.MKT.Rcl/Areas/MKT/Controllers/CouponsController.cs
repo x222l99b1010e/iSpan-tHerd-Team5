@@ -259,7 +259,34 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
             if (string.IsNullOrWhiteSpace(model.CouponCode))
                 return Json(new { success = false, message = "優惠券代碼 不可以為空" });
 
-            _context.MktCoupons.Update(model);
+            // 讀出原資料，只改編輯畫面上的欄位；剩餘數量、建立者、建立時間不採用請求的值
+            var coupon = _context.MktCoupons.Find(model.CouponId);
+            if (coupon == null)
+                return Json(new { success = false, message = "找不到優惠券" });
+
+            // 總數量改變時，剩餘數量跟著增減；不能少於已經被領走的張數
+            if (model.TotQty != coupon.TotQty)
+            {
+                var claimed = _context.UserCouponWallets.Count(w => w.CouponId == coupon.CouponId);
+                if (model.TotQty < claimed)
+                    return Json(new { success = false, message = $"總數量不可以少於已領取的 {claimed} 張" });
+                coupon.LeftQty = Math.Max(0, coupon.LeftQty + (model.TotQty - coupon.TotQty));
+                coupon.TotQty = model.TotQty;
+            }
+
+            coupon.CampaignId = model.CampaignId;
+            coupon.RuleId = model.RuleId;
+            coupon.CouponName = model.CouponName;
+            coupon.CouponCode = model.CouponCode;
+            coupon.Status = model.Status;
+            coupon.StartDate = model.StartDate;
+            coupon.EndDate = model.EndDate;
+            coupon.DiscountAmount = model.DiscountAmount;
+            coupon.DiscountPercent = model.DiscountPercent;
+            coupon.UserLimit = model.UserLimit;
+            coupon.ValidHours = model.ValidHours;
+            coupon.IsActive = model.IsActive;
+
             _context.SaveChanges();
 
             return Json(new { success = true });

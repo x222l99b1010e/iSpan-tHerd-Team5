@@ -1,4 +1,5 @@
-﻿using tHerdBackend.Infra.Models;
+﻿using tHerdBackend.Core.Abstractions;
+using tHerdBackend.Infra.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using tHerdBackend.MKT.Rcl.Areas.MKT.Utils;
@@ -9,10 +10,12 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
     public class CampaignsController : Controller
     {
         private readonly tHerdDBContext _context;
+        private readonly ICurrentUser _me;
 
-        public CampaignsController(tHerdDBContext context)
+        public CampaignsController(tHerdDBContext context, ICurrentUser me)
         {
             _context = context;
+            _me = me;
         }
 
         // GET: MKT/Campaigns/Index
@@ -149,15 +152,29 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
                 return Json(new { success = false, message = "開始時間不可晚於結束時間" });
             }
 
-            // 強制固定活動類型
-            model.CampaignType = "cmd";
+            // 讀出原資料，只改編輯畫面上的欄位；建立者、建立時間不採用請求的值
+            var campaign = _context.MktCampaigns.Find(model.CampaignId);
+            if (campaign == null)
+                return Json(new { success = false, message = "找不到活動" });
 
-            // 更新時間
-            model.RevisedDate = DateTime.Now;
+            campaign.CampaignName = model.CampaignName;
+            campaign.CampaignDescription = model.CampaignDescription;
+            campaign.ProductType = model.ProductType;
+            campaign.Status = model.Status;
+            campaign.StartDate = model.StartDate;
+            campaign.EndDate = model.EndDate;
+            campaign.ImgId = model.ImgId;
+            campaign.IsActive = model.IsActive;
+
+            // 強制固定活動類型
+            campaign.CampaignType = "cmd";
+
+            // 修改人與修改時間
+            campaign.Reviser = _me.UserNumberId;
+            campaign.RevisedDate = DateTime.Now;
 
             try
             {
-                _context.MktCampaigns.Update(model);
                 _context.SaveChanges();
                 return Json(new { success = true });
             }
