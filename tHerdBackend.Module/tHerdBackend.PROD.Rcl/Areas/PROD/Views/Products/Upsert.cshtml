@@ -1000,7 +1000,7 @@
 
         // 2) 取得此 config 的穩定 Id（已有正式 Id 用正式，否則配一個負數暫時 Id）
         function getStableConfigId(cfg) {
-          if (Number.isInteger(cfg.specificationConfigId) && cfg.specificationConfigId !== 0) return cfg.specificationConfigId;
+          if (Number.isInteger(cfg.SpecificationConfigId) && cfg.SpecificationConfigId !== 0) return cfg.SpecificationConfigId;
           if (Number.isInteger(cfg._tempId)) return cfg._tempId;
           cfg._tempId = genTempId();
           return cfg._tempId;

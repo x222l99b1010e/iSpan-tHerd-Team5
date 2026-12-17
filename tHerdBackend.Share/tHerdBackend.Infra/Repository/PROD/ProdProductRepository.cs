@@ -11,6 +11,7 @@ using tHerdBackend.Core.DTOs.PROD;
 using tHerdBackend.Core.DTOs.PROD.user;
 using tHerdBackend.Core.DTOs.USER;
 using tHerdBackend.Core.Interfaces.Products;
+using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Models;
 using tHerdBackend.Infra.DBSetting;
 using tHerdBackend.Infra.Helpers;
@@ -395,27 +396,13 @@ namespace tHerdBackend.Infra.Repository.PROD
         // 新增
         public async Task<int> AddAsync(ProdProductDetailDto dto, CancellationToken ct = default)
         {
-            int? userNumberId = null;
-
-            if (_userMgr != null) // 後台有 Identity
-            {
-                var u = await _userMgr.Users.AsNoTracking()
-                             .FirstOrDefaultAsync(x => x.Id == _currentUser.Id, ct);
-                userNumberId = u?.UserNumberId;
-            }
-            else
-            {
-                // 前台沒有 Identity，就用 JWT 的 userId / 或 default 值
-                userNumberId = int.TryParse(_currentUser.Id, out var parsed) ? parsed : 0;
-            }
+            var userNumberId = await GetCurrentUserNumberIdAsync(ct);
 
             var (conn, _, _) = await DbConnectionHelper.GetConnectionAsync(_db, _factory, ct);
             using var tran = conn.BeginTransaction();
 
             try
             {
-                var now = DateTime.Now;
-
                 // === 1. 新增 Product 主檔 ===
                 var productId = await conn.ExecuteScalarAsync<int>(@"
                     INSERT INTO PROD_Product
@@ -434,7 +421,7 @@ namespace tHerdBackend.Infra.Repository.PROD
                         dto.BrandId,
                         dto.SeoId,
                         ProductCode = string.Empty,
-                        dto.ProductName,
+                        ProductName = dto.ProductName?.Trim(),
                         dto.ShortDesc,
                         dto.FullDesc,
                         dto.IsPublished,
@@ -442,9 +429,7 @@ namespace tHerdBackend.Infra.Repository.PROD
                         dto.VolumeCubicMeter,
                         dto.VolumeUnit,
                         Creator = userNumberId,
-                        Reviser = userNumberId,
-                        CreatedDate = now,
-                        RevisedDate = now
+                        Reviser = userNumberId
                     }, tran);
 
                 // 更新正式 ProductCode
@@ -458,6 +443,9 @@ namespace tHerdBackend.Infra.Repository.PROD
 
                 // === 共用處理 ===
                 await UpsertRelationsAsync(conn, tran, dto);
+
+                // 新增時選的圖片也一起存
+                await UpsertImagesAsync(conn, tran, dto);
 
                 tran.Commit();
                 return productId;
@@ -486,7 +474,7 @@ namespace tHerdBackend.Infra.Repository.PROD
         // 修改
         public async Task<bool> UpdateAsync(ProdProductDetailDto dto, CancellationToken ct = default)
         {
-			var u = await _userMgr.Users.AsNoTracking().FirstOrDefaultAsync(x => x.Id == _currentUser.Id);
+            var userNumberId = await GetCurrentUserNumberIdAsync(ct);
 
 			var (conn, _, _) = await DbConnectionHelper.GetConnectionAsync(_db, _factory, ct);
             using var tran = conn.BeginTransaction();
@@ -494,11 +482,10 @@ namespace tHerdBackend.Infra.Repository.PROD
             try
             {
                 // === 1. 更新 Product 主檔 ===
-                await conn.ExecuteAsync(@"
+                // ProductCode 由新增時產生，不接受表單修改；SeoId 不在表單上，保留原值
+                var affected = await conn.ExecuteAsync(@"
                         UPDATE PROD_Product
                         SET BrandId          = @BrandId,
-                            SeoId            = @SeoId,
-                            ProductCode      = @ProductCode,
                             ProductName      = @ProductName,
                             ShortDesc        = @ShortDesc,
                             FullDesc         = @FullDesc,
@@ -507,24 +494,24 @@ namespace tHerdBackend.Infra.Repository.PROD
                             VolumeCubicMeter = @VolumeCubicMeter,
                             VolumeUnit       = @VolumeUnit,
                             Reviser          = @Reviser,
-                            RevisedDate      = @RevisedDate
+                            RevisedDate      = SYSDATETIME()
                         WHERE ProductId = @ProductId;",
                     new
                     {
                         dto.BrandId,
-                        dto.SeoId,
-                        dto.ProductCode,
-                        dto.ProductName,
+                        ProductName = dto.ProductName?.Trim(),
                         dto.ShortDesc,
                         dto.FullDesc,
                         dto.IsPublished,
                         dto.Weight,
                         dto.VolumeCubicMeter,
                         dto.VolumeUnit,
-                        Reviser = u.UserNumberId,
-                        RevisedDate = DateTime.Now,
+                        Reviser = userNumberId,
                         dto.ProductId
                     }, tran);
+
+                if (affected == 0)
+                    throw new UserFacingException("找不到這個商品，可能已被刪除");
 
                 // === 共用處理 ===
                 await UpsertRelationsAsync(conn, tran, dto);
@@ -542,6 +529,31 @@ namespace tHerdBackend.Infra.Repository.PROD
         }
 
         /// <summary>
+        /// 取得目前登入者的會員編號；找不到時不允許存檔（避免寫入空的建立者／修改者）
+        /// </summary>
+        private async Task<int> GetCurrentUserNumberIdAsync(CancellationToken ct)
+        {
+            int? userNumberId;
+
+            if (_userMgr != null) // 後台有 Identity
+            {
+                var u = await _userMgr.Users.AsNoTracking()
+                             .FirstOrDefaultAsync(x => x.Id == _currentUser.Id, ct);
+                userNumberId = u?.UserNumberId;
+            }
+            else
+            {
+                // 前台沒有 Identity，就用 JWT 的 userId
+                userNumberId = int.TryParse(_currentUser.Id, out var parsed) ? parsed : null;
+            }
+
+            if (userNumberId is null or <= 0)
+                throw new UserFacingException("找不到登入者，請重新登入後再存檔");
+
+            return userNumberId.Value;
+        }
+
+        /// <summary>
         /// 圖片處理
         /// </summary>
         /// <param name="conn"></param>
@@ -550,24 +562,45 @@ namespace tHerdBackend.Infra.Repository.PROD
         /// <returns></returns>
         private async Task UpsertImagesAsync(IDbConnection conn, IDbTransaction tran, ProdProductDetailDto dto)
         {
-            var images = dto.Images.Select(i => i.ImgId).ToList();
+            // 同一張圖只算一次
+            var images = (dto.Images ?? new())
+                .Where(i => i != null && i.ImgId > 0)
+                .GroupBy(i => i.ImgId)
+                .Select(g => g.First())
+                .ToList();
+            var imgIds = images.Select(i => i.ImgId).ToList();
 
             // === Step 1: 刪除舊的圖片關聯 ===
             await conn.ExecuteAsync(
                 "DELETE FROM PROD_ProductImage WHERE ProductId = @ProductId AND ImgId NOT IN @ImgIds;",
-                new { dto.ProductId, ImgIds = images }, tran);
+                new { dto.ProductId, ImgIds = imgIds }, tran);
 
-            foreach (var img in dto.Images ?? new())
+            if (images.Count == 0) return;
+
+            // 既有的關聯：ImgId → ImageId（只查本商品）
+            var savedImageIds = (await conn.QueryAsync<(int ImgId, int ImageId)>(
+                "SELECT ImgId, ImageId FROM PROD_ProductImage WHERE ProductId = @ProductId AND ImgId IS NOT NULL;",
+                new { dto.ProductId }, tran))
+                .GroupBy(x => x.ImgId)
+                .ToDictionary(g => g.Key, g => g.First().ImageId);
+
+            // 主圖有唯一索引（每個商品一張），先全部取消再依表單設定
+            await conn.ExecuteAsync(
+                "UPDATE PROD_ProductImage SET IsMain = 0 WHERE ProductId = @ProductId AND IsMain = 1;",
+                new { dto.ProductId }, tran);
+
+            // 表單只送 ImgId，依畫面順序排列：第一張是主圖，順序就是位置
+            // SKU 對應不在表單上，既有的保留，新加入的不指定 SKU
+            for (int i = 0; i < images.Count; i++)
             {
-                // 判斷是否存過
-                var isSaved = await conn.ExecuteScalarAsync<bool>(
-                    "SELECT COUNT(1) FROM PROD_ProductImage WHERE ProductId = @ProductId AND ImgId = @ImgId;",
-                new { dto.ProductId, img.ImgId }, tran);
-                // === 需要新建 圖片 ===
-                if (isSaved == false)
-                {
+                var img = images[i];
+                var isMain = i == 0;
+                var orderSeq = i + 1;
 
-                    await conn.ExecuteScalarAsync<int>(
+                if (!savedImageIds.TryGetValue(img.ImgId, out var imageId))
+                {
+                    // === 需要新建 圖片 ===
+                    await conn.ExecuteAsync(
                         @" INSERT INTO PROD_ProductImage
                            (ProductId, SkuId, ImgId, IsMain, OrderSeq)
                           VALUES
@@ -575,10 +608,10 @@ namespace tHerdBackend.Infra.Repository.PROD
                         new
                         {
                             dto.ProductId,
-                            img.SkuId,
+                            SkuId = (int?)null,
                             img.ImgId,
-                            img.IsMain,
-                            img.OrderSeq
+                            IsMain = isMain,
+                            OrderSeq = orderSeq
                         }, tran);
                 }
                 else
@@ -586,16 +619,15 @@ namespace tHerdBackend.Infra.Repository.PROD
                     // === 更新圖片關聯資料 ===
                     await conn.ExecuteAsync(
                         @" UPDATE PROD_ProductImage
-                           SET SkuId   = @SkuId,
-                               IsMain  = @IsMain,
+                           SET IsMain  = @IsMain,
                                OrderSeq= @OrderSeq
-                         WHERE ImageId = @ImageId; ",
+                         WHERE ImageId = @ImageId AND ProductId = @ProductId; ",
                         new
                         {
-                            img.SkuId,
-                            img.IsMain,
-                            img.OrderSeq,
-                            img.ImageId
+                            IsMain = isMain,
+                            OrderSeq = orderSeq,
+                            ImageId = imageId,
+                            dto.ProductId
                         }, tran);
                 }
             }
@@ -603,21 +635,73 @@ namespace tHerdBackend.Infra.Repository.PROD
 
         private async Task UpsertRelationsAsync(IDbConnection conn, IDbTransaction tran, ProdProductDetailDto dto)
         {
-			// === SKU處理邏輯 ===
-			foreach (var sku in dto.Skus ?? new())
-			{
-				sku.IsActive = true;
+            var skus = dto.Skus ?? new();
+            if (skus.Count == 0 || skus.Any(s => s == null))
+                throw new UserFacingException("至少需要一筆 SKU");
 
-				// 需要新建 SkuCode
-				if (sku.SkuId == 0)
-				{
-					var maxSeq = (await conn.ExecuteScalarAsync<int?>(
-						"SELECT ISNULL(MAX(SkuId),0) FROM PROD_ProductSku;", transaction: tran)) ?? 0;
+            // === 1. 商品分類（先存，SKU 編碼要用主分類代碼） ===
+            await conn.ExecuteAsync(
+				"DELETE FROM PROD_ProductType WHERE ProductId = @ProductId",
+                new { dto.ProductId }, tran);
 
-					sku.SkuCode = GenerateSkuCode(dto.BrandCode, dto.ProductTypeCode, dto.ProductCode, maxSeq + 1, sku.SpecCode);
+            var types = (dto.Types ?? new())
+                .Where(t => t != null && t.ProductTypeId > 0)
+                .GroupBy(t => t.ProductTypeId)
+                .Select(g => g.OrderByDescending(t => t.IsPrimary).First());
 
-					sku.SkuId = await conn.ExecuteScalarAsync<int>(
-						@"INSERT INTO PROD_ProductSku
+            foreach (var t in types)
+            {
+                await conn.ExecuteAsync(
+                    @"INSERT INTO PROD_ProductType (ProductTypeId, ProductId, IsPrimary)
+                          VALUES (@ProductTypeId, @ProductId, @IsPrimary);",
+                    new { t.ProductTypeId, dto.ProductId, t.IsPrimary }, tran);
+            }
+
+            // === 2. 編碼用的商品代碼、品牌代碼、主分類代碼：在交易內一次查出，不用表單帶來的值 ===
+            var codes = await conn.QueryFirstOrDefaultAsync<(string? ProductCode, string? BrandCode, string? ProductTypeCode)>(@"
+                SELECT p.ProductCode, b.BrandCode,
+                       (SELECT TOP 1 tc.ProductTypeCode
+                          FROM PROD_ProductType t
+                          JOIN PROD_ProductTypeConfig tc ON tc.ProductTypeId = t.ProductTypeId
+                         WHERE t.ProductId = p.ProductId AND t.IsPrimary = 1) AS ProductTypeCode
+                  FROM PROD_Product p
+                  LEFT JOIN SUP_Brand b ON b.BrandId = p.BrandId
+                 WHERE p.ProductId = @ProductId;",
+                new { dto.ProductId }, tran);
+
+            if (codes.ProductCode == null)
+                throw new UserFacingException("找不到這個商品，可能已被刪除");
+
+            dto.ProductCode = codes.ProductCode;
+            dto.BrandCode = codes.BrandCode ?? "BR";
+            dto.ProductTypeCode = codes.ProductTypeCode ?? "PT";
+
+            // === 3. SKU ===
+            // 表單帶回的既有 SKU 必須屬於這個商品
+            var ownSkuIds = (await conn.QueryAsync<int>(
+                "SELECT SkuId FROM PROD_ProductSku WHERE ProductId = @ProductId;",
+                new { dto.ProductId }, tran)).ToHashSet();
+
+            var isNewSku = new bool[skus.Count];
+            var formSkuIds = new HashSet<int>();   // 表單上的既有 SKU，用來對規格值
+
+            for (int i = 0; i < skus.Count; i++)
+            {
+                var sku = skus[i];
+                var specCode = sku.SpecCode?.Trim();
+                var barcode = string.IsNullOrWhiteSpace(sku.Barcode) ? null : sku.Barcode.Trim();
+
+                if (sku.SkuId > 0)
+                {
+                    if (!ownSkuIds.Contains(sku.SkuId) || !formSkuIds.Add(sku.SkuId))
+                        throw new UserFacingException($"第 {i + 1} 筆 SKU 的編號有誤，請重新整理後再存檔");
+                }
+                else
+                {
+                    // 新 SKU：先用暫時編碼插入取得編號，下面再產生正式編碼；庫存一律從 0 開始（只由進貨／訂單異動）
+                    isNewSku[i] = true;
+                    sku.SkuId = await conn.ExecuteScalarAsync<int>(
+                        @"INSERT INTO PROD_ProductSku
                   (ProductId, SpecCode, SkuCode, Barcode,
                    CostPrice, ListPrice, UnitPrice, SalePrice,
                    StockQty, SafetyStockQty, ReorderPoint, MaxStockQty,
@@ -626,134 +710,212 @@ namespace tHerdBackend.Infra.Repository.PROD
                   VALUES
                   (@ProductId, @SpecCode, @SkuCode, @Barcode,
                    @CostPrice, @ListPrice, @UnitPrice, @SalePrice,
-                   @StockQty, @SafetyStockQty, @ReorderPoint, @MaxStockQty,
+                   0, @SafetyStockQty, @ReorderPoint, @MaxStockQty,
                    @IsAllowBackorder, @ShelfLifeDays, @StartDate, @EndDate, @IsActive);",
-						new
-						{
-							dto.ProductId,
-							sku.SpecCode,
-							sku.SkuCode,
-							sku.Barcode,
-							sku.CostPrice,
-							sku.ListPrice,
-							sku.UnitPrice,
-							sku.SalePrice,
-							sku.StockQty,
-							sku.SafetyStockQty,
-							sku.ReorderPoint,
-							sku.MaxStockQty,
-							sku.IsAllowBackorder,
-							sku.ShelfLifeDays,
-							sku.StartDate,
-							sku.EndDate,
-							sku.IsActive
-						}, tran);
-				}
-				var ptc = _db.ProdProductTypes
-	                .Where(t => t.ProductId == dto.ProductId && t.IsPrimary)
-	                .FirstOrDefault()?.ProductTypeId;
+                        new
+                        {
+                            dto.ProductId,
+                            SpecCode = specCode,
+                            SkuCode = "TEMP-" + Guid.NewGuid().ToString("N"),
+                            Barcode = barcode,
+                            sku.CostPrice,
+                            sku.ListPrice,
+                            sku.UnitPrice,
+                            sku.SalePrice,
+                            sku.SafetyStockQty,
+                            sku.ReorderPoint,
+                            sku.MaxStockQty,
+                            sku.IsAllowBackorder,
+                            sku.ShelfLifeDays,
+                            sku.StartDate,
+                            sku.EndDate,
+                            sku.IsActive
+                        }, tran);
+                }
 
-				string? typeCode = null;
+                // === 不論新增 / 修改，都用實際的 SkuId 產生正式的 SkuCode ===
+                sku.SkuCode = GenerateSkuCode(dto.BrandCode, dto.ProductTypeCode, dto.ProductCode, sku.SkuId, specCode);
 
-				if (ptc != null)
-				{
-					typeCode = _db.ProdProductTypeConfigs
-						.Where(t => t.ProductTypeId == ptc)
-						.Select(t => t.ProductTypeCode)
-						.FirstOrDefault();
-				}
-
-				dto.ProductTypeCode = typeCode ?? "PT";
-
-				// === 不論新增 / 修改，都重新生成正式的 SkuCode ===
-				sku.SkuCode = GenerateSkuCode(
-					dto.BrandCode,
-					dto.ProductTypeCode,
-					dto.ProductCode,
-					sku.SkuId,
-					sku.SpecCode);
-
-				await conn.ExecuteAsync(
-					        @"UPDATE PROD_ProductSku
+                // 庫存（StockQty）不在這裡寫：開頁到存檔之間訂單可能已扣庫存
+                // 啟用狀態採用表單的勾選
+                var updated = await conn.ExecuteAsync(
+                    @"UPDATE PROD_ProductSku
                   SET SpecCode=@SpecCode, SkuCode=@SkuCode, Barcode=@Barcode,
                       CostPrice=@CostPrice, ListPrice=@ListPrice, UnitPrice=@UnitPrice, SalePrice=@SalePrice,
-                      StockQty=@StockQty, SafetyStockQty=@SafetyStockQty, ReorderPoint=@ReorderPoint, MaxStockQty=@MaxStockQty,
+                      SafetyStockQty=@SafetyStockQty, ReorderPoint=@ReorderPoint, MaxStockQty=@MaxStockQty,
                       IsAllowBackorder=@IsAllowBackorder, ShelfLifeDays=@ShelfLifeDays, StartDate=@StartDate, EndDate=@EndDate, IsActive=@IsActive
-                  WHERE SkuId=@SkuId",
-					        sku, tran);
-			}
+                  WHERE SkuId=@SkuId AND ProductId=@ProductId",
+                    new
+                    {
+                        SpecCode = specCode,
+                        sku.SkuCode,
+                        Barcode = barcode,
+                        sku.CostPrice,
+                        sku.ListPrice,
+                        sku.UnitPrice,
+                        sku.SalePrice,
+                        sku.SafetyStockQty,
+                        sku.ReorderPoint,
+                        sku.MaxStockQty,
+                        sku.IsAllowBackorder,
+                        sku.ShelfLifeDays,
+                        sku.StartDate,
+                        sku.EndDate,
+                        sku.IsActive,
+                        sku.SkuId,
+                        dto.ProductId
+                    }, tran);
 
-			// === 規格群組 & 規格選項 ===
-			// === Step 2: 刪除舊的 Config / Option / Relation ===
-			var cfgIds = await conn.QueryAsync<int>(
-				"SELECT SpecificationConfigId FROM PROD_SpecificationConfig WHERE ProductId=@ProductId",
-				new { dto.ProductId }, tran);
-
-			if (cfgIds.Any())
-			{
-				await conn.ExecuteAsync(
-					"DELETE FROM PROD_SkuSpecificationValue WHERE SpecificationOptionId IN (SELECT SpecificationOptionId FROM PROD_SpecificationOption WHERE SpecificationConfigId IN @Ids)",
-					new { Ids = cfgIds }, tran);
-
-				await conn.ExecuteAsync(
-					"DELETE FROM PROD_SpecificationOption WHERE SpecificationConfigId IN @Ids",
-					new { Ids = cfgIds }, tran);
-
-				await conn.ExecuteAsync(
-					"DELETE FROM PROD_SpecificationConfig WHERE SpecificationConfigId IN @Ids",
-					new { Ids = cfgIds }, tran);
-			}
-
-			// === Step 3: 重建 SpecConfigs & SpecOptions & Relations ===
-			foreach (var cfg in dto.SpecConfigs ?? new())
-			{
-				var cfgId = await conn.ExecuteScalarAsync<int>(
-					@"INSERT INTO PROD_SpecificationConfig (ProductId, GroupName, OrderSeq)
-                      OUTPUT INSERTED.SpecificationConfigId
-                      VALUES (@ProductId, @GroupName, @OrderSeq);",
-					new { dto.ProductId, cfg.GroupName, cfg.OrderSeq }, tran);
-
-				for (int i = 0; i < (cfg.SpecOptions?.Count ?? 0); i++)
-				{
-					var opt = cfg.SpecOptions[i];
-
-                    if (opt == null) continue;
-
-					var optionId = await conn.ExecuteScalarAsync<int>(
-						@"INSERT INTO PROD_SpecificationOption (SpecificationConfigId, OptionName, OrderSeq)
-                          OUTPUT INSERTED.SpecificationOptionId
-                          VALUES (@SpecificationConfigId, @OptionName, @OrderSeq);",
-						new { SpecificationConfigId = cfgId, opt.OptionName, opt.OrderSeq }, tran);
-
-					// === 用 index 來對應 dto.Skus ===
-					if (opt.SkuId == 0 && i < dto.Skus.Count)
-					{
-						opt.SkuId = dto.Skus[i].SkuId;
-					}
-
-					// 關聯到 SKU
-					if (opt.SkuId > 0)
-					{
-						await conn.ExecuteAsync(
-							@"INSERT INTO PROD_SkuSpecificationValue (SkuId, SpecificationOptionId)
-                              VALUES (@SkuId, @SpecificationOptionId);",
-							new { opt.SkuId, SpecificationOptionId = optionId }, tran);
-					}
-				}
+                if (updated == 0)
+                    throw new UserFacingException($"第 {i + 1} 筆 SKU 的編號有誤，請重新整理後再存檔");
             }
 
-            // === Step 4: 商品分類處理 (ProdProductType) ===
+            // 從畫面移除的 SKU 改成停用（訂單、評價仍參照它，不刪除）
             await conn.ExecuteAsync(
-				"DELETE FROM PROD_ProductType WHERE ProductId = @ProductId",
+                @"UPDATE PROD_ProductSku SET IsActive = 0
+                   WHERE ProductId = @ProductId AND IsActive = 1 AND SkuId NOT IN @KeepIds;",
+                new { dto.ProductId, KeepIds = skus.Select(s => s.SkuId).ToList() }, tran);
+
+            // 主要 SKU 是空的、不屬於這個商品或已停用時，改成第一個啟用的 SKU（前台列表的價格用它）
+            await conn.ExecuteAsync(
+                @"UPDATE p
+                     SET MainSkuId = (SELECT TOP 1 s.SkuId FROM PROD_ProductSku s
+                                       WHERE s.ProductId = p.ProductId
+                                       ORDER BY s.IsActive DESC, s.SkuId)
+                    FROM PROD_Product p
+                   WHERE p.ProductId = @ProductId
+                     AND NOT EXISTS (SELECT 1 FROM PROD_ProductSku s
+                                      WHERE s.SkuId = p.MainSkuId AND s.ProductId = p.ProductId AND s.IsActive = 1);",
                 new { dto.ProductId }, tran);
 
-            foreach (var opt in dto.Types ?? new())
+            // === 4. 規格群組、選項與 SKU 對應：比對後新增／修改／刪除，編號不再每次重建 ===
+            var savedCfgIds = (await conn.QueryAsync<int>(
+                "SELECT SpecificationConfigId FROM PROD_SpecificationConfig WHERE ProductId = @ProductId;",
+                new { dto.ProductId }, tran)).ToHashSet();
+
+            var savedOptions = (await conn.QueryAsync<(int OptionId, int ConfigId, string OptionName)>(
+                @"SELECT o.SpecificationOptionId, o.SpecificationConfigId, o.OptionName
+                    FROM PROD_SpecificationOption o
+                    JOIN PROD_SpecificationConfig c ON c.SpecificationConfigId = o.SpecificationConfigId
+                   WHERE c.ProductId = @ProductId;",
+                new { dto.ProductId }, tran)).ToList();
+
+            // SKU 與選項的對應先清掉，再依表單寫入
+            await conn.ExecuteAsync(
+                @"DELETE v FROM PROD_SkuSpecificationValue v
+                    JOIN PROD_SpecificationOption o ON o.SpecificationOptionId = v.SpecificationOptionId
+                    JOIN PROD_SpecificationConfig c ON c.SpecificationConfigId = o.SpecificationConfigId
+                   WHERE c.ProductId = @ProductId;",
+                new { dto.ProductId }, tran);
+
+            var keptCfgIds = new HashSet<int>();
+            var keptOptionIds = new HashSet<int>();
+            var skuOptionPairs = new HashSet<(int SkuId, int OptionId)>();
+            var specConfigs = dto.SpecConfigs ?? new();
+
+            for (int j = 0; j < specConfigs.Count; j++)
             {
-                var optionId = await conn.ExecuteScalarAsync<int>(
-                    @"INSERT INTO PROD_ProductType (ProductTypeId, ProductId, IsPrimary)
-                          VALUES (@ProductTypeId, @ProductId, @IsPrimary);",
-                    new { opt.ProductTypeId, dto.ProductId, opt.IsPrimary }, tran);
+                var cfg = specConfigs[j];
+                if (cfg == null || string.IsNullOrWhiteSpace(cfg.GroupName)) continue;
+                var groupName = cfg.GroupName.Trim();
+
+                int cfgId;
+                if (cfg.SpecificationConfigId > 0
+                    && savedCfgIds.Contains(cfg.SpecificationConfigId)
+                    && !keptCfgIds.Contains(cfg.SpecificationConfigId))
+                {
+                    cfgId = cfg.SpecificationConfigId;
+                    await conn.ExecuteAsync(
+                        @"UPDATE PROD_SpecificationConfig SET GroupName = @GroupName, OrderSeq = @OrderSeq
+                           WHERE SpecificationConfigId = @CfgId AND ProductId = @ProductId;",
+                        new { GroupName = groupName, OrderSeq = j, CfgId = cfgId, dto.ProductId }, tran);
+                }
+                else
+                {
+                    cfgId = await conn.ExecuteScalarAsync<int>(
+                        @"INSERT INTO PROD_SpecificationConfig (ProductId, GroupName, OrderSeq)
+                          OUTPUT INSERTED.SpecificationConfigId
+                          VALUES (@ProductId, @GroupName, @OrderSeq);",
+                        new { dto.ProductId, GroupName = groupName, OrderSeq = j }, tran);
+                }
+                keptCfgIds.Add(cfgId);
+
+                // 這個群組裡還沒被認領的既有選項
+                var unclaimed = savedOptions.Where(o => o.ConfigId == cfgId && !keptOptionIds.Contains(o.OptionId)).ToList();
+                var mappedSkuIds = new HashSet<int>();
+                var options = cfg.SpecOptions ?? new();
+
+                for (int i = 0; i < options.Count; i++)
+                {
+                    var opt = options[i];
+                    if (opt == null || string.IsNullOrWhiteSpace(opt.OptionName)) continue;
+
+                    // 對不到 SKU、或同一 SKU 在這個群組已經有值，就略過
+                    var skuId = ResolveSpecSkuId(opt, i, skus, isNewSku, formSkuIds);
+                    if (skuId == 0 || !mappedSkuIds.Add(skuId)) continue;
+
+                    var optionName = opt.OptionName.Trim();
+
+                    // 先用表單帶回的選項編號，其次同名的既有選項，都沒有才新增
+                    var match = unclaimed.FirstOrDefault(o => o.OptionId == opt.SpecificationOptionId);
+                    if (match.OptionId == 0)
+                        match = unclaimed.FirstOrDefault(o => o.OptionName == optionName);
+
+                    int optionId;
+                    if (match.OptionId > 0)
+                    {
+                        optionId = match.OptionId;
+                        unclaimed.Remove(match);
+                        await conn.ExecuteAsync(
+                            @"UPDATE PROD_SpecificationOption SET OptionName = @OptionName, OrderSeq = @OrderSeq
+                               WHERE SpecificationOptionId = @OptionId AND SpecificationConfigId = @CfgId;",
+                            new { OptionName = optionName, opt.OrderSeq, OptionId = optionId, CfgId = cfgId }, tran);
+                    }
+                    else
+                    {
+                        optionId = await conn.ExecuteScalarAsync<int>(
+                            @"INSERT INTO PROD_SpecificationOption (SpecificationConfigId, OptionName, OrderSeq)
+                              OUTPUT INSERTED.SpecificationOptionId
+                              VALUES (@CfgId, @OptionName, @OrderSeq);",
+                            new { CfgId = cfgId, OptionName = optionName, opt.OrderSeq }, tran);
+                    }
+
+                    keptOptionIds.Add(optionId);
+                    skuOptionPairs.Add((skuId, optionId));
+                }
             }
+
+            if (skuOptionPairs.Count > 0)
+            {
+                await conn.ExecuteAsync(
+                    @"INSERT INTO PROD_SkuSpecificationValue (SkuId, SpecificationOptionId)
+                      VALUES (@SkuId, @OptionId);",
+                    skuOptionPairs.Select(p => new { p.SkuId, p.OptionId }), tran);
+            }
+
+            // 表單上已經沒有的選項與群組才刪除
+            await conn.ExecuteAsync(
+                @"DELETE o FROM PROD_SpecificationOption o
+                    JOIN PROD_SpecificationConfig c ON c.SpecificationConfigId = o.SpecificationConfigId
+                   WHERE c.ProductId = @ProductId AND o.SpecificationOptionId NOT IN @KeptIds;",
+                new { dto.ProductId, KeptIds = keptOptionIds.ToList() }, tran);
+
+            await conn.ExecuteAsync(
+                @"DELETE FROM PROD_SpecificationConfig
+                   WHERE ProductId = @ProductId AND SpecificationConfigId NOT IN @KeptIds;",
+                new { dto.ProductId, KeptIds = keptCfgIds.ToList() }, tran);
+        }
+
+        /// <summary>
+        /// 規格值對應的 SKU：既有 SKU 用表單帶回的 SkuId；新 SKU 還沒有編號，用同一個索引位置的 SKU
+        /// </summary>
+        private static int ResolveSpecSkuId(ProdSpecificationOptionDto opt, int index,
+            List<ProdProductSkuDto> skus, bool[] isNewSku, HashSet<int> formSkuIds)
+        {
+            if (opt.SkuId > 0)
+                return formSkuIds.Contains(opt.SkuId) ? opt.SkuId : 0;
+
+            return index < skus.Count && isNewSku[index] ? skus[index].SkuId : 0;
         }
 
         /// <summary>

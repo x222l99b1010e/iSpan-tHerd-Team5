@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.Extensions.Logging;
 using tHerdBackend.Core.DTOs.PROD;
+using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Interfaces.PROD;
 using tHerdBackend.Core.Models;
 
@@ -90,9 +91,11 @@ namespace tHerdBackend.Products.Rcl.Areas.PROD.Controllers
 
 		public IActionResult AddSkuCard(int index)
 		{
+			// 新卡片預設啟用（存檔時採用表單的啟用勾選）
 			var newSku = new ProdProductSkuDto
 			{
-				SkuCode = $"TEMP-{DateTime.UtcNow.Ticks}"
+				SkuCode = $"TEMP-{DateTime.UtcNow.Ticks}",
+				IsActive = true
 			};
 
 			// 從主頁的 ViewData 或資料庫帶 SpecConfigs
@@ -183,7 +186,16 @@ namespace tHerdBackend.Products.Rcl.Areas.PROD.Controllers
                 await GetData();
                 return View("Upsert", dto);
             }
-            if (dto.ProductId > 0) { await _repo.UpdateAsync(dto); } else { await _repo.CreateAsync(dto); }
+            try
+            {
+                if (dto.ProductId > 0) { await _repo.UpdateAsync(dto); } else { await _repo.CreateAsync(dto); }
+            }
+            catch (UserFacingException ex)
+            {
+                ViewBag.ErrorMessage = ex.Message;
+                await GetData();
+                return View("Upsert", dto);
+            }
 
             TempData["SuccessMessage"] = "資料已成功儲存！";
 

@@ -67,12 +67,13 @@
             <!-- 啟用 -->
             <div class="col-md-3 mb-3 d-flex justify-content-center align-items-center">
                 <div class="form-check form-switch">
-                    <input type="hidden" name="Skus[@index].IsActive" value="false" />
                     <input type="checkbox"
                            name="Skus[@index].IsActive"
                            id="@($"{uniqueId}_IsActive")"
                            class="form-check-input"
                            value="true" @(Model.IsActive ? "checked" : "") />
+                    <!-- 放在勾選框之後：勾選時送出 true,false，取第一個值 -->
+                    <input type="hidden" name="Skus[@index].IsActive" value="false" />
                     <label class="form-check-label fw-bold" for="@($"{uniqueId}_IsActive")">啟用</label>
                 </div>
             </div>
