@@ -9,6 +9,7 @@ using tHerdBackend.Core.DTOs;
 using tHerdBackend.Core.DTOs.SYS;
 using tHerdBackend.Core.Interfaces.SYS;
 using tHerdBackend.Infra.Models;
+using tHerdBackend.MKT.Rcl.Areas.MKT.Utils;
 
 namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
 {
@@ -219,10 +220,14 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
 
         // ✅ FullCalendar 事件資料
         [HttpGet]
-        public async Task<IActionResult> GetEvents()
+        public async Task<IActionResult> GetEvents(string? start, string? end)
         {
+            // 只撈日曆畫面範圍內的廣告
+            var (from, to) = CalendarRange.Parse(start, end);
             var ads = await _context.MktAds
-                .Where(a => a.IsActive && a.Status == "aActive")
+                .AsNoTracking()
+                .Where(a => a.IsActive && a.Status == "aActive"
+                            && a.StartDate < to && (a.EndDate == null || a.EndDate >= from))
                 .Select(a => new
                 {
                     id = a.AdId,

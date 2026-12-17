@@ -37,12 +37,15 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
 
         // 取得日曆事件
         [HttpGet]
-        public async Task<IActionResult> GetEvents()
+        public async Task<IActionResult> GetEvents(string? start, string? end)
         {
 			var tz = TimeZoneInfo.FindSystemTimeZoneById("Taipei Standard Time");
+			// 只撈日曆畫面範圍內的優惠券
+			var (from, to) = CalendarRange.Parse(start, end);
 			var coupons = await _context.MktCoupons
                 .AsNoTracking()
-                .Include(c => c.Campaign)
+                .Where(c => c.StartDate < to && (c.EndDate == null || c.EndDate >= from))
+                .Select(c => new { c.CouponId, c.CouponName, c.StartDate, c.EndDate, c.IsActive })
                 .ToListAsync();
 
             var events = coupons.Select(c => new
@@ -53,7 +56,7 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
 				//end = c.EndDate,
 				start = new DateTimeOffset(c.StartDate, tz.GetUtcOffset(c.StartDate)),
 				end = c.EndDate.HasValue ? new DateTimeOffset(c.EndDate.Value, tz.GetUtcOffset(c.EndDate.Value)) : (DateTimeOffset?)null,
-				color = c.IsActive ? ColorHelper.RandomColor() : "#9e9e9e"
+				color = c.IsActive ? ColorHelper.ColorFor(c.CouponId) : "#9e9e9e"
             });
 
             return Json(events);

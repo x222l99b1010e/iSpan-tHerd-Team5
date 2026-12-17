@@ -81,10 +81,14 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
 
         // GET: 取得活動事件
         [HttpGet]
-        public async Task<IActionResult> GetEvents()
+        public async Task<IActionResult> GetEvents(string? start, string? end)
         {
+            // 只撈日曆畫面範圍內的活動
+            var (from, to) = CalendarRange.Parse(start, end);
             var campaigns = await _context.MktCampaigns
                 .AsNoTracking()
+                .Where(c => c.StartDate < to && (c.EndDate == null || c.EndDate >= from))
+                .Select(c => new { c.CampaignId, c.CampaignName, c.StartDate, c.EndDate, c.IsActive })
                 .ToListAsync();
 
             var events = campaigns.Select(c => new
@@ -93,7 +97,7 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
                 title = c.CampaignName,
                 start = c.StartDate,
                 end = c.EndDate.HasValue ? c.EndDate : null,
-                color = c.IsActive ? ColorHelper.RandomColor() : "#9e9e9e"
+                color = c.IsActive ? ColorHelper.ColorFor(c.CampaignId) : "#9e9e9e"
             }).ToList();
 
             return Ok(events);
