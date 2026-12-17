@@ -2,6 +2,8 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using tHerdBackend.Core.Abstractions;
 using System.Text.Json;
 using tHerdBackend.Core.DTOs;
 using tHerdBackend.Core.DTOs.SYS;
@@ -16,11 +18,17 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
     {
         private readonly tHerdDBContext _context;
         private readonly ISysAssetFileRepository _fileRepo;
+        private readonly ICurrentUser _me;
+        private readonly ILogger<AdsController> _logger;
 
-        public AdsController(tHerdDBContext context, ISysAssetFileRepository fileRepo)
+        private static readonly string[] AdTypes = { "Carousel", "Popup", "Marquee" };
+
+        public AdsController(tHerdDBContext context, ISysAssetFileRepository fileRepo, ICurrentUser me, ILogger<AdsController> logger)
         {
             _context = context;
             _fileRepo = fileRepo;
+            _me = me;
+            _logger = logger;
         }
 
         [HttpGet]
@@ -76,7 +84,8 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
             }
             catch (Exception ex)
             {
-                return Json(new { success = false, message = $"上傳失敗：{ex.Message}" });
+                _logger.LogError(ex, "Upload ad image failed");
+                return Json(new { success = false, message = "上傳失敗，請稍後再試" });
             }
         }
 
@@ -101,6 +110,18 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
             if (!IsSafeLink(model.ButtonLink))
                 return Json(new { success = false, message = LinkRuleMessage });
 
+            if (!AdTypes.Contains(model.AdType))
+                return Json(new { success = false, message = "廣告種類不正確" });
+
+            var error = ValidateAd(model);
+            if (error != null)
+                return Json(new { success = false, message = error });
+
+            // 建立者用目前登入的管理員
+            model.AdId = 0;
+            model.Creator = _me.UserNumberId;
+            model.Reviser = null;
+            model.RevisedDate = null;
             model.Status = "aActive";
             model.CreatedDate = DateTime.Now;
             model.IsActive = true;
@@ -142,12 +163,19 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
             if (!IsSafeLink(model.ButtonLink))
                 return Json(new { success = false, message = LinkRuleMessage });
 
+            if (model.EndDate == default)
+                model.EndDate = null;
+            var error = ValidateAd(model);
+            if (error != null)
+                return Json(new { success = false, message = error });
+
             ad.Title = model.Title;
             ad.Content = model.Content;
             ad.ButtonText = model.ButtonText;
             ad.ButtonLink = model.ButtonLink;
             ad.StartDate = model.StartDate;
             ad.EndDate = model.EndDate == default ? null : model.EndDate;
+            ad.Reviser = _me.UserNumberId;
             ad.RevisedDate = DateTime.Now;
 
             // ✅ 僅當新圖片存在時才更新 ImgId
@@ -233,6 +261,15 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
             {
                 return Json(new { success = false, message = $"刪除失敗：{ex.Message}" });
             }
+        }
+
+        // 新增、修改廣告共用的欄位檢查；通過回 null
+        private static string? ValidateAd(MktAd m)
+        {
+            m.Title = m.Title?.Trim();
+            if (string.IsNullOrEmpty(m.Title)) return "廣告標題不可以為空";
+            if (m.EndDate.HasValue && m.EndDate.Value < m.StartDate) return "結束日期不可早於開始日期";
+            return null;
         }
 
         private const string LinkRuleMessage = "按鈕連結只能填站內路徑（/ 開頭）、# 或 http(s):// 網址";

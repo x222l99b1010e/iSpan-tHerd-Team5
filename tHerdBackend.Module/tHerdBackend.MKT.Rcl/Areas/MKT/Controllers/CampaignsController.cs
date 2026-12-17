@@ -2,6 +2,7 @@
 using tHerdBackend.Infra.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using tHerdBackend.MKT.Rcl.Areas.MKT.Utils;
 
 namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
@@ -11,11 +12,13 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
     {
         private readonly tHerdDBContext _context;
         private readonly ICurrentUser _me;
+        private readonly ILogger<CampaignsController> _logger;
 
-        public CampaignsController(tHerdDBContext context, ICurrentUser me)
+        public CampaignsController(tHerdDBContext context, ICurrentUser me, ILogger<CampaignsController> logger)
         {
             _context = context;
             _me = me;
+            _logger = logger;
         }
 
         // GET: MKT/Campaigns/Index
@@ -35,8 +38,12 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
         [HttpPost]
         public IActionResult CreateCampaign([FromBody]MktCampaign model)
         {
-            if (!ModelState.IsValid)
+            if (model == null || !ModelState.IsValid)
                 return Json(new { success = false, message = "資料驗證失敗" });
+
+            var error = ValidateCampaign(model);
+            if (error != null)
+                return Json(new { success = false, message = error });
 
             // 檢查開始與結束時間
             if (model.EndDate.HasValue && model.StartDate > model.EndDate.Value)
@@ -47,7 +54,12 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
             {
                 model.CampaignType = "cmd"; // 預設值
             }
+            // 建立者用目前登入的管理員，不採用請求的值
+            model.CampaignId = 0;
+            model.Creator = _me.UserNumberId;
             model.CreatedDate = DateTime.Now;
+            model.Reviser = null;
+            model.RevisedDate = null;
             _context.MktCampaigns.Add(model);
             
 
@@ -58,10 +70,9 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
             }
             catch (Exception ex)
             {
-                // 這裡可以針對資料庫例外再做處理
-                var inner = ex;
-                while (inner.InnerException != null) inner = inner.InnerException;
-                return Json(new { success = false, message = "新增失敗：" + inner.Message });
+                // 例外內容只寫 log，不回給畫面
+                _logger.LogError(ex, "Create campaign failed");
+                return Json(new { success = false, message = "新增失敗，請稍後再試" });
             }
 
         }
@@ -143,8 +154,12 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
         [HttpPost]
         public IActionResult UpdateCampaign([FromBody] MktCampaign model)
         {
-            if (!ModelState.IsValid)
+            if (model == null || !ModelState.IsValid)
                 return Json(new { success = false, message = "資料驗證失敗" });
+
+            var error = ValidateCampaign(model);
+            if (error != null)
+                return Json(new { success = false, message = error });
 
             // 檢查開始與結束時間
             if (model.EndDate.HasValue && model.StartDate > model.EndDate.Value)
@@ -180,10 +195,18 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
             }
             catch (Exception ex)
             {
-                var inner = ex;
-                while (inner.InnerException != null) inner = inner.InnerException;
-                return Json(new { success = false, message = "更新失敗：" + inner.Message });
+                _logger.LogError(ex, "Update campaign failed. CampaignId={CampaignId}", model.CampaignId);
+                return Json(new { success = false, message = "更新失敗，請稍後再試" });
             }
+        }
+
+        // 新增、修改活動共用的欄位檢查；通過回 null
+        private static string? ValidateCampaign(MktCampaign m)
+        {
+            m.CampaignName = m.CampaignName?.Trim();
+            if (string.IsNullOrEmpty(m.CampaignName)) return "活動名稱不可以為空";
+            if (m.StartDate == default) return "請填寫活動開始日期";
+            return null;
         }
     }
 }

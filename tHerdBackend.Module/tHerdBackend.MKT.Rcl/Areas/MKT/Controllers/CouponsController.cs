@@ -2,6 +2,8 @@
 using tHerdBackend.MKT.Rcl.Areas.MKT.Utils;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using tHerdBackend.Core.Abstractions;
 
 namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
 {
@@ -9,29 +11,27 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
     public class CouponsController : Controller
     {
         private readonly tHerdDBContext _context;
-        public CouponsController(tHerdDBContext context)
+        private readonly ICurrentUser _me;
+        private readonly ILogger<CouponsController> _logger;
+
+        public CouponsController(tHerdDBContext context, ICurrentUser me, ILogger<CouponsController> logger)
         {
             _context = context;
+            _me = me;
+            _logger = logger;
         }
 
         // 頁面 Index
         [HttpGet]
         public async Task<IActionResult> Index()
         {
-            try
-            {
-                var campaigns = await _context.MktCampaigns
-                    .AsNoTracking()
-                    .ToListAsync();
+            // 例外交給全站錯誤頁處理，不把例外內容顯示在畫面上
+            var campaigns = await _context.MktCampaigns
+                .AsNoTracking()
+                .ToListAsync();
 
-                ViewBag.Campaigns = campaigns;
-                return View();
-            }
-            catch (Exception ex)
-            {
-                // 除錯時先這樣寫，正式環境請用 Log
-                return Content("載入 Coupons 頁面時發生錯誤：" + ex.Message);
-            }
+            ViewBag.Campaigns = campaigns;
+            return View();
         }
 
         // 取得日曆事件
@@ -107,29 +107,30 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
         [HttpPost]
         public IActionResult CreateRule([FromBody] MktCouponRule model)
         {
+            if (model == null || !ModelState.IsValid)
+                return Json(new { success = false, message = "資料驗證失敗" });
+
+            var error = ValidateRule(model);
+            if (error != null)
+                return Json(new { success = false, message = error });
+
+            // 建立者用目前登入的管理員，不採用請求的值
+            model.RuleId = 0;
+            model.Creator = _me.UserNumberId;
+            model.CreatedDate = DateTime.Now;
+
             try
             {
-                Console.WriteLine($"[DEBUG] 接收到的 model: {System.Text.Json.JsonSerializer.Serialize(model)}");
-
-                if (!ModelState.IsValid)
-                    return Json(new { success = false, message = "資料驗證失敗" });
-
-                model.CreatedDate = DateTime.Now;
-
                 _context.MktCouponRules.Add(model);
                 _context.SaveChanges();
-
                 return Json(new { success = true });
             }
             catch (Exception ex)
             {
-                Console.WriteLine("[ERROR] " + ex.ToString());
-                return Json(new { success = false, message = ex.InnerException?.Message ?? ex.Message });
+                _logger.LogError(ex, "Create coupon rule failed");
+                return Json(new { success = false, message = "新增規則失敗，請稍後再試" });
             }
         }
-
-
-
 
         // GET: 修改規則 Partial
         [HttpGet]
@@ -141,99 +142,130 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
         [HttpPost]
         public IActionResult EditRule([FromBody] MktCouponRule model)
         {
-            if (!ModelState.IsValid)
+            if (model == null || !ModelState.IsValid)
                 return Json(new { success = false, message = "資料驗證失敗" });
 
             var rule = _context.MktCouponRules.Find(model.RuleId);
             if (rule == null)
                 return Json(new { success = false, message = "找不到規則" });
 
-            // 更新欄位
-            rule.CouponType = model.CouponType ?? rule.CouponType;  // ⚠️ 不能為 null
+            var error = ValidateRule(model);
+            if (error != null)
+                return Json(new { success = false, message = error });
+
+            // 只改編輯畫面上的欄位；建立者、建立時間維持原值
+            rule.CouponType = model.CouponType;
             rule.DefaultCondition = model.DefaultCondition;
             rule.Description = model.Description;
             rule.IsActive = model.IsActive;
-            rule.Creator = model.Creator;
-            rule.CreatedDate = DateTime.Now;
 
-            _context.MktCouponRules.Update(rule);
             _context.SaveChanges();
 
             return Json(new { success = true });
         }
 
+        // 規則欄位檢查：類型必填；使用門檻是結帳時的滿額金額，要是 0 以上的數字
+        private static string? ValidateRule(MktCouponRule m)
+        {
+            m.CouponType = m.CouponType?.Trim();
+            m.DefaultCondition = m.DefaultCondition?.Trim();
+            m.Description = m.Description?.Trim();
+            if (string.IsNullOrEmpty(m.CouponType)) return "優惠券類型必填";
+            if (string.IsNullOrEmpty(m.DefaultCondition)) return "使用門檻必填";
+            if (!decimal.TryParse(m.DefaultCondition, out var amount) || amount < 0)
+                return "使用門檻請填 0 以上的金額（例如 500）";
+            return null;
+        }
 
+        // 新增、修改優惠券共用的欄位檢查；通過回 null
+        private string? ValidateCoupon(MktCoupon m)
+        {
+            m.CouponName = m.CouponName?.Trim();
+            m.CouponCode = m.CouponCode?.Trim();
+            if (string.IsNullOrEmpty(m.CouponName)) return "優惠券名稱 不可以為空";
+            if (string.IsNullOrEmpty(m.CouponCode)) return "優惠券代碼 不可以為空";
+            if (m.StartDate == default) return "請填寫優惠券開始日期";
+            if (m.TotQty < 1) return "總數量至少要 1 張";
+            if (m.UserLimit < 1) return "每人限領至少要 1 張";
+            if (m.ValidHours < 1) return "有效時數至少要 1 小時";
 
+            var hasAmount = m.DiscountAmount is not null and not 0;
+            var hasPercent = m.DiscountPercent is not null and not 0;
+            if (hasAmount && hasPercent) return "折扣金額與折扣百分比只能填一個";
+            if (!hasAmount && !hasPercent) return "請填寫折扣金額或折扣百分比";
+            if (hasAmount && m.DiscountAmount < 0) return "折扣金額不可以是負數";
+            if (hasPercent && (m.DiscountPercent < 0 || m.DiscountPercent > 100)) return "折扣百分比要在 0～100 之間";
+
+            if (!_context.MktCouponRules.Any(r => r.RuleId == m.RuleId)) return "找不到對應的優惠規則";
+            if (_context.MktCoupons.Any(c => c.CouponId != m.CouponId && c.CouponCode == m.CouponCode))
+                return "優惠券代碼已存在，請使用其他代碼";
+            if (_context.MktCoupons.Any(c => c.CouponId != m.CouponId && c.CouponName == m.CouponName))
+                return "優惠券名稱已存在，請使用其他名稱";
+            return null;
+        }
 
         [HttpPost]
         public IActionResult CreateCoupon([FromBody] MktCoupon model)
         {
+            if (model == null || !ModelState.IsValid)
+                return Json(new { success = false, message = "資料驗證失敗" });
+
+            model.CouponId = 0;
+            var error = ValidateCoupon(model);
+            if (error != null)
+                return Json(new { success = false, message = error });
+
+            var campaign = _context.MktCampaigns.Find(model.CampaignId);
+            if (campaign == null)
+                return Json(new { success = false, message = "找不到對應的活動" });
+
+            // ===== 時間驗證 =====
+            if (model.StartDate < campaign.StartDate)
+                return Json(new { success = false, message = "優惠券開始日期 不可以早於 活動開始日期" });
+
+            if (campaign.EndDate.HasValue && model.StartDate > campaign.EndDate.Value)
+                return Json(new { success = false, message = "優惠券開始日期 不可以晚於 活動結束日期" });
+
+            if (model.EndDate.HasValue && campaign.EndDate.HasValue && model.EndDate > campaign.EndDate.Value)
+                return Json(new { success = false, message = "優惠券結束日期 不可以晚於 活動結束日期" });
+
+            if (model.EndDate.HasValue && model.StartDate > model.EndDate.Value)
+                return Json(new { success = false, message = "優惠券開始日期 不可以晚於 優惠券結束日期" });
+
+            // 建立者用目前登入的管理員；剩餘數量等於總數量
+            model.Creator = _me.UserNumberId;
+            model.CreatedDate = DateTime.Now;
+            model.LeftQty = model.TotQty;
+
             try
             {
-                Console.WriteLine($"[DEBUG] CouponCode={model.CouponCode}, Raw Request={HttpContext.Request.Body}");
-                if (!ModelState.IsValid)
-                    return Json(new { success = false, message = "資料驗證失敗" });
-
-                // 強制 Trim
-                model.CouponCode = model.CouponCode?.Trim();
-
-                if (string.IsNullOrWhiteSpace(model.CouponCode))
-                    return Json(new { success = false, message = "優惠券代碼 不可以為空" });
-
-                var campaign = _context.MktCampaigns.Find(model.CampaignId);
-                if (campaign == null)
-                    return Json(new { success = false, message = "找不到對應的活動" });
-
-                // ===== 時間驗證 =====
-                if (model.StartDate < campaign.StartDate)
-                    return Json(new { success = false, message = "優惠券開始日期 不可以早於 活動開始日期" });
-
-                if (campaign.EndDate.HasValue && model.StartDate > campaign.EndDate.Value)
-                    return Json(new { success = false, message = "優惠券開始日期 不可以晚於 活動結束日期" });
-
-                if (model.EndDate.HasValue && campaign.EndDate.HasValue && model.EndDate > campaign.EndDate.Value)
-                    return Json(new { success = false, message = "優惠券結束日期 不可以晚於 活動結束日期" });
-
-                if (model.EndDate.HasValue && model.StartDate > model.EndDate.Value)
-                    return Json(new { success = false, message = "優惠券開始日期 不可以晚於 優惠券結束日期" });
-
-                model.CreatedDate = DateTime.Now;
-                model.LeftQty = model.TotQty;
-
                 _context.MktCoupons.Add(model);
                 _context.SaveChanges();
-
                 return Json(new { success = true });
             }
-            catch (Exception ex)
+            catch (DbUpdateException ex)
             {
-                Console.WriteLine("[ERROR] " + ex);
-
-                string errorMsg = ex.InnerException?.Message ?? ex.Message;
-
-                // SQL 唯一鍵錯誤
-                if (errorMsg.Contains("UQ_MKT_Coupon_CouponName"))
-                {
+                // 同時有人新增相同代碼、名稱時，唯一索引會擋下
+                var msg = ex.GetBaseException().Message;
+                if (msg.Contains("UQ_MKT_Coupon_CouponName"))
                     return Json(new { success = false, message = "優惠券名稱已存在，請使用其他名稱" });
-                }
-                if (errorMsg.Contains("UQ_MKT_Coupon_CouponCode"))
-                {
+                if (msg.Contains("UQ_MKT_Coupon_CouponCode"))
                     return Json(new { success = false, message = "優惠券代碼已存在，請使用其他代碼" });
-                }
 
-                // 其他錯誤一律回傳中文
-                return Json(new { success = false, message = "發生錯誤：" + errorMsg });
+                _logger.LogError(ex, "Create coupon failed");
+                return Json(new { success = false, message = "新增失敗，請稍後再試" });
             }
-
-
         }
 
-        // POST: 修改優惠券
         [HttpPost]
         public IActionResult UpdateCoupon([FromBody] MktCoupon model)
         {
-            if (!ModelState.IsValid)
+            if (model == null || !ModelState.IsValid)
                 return Json(new { success = false, message = "資料驗證失敗" });
+
+            var error = ValidateCoupon(model);
+            if (error != null)
+                return Json(new { success = false, message = error });
 
             var campaign = _context.MktCampaigns.Find(model.CampaignId);
             if (campaign == null)
@@ -254,10 +286,6 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
 
             if (model.EndDate.HasValue && model.StartDate > model.EndDate.Value)
                 return Json(new { success = false, message = "優惠券開始日期 不可以晚於 優惠券結束日期" });
-
-            // ===== 必填檢查 =====
-            if (string.IsNullOrWhiteSpace(model.CouponCode))
-                return Json(new { success = false, message = "優惠券代碼 不可以為空" });
 
             // 讀出原資料，只改編輯畫面上的欄位；剩餘數量、建立者、建立時間不採用請求的值
             var coupon = _context.MktCoupons.Find(model.CouponId);
@@ -287,7 +315,15 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
             coupon.ValidHours = model.ValidHours;
             coupon.IsActive = model.IsActive;
 
-            _context.SaveChanges();
+            try
+            {
+                _context.SaveChanges();
+            }
+            catch (DbUpdateException ex)
+            {
+                _logger.LogError(ex, "Update coupon failed. CouponId={CouponId}", model.CouponId);
+                return Json(new { success = false, message = "更新失敗，請稍後再試" });
+            }
 
             return Json(new { success = true });
         }
