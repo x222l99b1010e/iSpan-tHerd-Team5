@@ -21,6 +21,10 @@ public class BrandRepository : IBrandRepository
 	}
 
 
+	// 今天（品牌折扣的開始、結束日都含當天）。
+	// 折扣是否進行中一律依日期即時判斷，不看存起來的 IsDiscountActive（那個旗標只在後台存檔或手動刷新時更新）
+	private static DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
+
 	#region 品牌
 
 	public async Task<List<BrandDto>> GetAllAsync()
@@ -34,7 +38,7 @@ public class BrandRepository : IBrandRepository
 				SupplierId = b.SupplierId,
 				//SeoId = b.SeoId.HasValue ? b.SeoId.Value.ToString() : null,
 				DiscountRate = b.DiscountRate,
-				IsDiscountActive = b.IsDiscountActive,
+				IsDiscountActive = b.DiscountRate > 0 && b.DiscountRate < 1 && b.StartDate <= Today && b.EndDate >= Today,
 				StartDate = b.StartDate,
 				EndDate = b.EndDate,
 				IsFeatured = b.IsFeatured,
@@ -60,7 +64,7 @@ public class BrandRepository : IBrandRepository
 				SupplierId = b.SupplierId,
 				//SeoId = b.SeoId.HasValue ? b.SeoId.Value.ToString() : null,
 				DiscountRate = b.DiscountRate,
-				IsDiscountActive = b.IsDiscountActive,
+				IsDiscountActive = b.DiscountRate > 0 && b.DiscountRate < 1 && b.StartDate <= Today && b.EndDate >= Today,
 				StartDate = b.StartDate,
 				EndDate = b.EndDate,
 				IsFeatured = b.IsFeatured,
@@ -85,9 +89,11 @@ public class BrandRepository : IBrandRepository
 		if (isActive.HasValue)
 			query = query.Where(b => b.IsActive == isActive.Value);
 
-		// 篩選折扣活動，只依 IsDiscountActive
+		// 篩選折扣活動：依折扣率與日期判斷是否進行中
 		if (isDiscountActive.HasValue)
-			query = query.Where(b => b.IsDiscountActive == isDiscountActive.Value);
+			query = isDiscountActive.Value
+				? query.Where(b => b.DiscountRate > 0 && b.DiscountRate < 1 && b.StartDate <= Today && b.EndDate >= Today)
+				: query.Where(b => !(b.DiscountRate > 0 && b.DiscountRate < 1 && b.StartDate <= Today && b.EndDate >= Today));
 
 		// 篩選精選品牌
 		if (isFeatured.HasValue)
@@ -103,7 +109,7 @@ public class BrandRepository : IBrandRepository
 				SupplierId = b.SupplierId,
 				//SeoId = b.SeoId.HasValue ? b.SeoId.Value.ToString() : null,
 				DiscountRate = b.DiscountRate,
-				IsDiscountActive = b.IsDiscountActive,
+				IsDiscountActive = b.DiscountRate > 0 && b.DiscountRate < 1 && b.StartDate <= Today && b.EndDate >= Today,
 				StartDate = b.StartDate,
 				EndDate = b.EndDate,
 				IsFeatured = b.IsFeatured,
@@ -136,15 +142,17 @@ public class BrandRepository : IBrandRepository
 
 	#region 品牌折扣
 
+	// 只回進行中的折扣（前台顯示用，已過期或還沒開始的不顯示）
 	public async Task<List<BrandDiscountDto>> GetAllDiscountsAsync()
 	{
 		return await _db.Set<SupBrand>().AsNoTracking()
+			.Where(b => b.IsActive && b.DiscountRate > 0 && b.DiscountRate < 1 && b.StartDate <= Today && b.EndDate >= Today)
 			.Select(b => new BrandDiscountDto
 			{
 				BrandId = b.BrandId,
 				BrandName = b.BrandName,
 				DiscountRate = b.DiscountRate,
-				IsDiscountActive = b.IsDiscountActive,
+				IsDiscountActive = b.DiscountRate > 0 && b.DiscountRate < 1 && b.StartDate <= Today && b.EndDate >= Today,
 				StartDate = b.StartDate,
 				EndDate = b.EndDate
 			})
@@ -154,13 +162,14 @@ public class BrandRepository : IBrandRepository
 	public async Task<BrandDiscountDto?> GetDiscountByBrandIdAsync(int brandId)
 	{
 		return await _db.SupBrands.AsNoTracking()
-			.Where(b => b.BrandId == brandId)
+			.Where(b => b.BrandId == brandId
+				&& b.DiscountRate > 0 && b.DiscountRate < 1 && b.StartDate <= Today && b.EndDate >= Today)
 			.Select(b => new BrandDiscountDto
 			{
 				BrandId = b.BrandId,
 				BrandName = b.BrandName,
 				DiscountRate = b.DiscountRate,
-				IsDiscountActive = b.IsDiscountActive,
+				IsDiscountActive = b.DiscountRate > 0 && b.DiscountRate < 1 && b.StartDate <= Today && b.EndDate >= Today,
 				StartDate = b.StartDate,
 				EndDate = b.EndDate
 			})

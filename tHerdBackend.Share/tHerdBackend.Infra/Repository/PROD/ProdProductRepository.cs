@@ -347,22 +347,22 @@ namespace tHerdBackend.Infra.Repository.PROD
                            p.VolumeCubicMeter, p.VolumeUnit, p.Creator, 
                            p.CreatedDate, p.Reviser, p.RevisedDate,
                             CASE 
-                                WHEN b.DiscountRate IS NOT NULL 
-                                     AND GETDATE() BETWEEN b.StartDate AND b.EndDate
+                                WHEN b.DiscountRate > 0 AND b.DiscountRate < 1
+                                     AND CAST(GETDATE() AS date) BETWEEN b.StartDate AND b.EndDate
                                 THEN b.DiscountRate
                                 ELSE NULL
                             END AS BrandDiscountRate,
 
                             CASE 
-                                WHEN b.DiscountRate IS NOT NULL 
-                                     AND GETDATE() BETWEEN b.StartDate AND b.EndDate
+                                WHEN b.DiscountRate > 0 AND b.DiscountRate < 1
+                                     AND CAST(GETDATE() AS date) BETWEEN b.StartDate AND b.EndDate
                                 THEN b.StartDate
                                 ELSE NULL
                             END AS BrandDiscountStart,
 
                             CASE 
-                                WHEN b.DiscountRate IS NOT NULL 
-                                     AND GETDATE() BETWEEN b.StartDate AND b.EndDate
+                                WHEN b.DiscountRate > 0 AND b.DiscountRate < 1
+                                     AND CAST(GETDATE() AS date) BETWEEN b.StartDate AND b.EndDate
                                 THEN b.EndDate
                                 ELSE NULL
                             END AS BrandDiscountEnd

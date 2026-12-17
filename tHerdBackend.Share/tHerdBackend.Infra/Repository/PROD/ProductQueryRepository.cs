@@ -26,7 +26,9 @@ namespace tHerdBackend.Infra.Repository.PROD
                 sk.IsAllowBackorder, sk.ShelfLifeDays, p.ShortDesc, 
                 p.Weight, p.VolumeCubicMeter, p.VolumeUnit,
                 p.BrandId, s.BrandName, s.DiscountRate AS BrandDisCntRate, 
-                s.IsDiscountActive AS BrandDisCntActive,
+                CAST(CASE WHEN s.DiscountRate > 0 AND s.DiscountRate < 1
+                          AND CAST(GETDATE() AS date) BETWEEN s.StartDate AND s.EndDate
+                     THEN 1 ELSE 0 END AS bit) AS BrandDisCntActive,
                 s.SupplierId AS SupId, su.SupplierName AS SupName, 
                 su.ContactName AS SupContact, su.Phone AS SupPhone, su.Email AS SupEmail,
                 a.AttributeName, pa.AttributeValue, tc.ProductTypeName,
