@@ -39,8 +39,11 @@ namespace tHerdBackend.Infrastructure.Repositories.MKT
 
         public async Task<IEnumerable<MKTCampaignDto>> GetActiveAsync()
         {
+            // 啟用中、而且今天在活動期間內（沒有結束日的視為長期活動）
+            var now = DateTime.Now;
             return await _context.MktCampaigns
-                .Where(c => c.IsActive == true)
+                .AsNoTracking()
+                .Where(c => c.IsActive == true && c.StartDate <= now && (c.EndDate == null || c.EndDate >= now))
                 .Select(c => new MKTCampaignDto
                 {
                     CampaignId = c.CampaignId,

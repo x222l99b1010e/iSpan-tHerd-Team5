@@ -14,11 +14,13 @@ namespace tHerdBackend.SharedApi.Controllers.Module.MKT
     {
         private readonly IMktGameRecordService _service;
         private readonly ICurrentUser _me;
+        private readonly ILogger<MktGameRecordController> _logger;
 
-        public MktGameRecordController(IMktGameRecordService service, ICurrentUser me)
+        public MktGameRecordController(IMktGameRecordService service, ICurrentUser me, ILogger<MktGameRecordController> logger)
         {
             _service = service;
             _me = me;
+            _logger = logger;
         }
 
         /// <summary>
@@ -54,10 +56,12 @@ namespace tHerdBackend.SharedApi.Controllers.Module.MKT
             }
             catch (Exception ex)
             {
-                return BadRequest(new
+                // 例外內容只寫 log，不回給前端
+                _logger.LogError(ex, "Get game record failed");
+                return StatusCode(500, new
                 {
                     played = false,
-                    message = $"查詢失敗：{ex.Message}"
+                    message = "查詢失敗，請稍後再試"
                 });
             }
         }
@@ -100,12 +104,12 @@ namespace tHerdBackend.SharedApi.Controllers.Module.MKT
             }
             catch (Exception ex)
             {
-
-                // 其他未預期錯誤才用 500
+                // 其他未預期錯誤才用 500；例外內容只寫 log
+                _logger.LogError(ex, "Create game record failed");
                 return StatusCode(500, new
                 {
                     success = false,
-                    message = "建立遊戲紀錄時發生錯誤：" + ex.Message
+                    message = "建立遊戲紀錄時發生錯誤，請稍後再試"
                 });
             }
         }

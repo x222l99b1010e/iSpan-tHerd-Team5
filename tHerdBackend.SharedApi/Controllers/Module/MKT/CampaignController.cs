@@ -17,10 +17,12 @@ namespace tHerdBackend.SharedApi.Controllers.Module.MKT
     public class CampaignController : ControllerBase
     {
         private readonly ICampaignService _service;
+        private readonly ILogger<CampaignController> _logger;
 
-        public CampaignController(ICampaignService service)
+        public CampaignController(ICampaignService service, ILogger<CampaignController> logger)
         {
             _service = service;
+            _logger = logger;
         }
 
         /// <summary>
@@ -32,17 +34,18 @@ namespace tHerdBackend.SharedApi.Controllers.Module.MKT
         {
             try
             {
-                var campaigns = await _service.GetAllAsync();
-                var activeCampaigns = campaigns.Where(c => c.IsActive == true).ToList();
+                // 在資料庫篩選：啟用中、而且今天在活動期間內
+                var activeCampaigns = (await _service.GetActiveAsync()).ToList();
 
-                if (activeCampaigns == null || !activeCampaigns.Any())
+                if (activeCampaigns.Count == 0)
                     return Ok(ApiResponse<object>.Fail("目前沒有啟用中的活動"));
 
                 return Ok(ApiResponse<object>.Ok(activeCampaigns, "查詢成功"));
             }
             catch (Exception ex)
             {
-                return Ok(ApiResponse<object>.Fail("系統錯誤：" + ex.Message));
+                _logger.LogError(ex, "Get active campaigns failed");
+                return Ok(ApiResponse<object>.Fail("系統錯誤，請稍後再試"));
             }
         }
     }
