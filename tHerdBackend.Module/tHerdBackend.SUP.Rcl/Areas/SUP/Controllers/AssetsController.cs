@@ -2,7 +2,10 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.Net;
+using System.Net.Sockets;
 using System.Text.Json;                 // 引用 JsonSerializer
+using Microsoft.Extensions.Logging;
 using tHerdBackend.Core.DTOs;          // 引用 AssetFileUploadDto 和 AssetFileDetailsDto
 using tHerdBackend.Core.DTOs.SUP.Brand;
 using tHerdBackend.Core.DTOs.SYS;
@@ -20,14 +23,80 @@ public class AssetsController : ControllerBase
 {
 	private readonly ISysAssetFileService _assetFileService;
 	private readonly tHerdDBContext _context;
-	private readonly IHttpClientFactory _httpClientFactory; // 【新增】用於發送 HTTP 請求
+	private readonly ILogger<AssetsController> _logger;
 
-	// 【核心】注入您現有的 ISysAssetFileService
-	public AssetsController(ISysAssetFileService assetFileService, tHerdDBContext context, IHttpClientFactory httpClientFactory)
+	// 用網址上傳：大小上限、允許的圖片格式
+	private const long MaxRemoteImageBytes = 5 * 1024 * 1024;
+	private static readonly HashSet<string> AllowedImageTypes = new(StringComparer.OrdinalIgnoreCase)
+	{
+		"image/jpeg", "image/png", "image/gif", "image/webp"
+	};
+
+	// 下載外部圖片專用的 HttpClient：10 秒逾時、不自動轉址，
+	// 連線前檢查解析出的 IP，擋掉本機、內網、保留位址（避免 SSRF 與 DNS rebinding）
+	private static readonly HttpClient RemoteImageClient = new(new SocketsHttpHandler
+	{
+		AllowAutoRedirect = false,
+		ConnectTimeout = TimeSpan.FromSeconds(5),
+		ConnectCallback = async (ctx, ct) =>
+		{
+			var addresses = await Dns.GetHostAddressesAsync(ctx.DnsEndPoint.Host, ct);
+			var target = addresses.FirstOrDefault(IsPublicAddress)
+				?? throw new HttpRequestException("目標位址不允許");
+			if (addresses.Any(a => !IsPublicAddress(a)))
+				throw new HttpRequestException("目標位址不允許");
+			var socket = new Socket(target.AddressFamily, SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
+			try
+			{
+				await socket.ConnectAsync(new IPEndPoint(target, ctx.DnsEndPoint.Port), ct);
+				return new NetworkStream(socket, ownsSocket: true);
+			}
+			catch
+			{
+				socket.Dispose();
+				throw;
+			}
+		}
+	})
+	{
+		Timeout = TimeSpan.FromSeconds(10)
+	};
+
+	public AssetsController(ISysAssetFileService assetFileService, tHerdDBContext context, ILogger<AssetsController> logger)
 	{
 		_assetFileService = assetFileService;
 		_context = context;
-		_httpClientFactory = httpClientFactory;
+		_logger = logger;
+	}
+
+	// 只允許公開網路位址
+	private static bool IsPublicAddress(IPAddress ip)
+	{
+		if (ip.IsIPv4MappedToIPv6) ip = ip.MapToIPv4();
+		if (IPAddress.IsLoopback(ip) || ip.Equals(IPAddress.Any) || ip.Equals(IPAddress.IPv6Any) || ip.Equals(IPAddress.None))
+			return false;
+		if (ip.AddressFamily == AddressFamily.InterNetwork)
+		{
+			var b = ip.GetAddressBytes();
+			return !(b[0] == 10
+				|| b[0] == 0
+				|| (b[0] == 100 && b[1] >= 64 && b[1] <= 127)   // 100.64/10
+				|| b[0] == 127
+				|| (b[0] == 169 && b[1] == 254)                 // link-local / 雲端 metadata
+				|| (b[0] == 172 && b[1] >= 16 && b[1] <= 31)
+				|| (b[0] == 192 && b[1] == 168)
+				|| (b[0] == 192 && b[1] == 0 && b[2] == 0)
+				|| (b[0] == 198 && (b[1] == 18 || b[1] == 19))
+				|| b[0] >= 224);                                 // multicast / 保留
+		}
+		if (ip.AddressFamily == AddressFamily.InterNetworkV6)
+		{
+			if (ip.IsIPv6LinkLocal || ip.IsIPv6SiteLocal || ip.IsIPv6Multicast) return false;
+			var b = ip.GetAddressBytes();
+			if ((b[0] & 0xFE) == 0xFC) return false;              // fc00::/7
+			return true;
+		}
+		return false;
 	}
 
 	#region === 檔案上傳 (Upload) ===
@@ -66,13 +135,13 @@ public class AssetsController : ControllerBase
 
 			// ✅ 呼叫 AddFilesAsync，內部仍會拿到 List，但只含單一元素
 			object resultObject = await _assetFileService.AddFilesAsync(uploadDto);
-			Console.WriteLine($"[UploadForTinyMce] IsActive(raw) = '{dto.IsActive}', IsActiveBool = {dto.IsActiveBool}");
 
 			return ParseUploadResult(resultObject);
 		}
 		catch (Exception ex)
 		{
-			return StatusCode(500, new { error = new { message = $"伺服器內部錯誤: {ex.Message}" } });
+			_logger.LogError(ex, "上傳內容圖片失敗");
+			return StatusCode(500, new { error = new { message = "上傳圖片失敗，請稍後再試" } });
 		}
 	}
 
@@ -83,29 +152,48 @@ public class AssetsController : ControllerBase
 	[HttpPost("upload-by-url")]
 	public async Task<IActionResult> UploadByUrl([FromBody] UploadByUrlDto dto)
 	{
-		if (!ModelState.IsValid || !Uri.TryCreate(dto.ImageUrl, UriKind.Absolute, out _))
+		if (!ModelState.IsValid
+			|| dto.ImageUrl == null || dto.ImageUrl.Length > 2048
+			|| !Uri.TryCreate(dto.ImageUrl, UriKind.Absolute, out var imageUri)
+			|| (imageUri.Scheme != Uri.UriSchemeHttps && imageUri.Scheme != Uri.UriSchemeHttp))
 		{
-			return BadRequest(new { error = new { message = "請提供有效的圖片 URL。" } });
+			return BadRequest(new { error = new { message = "請提供有效的 http 或 https 圖片網址。" } });
 		}
 
 		try
 		{
-			// 1. 從 URL 下載圖片
-			var client = _httpClientFactory.CreateClient();
-			var response = await client.GetAsync(dto.ImageUrl);
+			// 1. 從 URL 下載圖片（只連公開位址、10 秒逾時、不轉址、最多 5 MB、必須是圖片）
+			using var response = await RemoteImageClient.GetAsync(imageUri, HttpCompletionOption.ResponseHeadersRead, HttpContext.RequestAborted);
 			if (!response.IsSuccessStatusCode)
-			{
 				return BadRequest(new { error = new { message = "無法從指定的 URL 下載圖片。" } });
-			}
 
-			await using var imageStream = await response.Content.ReadAsStreamAsync();
-			var fileName = Path.GetFileName(new Uri(dto.ImageUrl).AbsolutePath);
+			var contentType = response.Content.Headers.ContentType?.MediaType ?? "";
+			if (!AllowedImageTypes.Contains(contentType))
+				return BadRequest(new { error = new { message = "網址內容不是支援的圖片格式（jpg、png、gif、webp）。" } });
+			if (response.Content.Headers.ContentLength > MaxRemoteImageBytes)
+				return BadRequest(new { error = new { message = "圖片不可超過 5 MB。" } });
+
+			var imageStream = new MemoryStream();
+			await using (var remote = await response.Content.ReadAsStreamAsync(HttpContext.RequestAborted))
+			{
+				var buffer = new byte[81920];
+				int read;
+				while ((read = await remote.ReadAsync(buffer, HttpContext.RequestAborted)) > 0)
+				{
+					if (imageStream.Length + read > MaxRemoteImageBytes)
+						return BadRequest(new { error = new { message = "圖片不可超過 5 MB。" } });
+					imageStream.Write(buffer, 0, read);
+				}
+			}
+			imageStream.Position = 0;
+			var fileName = Path.GetFileName(imageUri.AbsolutePath);
+			if (string.IsNullOrWhiteSpace(fileName)) fileName = "image";
 
 			// 2. 模擬 IFormFile
 			var formFile = new FormFile(imageStream, 0, imageStream.Length, "file", fileName)
 			{
 				Headers = new HeaderDictionary(),
-				ContentType = response.Content.Headers.ContentType?.ToString() ?? "application/octet-stream"
+				ContentType = contentType
 			};
 
 			// 3. 獲取 FolderId
@@ -134,14 +222,23 @@ public class AssetsController : ControllerBase
 
 			// 5. 呼叫現有的上傳服務
 			object resultObject = await _assetFileService.AddFilesAsync(uploadDto);
-			Console.WriteLine($"[UploadByUrl] IsActive(raw) = '{dto.IsActive}', IsActiveBool = {dto.IsActiveBool}");
 
 			// 6. 解析結果並回傳
 			return ParseUploadResult(resultObject);
 		}
+		catch (HttpRequestException ex)
+		{
+			_logger.LogWarning(ex, "用網址上傳圖片：下載失敗 {Host}", imageUri.Host);
+			return BadRequest(new { error = new { message = "無法從指定的 URL 下載圖片。" } });
+		}
+		catch (TaskCanceledException)
+		{
+			return BadRequest(new { error = new { message = "下載圖片逾時。" } });
+		}
 		catch (Exception ex)
 		{
-			return StatusCode(500, new { error = new { message = $"伺服器內部錯誤: {ex.Message}" } });
+			_logger.LogError(ex, "用網址上傳圖片失敗");
+			return StatusCode(500, new { error = new { message = "上傳圖片失敗，請稍後再試" } });
 		}
 	}
 

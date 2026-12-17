@@ -60,9 +60,20 @@
     </div>
 </div>
 
+<div id="supAntiForgery">@Html.AntiForgeryToken()</div>
+
 @section Scripts {
 
     <script>
+        // 這頁的 jQuery POST 都帶防偽 token（已自行帶 header 的不重複加）
+        $.ajaxPrefilter(function (options) {
+            if ((options.type || 'GET').toUpperCase() === 'GET') return;
+            options.headers = options.headers || {};
+            if (!options.headers['RequestVerificationToken']) {
+                options.headers['RequestVerificationToken'] = $('#supAntiForgery input[name="__RequestVerificationToken"]').val();
+            }
+        });
+
         $(document).ready(function() {
             
             // ======= URL 變數 ======= // 生成正確的 URL（Razor 會替換成 /SUP/Suppliers/...）

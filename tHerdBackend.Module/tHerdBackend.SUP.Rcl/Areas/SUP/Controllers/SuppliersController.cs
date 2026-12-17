@@ -5,6 +5,7 @@ using tHerdBackend.SUP.Rcl.Areas.SUP.ViewModels;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using SUP.Data.Helpers;
 
 namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
@@ -15,15 +16,20 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 		private readonly tHerdDBContext _context;
 		private readonly ICurrentUser _me;
 		private readonly UserManager<ApplicationUser> _userMgr;
+		private readonly ILogger<SuppliersController> _logger;
+
+		private const int MaxPageSize = 100;
 
 		public SuppliersController(
 			tHerdDBContext context, 
 			ICurrentUser me,
-			UserManager<ApplicationUser> userMgr)
+			UserManager<ApplicationUser> userMgr,
+			ILogger<SuppliersController> logger)
 		{
 			_context = context;
 			_me = me;
 			_userMgr = userMgr;
+			_logger = logger;
 		}
 
 		// GET: SUP/Suppliers/Index
@@ -38,14 +44,18 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 		public async Task<IActionResult> IndexJson()
 		{
 			// 從 DataTables POST 取得參數
-			var draw = Request.Form["draw"].FirstOrDefault() ?? "1";
-			var start = Convert.ToInt32(Request.Form["start"].FirstOrDefault() ?? "0");
-			var length = Convert.ToInt32(Request.Form["length"].FirstOrDefault() ?? "10");
-			var searchValue = Request.Form["search[value]"].FirstOrDefault() ?? "";
+			int.TryParse(Request.Form["draw"].FirstOrDefault(), out var drawNo);
+			var draw = drawNo.ToString();
+			int.TryParse(Request.Form["start"].FirstOrDefault(), out var start);
+			start = Math.Max(start, 0);
+			if (!int.TryParse(Request.Form["length"].FirstOrDefault(), out var length) || length <= 0) length = 10;
+			length = Math.Min(length, MaxPageSize); // 每頁最多 MaxPageSize 筆
+			var searchValue = (Request.Form["search[value]"].FirstOrDefault() ?? "").Trim();
+			if (searchValue.Length > 100) searchValue = searchValue[..100];
 
 			// 取得排序資訊
-			var sortColumnIndex = Convert.ToInt32(Request.Form["order[0][column]"].FirstOrDefault() ?? "0");
-			var sortDirection = Request.Form["order[0][dir]"].FirstOrDefault() ?? "asc";
+			int.TryParse(Request.Form["order[0][column]"].FirstOrDefault(), out var sortColumnIndex);
+			var sortDirection = Request.Form["order[0][dir]"].FirstOrDefault() == "desc" ? "desc" : "asc";
 
 			// 建立查詢
 			var query = _context.SupSuppliers.AsQueryable();
@@ -183,16 +193,6 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 			if (supEntity == null) { return NotFound(); }
 
 
-			var userId = _me.Id; // Claims 裡的 Id
-			var user = await _userMgr.Users
-				.AsNoTracking()
-				.FirstOrDefaultAsync(u => u.Id == userId);
-
-			if (user == null)
-				return Json(new { success = false, message = "找不到使用者資料" });
-
-			int currentUserId = user.UserNumberId;
-
 			//  帶入 SupSupplier 的值，Partial View 顯示原本的資料
 			var viewModel = new SupplierContactViewModel
 			{
@@ -282,13 +282,10 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 				{
 					return Json(new { success = false, message = "資料已被其他使用者修改" });
 				}
-				catch (DbUpdateException dbEx)
-				{
-					return Json(new { success = false, message = "資料庫更新失敗: " + dbEx.Message });
-				}
 				catch (Exception ex)
 				{
-					return Json(new { success = false, message = "發生錯誤: " + ex.Message });
+					_logger.LogError(ex, "修改供應商失敗 SupplierId={SupplierId}", id);
+					return Json(new { success = false, message = "修改供應商失敗，請稍後再試" });
 				}
 			}
 
@@ -301,6 +298,7 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 		// 切換啟用狀態 Action 
 		// POST: SUP/Suppliers/ToggleActive/5
 		[HttpPost]
+		[ValidateAntiForgeryToken]
 		public async Task<IActionResult> ToggleActive(int id, bool isActive)
 		{
 			try
@@ -326,15 +324,10 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 				await _context.SaveChangesAsync();
 				return Json(new { success = true, newStatus = isActive });
 			}
-			catch (DbUpdateException dbEx)
-			{
-				// DB 更新錯誤
-				return Json(new { success = false, message = "資料庫更新失敗: " + dbEx.Message });
-			}
 			catch (Exception ex)
 			{
-				// 其他錯誤
-				return Json(new { success = false, message = "發生錯誤: " + ex.Message });
+				_logger.LogError(ex, "切換供應商狀態失敗 SupplierId={SupplierId}", id);
+				return Json(new { success = false, message = "切換狀態失敗，請稍後再試" });
 			}
 		}
 
@@ -374,22 +367,33 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 		}
 
 		// POST: SUP/Suppliers/DeleteAjax/5
+		// 還有品牌掛在這個供應商底下時不刪，請改用停用
 		[HttpPost]
+		[ValidateAntiForgeryToken]
 		public async Task<IActionResult> DeleteAjax(int id)
 		{
-			var supEntity = await _context.SupSuppliers.FindAsync(id);
-			if (supEntity == null)
-				return Json(new { success = false, message = "找不到該供應商" });
-
 			try
 			{
+				var supEntity = await _context.SupSuppliers.FindAsync(id);
+				if (supEntity == null)
+					return Json(new { success = false, message = "找不到該供應商" });
+
+				if (await _context.SupBrands.AnyAsync(b => b.SupplierId == id))
+					return Json(new { success = false, message = "這個供應商還有品牌，不能刪除，請改用停用" });
+
 				_context.SupSuppliers.Remove(supEntity);
 				await _context.SaveChangesAsync();
 				return Json(new { success = true });
 			}
+			catch (DbUpdateException ex)
+			{
+				_logger.LogWarning(ex, "刪除供應商失敗（仍被參照）SupplierId={SupplierId}", id);
+				return Json(new { success = false, message = "這個供應商仍被其他資料使用，不能刪除，請改用停用" });
+			}
 			catch (Exception ex)
 			{
-				return Json(new { success = false, message = ex.Message });
+				_logger.LogError(ex, "刪除供應商失敗 SupplierId={SupplierId}", id);
+				return Json(new { success = false, message = "刪除失敗，請稍後再試" });
 			}
 		}
 
