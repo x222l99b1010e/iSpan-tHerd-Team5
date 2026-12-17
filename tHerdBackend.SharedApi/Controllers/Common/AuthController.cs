@@ -96,13 +96,6 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 			return count;
 		}
 
-		// 目前登入者（JWT 的 sub）；前台 API 沒有把 sub 對應成 Identity 的使用者編號，GetUserAsync 找不到人
-		private async Task<ApplicationUser?> GetJwtUserAsync()
-		{
-			var sub = User.FindFirstValue("sub");
-			return string.IsNullOrEmpty(sub) ? null : await _userMgr.FindByIdAsync(sub);
-		}
-
 		[AllowAnonymous]
 		[HttpGet("guest")]
 		public IActionResult Guest()
@@ -813,7 +806,7 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 		[HttpGet("2fa/setup")]
 		public async Task<IActionResult> TwoFaSetup()
 		{
-			var user = await GetJwtUserAsync();
+			var user = await _userMgr.GetUserAsync(User);
 			if (user == null) return Unauthorized();
 
 			var key = await _userMgr.GetAuthenticatorKeyAsync(user);
@@ -837,7 +830,7 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 		[HttpPost("2fa/enable")]
 		public async Task<IActionResult> TwoFaEnable([FromBody] TwoFaEnableDto dto)
 		{
-			var user = await GetJwtUserAsync();
+			var user = await _userMgr.GetUserAsync(User);
 			if (user == null) return Unauthorized();
 			if (string.IsNullOrWhiteSpace(dto?.Code)) return BadRequest(new { error = "請輸入驗證碼" });
 
@@ -854,7 +847,7 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 		[HttpPost("2fa/disable")]
 		public async Task<IActionResult> TwoFaDisable([FromBody] TwoFaEnableDto? dto)
 		{
-			var user = await GetJwtUserAsync();
+			var user = await _userMgr.GetUserAsync(User);
 			if (user == null) return Unauthorized();
 			// 關閉前要輸入驗證器上的驗證碼，只拿到 access token 的人不能直接關掉
 			if (string.IsNullOrWhiteSpace(dto?.Code)) return BadRequest(new { error = "請輸入驗證器上的 6 位數驗證碼" });
