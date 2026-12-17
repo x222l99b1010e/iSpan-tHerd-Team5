@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Distributed;
 using System.ComponentModel.DataAnnotations;
 using System.Linq;
+using System.Net;
 using System.Threading.Tasks;
 using tHerdBackend.Core.Interfaces.SYS;
 using tHerdBackend.Infra.DBSetting;
@@ -20,6 +21,7 @@ namespace tHerdBackend.SharedApi.Controllers.Module.MKT
         private readonly ISysAssetFileService _fileService;
         private readonly IDistributedCache _cache;
         private readonly ILogger<NewsletterController> _logger;
+        private readonly IConfiguration _cfg;
 
         // 同一個信箱 10 分鐘內只寄一次；同一個 IP 一小時最多 5 次
         private static readonly TimeSpan EmailCooldown = TimeSpan.FromMinutes(10);
@@ -27,13 +29,14 @@ namespace tHerdBackend.SharedApi.Controllers.Module.MKT
         private const int MaxPerIpPerWindow = 5;
 
         public NewsletterController(IEmailSender emailSender, tHerdDBContext db, ISysAssetFileService fileService,
-            IDistributedCache cache, ILogger<NewsletterController> logger)
+            IDistributedCache cache, ILogger<NewsletterController> logger, IConfiguration cfg)
         {
             _emailSender = emailSender;
             _db = db;
             _fileService = fileService;
             _cache = cache;
             _logger = logger;
+            _cfg = cfg;
         }
 
         [HttpPost("subscribe")]
@@ -73,20 +76,22 @@ namespace tHerdBackend.SharedApi.Controllers.Module.MKT
                 if (file != null && !string.IsNullOrEmpty(file.FileUrl))
                 {
                     var baseUrl = $"{Request.Scheme}://{Request.Host}";
-                    imageUrl = $"<img src='{(file.FileUrl.StartsWith("http") ? file.FileUrl : baseUrl + file.FileUrl)}' alt='{ad.Title}' style='display:block;max-width:100%;border-radius:12px;margin-top:12px;'/>";
+                    var src = file.FileUrl.StartsWith("http") ? file.FileUrl : baseUrl + file.FileUrl;
+                    imageUrl = $"<img src='{WebUtility.HtmlEncode(src)}' alt='{WebUtility.HtmlEncode(ad.Title)}' style='display:block;max-width:100%;border-radius:12px;margin-top:12px;'/>";
                 }
             }
 
             // ✅ 加入按鈕（如果有設定）
             string buttonHtml = string.Empty;
-            if (!string.IsNullOrEmpty(ad.ButtonText) && !string.IsNullOrEmpty(ad.ButtonLink))
+            var buttonLink = ToMailLink(ad.ButtonLink);
+            if (!string.IsNullOrEmpty(ad.ButtonText) && buttonLink != null)
             {
                 buttonHtml = $@"
                 <div style='margin-top:20px;'>
-                    <a href='{ad.ButtonLink}' target='_blank' 
+                    <a href='{WebUtility.HtmlEncode(buttonLink)}' target='_blank' 
                        style='display:inline-block;background-color:#007083;color:white;
                               text-decoration:none;padding:10px 20px;border-radius:8px;'>
-                        {ad.ButtonText}
+                        {WebUtility.HtmlEncode(ad.ButtonText)}
                     </a>
                 </div>";
             }
@@ -103,13 +108,13 @@ namespace tHerdBackend.SharedApi.Controllers.Module.MKT
     
     <!-- 標題 -->
     <div style='padding:16px 40px 0 40px; text-align:center;'>
-      <h1 style='color:rgb(0,112,131); font-size:28px; margin-bottom:12px;'>{ad.Title}</h1>
+      <h1 style='color:rgb(0,112,131); font-size:28px; margin-bottom:12px;'>{WebUtility.HtmlEncode(ad.Title)}</h1>
     </div>
 
     <!-- 內文 -->
     <div style='padding:0 40px 20px 40px; text-align:center;'>
       <p style='font-size:18px; line-height:1.8; color:#333333; margin-bottom:20px;'>
-        {ad.Content}
+        {WebUtility.HtmlEncode(ad.Content)}
       </p>
     </div>
 
@@ -148,6 +153,18 @@ namespace tHerdBackend.SharedApi.Controllers.Module.MKT
             }
 
             return Ok(new { ok = true, message = "電子報已寄出，請查收信箱。" });
+        }
+
+        // 信件裡的按鈕連結：http(s) 網址照用；站內路徑（/ 開頭）接上前台網址；其他（javascript: 等）不放按鈕
+        private string? ToMailLink(string? link)
+        {
+            if (string.IsNullOrWhiteSpace(link)) return null;
+            link = link.Trim();
+            if (Uri.TryCreate(link, UriKind.Absolute, out var abs))
+                return abs.Scheme == Uri.UriSchemeHttp || abs.Scheme == Uri.UriSchemeHttps ? abs.ToString() : null;
+            if (link.StartsWith("/") && !link.StartsWith("//") && !link.StartsWith("/\\"))
+                return (_cfg["MKT:Newsletter:FrontBaseUrl"] ?? "http://localhost:5173").TrimEnd('/') + link;
+            return null;
         }
 
         public class SubscribeDto

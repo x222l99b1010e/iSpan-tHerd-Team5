@@ -355,8 +355,10 @@
                     var $ruleSelect = $(selectId);
                     $ruleSelect.empty().append('<option value="">請選擇規則</option>');
                     rules.forEach(function(r){
-                        var selected = (r.ruleId === selectedRuleId) ? 'selected' : '';
-                        $ruleSelect.append('<option value="' + r.ruleId + '" ' + selected + '>' + r.defaultCondition + '</option>');
+                        // 用 text() 放入，規則內容不會被當成 HTML
+                        $('<option>').val(r.ruleId).text(r.defaultCondition)
+                            .prop('selected', r.ruleId === selectedRuleId)
+                            .appendTo($ruleSelect);
                     });
                 });
             }

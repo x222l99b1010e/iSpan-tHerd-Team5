@@ -93,8 +93,16 @@ function nextSlide() {
 function setSlide(index) {
   currentIndex.value = index
 }
+// 只開啟站內路徑、# 或 http(s) 網址，避免 javascript: 這類連結被執行
+function isSafeLink(link) {
+  if (typeof link !== 'string') return false
+  const l = link.trim()
+  if (l === '#') return true
+  if (l.startsWith('/')) return !l.startsWith('//') && !l.startsWith('/\\')
+  return /^https?:\/\//i.test(l)
+}
 function goToShop(link) {
-  if (link) window.location.href = link
+  if (isSafeLink(link)) window.location.href = link.trim()
 }
 
 // 📡 從後端抓輪播圖

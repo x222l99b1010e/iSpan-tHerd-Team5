@@ -52,7 +52,7 @@
         $.get('/MKT/Coupons/GetActiveRules', function (rules) {
             var $select = $("#editDefaultCondition");
             rules.forEach(function (r) {
-                $select.append('<option value="' + r.ruleId + '">' + r.defaultCondition + '</option>');
+                $('<option>').val(r.ruleId).text(r.defaultCondition).appendTo($select);
             });
         });
 

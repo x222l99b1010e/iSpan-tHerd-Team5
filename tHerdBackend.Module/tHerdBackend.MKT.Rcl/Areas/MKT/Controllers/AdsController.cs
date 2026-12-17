@@ -98,6 +98,9 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
             if (model.EndDate == default)
                 model.EndDate = null;
 
+            if (!IsSafeLink(model.ButtonLink))
+                return Json(new { success = false, message = LinkRuleMessage });
+
             model.Status = "aActive";
             model.CreatedDate = DateTime.Now;
             model.IsActive = true;
@@ -135,6 +138,9 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
 
             if (model.StartDate == default)
                 return Json(new { success = false, message = "開始日期不得為空" });
+
+            if (!IsSafeLink(model.ButtonLink))
+                return Json(new { success = false, message = LinkRuleMessage });
 
             ad.Title = model.Title;
             ad.Content = model.Content;
@@ -227,6 +233,19 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
             {
                 return Json(new { success = false, message = $"刪除失敗：{ex.Message}" });
             }
+        }
+
+        private const string LinkRuleMessage = "按鈕連結只能填站內路徑（/ 開頭）、# 或 http(s):// 網址";
+
+        // 廣告按鈕連結白名單：前台用 window.location.href 開啟，javascript: 這類連結會在前台執行
+        private static bool IsSafeLink(string? link)
+        {
+            if (string.IsNullOrWhiteSpace(link)) return true;
+            link = link.Trim();
+            if (link == "#") return true;
+            if (link.StartsWith("/")) return !link.StartsWith("//") && !link.StartsWith("/\\");
+            return Uri.TryCreate(link, UriKind.Absolute, out var uri)
+                && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
         }
 
         // ✅ 總數查詢（給畫面顯示用）
