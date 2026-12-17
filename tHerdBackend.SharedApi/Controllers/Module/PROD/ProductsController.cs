@@ -401,7 +401,8 @@ namespace tHerdBackend.SharedApi.Controllers.Module.PROD
             }
             catch (Exception ex)
             {
-                return StatusCode(500, ApiResponse<string>.Fail($"提交評價時發生錯誤：{ex.Message}"));
+                _logger.LogError(ex, "提交評價失敗 ProductId={ProductId}", dto.ProductId);
+                return StatusCode(500, ApiResponse<string>.Fail("提交評價時發生錯誤，請稍後再試"));
             }
         }
     }

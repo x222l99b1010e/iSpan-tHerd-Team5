@@ -1204,22 +1204,59 @@ namespace tHerdBackend.Infra.Repository.PROD
                     .Any(i => i.OrderId == o.OrderId && i.ProductId == productId), ct);
         }
 
+        // 評價欄位長度（PROD_ProductReview.Title nvarchar(100)、Content nvarchar(2000)）
+        private const int ReviewTitleMax = 100;
+        private const int ReviewContentMax = 2000;
+
+        /// <summary>
+        /// 提交評價：只有買過（訂單完成）的會員能評，同一會員同一商品只能評一次，評分 1～5。
+        /// userNumberId 由呼叫端取自登入資訊。
+        /// </summary>
         public async Task<(bool Success, string Message)> SubmitReviewAsync(int userNumberId, SubmitReviewDto dto, CancellationToken ct)
         {
-            // 1 先確認商品存在
+            // 1 檢查輸入
+            if (userNumberId <= 0)
+                return (false, "請先登入再撰寫評價");
+            if (dto == null || dto.ProductId <= 0)
+                return (false, "商品資訊錯誤");
+            if (dto.Rating < 1 || dto.Rating > 5)
+                return (false, "評分需為 1～5 顆星");
+
+            var title = (dto.Title ?? string.Empty).Trim();
+            var content = (dto.Content ?? string.Empty).Trim();
+            if (content.Length == 0)
+                return (false, "請填寫評價內容");
+            if (title.Length > ReviewTitleMax)
+                return (false, $"標題最多 {ReviewTitleMax} 字");
+            if (content.Length > ReviewContentMax)
+                return (false, $"評價內容最多 {ReviewContentMax} 字");
+
+            await using var tx = await _db.Database.BeginTransactionAsync(ct);
+
+            // 2 鎖住商品，同一商品的評價依序處理（避免重複送出與平均分數算錯）
             var product = await _db.ProdProducts
-                .FirstOrDefaultAsync(p => p.ProductId == dto.ProductId, ct);
-            if (product == null)
+                .FromSqlInterpolated($"SELECT * FROM PROD_Product WITH (UPDLOCK, ROWLOCK) WHERE ProductId = {dto.ProductId}")
+                .FirstOrDefaultAsync(ct);
+            if (product == null || !product.IsPublished)
                 return (false, "找不到商品");
 
-            // 2 建立新評價紀錄
+            // 3 必須買過，且還沒評過
+            if (!await HasUserPurchasedProductAsync(userNumberId, dto.ProductId, ct))
+                return (false, "請先購買後才能撰寫評價");
+
+            var reviewed = await _db.ProdProductReviews
+                .AnyAsync(r => r.ProductId == dto.ProductId && r.UserNumberId == userNumberId, ct);
+            if (reviewed)
+                return (false, "您已經評價過這個商品");
+
+            // 4 建立新評價紀錄
             var review = new ProdProductReview
             {
                 ProductId = dto.ProductId,
                 UserNumberId = userNumberId,
                 Rating = (byte)dto.Rating,
-                Title = dto.Title.Trim(),
-                Content = dto.Content.Trim(),
+                Title = title,
+                Content = content,
                 CreatedDate = DateTime.UtcNow,
                 IsApproved = true // 預設通過審核
             };
@@ -1227,25 +1264,19 @@ namespace tHerdBackend.Infra.Repository.PROD
             _db.ProdProductReviews.Add(review);
             await _db.SaveChangesAsync(ct);
 
-            // 3 重新計算平均評分與評價數
-            var ratings = await _db.ProdProductReviews
+            // 5 重新計算平均評分與評價數（在資料庫算，不把全部評分載回來）
+            var stats = await _db.ProdProductReviews
                 .Where(r => r.ProductId == dto.ProductId)
-                .Select(r => (int)r.Rating)
-                .ToListAsync(ct);
+                .GroupBy(r => r.ProductId)
+                .Select(g => new { Avg = g.Average(r => (decimal)r.Rating), Count = g.Count() })
+                .FirstAsync(ct);
 
-            if (ratings.Count > 0)
-            {
-                var avgRating = ratings.Average();
-                var reviewCount = ratings.Count;
+            product.AvgRating = Math.Round(stats.Avg, 1, MidpointRounding.AwayFromZero); // 四捨五入至 1 位小數
+            product.ReviewCount = stats.Count;
+            product.RevisedDate = DateTime.UtcNow;
+            await _db.SaveChangesAsync(ct);
 
-                product.AvgRating = (decimal?)Math.Round(avgRating, 1); // 四捨五入至 1 位小數
-                product.ReviewCount = reviewCount;
-                product.RevisedDate = DateTime.UtcNow;
-
-                _db.ProdProducts.Update(product);
-                await _db.SaveChangesAsync(ct);
-            }
-
+            await tx.CommitAsync(ct);
             return (true, "評價提交成功");
         }
     }
