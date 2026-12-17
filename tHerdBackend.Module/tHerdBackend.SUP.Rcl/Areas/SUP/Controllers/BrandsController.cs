@@ -1297,7 +1297,6 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 		/// POST /SUP/Brands/ActivateLayout/1004
 		[HttpPost("~/SUP/Brands/ActivateLayout/{layoutId}")]
 		[ValidateAntiForgeryToken]
-		[AllowAnonymous]
 		public async Task<IActionResult> ActivateBrandLayout(int layoutId)
 		{
 			Console.WriteLine($"[PATCH] ActivateBrandLayout 被呼叫 layoutId={layoutId}");
@@ -1334,7 +1333,6 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 		/// DELETE SUP/Brand/layouts/{layoutId}
 		[HttpDelete("~/SUP/Brands/layouts/{layoutId}")]
 		[ValidateAntiForgeryToken]
-		[AllowAnonymous]
 		public async Task<IActionResult> DeleteBrandLayout(int layoutId)
 		{
 			Console.WriteLine($"[DELETE] DeleteBrandLayout 被呼叫 layoutId={layoutId}");

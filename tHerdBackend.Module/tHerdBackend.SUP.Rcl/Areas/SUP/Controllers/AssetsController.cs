@@ -37,7 +37,6 @@ public class AssetsController : ControllerBase
 	/// </summary>
 	/// <param name="file">TinyMCE 自動發送的圖片檔案，參數名必須是 "file"。</param>
 	[HttpPost("upload-content-image")]
-	[AllowAnonymous] // 暫時允許匿名上傳，未來應加入權限驗證
 	public async Task<IActionResult> UploadForTinyMce([FromForm] TinyMceUploadDto dto)
 	{
 		if (!ModelState.IsValid)
@@ -82,7 +81,6 @@ public class AssetsController : ControllerBase
 	/// 從指定的 URL 下載圖片，上傳到 Cloudinary 並存入資料庫。
 	/// </summary>
 	[HttpPost("upload-by-url")]
-	[AllowAnonymous]
 	public async Task<IActionResult> UploadByUrl([FromBody] UploadByUrlDto dto)
 	{
 		if (!ModelState.IsValid || !Uri.TryCreate(dto.ImageUrl, UriKind.Absolute, out _))
@@ -155,7 +153,6 @@ public class AssetsController : ControllerBase
 	/// 取得指定資料夾下的內容 (子資料夾與檔案)
 	/// </summary>
 	[HttpGet("folder-items")]
-	[AllowAnonymous]
 	public async Task<IActionResult> GetFolderItems(
 		[FromQuery] int? parentId,
 		[FromQuery] string? keyword,
@@ -199,7 +196,6 @@ public class AssetsController : ControllerBase
 	/// 建立新資料夾
 	/// </summary>
 	[HttpPost("create-folder")]
-	[AllowAnonymous]
 	public async Task<IActionResult> CreateFolder([FromBody] CreateFolderDto dto)
 	{
 		if (string.IsNullOrWhiteSpace(dto.FolderName))
@@ -214,7 +210,6 @@ public class AssetsController : ControllerBase
 	/// 重新命名資料夾
 	/// </summary>
 	[HttpPost("rename-folder")]
-	[AllowAnonymous]
 	public async Task<IActionResult> RenameFolder([FromBody] SysFolderDto dto)
 	{
 		if (dto.FolderId == 0 || string.IsNullOrWhiteSpace(dto.FolderName))
@@ -229,7 +224,6 @@ public class AssetsController : ControllerBase
 	/// 刪除空資料夾
 	/// </summary>
 	[HttpDelete("delete-folder/{folderId}")]
-	[AllowAnonymous]
 	public async Task<IActionResult> DeleteFolder(int folderId)
 	{
 		var result = await _assetFileService.DeleteFolder(folderId);
@@ -240,7 +234,6 @@ public class AssetsController : ControllerBase
 	/// 移動檔案或資料夾
 	/// </summary>
 	[HttpPost("move-items")]
-	[AllowAnonymous]
 	public async Task<IActionResult> MoveItems([FromBody] MoveRequestDto dto)
 	{
 		if (dto.Ids == null || !dto.Ids.Any())
@@ -255,7 +248,6 @@ public class AssetsController : ControllerBase
 	/// 批次刪除檔案 (軟刪除)
 	/// </summary>
 	[HttpPost("batch-delete-files")]
-	[AllowAnonymous]
 	public async Task<IActionResult> BatchDeleteFiles([FromBody] List<int> ids)
 	{
 		if (ids == null || !ids.Any())
@@ -271,7 +263,6 @@ public class AssetsController : ControllerBase
 	/// 取得指定資料夾的麵包屑路徑
 	/// </summary>
 	[HttpGet("breadcrumb/{folderId}")]
-	[AllowAnonymous]
 	public async Task<IActionResult> GetBreadcrumb(int folderId)
 	{
 		var result = await _assetFileService.GetBreadcrumbPath(folderId);

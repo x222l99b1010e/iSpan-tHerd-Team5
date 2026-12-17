@@ -10,7 +10,6 @@ using tHerdBackend.Infra.Models;
 
 namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
 {
-    [AllowAnonymous] // ✅ 避免未登入被導向登入頁
     [Area("MKT")]
     [Route("MKT/[controller]/[action]")]
     public class AdsController : Controller
