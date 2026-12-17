@@ -63,9 +63,9 @@ namespace tHerdBackend.SharedApi.Controllers.Module.MKT
             {
                 int memberId = _me.UserNumberId;
 
-                var success = _couponService.ReceiveCoupon(request.CouponId, memberId);
-                if (!success)
-                    return BadRequest(new { message = "優惠券已領取或無法領取" });
+                var error = _couponService.ReceiveCoupon(request.CouponId, memberId);
+                if (error != null)
+                    return BadRequest(new { message = error });
 
                 return Ok(new { message = "領取成功" });
             }

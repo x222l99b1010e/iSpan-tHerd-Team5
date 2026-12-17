@@ -16,8 +16,8 @@ namespace tHerdBackend.Core.Interfaces.MKT
         List<MktCouponDto> GetAllActiveCouponsWithMemberStatus(int memberId);
 
         /// <summary>
-        /// 領取優惠券
+        /// 領取優惠券；成功回 null，失敗回原因
         /// </summary>
-        bool ReceiveCoupon(int couponId, int memberId);
+        string? ReceiveCoupon(int couponId, int memberId);
     }
 }
