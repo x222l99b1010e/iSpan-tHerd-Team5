@@ -45,14 +45,18 @@ namespace tHerdBackend.Services.MKT
                 return response;
             }
 
+            if (dto.Subtotal < 0)
+                return new PromotionCalculateResponseDto { Success = false, Message = "商品小計不正確" };
+
             // 3️⃣ 嘗試以數字或字串查優惠券
-            bool isNumeric = int.TryParse(dto.CouponId, out int parsedId);
-            var couponQuery = _db.MktCoupons.AsQueryable();
+            var couponKey = dto.CouponId.Trim();
+            bool isNumeric = int.TryParse(couponKey, out int parsedId);
+            var couponQuery = _db.MktCoupons.AsNoTracking().AsQueryable();
 
             if (isNumeric)
                 couponQuery = couponQuery.Where(c => c.CouponId == parsedId && c.IsActive);
             else
-                couponQuery = couponQuery.Where(c => c.CouponCode == dto.CouponId && c.IsActive);
+                couponQuery = couponQuery.Where(c => c.CouponCode == couponKey && c.IsActive);
 
             var coupon = await couponQuery.FirstOrDefaultAsync();
 
@@ -62,13 +66,22 @@ namespace tHerdBackend.Services.MKT
             if (DateTime.Now < coupon.StartDate || DateTime.Now > coupon.EndDate)
                 return new PromotionCalculateResponseDto { Success = false, Message = "優惠券不在有效期限內" };
 
-            // 4️⃣ 取得規則資料
-            var rule = await _db.MktCouponRules.FirstOrDefaultAsync(r => r.RuleId == coupon.RuleId);
+            // 會員錢包裡要有一張還沒用過的（結帳時也是這樣檢查）
+            var owns = await _db.UserCouponWallets
+                .AnyAsync(w => w.UserNumberId == dto.UserNumberId && w.CouponId == coupon.CouponId && w.Status == "unuse");
+            if (!owns)
+                return new PromotionCalculateResponseDto { Success = false, Message = "您沒有這張優惠券，或已經使用過" };
 
-            // 嘗試將 DefaultCondition 轉成金額門檻
-            var condition = decimal.TryParse(rule?.DefaultCondition, out var parsedCondition)
-                ? parsedCondition
-                : 0m;
+            // 4️⃣ 取得規則資料
+            var rule = await _db.MktCouponRules.AsNoTracking().FirstOrDefaultAsync(r => r.RuleId == coupon.RuleId);
+
+            // 滿額門檻：沒填當作沒有門檻；填了但不是數字或是負數，代表規則設定錯誤，不給折扣
+            decimal condition = 0m;
+            if (!string.IsNullOrWhiteSpace(rule?.DefaultCondition))
+            {
+                if (!decimal.TryParse(rule.DefaultCondition.Trim(), out condition) || condition < 0)
+                    return new PromotionCalculateResponseDto { Success = false, Message = "優惠券規則設定有誤，請聯絡客服" };
+            }
 
             if (dto.Subtotal < condition)
                 return new PromotionCalculateResponseDto
@@ -77,8 +90,16 @@ namespace tHerdBackend.Services.MKT
                     Message = $"未達滿額 {condition} 元"
                 };
 
-            // 5️⃣ 計算折扣
-            var discount = coupon.DiscountAmount ?? 0m;
+            // 5️⃣ 計算折扣：有折扣金額用金額；沒有就用折扣百分比（折掉小計的百分之幾），最多折到小計為止
+            decimal discount;
+            if (coupon.DiscountAmount is > 0)
+                discount = coupon.DiscountAmount.Value;
+            else if (coupon.DiscountPercent is > 0 and <= 100)
+                discount = Math.Round(dto.Subtotal * coupon.DiscountPercent.Value / 100m, 0, MidpointRounding.AwayFromZero);
+            else
+                return new PromotionCalculateResponseDto { Success = false, Message = "優惠券折扣設定有誤，請聯絡客服" };
+            discount = Math.Min(discount, dto.Subtotal);
+
             var detail = new PromotionCalculateResponseDto.DiscountDetail
             {
                 CouponId = coupon.CouponId,
@@ -89,7 +110,9 @@ namespace tHerdBackend.Services.MKT
                 DefaultCondition = condition,
                 Description = !string.IsNullOrEmpty(rule?.Description)
                     ? rule.Description
-                    : $"滿{condition}折{discount:F2}"
+                    : coupon.DiscountAmount is > 0
+                        ? $"滿{condition}折{discount:F2}"
+                        : $"滿{condition}折{coupon.DiscountPercent:0.##}%"
             };
 
             response.Success = true;
