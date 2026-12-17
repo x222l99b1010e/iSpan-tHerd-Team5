@@ -332,9 +332,14 @@ namespace tHerdBackend.SharedApi.Controllers.Module.ORD
 
 				return Ok(new { success = true, data = result });
 			}
-			catch (Exception ex)
+			catch (UserFacingException ex)
 			{
 				return Ok(new { success = false, message = ex.Message });
+			}
+			catch (Exception ex)
+			{
+				_logger.LogError(ex, "試算訂單金額失敗");
+				return Ok(new { success = false, message = "試算金額時發生錯誤，請稍後再試" });
 			}
 		}
 
@@ -614,16 +619,22 @@ namespace tHerdBackend.SharedApi.Controllers.Module.ORD
 					ecpayFormHtml
 				});
 			}
+			catch (UserFacingException ex)
+			{
+				await transaction.RollbackAsync();
+				return Ok(new { success = false, message = ex.Message });
+			}
 			catch (DbUpdateException ex)
 			{
-				var root = ex.InnerException?.Message ?? ex.Message;
 				await transaction.RollbackAsync();
-				return Ok(new { success = false, message = "資料庫寫入失敗", detail = root });
+				_logger.LogError(ex, "建立訂單寫入資料庫失敗");
+				return Ok(new { success = false, message = "建立訂單失敗，請稍後再試" });
 			}
 			catch (Exception ex)
 			{
 				await transaction.RollbackAsync();
-				return Ok(new { success = false, message = ex.Message });
+				_logger.LogError(ex, "建立訂單失敗");
+				return Ok(new { success = false, message = "建立訂單失敗，請稍後再試" });
 			}
 		}
 	}

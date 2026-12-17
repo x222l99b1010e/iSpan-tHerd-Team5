@@ -13,13 +13,16 @@ namespace tHerdBackend.SharedApi.Controllers.Module.SUP
 	{
 		private readonly ILogisticsRateService _service;
 		private readonly IAntiforgery _antiforgery;
+		private readonly ILogger<LogisticsRateController> _logger;
 
 		public LogisticsRateController(
 			ILogisticsRateService service,
-			IAntiforgery antiforgery)
+			IAntiforgery antiforgery,
+			ILogger<LogisticsRateController> logger)
 		{
 			_service = service;
 			_antiforgery = antiforgery;
+			_logger = logger;
 		}
 
 		//GET /api/sup/LogisticsRate/token
@@ -62,8 +65,9 @@ namespace tHerdBackend.SharedApi.Controllers.Module.SUP
 			}
 			catch (Exception ex)
 			{
+				_logger.LogError(ex, "運費 API 發生錯誤");
 				// 統一回傳失敗格式
-				return Ok(ApiResponse<List<LogisticsRateDto>>.Fail("系統錯誤：" + ex.Message));
+				return Ok(ApiResponse<List<LogisticsRateDto>>.Fail("系統錯誤，請稍後再試"));
 			}
 		}
 
@@ -120,7 +124,8 @@ namespace tHerdBackend.SharedApi.Controllers.Module.SUP
 			}
 			catch (Exception ex)
 			{
-				return Ok(ApiResponse<ShippingFeeDto.ShippingFeeResponseDto>.Fail("系統錯誤：" + ex.Message));
+				_logger.LogError(ex, "運費 API 發生錯誤");
+				return Ok(ApiResponse<ShippingFeeDto.ShippingFeeResponseDto>.Fail("系統錯誤，請稍後再試"));
 			}
 		}
 	}

@@ -49,9 +49,20 @@
     </div>
 </div>
 
+<div id="supAntiForgery">@Html.AntiForgeryToken()</div>
+
 @section Scripts {
 
     <script>
+        // 這頁的 jQuery POST 都帶防偽 token（已自行帶 header 的不重複加）
+        $.ajaxPrefilter(function (options) {
+            if ((options.type || 'GET').toUpperCase() === 'GET') return;
+            options.headers = options.headers || {};
+            if (!options.headers['RequestVerificationToken']) {
+                options.headers['RequestVerificationToken'] = $('#supAntiForgery input[name="__RequestVerificationToken"]').val();
+            }
+        });
+
         $(document).ready(function() {
             
             // ======= URL 變數 ======= // 生成正確的 URL（Razor 會替換成 /SUP/Logistics/...）
@@ -283,8 +294,8 @@
 
                     var inputHtml = `
                         <div class="new-rate-row d-flex gap-2 mt-2 align-items-center">
-                            <input type="number" class="form-control form-control-sm weightMin" placeholder="最小重量(kg)" style="width:100px" value="${defaultWeightMin.toFixed(1)}" min="0" step="0.1">
-                            <input type="number" class="form-control form-control-sm weightMax" placeholder="最大重量(kg)" style="width:100px" min="0" step="0.1">
+                            <input type="number" class="form-control form-control-sm weightMin" placeholder="最小重量(kg)" style="width:100px" value="${defaultWeightMin.toFixed(2)}" min="0" step="0.01">
+                            <input type="number" class="form-control form-control-sm weightMax" placeholder="最大重量(kg)" style="width:100px" min="0" step="0.01">
                             <input type="number" class="form-control form-control-sm shippingFee" placeholder="運費" style="width:80px" min="0" step="0.01">
                             <div class="form-check form-switch mb-0">
                                 <input type="checkbox" class="form-check-input isActive" checked>
@@ -324,12 +335,7 @@
                             return;
                         }
 
-                        // 自動調整最小重量為 .1 結尾（非 0）
-                        if(weightMin !== 0){
-                            var intPart = Math.floor(weightMin);
-                            weightMin = intPart + 0.1;
-                            rowDiv.find('.weightMin').val(weightMin.toFixed(1));
-                        }
+                        // 區間規則：前一段上限 = 下一段下限（共用邊界），不再自動加 0.1
 
                         // 呼叫 CreateRate API，後端會自動切割重疊區間
                         $.post(`${createRateUrl}`, {

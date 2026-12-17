@@ -6,6 +6,7 @@ using tHerdBackend.SUP.Rcl.Areas.SUP.ViewModels;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using tHerdBackend.Core.DTOs.SUP.Logistics;
 
 namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
@@ -16,15 +17,31 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 		private readonly tHerdDBContext _context;
 		private readonly ICurrentUser _me;
 		private readonly UserManager<ApplicationUser> _userMgr;
+		private readonly ILogger<LogisticsController> _logger;
+
+		private const int MaxPageSize = 100;
+		private const decimal MaxWeight = 99999m;
+		private const decimal MaxFee = 99999m;
 
 		public LogisticsController(
 			tHerdDBContext context,
 			ICurrentUser me,
-			UserManager<ApplicationUser> userMgr)
+			UserManager<ApplicationUser> userMgr,
+			ILogger<LogisticsController> logger)
 		{
 			_context = context;
 			_me = me;
 			_userMgr = userMgr;
+			_logger = logger;
+		}
+
+		// 目前登入者的人員編號；找不到時回 null（呼叫端拒絕操作）
+		private async Task<int?> GetCurrentUserNumberIdAsync()
+		{
+			var userId = _me.Id;
+			if (string.IsNullOrEmpty(userId)) return null;
+			var user = await _userMgr.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId);
+			return user?.UserNumberId;
 		}
 
 		#region index
@@ -40,14 +57,18 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 		public async Task<IActionResult> IndexJson()
 		{
 			// 取得 DataTables POST 參數
-			var draw = Request.Form["draw"].FirstOrDefault() ?? "1";
-			var start = Convert.ToInt32(Request.Form["start"].FirstOrDefault() ?? "0");
-			var length = Convert.ToInt32(Request.Form["length"].FirstOrDefault() ?? "10");
-			var searchValue = Request.Form["search[value]"].FirstOrDefault() ?? "";
+			int.TryParse(Request.Form["draw"].FirstOrDefault(), out var drawNo);
+			var draw = drawNo.ToString();
+			int.TryParse(Request.Form["start"].FirstOrDefault(), out var start);
+			start = Math.Max(start, 0);
+			if (!int.TryParse(Request.Form["length"].FirstOrDefault(), out var length) || length <= 0) length = 10;
+			length = Math.Min(length, MaxPageSize); // 每頁最多 MaxPageSize 筆
+			var searchValue = (Request.Form["search[value]"].FirstOrDefault() ?? "").Trim();
+			if (searchValue.Length > 100) searchValue = searchValue[..100];
 
 			// 排序資訊
-			var sortColumnIndex = Convert.ToInt32(Request.Form["order[0][column]"].FirstOrDefault() ?? "0");
-			var sortDirection = Request.Form["order[0][dir]"].FirstOrDefault() ?? "asc";
+			int.TryParse(Request.Form["order[0][column]"].FirstOrDefault(), out var sortColumnIndex);
+			var sortDirection = Request.Form["order[0][dir]"].FirstOrDefault() == "desc" ? "desc" : "asc";
 
 			// 建立查詢
 			var query = _context.SupLogistics.AsQueryable();
@@ -130,81 +151,104 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 			}
 			catch (Exception ex)
 			{
-				return StatusCode(500, new { message = ex.Message, stack = ex.StackTrace });
+				_logger.LogError(ex, "查詢運費區間失敗 LogisticsId={LogisticsId}", id);
+				return StatusCode(500, new { message = "查詢運費區間失敗，請稍後再試" });
 			}
 		}
 
 
+		// 運費區間規則（和結帳算運費一致）：
+		// 每段涵蓋「上一段上限（不含）～本段上限（含）」，前後段共用邊界；上限 NULL 表示無限大。
+		// 結帳時取「上限 >= 總重」中上限最小的一段，所以區間之間即使有空隙也會歸到下一段。
+
+		// 把 [min, max] 放進現有區間：被完全蓋住的刪除、部分重疊的截斷、新區間落在舊區間中間時把舊區間切成兩段
+		private void ApplyRange(List<SupLogisticsRate> rates, decimal min, decimal? max, int reviserId, int? excludeId = null)
+		{
+			var newMax = max ?? decimal.MaxValue;
+			foreach (var rate in rates.ToList())
+			{
+				if (rate.LogisticsRateId == excludeId && excludeId.HasValue)
+					continue;
+
+				var rMin = rate.WeightMin;
+				var rMax = rate.WeightMax ?? decimal.MaxValue;
+				if (!(rMax > min && rMin < newMax))
+					continue; // 沒有重疊
+
+				if (min <= rMin && newMax >= rMax)
+				{
+					_context.SupLogisticsRates.Remove(rate); // 完全被蓋住
+					rates.Remove(rate);
+					continue;
+				}
+
+				if (min <= rMin)
+				{
+					rate.WeightMin = newMax; // 新區間蓋住舊區間前半段
+				}
+				else if (newMax >= rMax)
+				{
+					rate.WeightMax = min;    // 新區間蓋住舊區間後半段
+				}
+				else
+				{
+					// 新區間在舊區間中間：舊區間切成前後兩段，後段沿用原本運費
+					var upper = new SupLogisticsRate
+					{
+						LogisticsId = rate.LogisticsId,
+						WeightMin = newMax,
+						WeightMax = rate.WeightMax,
+						ShippingFee = rate.ShippingFee,
+						IsActive = rate.IsActive,
+						Reviser = reviserId,
+						RevisedDate = DateTime.Now
+					};
+					_context.SupLogisticsRates.Add(upper);
+					rate.WeightMax = min;
+				}
+				rate.Reviser = reviserId;
+				rate.RevisedDate = DateTime.Now;
+			}
+		}
+
+		private static string? ValidateRange(decimal weightMin, decimal? weightMax, decimal shippingFee)
+		{
+			if (weightMin < 0 || weightMin > MaxWeight)
+				return $"最小重量必須介於 0～{MaxWeight}";
+			if (weightMax.HasValue && (weightMax.Value <= weightMin || weightMax.Value > MaxWeight))
+				return "最大重量必須大於最小重量，且不超過上限";
+			if (shippingFee < 0 || shippingFee > MaxFee)
+				return $"運費必須介於 0～{MaxFee}";
+			return null;
+		}
+
 		// POST: /SUP/Logistics/CreateRate
 		[HttpPost]
+		[ValidateAntiForgeryToken]
 		public async Task<IActionResult> CreateRate(int logisticsId, decimal weightMin, decimal? weightMax, decimal shippingFee, bool isActive = true)
 		{
 			try
 			{
-				if (weightMin < 0)
-					return Json(new { success = false, message = "最小重量不可小於 0" });
+				var error = ValidateRange(weightMin, weightMax, shippingFee);
+				if (error != null)
+					return Json(new { success = false, message = error });
 
-				if (weightMax.HasValue && weightMax <= weightMin)
-					return Json(new { success = false, message = "最大重量不可小於最小重量" });
+				if (!await _context.SupLogistics.AnyAsync(l => l.LogisticsId == logisticsId))
+					return Json(new { success = false, message = "找不到物流商" });
 
-				var userId = _me.Id;
-				var user = await _userMgr.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId);
-				if (user == null) return Json(new { success = false, message = "找不到使用者資料" });
+				var reviserId = await GetCurrentUserNumberIdAsync();
+				if (reviserId == null)
+					return Json(new { success = false, message = "找不到使用者資料" });
 
-				// 取得現有區間
-				var existingRates = _context.SupLogisticsRates
+				await using var tx = await _context.Database.BeginTransactionAsync();
+
+				var rates = await _context.SupLogisticsRates
 					.Where(r => r.LogisticsId == logisticsId)
 					.OrderBy(r => r.WeightMin)
-					.ToList();
+					.ToListAsync();
 
-				var overlappingRates = existingRates
-					.Where(r => (r.WeightMax ?? decimal.MaxValue) > weightMin && r.WeightMin < (weightMax ?? decimal.MaxValue))
-					.OrderBy(r => r.WeightMin)
-					.ToList();
+				ApplyRange(rates, weightMin, weightMax, reviserId.Value);
 
-				foreach (var rate in overlappingRates)
-				{
-					var rMin = rate.WeightMin;
-					var rMax = rate.WeightMax ?? decimal.MaxValue;
-
-					// 完全被覆蓋
-					if (weightMin <= rMin && (weightMax ?? decimal.MaxValue) >= rMax)
-					{
-						_context.SupLogisticsRates.Remove(rate);
-					}
-					// 部分重疊左側（新區間切掉舊區間前半段）
-					else if (weightMin <= rMin && (weightMax ?? decimal.MaxValue) < rMax)
-					{
-						rate.WeightMin = (weightMax ?? decimal.MaxValue) + 0.1M;
-						rate.RevisedDate = DateTime.Now;
-					}
-					// 部分重疊右側（新區間切掉舊區間後半段）
-					else if (weightMin > rMin && (weightMax ?? decimal.MaxValue) >= rMax)
-					{
-						rate.WeightMax = weightMin - 0.1M;
-						rate.RevisedDate = DateTime.Now;
-					}
-					// 中間切割（舊區間分兩段）
-					else if (weightMin > rMin && (weightMax ?? decimal.MaxValue) < rMax)
-					{
-						var newUpper = new SupLogisticsRate
-						{
-							LogisticsId = rate.LogisticsId,
-							WeightMin = (weightMax ?? decimal.MaxValue) + 0.1M,
-							WeightMax = rate.WeightMax,
-							ShippingFee = rate.ShippingFee,
-							IsActive = rate.IsActive,
-							Reviser = user.UserNumberId,
-							RevisedDate = DateTime.Now
-						};
-						_context.SupLogisticsRates.Add(newUpper);
-
-						rate.WeightMax = weightMin - 0.1M;
-						rate.RevisedDate = DateTime.Now;
-					}
-				}
-
-				// 新增新區間
 				var newRate = new SupLogisticsRate
 				{
 					LogisticsId = logisticsId,
@@ -212,86 +256,24 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 					WeightMax = weightMax,
 					ShippingFee = shippingFee,
 					IsActive = isActive,
-					Reviser = user.UserNumberId,
+					Reviser = reviserId.Value,
 					RevisedDate = DateTime.Now
 				};
-
 				_context.SupLogisticsRates.Add(newRate);
 
-				// 若最後一個區間是無限大，並且在新增區間之後，更新費用保持一致
-				var lastRate = existingRates.OrderByDescending(r => r.WeightMin).FirstOrDefault(r => !r.WeightMax.HasValue);
-				if (lastRate != null && (weightMax ?? decimal.MaxValue) >= lastRate.WeightMin)
-				{
-					lastRate.WeightMin = (weightMax ?? lastRate.WeightMin) + 0.1M;
-					lastRate.ShippingFee = shippingFee;
-					lastRate.RevisedDate = DateTime.Now;
-				}
-
 				await _context.SaveChangesAsync();
+				await tx.CommitAsync();
 
-				return Json(new { success = true, rate = newRate });
+				return Json(new
+				{
+					success = true,
+					rate = new { newRate.LogisticsRateId, newRate.LogisticsId, newRate.WeightMin, newRate.WeightMax, newRate.ShippingFee, newRate.IsActive }
+				});
 			}
 			catch (Exception ex)
 			{
-				return Json(new { success = false, message = ex.Message });
-			}
-		}
-
-
-		// POST: /SUP/Logistics/UpdateRateWeightMax
-		[HttpPost]
-		public async Task<IActionResult> UpdateRateWeightMax(int logisticsId, int newRateId, decimal newWeightMin, decimal newWeightMax)
-		{
-			try
-			{
-				// 取得同一物流的所有區間（排好序）
-				var rates = await _context.SupLogisticsRates
-					.Where(r => r.LogisticsId == logisticsId)
-					.OrderBy(r => r.WeightMin)
-					.ToListAsync();
-
-				var newRate = rates.FirstOrDefault(r => r.LogisticsRateId == newRateId);
-				if (newRate == null)
-					return Json(new { success = false, message = "找不到新區間資料" });
-
-				// 更新新區間
-				newRate.WeightMin = newWeightMin;
-				newRate.WeightMax = newWeightMax;
-				newRate.RevisedDate = DateTime.Now;
-
-				// 調整與新區間重疊的舊區間
-				foreach (var rate in rates)
-				{
-					if (rate.LogisticsRateId == newRateId)
-						continue;
-
-					// 舊區間最大重量在新區間最小重量之後且最小重量在新區間最大重量之前 => 有重疊
-					if ((rate.WeightMax ?? decimal.MaxValue) > newWeightMin && rate.WeightMin < newWeightMax)
-					{
-						// 若舊區間完全被新區間包含，直接刪除舊區間或改成最小重量在新區間之前
-						if (rate.WeightMin < newWeightMin)
-						{
-							rate.WeightMax = newWeightMin; // 舊區間截斷到新區間最小重量
-						}
-						else
-						{
-							rate.WeightMin = newWeightMax; // 舊區間被截斷在新區間之後
-							if (rate.WeightMax <= rate.WeightMin)
-							{
-								// 若截斷後無效，刪除
-								_context.SupLogisticsRates.Remove(rate);
-							}
-						}
-						rate.RevisedDate = DateTime.Now;
-					}
-				}
-
-				await _context.SaveChangesAsync();
-				return Json(new { success = true });
-			}
-			catch (Exception ex)
-			{
-				return Json(new { success = false, message = ex.Message });
+				_logger.LogError(ex, "新增運費區間失敗 LogisticsId={LogisticsId}", logisticsId);
+				return Json(new { success = false, message = "新增運費區間失敗，請稍後再試" });
 			}
 		}
 
@@ -311,10 +293,15 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 
 		// POST: /SUP/Logistics/DeleteRate
 		[HttpPost]
+		[ValidateAntiForgeryToken]
 		public async Task<IActionResult> DeleteRate(int rateId)
 		{
 			try
 			{
+				var reviserId = await GetCurrentUserNumberIdAsync();
+				if (reviserId == null)
+					return Json(new { success = false, message = "找不到使用者資料" });
+
 				// 找出要刪除的區間
 				var rate = await _context.SupLogisticsRates.FirstOrDefaultAsync(r => r.LogisticsRateId == rateId);
 				if (rate == null)
@@ -336,16 +323,19 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 				if (prev != null && next != null)
 				{
 					prev.WeightMax = next.WeightMin; // 前區間的最大重量連到下一區間最小重量
+					prev.Reviser = reviserId.Value;
 					prev.RevisedDate = DateTime.Now;
 				}
 				else if (prev != null && next == null)
 				{
 					prev.WeightMax = null; // 前區間接到無限大
+					prev.Reviser = reviserId.Value;
 					prev.RevisedDate = DateTime.Now;
 				}
 				else if (prev == null && next != null)
 				{
 					next.WeightMin = 0; // 若前面沒有區間，下一區間從 0 開始
+					next.Reviser = reviserId.Value;
 					next.RevisedDate = DateTime.Now;
 				}
 
@@ -357,13 +347,15 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 			}
 			catch (Exception ex)
 			{
-				return Json(new { success = false, message = "刪除失敗", error = ex.Message });
+				_logger.LogError(ex, "刪除運費區間失敗 RateId={RateId}", rateId);
+				return Json(new { success = false, message = "刪除失敗，請稍後再試" });
 			}
 		}
 
 		// 切換子表運費區間的啟用狀態
 		// POST: /SUP/Logistics/ToggleRateActive
 		[HttpPost]
+		[ValidateAntiForgeryToken]
 		public async Task<IActionResult> ToggleRateActive(int id, bool isActive)
 		{
 			try
@@ -389,13 +381,10 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 				await _context.SaveChangesAsync();
 				return Json(new { success = true, newStatus = isActive });
 			}
-			catch (DbUpdateException dbEx)
-			{
-				return Json(new { success = false, message = "資料庫更新失敗: " + dbEx.Message });
-			}
 			catch (Exception ex)
 			{
-				return Json(new { success = false, message = "發生錯誤: " + ex.Message });
+				_logger.LogError(ex, "切換運費區間狀態失敗 RateId={RateId}", id);
+				return Json(new { success = false, message = "切換狀態失敗，請稍後再試" });
 			}
 		}
 
@@ -415,34 +404,42 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 		// POST: /SUP/Logistics/Create
 		[HttpPost]
 		[ValidateAntiForgeryToken]
-		public async Task<IActionResult> Create(SupLogistic model)
+		public async Task<IActionResult> Create(LogisticsContactViewModel vm)
 		{
 			if (!ModelState.IsValid)
-				return PartialView("~/Areas/SUP/Views/Logistics/Partials/_LogisticsFormPartial.cshtml", model);
+				return PartialView("~/Areas/SUP/Views/Logistics/Partials/_LogisticsFormPartial.cshtml", vm);
 
 			try
 			{
-				var userId = _me.Id;
-				var user = await _userMgr.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId);
-				if (user == null) return Json(new { success = false, message = "找不到使用者資料" });
+				var reviserId = await GetCurrentUserNumberIdAsync();
+				if (reviserId == null) return Json(new { success = false, message = "找不到使用者資料" });
 
-				model.Creator = user.UserNumberId;
-				model.CreatedDate = DateTime.Now;
-				model.Reviser = user.UserNumberId;
-				model.RevisedDate = DateTime.Now;
+				// 只取表單允許的欄位，不直接繫結資料表實體
+				var model = new SupLogistic
+				{
+					LogisticsName = vm.LogisticsName?.Trim(),
+					ShippingMethod = vm.ShippingMethod?.Trim(),
+					IsActive = vm.IsActive,
+					Creator = reviserId.Value,
+					CreatedDate = DateTime.Now,
+					Reviser = reviserId.Value,
+					RevisedDate = DateTime.Now
+				};
 
 				_context.SupLogistics.Add(model);
 				await _context.SaveChangesAsync();
 
-				return Json(new { success = true, isCreate = true, logistics = model });
-			}
-			catch (DbUpdateException dbEx)
-			{
-				return Json(new { success = false, message = "資料庫更新失敗: " + dbEx.Message });
+				return Json(new
+				{
+					success = true,
+					isCreate = true,
+					logistics = new { logisticsId = model.LogisticsId, logisticsName = model.LogisticsName, shippingMethod = model.ShippingMethod, isActive = model.IsActive }
+				});
 			}
 			catch (Exception ex)
 			{
-				return Json(new { success = false, message = "發生錯誤: " + ex.Message });
+				_logger.LogError(ex, "新增物流商失敗");
+				return Json(new { success = false, message = "新增物流商失敗，請稍後再試" });
 			}
 		}
 
@@ -512,13 +509,10 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 					}
 				});
 			}
-			catch (DbUpdateException dbEx)
-			{
-				return Json(new { success = false, message = "資料庫更新失敗: " + dbEx.Message });
-			}
 			catch (Exception ex)
 			{
-				return Json(new { success = false, message = "發生錯誤: " + ex.Message });
+				_logger.LogError(ex, "修改物流商失敗 LogisticsId={LogisticsId}", vm?.LogisticsId);
+				return Json(new { success = false, message = "修改物流商失敗，請稍後再試" });
 			}
 		}
 
@@ -552,6 +546,7 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 
 		// POST: /SUP/Logistics/Delete
 		[HttpPost]
+		[ValidateAntiForgeryToken]
 		public async Task<IActionResult> Delete(int id)
 		{
 			try
@@ -577,24 +572,21 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 			}
 			catch (DbUpdateException dbEx)
 			{
-				//return Json(new { success = false, message = "資料庫更新失敗: " + dbEx.Message });
-				
-				// 外鍵違反等資料庫層異常（保險起見仍處理）
-				Console.WriteLine(dbEx);
-				return Json(new
-				{
-					success = false,
-					message = "刪除失敗：存在關聯資料（運費分段），請先刪除相關資料後再試。"
-				});
+				// 外鍵違反（例如已有訂單使用這個物流商）
+				_logger.LogWarning(dbEx, "刪除物流商失敗（仍被參照）LogisticsId={LogisticsId}", id);
+				return Json(new { success = false, message = "這個物流商仍被其他資料使用，不能刪除，請改用停用" });
 			}
 			catch (Exception ex)
 			{
-				return Json(new { success = false, message = "發生錯誤: " + ex.Message });
+				_logger.LogError(ex, "刪除物流商失敗 LogisticsId={LogisticsId}", id);
+				return Json(new { success = false, message = "刪除失敗，請稍後再試" });
 			}
 		}
 
 		// 切換物流商啟用狀態
 		// POST: /SUP/Logistics/ToggleActive
+		[HttpPost]
+		[ValidateAntiForgeryToken]
 		public async Task<IActionResult> ToggleActive(int id, bool isActive)
 		{
 			try
@@ -615,13 +607,10 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 				await _context.SaveChangesAsync();
 				return Json(new { success = true, newStatus = isActive });
 			}
-			catch (DbUpdateException dbEx)
-			{
-				return Json(new { success = false, message = "資料庫更新失敗: " + dbEx.Message });
-			}
 			catch (Exception ex)
 			{
-				return Json(new { success = false, message = "發生錯誤: " + ex.Message });
+				_logger.LogError(ex, "切換物流商狀態失敗 LogisticsId={LogisticsId}", id);
+				return Json(new { success = false, message = "切換狀態失敗，請稍後再試" });
 			}
 		}
 

@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using tHerdBackend.Core.DTOs.MKT;
 using tHerdBackend.Core.DTOs.ORD;
+using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Interfaces.MKT;
 using tHerdBackend.Infra.Models;
 
@@ -25,14 +26,17 @@ namespace tHerdBackend.Services.ORD
     public class OrderCalculationService : IOrderCalculationService
     {
         private readonly tHerdDBContext _context;
-        private readonly HttpClient _httpClient;
         private readonly IMktPromotionService _promotionService;
+        private readonly ILogisticsRateService _logisticsRateService;
 
-		public OrderCalculationService(tHerdDBContext context, IHttpClientFactory httpClientFactory, IMktPromotionService promotionService)
+        // 預設物流商（前台沒有選物流時）
+        private const int DefaultLogisticsId = 1000;
+
+		public OrderCalculationService(tHerdDBContext context, IMktPromotionService promotionService, ILogisticsRateService logisticsRateService)
 		{
 			_context = context;
-			_httpClient = httpClientFactory.CreateClient("InternalApi"); // ← 改這裡
 			_promotionService = promotionService;
+			_logisticsRateService = logisticsRateService;
 		}
 
 		//public async Task<CalculationResult> CalculateAsync(int? userNumberId, List<OrderItemDto> items, string? couponCode)
@@ -128,36 +132,23 @@ namespace tHerdBackend.Services.ORD
 			foreach (var item in items)
 			{
 				if (!dbPrices.TryGetValue(item.SkuId, out var price) || price == null)
-					throw new InvalidOperationException($"商品沒有售價：SKU {item.SkuId}");
+					throw new UserFacingException($"商品沒有售價：SKU {item.SkuId}");
 				item.SalePrice = price.Value;
 			}
 
 			decimal subtotal = items.Sum(x => x.SalePrice * x.Quantity);
 
-			// === 運費（略，保留你現有邏輯） ===
+			// === 運費：滿 1500 免運；未滿時依每個品項的重量 × 數量加總，套物流商費率 ===
+			// 直接呼叫運費服務（同一個 DbContext），算不出來時不收固定運費，而是回錯誤讓使用者知道
 			decimal shippingFee = 0;
 			if (subtotal < 1500 && items.Any())
 			{
-				try
-				{
-					var firstItem = items.First();
-					var respShip = await _httpClient.PostAsJsonAsync("api/sup/LogisticsRate/order-shipping-fee", new
-					{
-						skuId = firstItem.SkuId,
-						qty = items.Sum(x => x.Quantity),
-						logisticsId = logisticsId ?? 1000
-					});
-					if (respShip.IsSuccessStatusCode)
-					{
-						var shipJson = await respShip.Content.ReadAsStringAsync();
-						using var sj = JsonDocument.Parse(shipJson);
-						shippingFee = sj.RootElement
-							.GetProperty("data").GetProperty("data")
-							.TryGetProperty("shippingFee", out var feeEl) ? feeEl.GetDecimal() : 100m;
-					}
-					else shippingFee = 100;
-				}
-				catch { shippingFee = 100; }
+				var ship = await _logisticsRateService.CalculateOrderShippingFeeAsync(
+					items.Select(x => (x.SkuId, x.Quantity)).ToList(),
+					logisticsId ?? DefaultLogisticsId);
+				if (!ship.Success)
+					throw new UserFacingException($"無法計算運費：{ship.Message}");
+				shippingFee = ship.ShippingFee;
 			}
 
 			// === 優惠 ===
