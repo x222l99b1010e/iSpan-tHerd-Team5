@@ -178,8 +178,8 @@
 
                     <!-- 重設密碼 -->
                     <div class="d-flex align-items-center gap-2">
-                        <button type="button" id="btnResetPwd" class="btn btn-outline-warning">重設密碼為預設值</button>
-                        <span class="text-muted">會員密碼不開放自訂，僅能重設為系統預設值。</span>
+                        <button type="button" id="btnResetPwd" class="btn btn-outline-warning">重設密碼（產生隨機密碼）</button>
+                        <span class="text-muted">系統會產生一組隨機密碼，只顯示一次，並登出該會員所有裝置。</span>
                     </div>
 
                 </div>
@@ -348,7 +348,7 @@
         // 重設密碼
         document.getElementById('btnResetPwd').addEventListener('click', async ()=>{
             const id = document.getElementById('det_id').value;
-            if(!confirm('確定要將此會員的密碼重設為預設值？')) return;
+            if(!confirm('確定要重設此會員的密碼？會產生新的隨機密碼，並登出該會員所有裝置。')) return;
             const fd = new FormData(); fd.append('userId', id);
             const res = await fetch('/USER/Members/ResetPassword', {
                 method:'POST', body: fd,
@@ -356,7 +356,7 @@
                 credentials: 'same-origin'
             });
             const json = await res.json().catch(()=>({ ok:false }));
-            if(res.ok && json.ok){ alert('已重設為預設密碼'); }
+            if(res.ok && json.ok){ prompt('密碼已重設。新密碼只顯示這一次，請複製後轉交：', json.tempPassword || ''); }
             else{ alert(json.message || '重設失敗'); }
         });
 
@@ -375,6 +375,7 @@
                 bootstrap.Modal.getInstance(document.getElementById('dlgCreate')).hide();
                 form.reset();
                 dt.ajax.reload(null, false);
+                prompt('會員已建立。初始密碼只顯示這一次，請複製後轉交：', json.tempPassword || '');
             }else{
                 alert(json.message || '建立失敗');
             }
