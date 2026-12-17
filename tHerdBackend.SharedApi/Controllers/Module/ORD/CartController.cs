@@ -18,6 +18,8 @@ using tHerdBackend.Services.ORD;
 using OrdDto = tHerdBackend.Core.DTOs.ORD.AddToCartDto;
 using ProdDto = tHerdBackend.Core.DTOs.PROD.ord.AddToCartDto;
 
+using tHerdBackend.Core.Exceptions;
+
 namespace tHerdBackend.SharedApi.Controllers.Module.ORD
 {
 	[ApiController]
@@ -32,6 +34,7 @@ namespace tHerdBackend.SharedApi.Controllers.Module.ORD
 		private readonly ICurrentUserService _current;
 		private readonly UserManager<ApplicationUser>? _userManager;
 		private readonly HttpClient _httpClient;
+		private readonly ILogger<CartController> _logger;
 
 		public CartController(
 			tHerdDBContext context,
@@ -41,8 +44,10 @@ namespace tHerdBackend.SharedApi.Controllers.Module.ORD
 			ICurrentUser currentUser,
 			UserManager<ApplicationUser>? userManager,
 			IHttpClientFactory httpClientFactory,
-			ICurrentUserService current)
+			ICurrentUserService current,
+			ILogger<CartController> logger)
 		{
+			_logger = logger;
 			_context = context;
 			_ecpayService = ecpayService;
 			_calculationService = calculationService;
@@ -126,8 +131,14 @@ namespace tHerdBackend.SharedApi.Controllers.Module.ORD
 		{
 			try
 			{
-				var cartId = await _cartRepository.AddShoppingCartAsync(dto);
+				if (dto == null)
+					return Ok(new { success = false, message = "請選擇商品規格" });
+
+				// 會員編號只取登入資訊；單價由 Repository 從 SKU 取
 				var auth = await GetAuthContextAsync();
+				dto.UserNumberId = auth.UserNumberId;
+
+				var cartId = await _cartRepository.AddShoppingCartAsync(dto);
 
 				return Ok(new
 				{
@@ -141,9 +152,14 @@ namespace tHerdBackend.SharedApi.Controllers.Module.ORD
 					}
 				});
 			}
-			catch (Exception ex)
+			catch (UserFacingException ex)
 			{
 				return Ok(new { success = false, message = ex.Message });
+			}
+			catch (Exception ex)
+			{
+				_logger.LogError(ex, "加入購物車失敗 SkuId={SkuId}", dto?.SkuId);
+				return Ok(new { success = false, message = "加入購物車時發生錯誤，請稍後再試" });
 			}
 		}
 

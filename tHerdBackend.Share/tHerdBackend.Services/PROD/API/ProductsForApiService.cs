@@ -164,7 +164,7 @@ namespace tHerdBackend.Services.PROD.API
 
 				return item;
 			}
-			catch (Exception ex)
+			catch (Exception ex) when (ex is not UserFacingException)
 			{
 				ErrorHandler.HandleErrorMsg(ex);
 				throw;

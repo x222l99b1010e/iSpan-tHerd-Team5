@@ -9,6 +9,7 @@ using tHerdBackend.Core.DTOs.PROD.ord;
 using tHerdBackend.Core.DTOs.PROD.sup;
 using tHerdBackend.Core.DTOs.PROD.user;
 using tHerdBackend.Core.DTOs.USER;
+using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Interfaces.PROD;
 using tHerdBackend.Core.ValueObjects;
 using tHerdBackend.Infra.Models;
@@ -122,6 +123,9 @@ namespace tHerdBackend.SharedApi.Controllers.Module.PROD
                 if (dto == null)
                     return BadRequest(ApiResponse<string>.Fail("參數錯誤：Body 為空"));
 
+                // 會員編號只取登入資訊；單價由後端從 SKU 取（Repository 不採用 dto.UnitPrice）
+                dto.UserNumberId = await TryGetCurrentUserNumberIdAsync();
+
                 var cartId = await _service.AddShoppingCartAsync(dto, ct);
 
                 if (cartId <= 0)
@@ -129,9 +133,14 @@ namespace tHerdBackend.SharedApi.Controllers.Module.PROD
 
                 return Ok(ApiResponse<int>.Ok(cartId, "商品已成功加入購物車"));
             }
+            catch (UserFacingException ex)
+            {
+                return BadRequest(ApiResponse<string>.Fail(ex.Message));
+            }
             catch (Exception ex)
             {
-                return StatusCode(500, ApiResponse<string>.Fail($"伺服器錯誤：{ex.Message}"));
+                _logger.LogError(ex, "加入購物車失敗 SkuId={SkuId}", dto?.SkuId);
+                return StatusCode(500, ApiResponse<string>.Fail("加入購物車時發生錯誤，請稍後再試"));
             }
         }
 
@@ -140,17 +149,21 @@ namespace tHerdBackend.SharedApi.Controllers.Module.PROD
         /// </summary>
         [AllowAnonymous]
         [HttpGet("get-summary-cart")]
-        public async Task<IActionResult> GetCartSummaryAsync([FromQuery] int? userNumberId, [FromQuery] string? sessionId, CancellationToken ct = default)
+        public async Task<IActionResult> GetCartSummaryAsync([FromQuery] string? sessionId, CancellationToken ct = default)
         {
             try
             {
+                // 會員看自己的購物車（取自登入資訊）；訪客只能用自己的訪客編號
+                // 前端仍會帶 userNumberId 參數，這裡不採用
+                var userNumberId = await TryGetCurrentUserNumberIdAsync();
                 var result = await _service.GetCartSummaryAsync(userNumberId, sessionId, ct);
 
                 return Ok(ApiResponse<dynamic>.Ok(result));
             }
             catch (Exception ex)
             {
-                return StatusCode(500, ApiResponse<string>.Fail($"伺服器錯誤：{ex.Message}"));
+                _logger.LogError(ex, "查詢購物車摘要失敗");
+                return StatusCode(500, ApiResponse<string>.Fail("查詢購物車時發生錯誤，請稍後再試"));
             }
         }
 
@@ -267,6 +280,23 @@ namespace tHerdBackend.SharedApi.Controllers.Module.PROD
 			{
 				return StatusCode(500, ApiResponse<string>.Fail($"按讚操作發生錯誤：{ex.Message}"));
 			}
+		}
+
+		/// <summary>
+		/// 取得登入會員的編號；沒有登入（或 token 無效）時回 null
+		/// </summary>
+		private async Task<int?> TryGetCurrentUserNumberIdAsync()
+		{
+			var userId = _userMgr.GetUserId(User);
+			if (string.IsNullOrEmpty(userId))
+				return null;
+
+			var numberId = await _appDb.Users.AsNoTracking()
+				.Where(u => u.Id == userId)
+				.Select(u => u.UserNumberId)
+				.FirstOrDefaultAsync();
+
+			return numberId > 0 ? numberId : null;
 		}
 
 		/// <summary>
