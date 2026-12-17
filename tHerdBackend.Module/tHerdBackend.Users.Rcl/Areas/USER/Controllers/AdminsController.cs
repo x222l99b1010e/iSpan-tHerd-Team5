@@ -1,32 +1,43 @@
-﻿using tHerdBackend.Core.DTOs.USER;
+﻿using tHerdBackend.Core.Abstractions.Security;
+using tHerdBackend.Core.DTOs.USER;
 using tHerdBackend.Core.Web_Datatables;
 using tHerdBackend.Infra.Models;
+using tHerdBackend.Services.USER;
+using tHerdBackend.USER.Rcl.Services;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using System.ComponentModel.DataAnnotations;
+using Microsoft.Extensions.Logging;
 
 namespace tHerdBackend.USER.Rcl.Areas.USER.Controllers
 {
+	/// <summary>
+	/// 員工管理：可改角色與密碼，只開放超級管理員
+	/// </summary>
 	[Area("USER")]
 	[Controller]
+	[Authorize(Roles = AccountGuard.SuperAdminOnly)]
 	public class AdminsController : Controller
 	{
 		private readonly ApplicationDbContext _app;
 		private readonly UserManager<ApplicationUser> _userMgr;
 		private readonly RoleManager<ApplicationRole> _roleMgr;
+		private readonly IRefreshTokenService _refreshTokens;
+		private readonly ILogger<AdminsController> _logger;
 
 		public AdminsController(
 			ApplicationDbContext app,
 			UserManager<ApplicationUser> userMgr,
-			RoleManager<ApplicationRole> roleMgr)
+			RoleManager<ApplicationRole> roleMgr,
+			IRefreshTokenService refreshTokens,
+			ILogger<AdminsController> logger)
 		{
 			_app = app;
 			_userMgr = userMgr;
 			_roleMgr = roleMgr;
+			_refreshTokens = refreshTokens;
+			_logger = logger;
 		}
 
 		public IActionResult Index() => View();
@@ -36,7 +47,7 @@ namespace tHerdBackend.USER.Rcl.Areas.USER.Controllers
 		public async Task<IActionResult> RolesCombo()
 		{
 			var roles = await _roleMgr.Roles
-				.Where(r => r.Name != "Member")
+				.Where(r => r.Name != AccountGuard.MemberRole)
 				.OrderBy(r => r.Name)
 				.Select(r => new { id = r.Id, name = r.Name })
 				.ToListAsync();
@@ -49,18 +60,16 @@ namespace tHerdBackend.USER.Rcl.Areas.USER.Controllers
 		{
 			var draw = dt?.Draw ?? 0;
 			var start = Math.Max(0, dt?.Start ?? 0);
-			var length = (dt?.Length ?? 10) > 0 ? dt!.Length : 10;
-
-			var kw = dt?.Search?.Value;
-			if (string.IsNullOrWhiteSpace(kw))
-				kw = Request.Query["search[value]"].ToString();
-			kw = kw?.Trim();
+			var length = AccountGuard.ClampPageSize(dt?.Length);
+			var kw = AccountGuard.ClampSearch(string.IsNullOrWhiteSpace(dt?.Search?.Value)
+				? Request.Query["search[value]"].ToString()
+				: dt!.Search!.Value);
 
 			// 有非 Member 角色的使用者
 			var nonMemberRoleIds = await _roleMgr.Roles
-	.Where(r => r.Name != "Member")
-	.Select(r => r.Id)
-	.ToListAsync();                         // ★ 新增
+				.Where(r => r.Name != AccountGuard.MemberRole)
+				.Select(r => r.Id)
+				.ToListAsync();
 
 			var userIdsWithNonMember = _app.UserRoles
 				.Where(ur => nonMemberRoleIds.Contains(ur.RoleId))
@@ -68,13 +77,11 @@ namespace tHerdBackend.USER.Rcl.Areas.USER.Controllers
 
 			var q = _app.Users.AsNoTracking().Where(u => userIdsWithNonMember.Contains(u.Id));
 
-			// 角色篩選
 			if (!string.IsNullOrEmpty(roleId))
 				q = q.Where(u => _app.UserRoles.Any(ur => ur.UserId == u.Id && ur.RoleId == roleId));
 
 			var recordsTotal = await q.CountAsync();
 
-			// 搜尋（姓名/Email/電話）
 			if (!string.IsNullOrEmpty(kw))
 			{
 				q = q.Where(u =>
@@ -85,65 +92,42 @@ namespace tHerdBackend.USER.Rcl.Areas.USER.Controllers
 
 			var recordsFiltered = await q.CountAsync();
 
-			// ---- 排序（以 DataTables columns[n][data] 名稱為準；若缺就預設 CreatedDate DESC）----
+			// 排序（以 DataTables columns[n][data] 名稱為準；沒有就 CreatedDate DESC）
 			string? orderColIdxStr = Request.Query["order[0][column]"];
-			string? orderDir = Request.Query["order[0][dir]"];
-			bool desc = string.Equals(orderDir, "desc", StringComparison.OrdinalIgnoreCase);
+			bool desc = string.Equals(Request.Query["order[0][dir]"], "desc", StringComparison.OrdinalIgnoreCase);
 
-			IOrderedQueryable<ApplicationUser> ordered; // 外層宣告
-
+			IOrderedQueryable<ApplicationUser> ordered;
 			if (int.TryParse(orderColIdxStr, out var orderIdx))
 			{
-				// e.g. number / lastName / firstName / email / phoneNumber / isActive / createdDate / (空字串為操作欄)
 				var colDataKey = Request.Query[$"columns[{orderIdx}][data]"].ToString();
-
 				ordered = colDataKey switch
 				{
 					"number" => desc ? q.OrderByDescending(u => u.UserNumberId).ThenByDescending(u => u.LastName)
-										  : q.OrderBy(u => u.UserNumberId).ThenBy(u => u.LastName),
+									 : q.OrderBy(u => u.UserNumberId).ThenBy(u => u.LastName),
 					"lastName" => desc ? q.OrderByDescending(u => u.LastName).ThenByDescending(u => u.FirstName)
-										  : q.OrderBy(u => u.LastName).ThenBy(u => u.FirstName),
-					"firstName" => desc ? q.OrderByDescending(u => u.FirstName)
-										  : q.OrderBy(u => u.FirstName),
-					"email" => desc ? q.OrderByDescending(u => u.Email)
-										  : q.OrderBy(u => u.Email),
-					"phoneNumber" => desc ? q.OrderByDescending(u => u.PhoneNumber)
-										  : q.OrderBy(u => u.PhoneNumber),
-					"isActive" => desc ? q.OrderByDescending(u => u.IsActive)
-										  : q.OrderBy(u => u.IsActive),
-					"createdDate" => desc ? q.OrderByDescending(u => u.CreatedDate)
-										  : q.OrderBy(u => u.CreatedDate),
-					_ => desc ? q.OrderByDescending(u => u.CreatedDate)   // roleId / 操作欄 或未知欄位
-										  : q.OrderBy(u => u.CreatedDate),
+									   : q.OrderBy(u => u.LastName).ThenBy(u => u.FirstName),
+					"firstName" => desc ? q.OrderByDescending(u => u.FirstName) : q.OrderBy(u => u.FirstName),
+					"email" => desc ? q.OrderByDescending(u => u.Email) : q.OrderBy(u => u.Email),
+					"phoneNumber" => desc ? q.OrderByDescending(u => u.PhoneNumber) : q.OrderBy(u => u.PhoneNumber),
+					"isActive" => desc ? q.OrderByDescending(u => u.IsActive) : q.OrderBy(u => u.IsActive),
+					_ => desc ? q.OrderByDescending(u => u.CreatedDate) : q.OrderBy(u => u.CreatedDate),
 				};
 			}
 			else
 			{
-				// 沒給排序參數 → 預設
 				ordered = q.OrderByDescending(u => u.CreatedDate);
 			}
 
-			// ↓ 之後用 ordered 取頁
 			var page = await ordered
-	.Skip(start).Take(length)
-	.Select(u => new
-	{
-		u.Id,
-		u.UserNumberId,
-		u.LastName,
-		u.FirstName,
-		u.Email,
-		u.PhoneNumber,
-		u.IsActive,
-		u.CreatedDate
-	})
-	.ToListAsync();
+				.Skip(start).Take(length)
+				.Select(u => new { u.Id, u.UserNumberId, u.LastName, u.FirstName, u.Email, u.PhoneNumber, u.IsActive, u.CreatedDate })
+				.ToListAsync();
 
 			var ids = page.Select(p => p.Id).ToList();
 
 			var roles = await (from ur in _app.UserRoles
 							   join r in _app.Roles on ur.RoleId equals r.Id
-							   where ids.Contains(ur.UserId) && r.Name != "Member"
+							   where ids.Contains(ur.UserId) && r.Name != AccountGuard.MemberRole
 							   select new { ur.UserId, r.Id, r.Name })
 							   .ToListAsync();
 
@@ -173,34 +157,49 @@ namespace tHerdBackend.USER.Rcl.Areas.USER.Controllers
 		[ValidateAntiForgeryToken]
 		public async Task<IActionResult> UpdateField([FromForm] string userId, [FromForm] string field, [FromForm] string? value)
 		{
-			var u = await _userMgr.Users.FirstOrDefaultAsync(x => x.Id == userId);
-			if (u == null) return NotFound(new { ok = false, message = "找不到使用者" });
+			var u = await FindStaffAsync(userId);
+			if (u == null) return NotFound(new { ok = false, message = "找不到員工" });
 
+			var invalidateSessions = false;
 			switch (field)
 			{
-				case "lastName": u.LastName = value?.Trim() ?? ""; break;
-				case "firstName": u.FirstName = value?.Trim() ?? ""; break;
-				case "email":
-					if (string.IsNullOrWhiteSpace(value)) return BadRequest(new { ok = false, message = "Email 必填" });
-					var email = value.Trim();
-					u.Email = email;
-					u.UserName = email;
-					u.NormalizedEmail = _userMgr.NormalizeEmail(email);
-					u.NormalizedUserName = _userMgr.NormalizeName(email);
+				case "lastName":
+					if (UserProfileRules.CheckName(value, u.FirstName) is string e1) return Fail(e1);
+					u.LastName = value!.Trim();
 					break;
-				case "phoneNumber": u.PhoneNumber = value?.Trim(); break;
+				case "firstName":
+					if (UserProfileRules.CheckName(u.LastName, value) is string e2) return Fail(e2);
+					u.FirstName = value!.Trim();
+					break;
+				case "email":
+					if (UserProfileRules.CheckEmail(value) is string e3) return Fail(e3);
+					SetEmail(u, value!.Trim());
+					invalidateSessions = true;
+					break;
+				case "phoneNumber":
+					if (UserProfileRules.CheckPhone(value) is string e4) return Fail(e4);
+					u.PhoneNumber = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+					break;
 				case "isActive":
-					u.IsActive = value == "true" || value == "1" || value?.ToLowerInvariant() == "on";
+					var active = value == "true" || value == "1" || value?.ToLowerInvariant() == "on";
+					if (!active)
+					{
+						if (await GuardSelfOrLastSuperAdminAsync(u, "停用") is IActionResult deny) return deny;
+						invalidateSessions = u.IsActive;
+					}
+					u.IsActive = active;
 					if (u.IsActive && u.ActivationDate == null) u.ActivationDate = DateTime.UtcNow;
 					break;
 				default:
-					return BadRequest(new { ok = false, message = "不允許的欄位" });
+					return Fail("不允許的欄位");
 			}
 
 			u.RevisedDate = DateTime.UtcNow;
 			var res = await _userMgr.UpdateAsync(u);
-			if (!res.Succeeded)
-				return BadRequest(new { ok = false, message = string.Join("; ", res.Errors.Select(e => e.Description)) });
+			if (!res.Succeeded) return Fail(res);
+
+			if (invalidateSessions)
+				await AccountGuard.InvalidateSessionsAsync(_userMgr, _refreshTokens, u, "staff updated");
 
 			return Json(new { ok = true });
 		}
@@ -210,39 +209,30 @@ namespace tHerdBackend.USER.Rcl.Areas.USER.Controllers
 		[ValidateAntiForgeryToken]
 		public async Task<IActionResult> ChangeRole([FromForm] string userId, [FromForm] string roleId)
 		{
-			var user = await _userMgr.FindByIdAsync(userId);
-			if (user == null) return NotFound(new { ok = false, message = "找不到使用者" });
+			var user = await FindStaffAsync(userId);
+			if (user == null) return NotFound(new { ok = false, message = "找不到員工" });
 
-			var role = await _roleMgr.FindByIdAsync(roleId);
-			if (role == null || role.Name == "Member")
-				return BadRequest(new { ok = false, message = "角色錯誤" });
+			var role = await _roleMgr.FindByIdAsync(roleId ?? "");
+			if (role == null || role.Name == AccountGuard.MemberRole) return Fail("角色錯誤");
 
-			var currRoleIds = await _app.UserRoles.Where(ur => ur.UserId == userId).Select(ur => ur.RoleId).ToListAsync();
-			var toRemove = await _roleMgr.Roles.Where(r => currRoleIds.Contains(r.Id) && r.Name != "Member")
-											   .Select(r => r.Name!).ToListAsync();
-			if (toRemove.Count > 0)
-			{
-				var rm = await _userMgr.RemoveFromRolesAsync(user, toRemove);
-				if (!rm.Succeeded) return BadRequest(new { ok = false, message = string.Join("; ", rm.Errors.Select(e => e.Description)) });
-			}
-
-			var addRes = await _userMgr.AddToRoleAsync(user, role.Name!);
-			if (!addRes.Succeeded)
-				return BadRequest(new { ok = false, message = string.Join("; ", addRes.Errors.Select(e => e.Description)) });
+			await using var tx = await _app.Database.BeginTransactionAsync();
+			var error = await ReplaceStaffRoleAsync(user, role);
+			if (error != null) return error;
+			await tx.CommitAsync();
 
 			return Json(new { ok = true });
 		}
 
-		// ★ 詳細資料（帶出目前角色）
+		// 詳細資料（帶出目前角色）
 		[HttpGet]
 		public async Task<IActionResult> Details(string id)
 		{
-			var u = await _app.Users.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
+			var u = await FindStaffAsync(id, tracking: false);
 			if (u == null) return NotFound();
 
 			var roleId = await (from ur in _app.UserRoles
 								join r in _app.Roles on ur.RoleId equals r.Id
-								where ur.UserId == id && r.Name != "Member"
+								where ur.UserId == id && r.Name != AccountGuard.MemberRole
 								select r.Id).FirstOrDefaultAsync();
 
 			return Json(new
@@ -261,7 +251,7 @@ namespace tHerdBackend.USER.Rcl.Areas.USER.Controllers
 			});
 		}
 
-		// ★ 詳細資料儲存（含角色）
+		// 詳細資料儲存（含角色）：資料與角色在同一個交易
 		[HttpPost]
 		[ValidateAntiForgeryToken]
 		public async Task<IActionResult> UpdateDetails(
@@ -276,78 +266,67 @@ namespace tHerdBackend.USER.Rcl.Areas.USER.Controllers
 			[FromForm] bool isActive,
 			[FromForm] string roleId)
 		{
-			var user = await _userMgr.FindByIdAsync(id);
-			if (user == null) return BadRequest(new { ok = false, message = "使用者不存在" });
+			var user = await FindStaffAsync(id);
+			if (user == null) return NotFound(new { ok = false, message = "找不到員工" });
 
-			var role = await _roleMgr.FindByIdAsync(roleId);
-			if (role == null || role.Name == "Member")
-				return BadRequest(new { ok = false, message = "角色無效" });
+			var role = await _roleMgr.FindByIdAsync(roleId ?? "");
+			if (role == null || role.Name == AccountGuard.MemberRole) return Fail("角色無效");
 
-			if (string.IsNullOrWhiteSpace(lastName) || string.IsNullOrWhiteSpace(firstName) || string.IsNullOrWhiteSpace(email))
-				return BadRequest(new { ok = false, message = "必填欄位不足" });
+			if (UserProfileRules.CheckProfile(lastName, firstName, phoneNumber, address, gender, user.Gender, birthDate, DateTime.Today) is string err)
+				return Fail(err);
+			if (UserProfileRules.CheckEmail(email) is string emailErr) return Fail(emailErr);
 
-			// 基本欄位
+			if (!isActive && user.IsActive && await GuardSelfOrLastSuperAdminAsync(user, "停用") is IActionResult deny)
+				return deny;
+
+			var newEmail = email.Trim();
+			var emailChanged = !string.Equals(user.Email, newEmail, StringComparison.OrdinalIgnoreCase);
+			var deactivated = user.IsActive && !isActive;
+
 			user.LastName = lastName.Trim();
 			user.FirstName = firstName.Trim();
-			user.Gender = string.IsNullOrWhiteSpace(gender) ? (user.Gender ?? "N/A") : gender.Trim(); // 避免 NOT NULL 失敗
+			if (!string.IsNullOrWhiteSpace(gender)) user.Gender = gender.Trim();
 			user.BirthDate = birthDate;
 			user.Address = string.IsNullOrWhiteSpace(address) ? null : address.Trim();
 			user.IsActive = isActive;
-
-			// Email / UserName 正規化
-			var newEmail = email.Trim();
-			user.Email = newEmail;
-			user.UserName = newEmail;
-			user.NormalizedEmail = _userMgr.NormalizeEmail(newEmail);
-			user.NormalizedUserName = _userMgr.NormalizeName(newEmail);
-
+			SetEmail(user, newEmail);
 			user.PhoneNumber = string.IsNullOrWhiteSpace(phoneNumber) ? null : phoneNumber.Trim();
 			user.RevisedDate = DateTime.UtcNow;
 
-			var res = await _userMgr.UpdateAsync(user);
-			if (!res.Succeeded)
-				return BadRequest(new { ok = false, message = string.Join("; ", res.Errors.Select(e => e.Description)) });
+			await using var tx = await _app.Database.BeginTransactionAsync();
 
-			// 更新角色（同 ChangeRole）
-			var currRoleIds = await _app.UserRoles.Where(ur => ur.UserId == id).Select(ur => ur.RoleId).ToListAsync();
-			var toRemove = await _roleMgr.Roles.Where(r => currRoleIds.Contains(r.Id) && r.Name != "Member")
-											   .Select(r => r.Name!).ToListAsync();
-			if (toRemove.Count > 0)
-			{
-				var rm = await _userMgr.RemoveFromRolesAsync(user, toRemove);
-				if (!rm.Succeeded) return BadRequest(new { ok = false, message = string.Join("; ", rm.Errors.Select(e => e.Description)) });
-			}
-			var addRes = await _userMgr.AddToRoleAsync(user, role.Name!);
-			if (!addRes.Succeeded)
-				return BadRequest(new { ok = false, message = string.Join("; ", addRes.Errors.Select(e => e.Description)) });
+			var res = await _userMgr.UpdateAsync(user);
+			if (!res.Succeeded) return Fail(res);
+
+			var roleError = await ReplaceStaffRoleAsync(user, role);
+			if (roleError != null) return roleError;
+
+			await tx.CommitAsync();
+
+			if (emailChanged || deactivated)
+				await AccountGuard.InvalidateSessionsAsync(_userMgr, _refreshTokens, user, "staff updated");
 
 			return Json(new { ok = true });
 		}
 
-		// ★ 刪除員工（僅允許刪除具有非 Member 角色者）
+		// 刪除員工（不能刪自己、不能刪最後一位超級管理員）
 		[HttpPost]
 		[ValidateAntiForgeryToken]
 		public async Task<IActionResult> Delete([FromForm] string userId)
 		{
-			var user = await _userMgr.FindByIdAsync(userId);
-			if (user == null) return NotFound(new { ok = false, message = "使用者不存在" });
+			var user = await FindStaffAsync(userId);
+			if (user == null) return NotFound(new { ok = false, message = "找不到員工" });
 
-			// 確認是否為「員工」（有非 Member 角色）
-			var hasNonMemberRole = await (from ur in _app.UserRoles
-										  join r in _app.Roles on ur.RoleId equals r.Id
-										  where ur.UserId == userId && r.Name != "Member"
-										  select ur).AnyAsync();
-			if (!hasNonMemberRole)
-				return BadRequest(new { ok = false, message = "此帳號非員工，無法在此刪除" });
+			if (await GuardSelfOrLastSuperAdminAsync(user, "刪除") is IActionResult deny) return deny;
 
+			await _refreshTokens.RevokeAllForUserAsync(user.Id, "staff deleted");
 			var res = await _userMgr.DeleteAsync(user);
-			if (!res.Succeeded)
-				return BadRequest(new { ok = false, message = string.Join("; ", res.Errors.Select(e => e.Description)) });
+			if (!res.Succeeded) return Fail(res);
 
 			return Json(new { ok = true });
 		}
 
-		// 新增員工（修正：補 Gender 避免 DB NOT NULL；Email/UserName 正規化）
+		// 新增員工：產生一次性的隨機密碼，只在回應中顯示一次，由管理員轉交
 		[HttpPost]
 		[ValidateAntiForgeryToken]
 		public async Task<IActionResult> Create([FromForm] string email,
@@ -356,71 +335,130 @@ namespace tHerdBackend.USER.Rcl.Areas.USER.Controllers
 												[FromForm] string roleId,
 												[FromForm] string? phone)
 		{
-			if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(lastName) || string.IsNullOrWhiteSpace(firstName))
-				return BadRequest(new { ok = false, message = "必填欄位缺失" });
+			if (UserProfileRules.CheckEmail(email) is string e1) return Fail(e1);
+			if (UserProfileRules.CheckName(lastName, firstName) is string e2) return Fail(e2);
+			if (UserProfileRules.CheckPhone(phone) is string e3) return Fail(e3);
 
-			var role = await _roleMgr.FindByIdAsync(roleId);
-			if (role == null || role.Name == "Member")
-				return BadRequest(new { ok = false, message = "角色錯誤" });
+			var role = await _roleMgr.FindByIdAsync(roleId ?? "");
+			if (role == null || role.Name == AccountGuard.MemberRole) return Fail("角色錯誤");
 
-			if (await _userMgr.FindByEmailAsync(email) != null)
-				return BadRequest(new { ok = false, message = "Email 已存在" });
-
-			var normalizedEmail = _userMgr.NormalizeEmail(email.Trim());
-			var normalizedUserName = _userMgr.NormalizeName(email.Trim());
+			var trimmedEmail = email.Trim();
+			if (await _userMgr.FindByEmailAsync(trimmedEmail) != null) return Fail("Email 已存在");
 
 			var user = new ApplicationUser
 			{
 				Id = Guid.NewGuid().ToString(),
-				UserNumberId = 0,
-				UserName = email.Trim(),
-				NormalizedUserName = normalizedUserName,
-				Email = email.Trim(),
-				NormalizedEmail = normalizedEmail,
+				UserNumberId = 0, // 由資料庫序列產生
 				LastName = lastName.Trim(),
 				FirstName = firstName.Trim(),
 				PhoneNumber = string.IsNullOrWhiteSpace(phone) ? null : phone.Trim(),
-				// ★ 關鍵：DB 欄位 Gender NOT NULL，給預設值
-				Gender = "N/A",
+				Gender = "N/A", // 資料庫欄位 NOT NULL
 				IsActive = true,
 				CreatedDate = DateTime.UtcNow,
 				ActivationDate = DateTime.UtcNow,
 				EmailConfirmed = true,
 				SecurityStamp = Guid.NewGuid().ToString()
 			};
+			SetEmail(user, trimmedEmail);
 
-			// 密碼須符合 Identity Policy（大寫/小寫/數字/特殊字元）
-			var tempPwd = "Init@12345";
-			var createRes = await _userMgr.CreateAsync(user, tempPwd);
-			if (!createRes.Succeeded)
-				return BadRequest(new { ok = false, message = string.Join("; ", createRes.Errors.Select(e => e.Description)) });
+			var tempPassword = GenerateMailPassword.GenerateTempPassword(12);
+
+			await using var tx = await _app.Database.BeginTransactionAsync();
+			var createRes = await _userMgr.CreateAsync(user, tempPassword);
+			if (!createRes.Succeeded) return Fail(createRes);
 
 			var addRoleRes = await _userMgr.AddToRoleAsync(user, role.Name!);
-			if (!addRoleRes.Succeeded)
-				return BadRequest(new { ok = false, message = string.Join("; ", addRoleRes.Errors.Select(e => e.Description)) });
+			if (!addRoleRes.Succeeded) return Fail(addRoleRes);
+			await tx.CommitAsync();
 
-			return Json(new { ok = true });
+			return Json(new { ok = true, tempPassword });
 		}
 
-		// NEW: 修改密碼（管理員重設）
+		// 管理員設定員工新密碼（Identity 密碼規則：至少 8 碼、含大小寫、數字與符號）
 		[HttpPost]
 		[ValidateAntiForgeryToken]
 		public async Task<IActionResult> ChangePassword([FromForm] string userId, [FromForm] string newPassword)
 		{
-			var strong = System.Text.RegularExpressions.Regex.IsMatch(
-				newPassword ?? "", @"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$");
-			if (!strong) return BadRequest(new { ok = false, message = "密碼需至少 8 碼，且含大小寫與數字。" });
+			if (string.IsNullOrWhiteSpace(newPassword) || newPassword.Length > 100)
+				return Fail("請輸入新密碼（最多 100 字）");
 
-			var user = await _userMgr.FindByIdAsync(userId);
-			if (user == null) return NotFound(new { ok = false, message = "使用者不存在" });
+			var user = await FindStaffAsync(userId);
+			if (user == null) return NotFound(new { ok = false, message = "找不到員工" });
 
 			var token = await _userMgr.GeneratePasswordResetTokenAsync(user);
-			var res = await _userMgr.ResetPasswordAsync(user, token, newPassword);
-			if (!res.Succeeded)
-				return BadRequest(new { ok = false, message = string.Join("; ", res.Errors.Select(e => e.Description)) });
+			var res = await _userMgr.ResetPasswordAsync(user, token, newPassword); // 會更新 SecurityStamp
+			if (!res.Succeeded) return Fail(res);
 
+			await _refreshTokens.RevokeAllForUserAsync(user.Id, "password changed by admin");
 			return Json(new { ok = true });
 		}
-	}
 
+		// ===== helpers =====
+
+		/// <summary>只找員工（至少有一個 Member 以外的角色）</summary>
+		private async Task<ApplicationUser?> FindStaffAsync(string? userId, bool tracking = true)
+		{
+			if (string.IsNullOrWhiteSpace(userId)) return null;
+			var isStaff = await (from ur in _app.UserRoles
+								 join r in _app.Roles on ur.RoleId equals r.Id
+								 where ur.UserId == userId && r.Name != AccountGuard.MemberRole
+								 select ur).AnyAsync();
+			if (!isStaff) return null;
+			var users = tracking ? _app.Users : _app.Users.AsNoTracking();
+			return await users.FirstOrDefaultAsync(u => u.Id == userId);
+		}
+
+		/// <summary>不能對自己做；也不能讓系統沒有啟用中的超級管理員</summary>
+		private async Task<IActionResult?> GuardSelfOrLastSuperAdminAsync(ApplicationUser target, string action)
+		{
+			if (target.Id == _userMgr.GetUserId(User))
+				return Fail($"不能{action}自己的帳號");
+			if (await AccountGuard.IsLastActiveSuperAdminAsync(_app, target.Id))
+				return Fail($"這是最後一位啟用中的超級管理員，不能{action}");
+			return null;
+		}
+
+		/// <summary>把員工角色換成指定角色（保留 Member）；換掉超級管理員時套用同樣的保護</summary>
+		private async Task<IActionResult?> ReplaceStaffRoleAsync(ApplicationUser user, ApplicationRole role)
+		{
+			var currRoleIds = await _app.UserRoles.Where(ur => ur.UserId == user.Id).Select(ur => ur.RoleId).ToListAsync();
+			var current = await _roleMgr.Roles.Where(r => currRoleIds.Contains(r.Id) && r.Name != AccountGuard.MemberRole)
+											  .Select(r => r.Name!).ToListAsync();
+
+			if (current.Count == 1 && current[0] == role.Name) return null; // 沒變
+
+			if (current.Contains(AccountGuard.SuperAdminRole) && role.Name != AccountGuard.SuperAdminRole
+				&& await GuardSelfOrLastSuperAdminAsync(user, "移除超級管理員角色") is IActionResult deny)
+				return deny;
+
+			if (current.Count > 0)
+			{
+				var rm = await _userMgr.RemoveFromRolesAsync(user, current);
+				if (!rm.Succeeded) return Fail(rm);
+			}
+
+			var addRes = await _userMgr.AddToRoleAsync(user, role.Name!);
+			if (!addRes.Succeeded) return Fail(addRes);
+
+			// 角色寫在登入 cookie 裡，換角色後讓舊登入失效
+			await AccountGuard.InvalidateSessionsAsync(_userMgr, _refreshTokens, user, "role changed");
+			return null;
+		}
+
+		private void SetEmail(ApplicationUser user, string email)
+		{
+			user.Email = email;
+			user.UserName = email;
+			user.NormalizedEmail = _userMgr.NormalizeEmail(email);
+			user.NormalizedUserName = _userMgr.NormalizeName(email);
+		}
+
+		private BadRequestObjectResult Fail(string message) => BadRequest(new { ok = false, message });
+
+		private BadRequestObjectResult Fail(IdentityResult result)
+		{
+			_logger.LogWarning("員工帳號更新失敗：{Errors}", string.Join("; ", result.Errors.Select(e => e.Code)));
+			return BadRequest(new { ok = false, message = string.Join("；", result.Errors.Select(e => e.Description)) });
+		}
+	}
 }

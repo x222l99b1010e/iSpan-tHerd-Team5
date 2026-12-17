@@ -107,8 +107,8 @@
                    ajax: { url: '/USER/UserPermissions/Roles', type: 'GET', dataSrc: 'data' },
                    searchDelay: 400,
                    columns: [
-                { data: 'name' },                 // 可排序
-                { data: 'description' },          // 可排序
+                { data: 'name', render: DataTable.render.text() },        // 可排序；角色名稱當文字顯示
+                { data: 'description', render: DataTable.render.text() }, // 可排序
                 { data: 'createdDate' },          // 可排序（後端按 CreatedDate 排）
                      { data: 'moduleCount', orderable: false }, // 關排序
                 { data: null, orderable:false, searchable:false,
@@ -175,14 +175,15 @@
 
                  const box = document.getElementById('moduleChecks');
                  box.innerHTML = '';
+                 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
                  all.forEach(m=>{
-                   const id = `mod_${m.code}`;
+                   const id = `mod_${esc(m.code)}`;
                    box.insertAdjacentHTML('beforeend', `
                      <div class="col-6 col-md-4">
                        <div class="form-check">
                          <input class="form-check-input" type="checkbox" id="${id}" name="modules"
-                                value="${m.code}" ${owned.includes(m.code)?'checked':''}>
-                         <label class="form-check-label" for="${id}">${m.name ?? m.code}</label>
+                                value="${esc(m.code)}" ${owned.includes(m.code)?'checked':''}>
+                         <label class="form-check-label" for="${id}">${esc(m.name ?? m.code)}</label>
                        </div>
                      </div>
                    `);

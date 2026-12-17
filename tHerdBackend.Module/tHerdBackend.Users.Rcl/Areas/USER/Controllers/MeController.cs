@@ -1,4 +1,6 @@
 ﻿using tHerdBackend.Core.Abstractions;
+using tHerdBackend.Core.Abstractions.Security;
+using tHerdBackend.Services.USER;
 using tHerdBackend.Core.DTOs.USER;
 using tHerdBackend.Infra.Models;
 using Microsoft.AspNetCore.Authorization;
@@ -17,17 +19,20 @@ namespace tHerdBackend.USER.Rcl.Areas.USER.Controllers
 		private readonly UserManager<ApplicationUser> _userMgr;
 		private readonly SignInManager<ApplicationUser> _signInMgr;
 		private readonly ICurrentUser _me;
+		private readonly IRefreshTokenService _refreshTokens;
 
 		public MeController(
 			tHerdDBContext db,
 			UserManager<ApplicationUser> userMgr,
 			SignInManager<ApplicationUser> signInMgr,
-			ICurrentUser me)
+			ICurrentUser me,
+			IRefreshTokenService refreshTokens)
 		{
 			_db = db;
 			_userMgr = userMgr;
 			_signInMgr = signInMgr;
 			_me = me;
+			_refreshTokens = refreshTokens;
 		}
 
 		// 讀取目前登入者資料（給前端 Modal 帶值）
@@ -67,8 +72,10 @@ namespace tHerdBackend.USER.Rcl.Areas.USER.Controllers
 		{
 			var user = await _userMgr.FindByIdAsync(_me.Id);
 			if (user == null) return BadRequest(new { ok = false, message = "使用者不存在" });
-			if (string.IsNullOrWhiteSpace(lastName) || string.IsNullOrWhiteSpace(firstName) || string.IsNullOrWhiteSpace(email))
-				return BadRequest(new { ok = false, message = "必填欄位不足" });
+			if (UserProfileRules.CheckProfile(lastName, firstName, phoneNumber, address, gender, user.Gender, birthDate, DateTime.Today) is string err)
+				return BadRequest(new { ok = false, message = err });
+			if (UserProfileRules.CheckEmail(email) is string emailErr)
+				return BadRequest(new { ok = false, message = emailErr });
 
 			user.LastName = lastName.Trim();
 			user.FirstName = firstName.Trim();
@@ -103,6 +110,8 @@ namespace tHerdBackend.USER.Rcl.Areas.USER.Controllers
 		{
 			if (string.IsNullOrWhiteSpace(oldPassword) || string.IsNullOrWhiteSpace(newPassword))
 				return BadRequest(new { ok = false, message = "請輸入舊密碼與新密碼" });
+			if (newPassword.Length > 100)
+				return BadRequest(new { ok = false, message = "新密碼最多 100 字" });
 
 			var strong = System.Text.RegularExpressions.Regex.IsMatch(newPassword, @"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$");
 			if (!strong)
@@ -115,6 +124,8 @@ namespace tHerdBackend.USER.Rcl.Areas.USER.Controllers
 			if (!res.Succeeded)
 				return BadRequest(new { ok = false, message = string.Join("; ", res.Errors.Select(e => e.Description)) });
 
+			// 前台與後台共用帳號：改密碼後撤銷前台的 refresh token；後台這次的登入換成新的 SecurityStamp
+			await _refreshTokens.RevokeAllForUserAsync(user.Id, "password changed");
 			await _signInMgr.RefreshSignInAsync(user);
 			return Json(new { ok = true });
 		}

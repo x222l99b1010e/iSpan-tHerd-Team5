@@ -1,29 +1,45 @@
-﻿using tHerdBackend.Core.DTOs.USER;
-using tHerdBackend.Core.Interfaces.SYS;
+﻿using tHerdBackend.Core.Abstractions;
+using tHerdBackend.Core.DTOs.USER;
 using tHerdBackend.Core.Web_Datatables;
 using tHerdBackend.Infra.Models;
+using tHerdBackend.USER.Rcl.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace tHerdBackend.USER.Rcl.Areas.USER.Controllers
 {
+	/// <summary>
+	/// 角色與模組權限：只開放超級管理員
+	/// </summary>
 	[Area("USER")]
 	[Controller]
+	[Authorize(Roles = AccountGuard.SuperAdminOnly)]
 	public class UserPermissionsController : Controller
 	{
+		private const int MaxRoleNameLength = 50;
+		private const int MaxRoleDescriptionLength = 100; // AspNetRoles.Description nvarchar(100)
+
 		private readonly tHerdDBContext _db;
 		private readonly ApplicationDbContext _app;
-		private readonly RoleManager<ApplicationRole> _roleMgr;   // ★ 加入
+		private readonly RoleManager<ApplicationRole> _roleMgr;
+		private readonly ICurrentUser _me;
+		private readonly ILogger<UserPermissionsController> _logger;
 
 		public UserPermissionsController(
 			tHerdDBContext db,
 			ApplicationDbContext app,
-			RoleManager<ApplicationRole> roleMgr)                 // ★ 注入
+			RoleManager<ApplicationRole> roleMgr,
+			ICurrentUser me,
+			ILogger<UserPermissionsController> logger)
 		{
 			_db = db;
 			_app = app;
 			_roleMgr = roleMgr;
+			_me = me;
+			_logger = logger;
 		}
 
 		public IActionResult Index() => View();
@@ -34,13 +50,10 @@ namespace tHerdBackend.USER.Rcl.Areas.USER.Controllers
 		{
 			var draw = dt?.Draw ?? 0;
 			var start = Math.Max(0, dt?.Start ?? 0);
-			var length = (dt?.Length ?? 10) > 0 ? dt!.Length : 10;
-
-			// ---- 搜尋 fallback ----
-			var kw = dt?.Search?.Value;
-			if (string.IsNullOrWhiteSpace(kw))
-				kw = Request.Query["search[value]"].ToString();
-			kw = kw?.Trim();
+			var length = AccountGuard.ClampPageSize(dt?.Length);
+			var kw = AccountGuard.ClampSearch(string.IsNullOrWhiteSpace(dt?.Search?.Value)
+				? Request.Query["search[value]"].ToString()
+				: dt!.Search!.Value);
 
 			// 來源：Identity Roles（排除 Member）
 			var q = _app.Roles.AsNoTracking().Where(r => r.Name != "Member");
@@ -107,6 +120,10 @@ namespace tHerdBackend.USER.Rcl.Areas.USER.Controllers
 		{
 			if (string.IsNullOrWhiteSpace(name))
 				return BadRequest(new { ok = false, message = "角色名稱必填" });
+			if (name.Trim().Length > MaxRoleNameLength)
+				return BadRequest(new { ok = false, message = $"角色名稱最多 {MaxRoleNameLength} 字" });
+			if (description != null && description.Trim().Length > MaxRoleDescriptionLength)
+				return BadRequest(new { ok = false, message = $"描述最多 {MaxRoleDescriptionLength} 字" });
 
 			if (await _roleMgr.RoleExistsAsync(name.Trim()))
 				return BadRequest(new { ok = false, message = "角色名稱已存在" });
@@ -114,9 +131,9 @@ namespace tHerdBackend.USER.Rcl.Areas.USER.Controllers
 			var role = new ApplicationRole
 			{
 				Name = name.Trim(),
-				Description = description?.Trim(),
+				Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim(),
 				CreatedDate = DateTime.UtcNow,
-				Creator = 0
+				Creator = _me.UserNumberId
 			};
 			var res = await _roleMgr.CreateAsync(role);
 			if (!res.Succeeded)
@@ -132,18 +149,15 @@ namespace tHerdBackend.USER.Rcl.Areas.USER.Controllers
 		{
 			var role = await _roleMgr.FindByIdAsync(roleId);
 			if (role == null) return NotFound(new { ok = false, message = "角色不存在" });
-			if (string.Equals(role.Name, "Member", StringComparison.OrdinalIgnoreCase))
-				return BadRequest(new { ok = false, message = "不可刪除預設角色 Member" });
+			if (string.Equals(role.Name, AccountGuard.MemberRole, StringComparison.OrdinalIgnoreCase)
+				|| role.Name == AccountGuard.SuperAdminRole)
+				return BadRequest(new { ok = false, message = $"不可刪除系統角色 {role.Name}" });
 
 			var hasUsers = await _app.UserRoles.AnyAsync(ur => ur.RoleId == roleId);
 			if (hasUsers)
 				return BadRequest(new { ok = false, message = "已有使用者屬於此角色，請先移除" });
 
-			// 先清掉角色 × 模組對應
-			var binds = _db.UserRoleModules.Where(x => x.AdminRoleId == roleId);
-			_db.UserRoleModules.RemoveRange(binds);
-			await _db.SaveChangesAsync();
-
+			// 角色 × 模組對應（USER_RoleModule）在資料庫設了 ON DELETE CASCADE，刪角色時一起刪除
 			var res = await _roleMgr.DeleteAsync(role);
 			if (!res.Succeeded)
 				return BadRequest(new { ok = false, message = string.Join("; ", res.Errors.Select(e => e.Description)) });
@@ -174,10 +188,20 @@ namespace tHerdBackend.USER.Rcl.Areas.USER.Controllers
 		public async Task<IActionResult> SaveRoleModules([FromForm] string roleId,
 												 [FromForm] List<string>? modules)
 		{
-			if (string.IsNullOrWhiteSpace(roleId))
-				return BadRequest(new { ok = false, message = "roleId is required." });
+			if (string.IsNullOrWhiteSpace(roleId) || await _roleMgr.FindByIdAsync(roleId) is not ApplicationRole role
+				|| role.Name == AccountGuard.MemberRole)
+				return BadRequest(new { ok = false, message = "找不到角色" });
 
-			modules ??= new();
+			// 模組代碼只接受 SYS 模組清單裡啟用中的
+			var allowed = await _db.SysCodes.AsNoTracking()
+				.Where(c => c.ModuleId == "SYS" && c.IsActive)
+				.Select(c => c.CodeNo)
+				.ToListAsync();
+			modules = (modules ?? new()).Where(m => !string.IsNullOrWhiteSpace(m)).Select(m => m.Trim())
+				.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+			var unknown = modules.Where(m => !allowed.Contains(m, StringComparer.OrdinalIgnoreCase)).ToList();
+			if (unknown.Count > 0)
+				return BadRequest(new { ok = false, message = "有不存在的模組代碼" });
 
 			try
 			{
@@ -189,15 +213,15 @@ namespace tHerdBackend.USER.Rcl.Areas.USER.Controllers
 				if (modules.Count > 0)
 				{
 					var now = DateTime.UtcNow;
+					var creator = _me.UserNumberId;
 					_db.UserRoleModules.AddRange(
-						modules.Distinct(StringComparer.OrdinalIgnoreCase)
-							   .Select(m => new UserRoleModule
-							   {
-								   AdminRoleId = roleId,
-								   ModuleId = m,
-								   Creator = 0,
-								   CreatedDate = now
-							   }));
+						modules.Select(m => new UserRoleModule
+						{
+							AdminRoleId = roleId,
+							ModuleId = m,
+							Creator = creator,
+							CreatedDate = now
+						}));
 				}
 
 				await _db.SaveChangesAsync();
@@ -206,7 +230,8 @@ namespace tHerdBackend.USER.Rcl.Areas.USER.Controllers
 			}
 			catch (Exception ex)
 			{
-				return BadRequest(new { ok = false, message = ex.Message });
+				_logger.LogError(ex, "儲存角色模組失敗 RoleId={RoleId}", roleId);
+				return StatusCode(500, new { ok = false, message = "儲存失敗，請稍後再試" });
 			}
 		}
 

@@ -419,6 +419,8 @@
               bootstrap.Modal.getInstance(document.getElementById('dlgCreate')).hide();
               form.reset();
               dt.ajax.reload(null, false);
+              // 系統產生的初始密碼只顯示這一次，請轉交給員工並請他登入後修改
+              prompt('員工已建立。初始密碼只顯示這一次，請複製後轉交：', json.tempPassword || '');
             }else{
               alert(json.message || '建立失敗');
             }

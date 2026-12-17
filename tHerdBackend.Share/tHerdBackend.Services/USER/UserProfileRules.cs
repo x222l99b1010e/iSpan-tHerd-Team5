@@ -1,0 +1,72 @@
+using System.Text.RegularExpressions;
+
+namespace tHerdBackend.Services.USER
+{
+	/// <summary>
+	/// 會員、員工個人資料的欄位規則（長度依 AspNetUsers 欄位）；前台、後台共用
+	/// </summary>
+	public static class UserProfileRules
+	{
+		public const int MaxNameLength = 40;
+		public const int MaxAddressLength = 200;
+		public const int MaxPhoneLength = 20;
+		public const int MaxEmailLength = 256;
+
+		/// <summary>前台畫面提供的性別選項</summary>
+		public static readonly IReadOnlySet<string> Genders = new HashSet<string> { "男", "女", "不透露" };
+
+		private static readonly Regex PhonePattern = new(@"^[0-9+\-\s()#]{1,20}$", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
+
+		public static string? CheckName(string? lastName, string? firstName)
+		{
+			if (string.IsNullOrWhiteSpace(lastName) || string.IsNullOrWhiteSpace(firstName))
+				return "姓與名都必須填寫";
+			if (lastName.Trim().Length > MaxNameLength || firstName.Trim().Length > MaxNameLength)
+				return $"姓與名各最多 {MaxNameLength} 字";
+			return null;
+		}
+
+		public static string? CheckEmail(string? email)
+		{
+			if (string.IsNullOrWhiteSpace(email)) return "Email 必填";
+			var e = email.Trim();
+			if (e.Length > MaxEmailLength) return $"Email 最多 {MaxEmailLength} 字";
+			if (!new System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(e)) return "Email 格式不正確";
+			return null;
+		}
+
+		public static string? CheckPhone(string? phone)
+		{
+			if (string.IsNullOrWhiteSpace(phone)) return null;
+			return PhonePattern.IsMatch(phone.Trim()) ? null : $"電話只能有數字、+、-、括號與空白，最多 {MaxPhoneLength} 字";
+		}
+
+		public static string? CheckAddress(string? address)
+			=> address != null && address.Trim().Length > MaxAddressLength ? $"地址最多 {MaxAddressLength} 字" : null;
+
+		/// <summary>性別：選項之一；和原本存的值相同也接受（舊資料有 Male、N/A 等）</summary>
+		public static string? CheckGender(string? gender, string? current)
+		{
+			if (string.IsNullOrWhiteSpace(gender)) return null;
+			var g = gender.Trim();
+			return Genders.Contains(g) || g == current ? null : "性別只能是 男、女、不透露";
+		}
+
+		public static string? CheckBirthDate(DateTime? birthDate, DateTime today)
+		{
+			if (birthDate == null) return null;
+			if (birthDate.Value.Date > today.Date) return "生日不可晚於今天";
+			if (birthDate.Value.Year < 1900) return "生日不可早於 1900 年";
+			return null;
+		}
+
+		/// <summary>一次檢查全部欄位，回第一個錯誤</summary>
+		public static string? CheckProfile(string? lastName, string? firstName, string? phone, string? address,
+			string? gender, string? currentGender, DateTime? birthDate, DateTime today)
+			=> CheckName(lastName, firstName)
+			   ?? CheckPhone(phone)
+			   ?? CheckAddress(address)
+			   ?? CheckGender(gender, currentGender)
+			   ?? CheckBirthDate(birthDate, today);
+	}
+}

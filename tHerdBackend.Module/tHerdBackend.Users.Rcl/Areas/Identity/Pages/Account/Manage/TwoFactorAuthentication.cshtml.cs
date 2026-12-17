@@ -13,7 +13,6 @@ using Microsoft.Extensions.Logging;
 
 namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account.Manage
 {
-	[AllowAnonymous]
 	public class TwoFactorAuthenticationModel : PageModel
     {
         private readonly UserManager<ApplicationUser> _userManager;

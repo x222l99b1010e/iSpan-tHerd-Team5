@@ -15,7 +15,6 @@ using Microsoft.AspNetCore.WebUtilities;
 
 namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account
 {
-    [AllowAnonymous]
     public class RegisterConfirmationModel : PageModel
     {
         private readonly UserManager<ApplicationUser> _userManager;
