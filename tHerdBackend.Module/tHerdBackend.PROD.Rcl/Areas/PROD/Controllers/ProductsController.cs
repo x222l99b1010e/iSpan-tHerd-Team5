@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.Extensions.Logging;
 using tHerdBackend.Core.DTOs.PROD;
 using tHerdBackend.Core.Interfaces.PROD;
 using tHerdBackend.Core.Models;
@@ -12,11 +13,16 @@ namespace tHerdBackend.Products.Rcl.Areas.PROD.Controllers
     {
         private readonly IProductService _repo;
         private readonly IProductQueryService _qrepo;
+        private readonly ILogger<ProductsController> _logger;
 
-        public ProductsController(IProductService repo, IProductQueryService qrepo)
+        // 列表每頁最多幾筆
+        private const int MaxPageSize = 100;
+
+        public ProductsController(IProductService repo, IProductQueryService qrepo, ILogger<ProductsController> logger)
         {
             _repo = repo;
             _qrepo = qrepo;
+            _logger = logger;
         }
 
 		// GET: Products/Index
@@ -200,11 +206,11 @@ namespace tHerdBackend.Products.Rcl.Areas.PROD.Controllers
 			{
 				var query = new ProductFilterQueryDto
 				{
-					PageIndex = pageIndex,
-					PageSize = pageSize,
+					PageIndex = Math.Max(1, pageIndex),
+					PageSize = Math.Clamp(pageSize, 1, MaxPageSize),
+					Keyword = keyword?.Trim(),
 					BrandId = brandId,
 					ProductTypeId = productTypeId,
-					Keyword = keyword,
 					SortBy = sortBy,
 					SortDesc = sortDesc,
 					ProductId = productId,
@@ -224,10 +230,11 @@ namespace tHerdBackend.Products.Rcl.Areas.PROD.Controllers
             }
 			catch (Exception ex)
 			{
+                _logger.LogError(ex, "查詢商品列表失敗");
                 return StatusCode(500, new
                 {
                     error = "伺服器錯誤",
-                    message = ex.Message
+                    message = "查詢商品時發生錯誤，請稍後再試"
                 });
             }
 		}

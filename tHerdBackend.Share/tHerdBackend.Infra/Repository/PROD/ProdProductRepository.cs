@@ -325,11 +325,6 @@ namespace tHerdBackend.Infra.Repository.PROD
 
 				return (list, total);
 			}
-			catch (Exception ex)
-			{
-				Console.WriteLine("❌ [GetAllAsync] " + ex);
-				return (Enumerable.Empty<ProdProductDto>(), 0);
-			}
 			finally
 			{
 				if (needDispose) conn.Dispose();
@@ -390,11 +385,6 @@ namespace tHerdBackend.Infra.Repository.PROD
                 resolver.Apply(item);
 
                 return item;
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine("❌ [GetAllAsync] " + ex);
-                return null;
             }
             finally
             {
@@ -1020,9 +1010,16 @@ namespace tHerdBackend.Infra.Repository.PROD
 				}
 				else
 				{
-					await conn.ExecuteAsync(
-						"INSERT INTO PROD_ProductLike (ProductId, UserNumberId) VALUES (@ProductId, @UserId)",
-						new { ProductId = productId, UserId = userNumberId });
+					try
+					{
+						await conn.ExecuteAsync(
+							"INSERT INTO PROD_ProductLike (ProductId, UserNumberId) VALUES (@ProductId, @UserId)",
+							new { ProductId = productId, UserId = userNumberId });
+					}
+					catch (Microsoft.Data.SqlClient.SqlException ex) when (ex.Number is 2627 or 2601)
+					{
+						// 同一個人同時送出兩次：另一個請求已經新增，結果一樣是已按讚
+					}
 					return (true, "已按讚");
 				}
 			}

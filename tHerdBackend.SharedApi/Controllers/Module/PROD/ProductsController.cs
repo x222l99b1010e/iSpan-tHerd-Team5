@@ -111,7 +111,8 @@ namespace tHerdBackend.SharedApi.Controllers.Module.PROD
             }
             catch (Exception ex)
             {
-                return BadRequest(ApiResponse<string>.Fail("查詢商品分類時發生錯誤：" + ex.Message));
+                _logger.LogError(ex, "查詢商品分類失敗 Id={Id}", id);
+                return StatusCode(500, ApiResponse<string>.Fail("查詢商品分類時發生錯誤，請稍後再試"));
             }
         }
 
@@ -185,7 +186,8 @@ namespace tHerdBackend.SharedApi.Controllers.Module.PROD
             }
             catch (Exception ex)
             {
-                return StatusCode(500, ApiResponse<string>.Fail($"伺服器錯誤：{ex.Message}"));
+                _logger.LogError(ex, "查詢品牌清單失敗");
+                return StatusCode(500, ApiResponse<string>.Fail("查詢品牌時發生錯誤，請稍後再試"));
             }
         }
 
@@ -200,13 +202,16 @@ namespace tHerdBackend.SharedApi.Controllers.Module.PROD
             {
                 if (string.IsNullOrWhiteSpace(keyword))
                     return BadRequest(ApiResponse<string>.Fail("搜尋關鍵字不可為空"));
+                if (keyword.Trim().Length > 100)
+                    return BadRequest(ApiResponse<string>.Fail("搜尋關鍵字最多 100 字"));
 
-                var result = await _service.SearchBrands(keyword);
+                var result = await _service.SearchBrands(keyword.Trim());
                 return Ok(ApiResponse<List<SupBrandsDto>>.Ok(result));
             }
             catch (Exception ex)
             {
-                return StatusCode(500, ApiResponse<string>.Fail($"伺服器錯誤：{ex.Message}"));
+                _logger.LogError(ex, "搜尋品牌失敗");
+                return StatusCode(500, ApiResponse<string>.Fail("搜尋品牌時發生錯誤，請稍後再試"));
             }
         }
 
@@ -224,7 +229,8 @@ namespace tHerdBackend.SharedApi.Controllers.Module.PROD
             }
             catch (Exception ex)
             {
-                return StatusCode(500, ApiResponse<string>.Fail($"伺服器錯誤：{ex.Message}"));
+                _logger.LogError(ex, "查詢篩選屬性失敗");
+                return StatusCode(500, ApiResponse<string>.Fail("查詢篩選條件時發生錯誤，請稍後再試"));
             }
         }
 
@@ -251,7 +257,8 @@ namespace tHerdBackend.SharedApi.Controllers.Module.PROD
 			}
 			catch (Exception ex)
 			{
-				return StatusCode(500, ApiResponse<string>.Fail($"檢查按讚狀態時發生錯誤：{ex.Message}"));
+				_logger.LogError(ex, "檢查按讚狀態失敗 ProductId={ProductId}", productId);
+				return StatusCode(500, ApiResponse<string>.Fail("檢查按讚狀態時發生錯誤，請稍後再試"));
 			}
 		}
 
@@ -282,7 +289,8 @@ namespace tHerdBackend.SharedApi.Controllers.Module.PROD
 			}
 			catch (Exception ex)
 			{
-				return StatusCode(500, ApiResponse<string>.Fail($"按讚操作發生錯誤：{ex.Message}"));
+				_logger.LogError(ex, "按讚失敗 ProductId={ProductId}", dto.ProductId);
+				return StatusCode(500, ApiResponse<string>.Fail("按讚時發生錯誤，請稍後再試"));
 			}
 		}
 
@@ -373,7 +381,8 @@ namespace tHerdBackend.SharedApi.Controllers.Module.PROD
             }
             catch (Exception ex)
             {
-                return StatusCode(500, ApiResponse<string>.Fail($"檢查評價資格時發生錯誤：{ex.Message}"));
+                _logger.LogError(ex, "檢查評價資格失敗 ProductId={ProductId}", productId);
+                return StatusCode(500, ApiResponse<string>.Fail("檢查評價資格時發生錯誤，請稍後再試"));
             }
         }
 
