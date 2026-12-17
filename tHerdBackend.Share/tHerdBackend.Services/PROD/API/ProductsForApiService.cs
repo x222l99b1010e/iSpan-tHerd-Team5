@@ -65,15 +65,19 @@ namespace tHerdBackend.Services.PROD.API
         /// <param name="id">商品編號</param>
         /// <param name="ct"></param>
         /// <returns></returns>
-        /// <exception cref="NotImplementedException"></exception>
         public async Task<ProdProductDetailDto?> GetFrontProductListAsync(int id, int? skuId, CancellationToken ct = default)
         {
             try
             {
-                // 查詢商品詳細
+                if (id <= 0) return null;
+
+                // 查詢商品詳細（與後台共用同一個查詢）
                 var item = await _repo.GetByIdAsync(id, skuId, ct);
 
-                // 回傳分頁結果
+                // 前台只看得到上架商品
+                if (item == null || !item.IsPublished) return null;
+
+                HideInternalFields(item);
                 return item;
             }
             catch (Exception ex)
@@ -81,6 +85,46 @@ namespace tHerdBackend.Services.PROD.API
                 ErrorHandler.HandleErrorMsg(ex);
                 throw;
             }
+        }
+
+        /// <summary>
+        /// 前台商品明細：只留啟用且在上下架日期內的 SKU，
+        /// 拿掉成本價、庫存管理數值、供應商與建立／修改人員（這些只有後台需要）
+        /// </summary>
+        private static void HideInternalFields(ProdProductDetailDto item)
+        {
+            var now = DateTime.Now;
+            var today = DateTime.Today;
+
+            item.Skus = (item.Skus ?? new())
+                .Where(s => s.IsActive && s.StartDate <= now && (s.EndDate == null || s.EndDate >= today))
+                .ToList();
+
+            foreach (var s in item.Skus)
+            {
+                s.CostPrice = null;
+                s.SafetyStockQty = 0;
+                s.ReorderPoint = 0;
+                s.MaxStockQty = 0;
+            }
+
+            // 規格選項只留對應到可售 SKU 的
+            var skuIds = item.Skus.Select(s => s.SkuId).ToHashSet();
+            foreach (var cfg in item.SpecConfigs ?? new())
+                cfg.SpecOptions = cfg.SpecOptions?.Where(o => skuIds.Contains(o.SkuId)).ToList();
+
+            // 主要價格改用可售的 SKU
+            var main = item.Skus.FirstOrDefault(s => s.SkuId == item.MainSkuId) ?? item.Skus.FirstOrDefault();
+            item.ListPrice = main?.ListPrice;
+            item.UnitPrice = main?.UnitPrice;
+            item.SalePrice = main?.SalePrice;
+
+            item.SupplierId = 0;
+            item.SupplierName = null!;
+            item.Creator = 0;
+            item.CreatorNm = null;
+            item.Reviser = null;
+            item.ReviserNm = null!;
         }
 
         /// <summary>

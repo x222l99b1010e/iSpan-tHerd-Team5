@@ -24,15 +24,18 @@ namespace tHerdBackend.SharedApi.Controllers.Module.PROD
 		private readonly IProductsForApiService _service;  // 服務注入
 		private readonly UserManager<ApplicationUser> _userMgr;
 		private readonly ApplicationDbContext _appDb;  // Identity 專用
+		private readonly ILogger<ProductsController> _logger;
 
 		// 建構子注入 Service
 		public ProductsController(IProductsForApiService service,
 			UserManager<ApplicationUser> userMgr,
-			ApplicationDbContext appDb)
+			ApplicationDbContext appDb,
+			ILogger<ProductsController> logger)
 		{
 			_userMgr = userMgr;
 			_appDb = appDb;
 			_service = service;
+			_logger = logger;
 		}
 
         /// <summary>
@@ -82,8 +85,8 @@ namespace tHerdBackend.SharedApi.Controllers.Module.PROD
             }
             catch (Exception ex)
             {
-                // 捕捉異常（例如 SQL 錯誤、參數錯誤）
-                return StatusCode(500, ApiResponse<string>.Fail($"伺服器錯誤：{ex.Message}"));
+                _logger.LogError(ex, "查詢商品明細失敗 ProductId={ProductId}", productId);
+                return StatusCode(500, ApiResponse<string>.Fail("查詢商品時發生錯誤，請稍後再試"));
             }
         }
 
