@@ -11,11 +11,8 @@ namespace tHerdBackend.Services.USER
 	{
 		public static string GenerateNumericCode(int len = 6)
 		{
-			var rng = RandomNumberGenerator.Create();
-			var bytes = new byte[len];
-			rng.GetBytes(bytes);
 			var sb = new StringBuilder(len);
-			foreach (var b in bytes) sb.Append((b % 10).ToString());
+			for (var i = 0; i < len; i++) sb.Append(RandomNumberGenerator.GetInt32(10));
 			return sb.ToString();
 		}
 

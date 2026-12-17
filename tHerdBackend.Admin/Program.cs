@@ -111,7 +111,7 @@ namespace tHerdBackend.Admin
 			//});
 
 			// 電子郵件服務
-			builder.Services.AddTransient<IEmailSender, EmailSender>();
+			builder.Services.AddTransient<IEmailSender, tHerdBackend.Services.USER.SmtpEmailSender>();
 
 			builder.Services.AddScoped<tHerdBackend.USER.Rcl.Services.UserService>();
 
@@ -156,6 +156,11 @@ namespace tHerdBackend.Admin
 				options.AccessDeniedPath = "/Identity/Account/AccessDenied";
 				options.SlidingExpiration = true;
 			});
+
+			// 停用、改角色、改密碼時會更新 SecurityStamp；每分鐘比對一次，讓已登入的 cookie 盡快失效（預設 30 分鐘）
+			builder.Services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.FromMinutes(1));
+			// 停用帳號或改密碼時撤銷該帳號在前台的 refresh token（員工與會員共用帳號）
+			builder.Services.AddScoped<tHerdBackend.Core.Abstractions.Security.IRefreshTokenService, tHerdBackend.Services.Common.Auth.RefreshTokenService>();
 
 			// 使用自訂的 ClaimsPrincipalFactory 來加入額外的 Claims
 			builder.Services.AddScoped<IUserClaimsPrincipalFactory<ApplicationUser>, AppClaimsPrincipalFactory>();

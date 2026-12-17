@@ -36,7 +36,6 @@ using tHerdBackend.Services.USER;
 using tHerdBackend.SharedApi.Controllers.Common;
 using tHerdBackend.SharedApi.Infrastructure.Auth;
 using tHerdBackend.SharedApi.Infrastructure.Config;
-using tHerdBackend.SharedApi.Infrastructure.Email.EmailSender.cs;
 using tHerdBackend.SharedApi.Infrastructure.Referral;
 using tHerdBackend.SharedApi.Infrastructure.Services;
 using SharedECPayService = tHerdBackend.SharedApi.Infrastructure.Services.ECPayService;
@@ -106,7 +105,7 @@ namespace tHerdBackend.SharedApi
 				builder.Configuration.GetSection("SmtpSettings"));
 
 			// 註冊寄信服務
-			builder.Services.AddTransient<IEmailSender, EmailSender>();
+			builder.Services.AddTransient<IEmailSender, tHerdBackend.Services.USER.SmtpEmailSender>();
 
 			// === 即時通訊（SignalR） ===
 			builder.Services.AddSignalR();
