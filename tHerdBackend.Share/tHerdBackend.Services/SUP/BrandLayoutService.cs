@@ -2,6 +2,8 @@
 using System.Text.Json;
 using tHerdBackend.Core.DTOs.SUP.Brand;
 using tHerdBackend.Core.DTOs.SUP.BrandLayout;
+using tHerdBackend.Core.Exceptions;
+using tHerdBackend.Services.Common;
 using tHerdBackend.Core.Interfaces.SUP;
 using tHerdBackend.Core.Services.SUP;
 using tHerdBackend.Infra.Models;
@@ -209,121 +211,123 @@ namespace tHerdBackend.Services.SUP
 		/// <param name="dto">包含完整內容 JSON 的輸入 DTO。</param>
 		/// <param name="reviserId">執行操作的使用者 ID。</param>
 		/// <returns>最終儲存或更新的 Layout ID。</returns>
+		private const int MaxBlocks = 50;
+
+		private static string CheckTitle(string? title, int no)
+		{
+			var t = title?.Trim() ?? string.Empty;
+			if (t.Length > 100)
+				throw new UserFacingException($"第 {no} 個區塊標題最多 100 字");
+			return t;
+		}
+
+		// Banner 連結：http、https 或站內相對路徑
+		private static bool IsSafeLink(string url)
+		{
+			var u = url.Trim();
+			if (u.Length > 500) return false;
+			if (u.StartsWith("/") && !u.StartsWith("//")) return true;
+			return Uri.TryCreate(u, UriKind.Absolute, out var abs) && (abs.Scheme == Uri.UriSchemeHttp || abs.Scheme == Uri.UriSchemeHttps);
+		}
+
 		public async Task<int> SaveHybridLayoutAsync(BrandLayoutSaveInputDto dto, int reviserId)
 		{
 			// 1. 啟動資料庫交易，確保所有操作的原子性
 			await using var transaction = await _context.Database.BeginTransactionAsync();
 			try
 			{
-				// 2. 反序列化前端傳來的、包含完整內容的 JSON
-				// 【核心修正點】直接使用 DTO 傳來的列表，不再需要 DeserializeLayout
-				var fullBlocks = dto.FullLayoutJson;
+				// 2. 前端傳來的完整區塊。任何一個區塊有問題都整筆不存（交易回滾）並告訴使用者是第幾個區塊
+				var fullBlocks = dto.FullLayoutJson ?? new List<BaseLayoutBlockDto>();
+				if (fullBlocks.Count > MaxBlocks)
+					throw new UserFacingException($"一個版面最多 {MaxBlocks} 個區塊");
+				if (string.IsNullOrWhiteSpace(dto.LayoutVersion) || dto.LayoutVersion.Trim().Length > 50)
+					throw new UserFacingException("版本號必填，最多 50 字");
+
 				var cleanLayoutItems = new List<object>(); // 用於儲存乾淨的 JSON 骨架
 
-				// 3. 使用 for 迴圈代替 foreach，以獲取索引作為 OrderSeq
+				// 3. 陣列索引就是 OrderSeq
 				for (int i = 0; i < fullBlocks.Count; i++)
 				{
 					var block = fullBlocks[i];
+					var no = i + 1;
+					if (block == null || string.IsNullOrWhiteSpace(block.Type))
+						throw new UserFacingException($"第 {no} 個區塊沒有類型");
+
 					var propsJson = JsonSerializer.Serialize(block.Props);
-					int orderSeq = i; // 陣列的索引就是我們的 OrderSeq
+					int orderSeq = i;
 
 					try
 					{
-						switch (block.Type.ToLower())
+						switch (block.Type.ToLowerInvariant())
 						{
 							case "accordion":
-								var accordionDto = JsonSerializer.Deserialize<BrandAccordionContentDto>(propsJson, _jsonOptions);
+								var accordionDto = JsonSerializer.Deserialize<BrandAccordionContentDto>(propsJson, _jsonOptions)
+									?? throw new UserFacingException($"第 {no} 個區塊（摺疊）內容無法解析");
 
-								// 【修正】新增 null 檢查
-								if (accordionDto == null)
-								{
-									// 雖然已經有 JSON 錯誤捕獲，但我們還是保留此檢查
-									Console.Error.WriteLine($"[JSON ERROR] Accordion DTO is null for block ID: {block.Id}");
-									break; // 跳出 switch，不執行 Upsert
-								}
+								accordionDto.ContentTitle = CheckTitle(accordionDto.ContentTitle, no);
+								accordionDto.Content = HtmlWhitelist.Sanitize(accordionDto.Content); // 前台用 v-html 顯示，存檔前過濾
+								accordionDto.BrandId = dto.BrandId;
+								accordionDto.OrderSeq = orderSeq;
+								accordionDto.Creator = reviserId;
 
-								// 【核心修正點 A】在呼叫 Service 前，確保 DTO 包含 FK, Creator/Reviser 和 OrderSeq
-								accordionDto.BrandId = dto.BrandId; // 賦予 BrandId
-								accordionDto.OrderSeq = orderSeq;   // 賦予 OrderSeq
-								accordionDto.Creator = reviserId;   // 賦予 Creator/Reviser ID
-
-								// 呼叫 Service
 								var contentId = await _contentService.UpsertContentAsync(accordionDto, dto.BrandId, reviserId, orderSeq);
 								cleanLayoutItems.Add(new { type = "Accordion", contentId });
 								break;
 
 							case "banner":
-								var bannerDto = JsonSerializer.Deserialize<BannerDto>(propsJson, _jsonOptions);
+								var bannerDto = JsonSerializer.Deserialize<BannerDto>(propsJson, _jsonOptions)
+									?? throw new UserFacingException($"第 {no} 個區塊（Banner）內容無法解析");
 
-								// 【修正】新增 null 檢查
-								if (bannerDto == null)
-								{
-									// 雖然已經有 JSON 錯誤捕獲，但我們還是保留此檢查
-									Console.Error.WriteLine($"[JSON ERROR] Banner DTO is null for block ID: {block.Id}");
-									break; // 跳出 switch，不執行 Upsert
-								}
+								// Banner 必須有圖片
+								if (string.IsNullOrWhiteSpace(bannerDto.FileUrl) || bannerDto.FileId <= 0)
+									throw new UserFacingException($"第 {no} 個區塊（Banner）請先選擇圖片");
+								if (!string.IsNullOrWhiteSpace(bannerDto.LinkUrl) && !IsSafeLink(bannerDto.LinkUrl))
+									throw new UserFacingException($"第 {no} 個區塊（Banner）連結只能是 http、https 或站內路徑");
 
-								// 1. 【處理業務規則】Banner 必須有 FileUrl 才能儲存
-								if (string.IsNullOrWhiteSpace(bannerDto.FileUrl))
-								{
-									Console.Error.WriteLine($"[Banner Validation Error] BrandId {dto.BrandId}: Banner 區塊缺少 FileUrl，跳過儲存。");
-									break; // 跳出 switch，不執行 Upsert
-								}
+								if ((bannerDto.AltText?.Length ?? 0) > 300 || (bannerDto.Caption?.Length ?? 0) > 500)
+									throw new UserFacingException($"第 {no} 個區塊（Banner）替代文字最多 300 字、說明最多 500 字");
 
-								// 2. 賦予追蹤欄位 (Creator/Reviser)
 								bannerDto.Creator = reviserId;
 								bannerDto.Reviser = reviserId;
 
-								// 3. 呼叫 Service
-								// 由於 Banner 不使用 BrandId/OrderSeq，我們傳遞 0 作為佔位符
+								// Banner 不使用 BrandId/OrderSeq，傳 0 作為佔位
 								var fileId = await _contentService.UpsertContentAsync(bannerDto, 0, reviserId, 0);
+								if (fileId <= 0)
+									throw new UserFacingException($"第 {no} 個區塊（Banner）圖片不存在");
 
-								// 4. 只有 FileId > 0 (成功儲存) 才將其加入骨架
-								if (fileId > 0)
+								cleanLayoutItems.Add(new
 								{
-									// 【核心修正點】在 cleanLayoutItems 中，同時儲存 contentId 和 linkUrl
-									cleanLayoutItems.Add(new
-									{
-										type = "Banner",
-										contentId = fileId,
-										linkUrl = bannerDto.LinkUrl // 將 linkUrl 寫入 JSON 骨架
-									});
-								}
+									type = "Banner",
+									contentId = fileId,
+									linkUrl = bannerDto.LinkUrl
+								});
 								break;
 
 							case "article":
-								var articleDto = JsonSerializer.Deserialize<BrandArticleDto>(propsJson, _jsonOptions);
+								var articleDto = JsonSerializer.Deserialize<BrandArticleDto>(propsJson, _jsonOptions)
+									?? throw new UserFacingException($"第 {no} 個區塊（文章）內容無法解析");
 
-								// 【修正】新增 null 檢查
-								if (articleDto == null)
-								{
-									// 雖然已經有 JSON 錯誤捕獲，但我們還是保留此檢查
-									Console.Error.WriteLine($"[JSON ERROR] Article DTO is null for block ID: {block.Id}");
-									break; // 跳出 switch，不執行 Upsert
-								}
+								articleDto.ContentTitle = CheckTitle(articleDto.ContentTitle, no);
+								articleDto.Content = HtmlWhitelist.Sanitize(articleDto.Content); // 前台用 v-html 顯示，存檔前過濾
+								articleDto.BrandId = dto.BrandId;
+								articleDto.OrderSeq = orderSeq;
+								articleDto.Creator = reviserId;
 
-								// 【核心修正點】為 Article DTO 賦值：BrandId, OrderSeq, Creator/Reviser
-								articleDto.BrandId = dto.BrandId; // 賦予 BrandId
-								articleDto.OrderSeq = orderSeq;   // 賦予 OrderSeq
-								articleDto.Creator = reviserId;   // 賦予 Creator/Reviser ID (Update 時 Service 層會處理 Reviser)
-
-								// 呼叫 Service
 								var articleId = await _contentService.UpsertContentAsync(articleDto, dto.BrandId, reviserId, orderSeq);
 								cleanLayoutItems.Add(new { type = "Article", contentId = articleId });
 								break;
+
+							default:
+								throw new UserFacingException($"第 {no} 個區塊的類型「{block.Type}」不支援");
 						}
 					}
-					catch (JsonException ex)
+					catch (JsonException)
 					{
-						// 捕獲 JSON 轉換錯誤，記錄到 Console，並跳過此區塊
-						Console.Error.WriteLine($"[JSON CONFLICT] 無法解析區塊 {block.Type} (ID: {block.Id}) 的內容。錯誤: {ex.Message}");
-						continue; // 跳過此區塊，繼續下一個迴圈
+						throw new UserFacingException($"第 {no} 個區塊內容格式錯誤");
 					}
-					catch (Exception ex)
+					catch (ArgumentException ex)
 					{
-						// 捕獲任何其他非預期錯誤，例如 Upsert 邏輯中的 DB 錯誤
-						Console.Error.WriteLine($"[CONTENT SAVE ERROR] 儲存區塊 {block.Type} 失敗。錯誤: {ex.Message}");
-						continue; // 跳過此區塊
+						throw new UserFacingException($"第 {no} 個區塊：{ex.Message}");
 					}
 				}
 
@@ -335,13 +339,15 @@ namespace tHerdBackend.Services.SUP
 				if (dto.LayoutId.HasValue && dto.LayoutId.Value > 0)
 				{
 					// 更新現有的 Layout 紀錄
-					await _repo.UpdateLayoutJsonAsync(dto.LayoutId.Value, cleanLayoutJson, dto.LayoutVersion, reviserId);
+					var updated = await _repo.UpdateLayoutJsonAsync(dto.LayoutId.Value, dto.BrandId, cleanLayoutJson, dto.LayoutVersion.Trim(), reviserId);
+					if (!updated)
+						throw new UserFacingException("找不到這個品牌的版面");
 					finalLayoutId = dto.LayoutId.Value;
 				}
 				else
 				{
 					// 建立一筆新的 Layout 紀錄
-					finalLayoutId = await _repo.CreateLayoutJsonAsync(dto.BrandId, cleanLayoutJson, dto.LayoutVersion, reviserId);
+					finalLayoutId = await _repo.CreateLayoutJsonAsync(dto.BrandId, cleanLayoutJson, dto.LayoutVersion.Trim(), reviserId);
 				}
 
 				// 6. 如果所有操作都成功，提交交易

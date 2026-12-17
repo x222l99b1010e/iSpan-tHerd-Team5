@@ -52,16 +52,17 @@ namespace tHerdBackend.Infra.Repository.SUP
 
 		public async Task UpdateAsync(BannerDto dto)
 		{
+			// Banner 引用的是共用檔案庫的圖片：只確認圖片存在，更新說明文字，不改檔案網址
 			var entity = await _context.SysAssetFiles.FindAsync(dto.FileId);
-			if (entity != null)
-			{
-				entity.AltText = dto.AltText;
-				entity.Caption = dto.Caption;
-				entity.FileUrl = dto.FileUrl; // 允許更新 URL
-				entity.IsActive = dto.IsActive;
+			if (entity == null || entity.IsDeleted)
+				throw new ArgumentException("Banner 圖片不存在或已刪除");
 
-				await _context.SaveChangesAsync();
-			}
+			entity.AltText = dto.AltText;
+			entity.Caption = dto.Caption;
+			entity.IsActive = dto.IsActive;
+			entity.RevisedDate = DateTime.Now;
+
+			await _context.SaveChangesAsync();
 		}
 	}
 }

@@ -239,19 +239,21 @@ namespace tHerdBackend.Infra.Repository.SUP
 		/// <summary>
 		/// 【新增實作】更新現有的 LayoutJson 骨架。
 		/// </summary>
-		public async Task UpdateLayoutJsonAsync(int layoutId, string layoutJson, string? version, int reviserId)
+		public async Task<bool> UpdateLayoutJsonAsync(int layoutId, int brandId, string layoutJson, string? version, int reviserId)
 		{
-			var entity = await _context.SupBrandLayoutConfigs.FindAsync(layoutId);
-			if (entity != null)
-			{
-				entity.LayoutJson = layoutJson;
-				entity.LayoutVersion = version;
-				entity.Reviser = reviserId;
-				entity.RevisedDate = DateTime.Now;
+			// 只更新屬於這個品牌的版面
+			var entity = await _context.SupBrandLayoutConfigs.FirstOrDefaultAsync(l => l.LayoutId == layoutId && l.BrandId == brandId);
+			if (entity == null)
+				return false;
 
-				// 這裡只呼叫 SaveChangesAsync，交易由 Service 層控制
-				await _context.SaveChangesAsync();
-			}
+			entity.LayoutJson = layoutJson;
+			entity.LayoutVersion = version;
+			entity.Reviser = reviserId;
+			entity.RevisedDate = DateTime.Now;
+
+			// 這裡只呼叫 SaveChangesAsync，交易由 Service 層控制
+			await _context.SaveChangesAsync();
+			return true;
 		}
 
 		/// <summary>

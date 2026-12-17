@@ -147,6 +147,13 @@
             const csrfToken = '@(antiForgeryTokens?.RequestToken)';
             const csrfHeaderName = '@(antiForgeryTokens?.HeaderName ?? "X-Request-Verification-Token")';
 
+            // 這頁的 jQuery POST/DELETE 都帶防偽 token（已自行帶 header 的不重複加）
+            $.ajaxPrefilter(function (options) {
+                if ((options.type || 'GET').toUpperCase() === 'GET') return;
+                options.headers = options.headers || {};
+                if (!options.headers[csrfHeaderName]) options.headers[csrfHeaderName] = csrfToken;
+            });
+
             // ======= URL 變數 ======= //
             var indexJsonUrl = '@Url.Action("IndexJson", "Brands", new { area = "SUP" })';
             var createUrl    = '@Url.Action("Create", "Brands", new { area = "SUP" })';

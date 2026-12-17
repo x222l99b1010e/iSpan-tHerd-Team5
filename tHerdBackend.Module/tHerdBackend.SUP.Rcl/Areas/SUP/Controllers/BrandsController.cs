@@ -3,13 +3,14 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using SUP.Data.Helpers;
-using System.Diagnostics;
 using System.Text.Json;
 using tHerdBackend.Core.Abstractions;
 using tHerdBackend.Core.DTOs.SUP.Brand;
 using tHerdBackend.Core.DTOs.SUP.BrandLayout;
 using tHerdBackend.Core.DTOs.USER;
+using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Interfaces.SUP;
 using tHerdBackend.Core.Services.SUP;
 using tHerdBackend.Infra.Models;
@@ -27,6 +28,9 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 		private readonly IBrandService _brandService;
 		private readonly IBrandLayoutService _layoutService;
 		private readonly IContentService _contentService;
+		private readonly ILogger<BrandsController> _logger;
+
+		private const int MaxPageSize = 100;
 
 		public BrandsController(
 			tHerdDBContext context,
@@ -35,7 +39,8 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 			ISupplierService supplierService,
 			IBrandService brandService,
 			IBrandLayoutService layoutService,
-			IContentService contentService)
+			IContentService contentService,
+			ILogger<BrandsController> logger)
 		{
 			_context = context;
 			_me = me;
@@ -44,6 +49,31 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 			_brandService = brandService;
 			_layoutService = layoutService;
 			_contentService = contentService;
+			_logger = logger;
+		}
+
+		// 目前登入者的人員編號；找不到時回 null（呼叫端拒絕操作，不用預設值）
+		private async Task<int?> GetCurrentUserNumberIdAsync()
+		{
+			var userId = _me.Id;
+			if (string.IsNullOrEmpty(userId)) return null;
+			var user = await _userMgr.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId);
+			return user?.UserNumberId;
+		}
+
+		// 品牌基本資料檢查：名稱必填 100 字內、簡碼必填 10 字內（英數）、供應商要存在
+		private async Task<List<string>> ValidateBrandAsync(BrandDto dto)
+		{
+			var errors = new List<string>();
+			dto.BrandName = dto.BrandName?.Trim() ?? "";
+			dto.BrandCode = dto.BrandCode?.Trim() ?? "";
+			if (dto.BrandName.Length == 0) errors.Add("請輸入品牌名稱");
+			else if (dto.BrandName.Length > 100) errors.Add("品牌名稱最多 100 字");
+			if (dto.BrandCode.Length == 0) errors.Add("請輸入品牌簡碼");
+			else if (dto.BrandCode.Length > 10 || !dto.BrandCode.All(char.IsAsciiLetterOrDigit)) errors.Add("品牌簡碼只能是 10 字內的英文或數字");
+			if (dto.SupplierId.HasValue && !await _context.SupSuppliers.AnyAsync(s => s.SupplierId == dto.SupplierId.Value))
+				errors.Add("找不到供應商");
+			return errors;
 		}
 
 		#region Index
@@ -59,13 +89,17 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 		[HttpPost]
 		public async Task<IActionResult> IndexJson()
 		{
-			var draw = Request.Form["draw"].FirstOrDefault() ?? "1";
-			var start = Convert.ToInt32(Request.Form["start"].FirstOrDefault() ?? "0");
-			var length = Convert.ToInt32(Request.Form["length"].FirstOrDefault() ?? "10");
-			var searchValue = Request.Form["search[value]"].FirstOrDefault() ?? "";
+			int.TryParse(Request.Form["draw"].FirstOrDefault(), out var drawNo);
+			var draw = drawNo.ToString();
+			int.TryParse(Request.Form["start"].FirstOrDefault(), out var start);
+			start = Math.Max(start, 0);
+			if (!int.TryParse(Request.Form["length"].FirstOrDefault(), out var length) || length <= 0) length = 10;
+			length = Math.Min(length, MaxPageSize);
+			var searchValue = (Request.Form["search[value]"].FirstOrDefault() ?? "").Trim();
+			if (searchValue.Length > 100) searchValue = searchValue[..100];
 
-			var sortColumnIndex = Convert.ToInt32(Request.Form["order[0][column]"].FirstOrDefault() ?? "0");
-			var sortDirection = Request.Form["order[0][dir]"].FirstOrDefault() ?? "asc";
+			int.TryParse(Request.Form["order[0][column]"].FirstOrDefault(), out var sortColumnIndex);
+			var sortDirection = Request.Form["order[0][dir]"].FirstOrDefault() == "desc" ? "desc" : "asc";
 
 			var query = from b in _context.SupBrands
 						join s in _context.SupSuppliers on b.SupplierId equals s.SupplierId into bs
@@ -189,31 +223,13 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 		{
 			try
 			{
-				var userId = _me.Id;
-				var user = await _userMgr.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId);
-
-				if (user == null)
-				{
-					Debug.WriteLine("User not found");
+				var currentUserId = await GetCurrentUserNumberIdAsync();
+				if (currentUserId == null)
 					return Json(new { success = false, message = "找不到使用者資料" });
-				}
 
-				int currentUserId = user.UserNumberId;
-				Debug.WriteLine($"UserId: {currentUserId}, BrandName: {dto.BrandName}, SupplierId: {dto.SupplierId}");
-
-				//int? seoIdInt = null;
-				//if (!string.IsNullOrWhiteSpace(dto.SeoId))
-				//{
-				//	if (int.TryParse(dto.SeoId, out int parsedId))
-				//	{
-				//		seoIdInt = parsedId;
-				//		Debug.WriteLine($"SeoId parsed as {seoIdInt}");
-				//	}
-				//	else
-				//	{
-				//		Debug.WriteLine("SeoId parse failed");
-				//	}
-				//}
+				var brandErrors = await ValidateBrandAsync(dto);
+				if (brandErrors.Any())
+					return Json(new { success = false, errors = brandErrors });
 
 				if (ModelState.IsValid)
 				{
@@ -225,14 +241,12 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 						//SeoId = seoIdInt,
 						IsActive = dto.IsActive,
 						IsFeatured = dto.IsFeatured,
-						Creator = currentUserId,
+						Creator = currentUserId.Value,
 						CreatedDate = DateTime.Now
 					};
 
 					_context.SupBrands.Add(entity);
 					await _context.SaveChangesAsync();
-
-					Debug.WriteLine($"Brand created: {entity.BrandId}");
 
 					return Json(new
 					{
@@ -257,13 +271,12 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 				{
 					var errors = ModelState.Values.SelectMany(v => v.Errors)
 										.Select(e => e.ErrorMessage).ToList();
-					Debug.WriteLine("ModelState invalid: " + string.Join(", ", errors));
 					return Json(new { success = false, errors });
 				}
 			}
 			catch (Exception ex)
 			{
-				Debug.WriteLine("Exception: " + ex.ToString());
+				_logger.LogError(ex, "新增品牌失敗");
 				return Json(new { success = false, message = "發生錯誤，請聯絡管理員。" });
 			}
 		}
@@ -318,29 +331,32 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 					if (entity == null)
 						return Json(new { success = false, message = "找不到資料" });
 
-					// 檢查是否未變更
+					var brandErrors = await ValidateBrandAsync(dto);
+					if (brandErrors.Any())
+						return Json(new { success = false, message = string.Join("、", brandErrors) });
+
+					// 檢查是否未變更（表單可改的欄位都要比）
 					if (EntityComparer.IsUnchanged(
 							entity, dto,
 							nameof(SupBrand.BrandName),
-							nameof(SupBrand.IsDiscountActive),
+							nameof(SupBrand.BrandCode),
+							nameof(SupBrand.SupplierId),
 							nameof(SupBrand.IsFeatured),
 							nameof(SupBrand.IsActive)))
 					{
 						return Json(new { success = false, message = "未變更" });
 					}
 
-					var userId = _me.Id;
-					var user = await _userMgr.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId);
-					if (user == null)
+					var currentUserId = await GetCurrentUserNumberIdAsync();
+					if (currentUserId == null)
 						return Json(new { success = false, message = "找不到使用者資料" });
-					int currentUserId = user.UserNumberId;
 
 					entity.BrandName = dto.BrandName;
 					entity.BrandCode = dto.BrandCode;
 					entity.SupplierId = dto.SupplierId;
 					entity.IsActive = dto.IsActive;
 					entity.IsFeatured = dto.IsFeatured;
-					entity.Reviser = currentUserId;
+					entity.Reviser = currentUserId.Value;
 					entity.RevisedDate = DateTime.Now;
 					_context.Update(entity);
 					await _context.SaveChangesAsync();
@@ -362,52 +378,45 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 				{
 					return Json(new { success = false, message = "資料已被其他使用者修改" });
 				}
-				catch (DbUpdateException dbEx)
-				{
-					return Json(new { success = false, message = "資料庫更新失敗: " + dbEx.Message });
-				}
 				catch (Exception ex)
 				{
-					return Json(new { success = false, message = "發生錯誤: " + ex.Message });
+					_logger.LogError(ex, "修改品牌失敗 BrandId={BrandId}", id);
+					return Json(new { success = false, message = "修改品牌失敗，請稍後再試" });
 				}
 			}
 			return PartialView("~/Areas/SUP/Views/Brands/Partials/_BrandFormPartial.cshtml", dto);
 		}
 
-		// POST: SUP/Brands/ToggleActive/5
+		// POST: SUP/Brands/ToggleStatus
 		[HttpPost]
+		[ValidateAntiForgeryToken]
 		public async Task<IActionResult> ToggleStatus(int brandId, string type, bool status)
 		{
 			try
 			{
+				if (type != "featured" && type != "active")
+					return Json(new { success = false, message = "不支援的狀態類型" });
+
 				var entity = await _context.SupBrands.FindAsync(brandId);
 				if (entity == null)
 					return Json(new { success = false, message = "找不到該品牌" });
 
-				//var userId = _me.Id;
-				//var user = await _userMgr.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId);
-				//if (user == null)
-				//	return Json(new { success = false, message = "找不到使用者資料" });
-				//int currentUserId = user.UserNumberId;
+				var currentUserId = await GetCurrentUserNumberIdAsync();
+				if (currentUserId == null)
+					return Json(new { success = false, message = "找不到使用者資料" });
 
-				switch (type)
-				{
-					case "featured":
-						entity.IsFeatured = status; break;
-					case "active":
-						entity.IsActive = status; break;
-				}
+				if (type == "featured") entity.IsFeatured = status;
+				else entity.IsActive = status;
+				entity.Reviser = currentUserId.Value;
+				entity.RevisedDate = DateTime.Now;
 
 				await _context.SaveChangesAsync();
 				return Json(new { success = true });
 			}
-			catch (DbUpdateException dbEx)
-			{
-				return Json(new { success = false, message = "資料庫更新失敗: " + dbEx.Message });
-			}
 			catch (Exception ex)
 			{
-				return Json(new { success = false, message = "發生錯誤: " + ex.Message });
+				_logger.LogError(ex, "切換品牌狀態失敗 BrandId={BrandId}", brandId);
+				return Json(new { success = false, message = "切換狀態失敗，請稍後再試" });
 			}
 		}
 
@@ -438,22 +447,36 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 		}
 
 		// POST: SUP/Brands/DeleteAjax/5
+		// 刪除前先檢查有沒有商品或版面使用這個品牌；有就請改用停用，不硬刪
 		[HttpPost]
+		[ValidateAntiForgeryToken]
 		public async Task<IActionResult> DeleteAjax(int id)
 		{
-			var entity = await _context.SupBrands.FindAsync(id);
-			if (entity == null)
-				return Json(new { success = false, message = "找不到該品牌" });
-
 			try
 			{
+				var entity = await _context.SupBrands.FindAsync(id);
+				if (entity == null)
+					return Json(new { success = false, message = "找不到該品牌" });
+
+				if (await _context.ProdProducts.AnyAsync(p => p.BrandId == id))
+					return Json(new { success = false, message = "這個品牌還有商品，不能刪除，請改用停用" });
+				if (await _context.SupBrandLayoutConfigs.AnyAsync(l => l.BrandId == id)
+					|| await _context.SupBrandFavorites.AnyAsync(f => f.BrandId == id))
+					return Json(new { success = false, message = "這個品牌已有版面或收藏紀錄，不能刪除，請改用停用" });
+
 				_context.SupBrands.Remove(entity);
 				await _context.SaveChangesAsync();
 				return Json(new { success = true });
 			}
+			catch (DbUpdateException ex)
+			{
+				_logger.LogWarning(ex, "刪除品牌失敗（仍被參照）BrandId={BrandId}", id);
+				return Json(new { success = false, message = "這個品牌仍被其他資料使用，不能刪除，請改用停用" });
+			}
 			catch (Exception ex)
 			{
-				return Json(new { success = false, message = ex.Message });
+				_logger.LogError(ex, "刪除品牌失敗 BrandId={BrandId}", id);
+				return Json(new { success = false, message = "刪除失敗，請稍後再試" });
 			}
 		}
 
@@ -524,9 +547,6 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 		{
 			if (!ModelState.IsValid)
 			{
-				var errors = ModelState.SelectMany(kvp => kvp.Value.Errors.Select(e => $"{kvp.Key} : {e.ErrorMessage}")).ToList();
-				Debug.WriteLine("ModelState錯誤 => " + string.Join(" | ", errors));
-
 				// 若驗證失敗，直接回傳原 partial view 方便前端重載
 				return PartialView("~/Areas/SUP/Views/Brands/Partials/_BrandDiscountPartial.cshtml", dto);
 			}
@@ -537,15 +557,9 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 
 			try
 			{
-				// 如有需要異動人員資訊
-				var userId = _me.Id;
-				var user = await _userMgr.Users
-					.AsNoTracking()
-					.FirstOrDefaultAsync(u => u.Id == userId);
-				if (user == null)
+				var currentUserId = await GetCurrentUserNumberIdAsync();
+				if (currentUserId == null)
 					return Json(new { success = false, message = "找不到使用者資料" });
-
-				int currentUserId = user.UserNumberId;
 
 				// 找到品牌
 				var brand = await _context.SupBrands.FindAsync(dto.BrandId);
@@ -566,23 +580,21 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 				// 若有驗證錯誤，回傳 partial view 方便前端重載
 				if (!ModelState.IsValid)
 				{
-					var errorList = ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage).ToList();
-					Debug.WriteLine("Discount Create *** ModelState Errors: " + string.Join(" | ", errorList));
-
 					return PartialView("~/Areas/SUP/Views/Brands/Partials/_BrandDiscountPartial.cshtml", dto);
 				}
 
+				// 依這次要存的折扣資料計算是否進行中（不是品牌原本的資料）
 				var isActive =
 					brand.IsActive &&                                         // 必須品牌啟用
-					brand.DiscountRate.HasValue && brand.DiscountRate > 0 &&
-					brand.StartDate.HasValue && brand.EndDate.HasValue &&
-					today >= brand.StartDate.Value && today <= brand.EndDate.Value;
+					dto.DiscountRate.HasValue && dto.DiscountRate > 0 &&
+					dto.StartDate.HasValue && dto.EndDate.HasValue &&
+					today >= dto.StartDate.Value && today <= dto.EndDate.Value;
 
 				// 更新品牌折扣資訊
 				brand.DiscountRate = dto.DiscountRate;
 				brand.StartDate = dto.StartDate;
 				brand.EndDate = dto.EndDate;
-				brand.Reviser = currentUserId;
+				brand.Reviser = currentUserId.Value;
 				brand.RevisedDate = DateTime.Now;
 				brand.IsDiscountActive = isActive;
 
@@ -591,13 +603,10 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 				// 回傳成功狀態
 				return Json(new { success = true });
 			}
-			catch (DbUpdateException dbEx)
-			{
-				return Json(new { success = false, message = "資料庫更新失敗: " + dbEx.Message });
-			}
 			catch (Exception ex)
 			{
-				return Json(new { success = false, message = "發生錯誤: " + ex.Message });
+				_logger.LogError(ex, "設定品牌折扣失敗 BrandId={BrandId}", dto?.BrandId);
+				return Json(new { success = false, message = "設定折扣失敗，請稍後再試" });
 			}
 		}
 
@@ -663,12 +672,9 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 					return Json(new { success = false, message = "折扣資料未變更" });
 				}
 
-				// 取得目前登入使用者 ID
-				var userId = _me.Id;
-				var user = await _userMgr.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId);
-				if (user == null)
+				var currentUserId = await GetCurrentUserNumberIdAsync();
+				if (currentUserId == null)
 					return Json(new { success = false, message = "找不到使用者資料" });
-				int currentUserId = user.UserNumberId;
 
 				// ===== 驗證邏輯與活動啟用判斷 =====
 				var today = DateOnly.FromDateTime(DateTime.Today);
@@ -697,7 +703,7 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 				entity.StartDate = dto.StartDate;
 				entity.EndDate = dto.EndDate;
 				entity.IsDiscountActive = isActive;
-				entity.Reviser = currentUserId;
+				entity.Reviser = currentUserId.Value;
 				entity.RevisedDate = DateTime.Now;
 
 				_context.Update(entity);
@@ -723,13 +729,10 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 			{
 				return Json(new { success = false, message = "資料已被其他使用者修改" });
 			}
-			catch (DbUpdateException dbEx)
-			{
-				return Json(new { success = false, message = "資料庫更新失敗: " + dbEx.Message });
-			}
 			catch (Exception ex)
 			{
-				return Json(new { success = false, message = "發生錯誤: " + ex.Message });
+				_logger.LogError(ex, "修改品牌折扣失敗 BrandId={BrandId}", dto?.BrandId);
+				return Json(new { success = false, message = "修改折扣失敗，請稍後再試" });
 			}
 		}
 
@@ -737,9 +740,8 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 
 		#region 折扣 API
 
-		// 「計算折扣狀態」API
-		// GET: SUP/Brand/GetBrandDiscountStatus
-		[HttpGet]
+		// 計算折扣狀態（列表與明細共用）
+		[NonAction]
 		public static string GetBrandDiscountStatus(DateOnly? startDate, DateOnly? endDate, decimal? discountRate, bool isActive)
 		{
 			var today = DateOnly.FromDateTime(DateTime.Today);
@@ -756,6 +758,7 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 		// 批次「刷新折扣狀態」API
 		// POST: SUP/Brand/RefreshAllBrandDiscountStatus
 		[HttpPost]
+		[ValidateAntiForgeryToken]
 		public async Task<IActionResult> RefreshAllBrandDiscountStatus()
 		{
 			var today = DateOnly.FromDateTime(DateTime.Today);
@@ -992,7 +995,6 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 								if (asset != null)
 								{
 									bannerContent.IsActive = asset.IsActive;
-									Console.WriteLine($"[DEBUG] Hydrate Banner FileId={asset.FileId}, IsActive={asset.IsActive}");
 								}
 							}
 
@@ -1042,7 +1044,6 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 					// 其他類型 (預留)
 					// =============================
 					default:
-						Console.WriteLine($"[DEBUG] 未支援的區塊類型: {blockSkeleton.Type}");
 						break;
 				}
 
@@ -1107,8 +1108,6 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 		{
 			try
 			{
-				Console.WriteLine($"[DEBUG] FullLayoutJson 原始資料: {JsonSerializer.Serialize(dto.FullLayoutJson)}");
-
 				// 1. 模型驗證 
 				if (!ModelState.IsValid)
 				{
@@ -1117,19 +1116,16 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 					return BadRequest(new { success = false, message = "輸入資料驗證失敗", errors });
 				}
 
-				// 2. 安全地獲取 reviserId
-				int reviserId = 1004; // 預設使用匿名 ID 1004
+				// 2. 取得異動人員；找不到就不存（不用預設人員）
+				var currentUserId = await GetCurrentUserNumberIdAsync();
+				if (currentUserId == null)
+					return BadRequest(new { success = false, message = "找不到使用者資料" });
+				int reviserId = currentUserId.Value;
 
-				if (_me.IsAuthenticated)
-				{
-					var userId = _me.Id;
-					var user = await _userMgr.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId);
-
-					if (user != null)
-					{
-						reviserId = user.UserNumberId;
-					}
-				}
+				if (dto.BrandId <= 0 || !await _context.SupBrands.AnyAsync(b => b.BrandId == dto.BrandId))
+					return BadRequest(new { success = false, message = "找不到品牌" });
+				if (dto.LayoutId.HasValue && !await _context.SupBrandLayoutConfigs.AnyAsync(l => l.LayoutId == dto.LayoutId.Value && l.BrandId == dto.BrandId))
+					return BadRequest(new { success = false, message = "找不到這個品牌的版面" });
 
 				// 檢查版本號是否 IsNullOrEmpty
 				if (string.IsNullOrEmpty(dto.LayoutVersion))
@@ -1153,113 +1149,37 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 				int finalLayoutId = await _layoutService.SaveHybridLayoutAsync(dto, reviserId);
 				// 啟用邏輯現在可以安全地放在交易之外
 
-				// ✅【新增】自動同步 Banner FileId → SUP_Brand.ImgId
+				// 自動同步 Banner FileId → SUP_Brand.ImgId（只接受存在且未刪除的檔案）
 				try
 				{
-					var layoutBlocks = dto.FullLayoutJson;
-					if (layoutBlocks == null)
-					{
-						Console.WriteLine("[DEBUG] layoutBlocks 為 null");
-					}
-
-					// 找出 Banner 區塊
-					var bannerBlock = layoutBlocks?
-						.FirstOrDefault(b => b.Type.Equals("Banner", StringComparison.OrdinalIgnoreCase));
-
-					if (bannerBlock == null)
-					{
-						Console.WriteLine("[DEBUG] 沒找到 Banner 區塊");
-					}
+					var bannerBlock = dto.FullLayoutJson?
+						.FirstOrDefault(b => b.Type != null && b.Type.Equals("Banner", StringComparison.OrdinalIgnoreCase));
 
 					if (bannerBlock != null)
 					{
-						BannerPropsDto? bannerProps = null;
+						var rawJson = bannerBlock.Props is JsonElement propsElement
+							? propsElement.GetRawText()
+							: JsonSerializer.Serialize(bannerBlock.Props);
+						var bannerProps = JsonSerializer.Deserialize<BannerPropsDto>(rawJson,
+							new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
 
-						// ✅ 統一處理 imageIsActive / isActive 的同步
-						if (bannerBlock.Props is JsonElement propsElement)
+						if (bannerProps?.FileId is int fileId && fileId > 0)
 						{
-							var jsonText = propsElement.GetRawText();
-
-							// ✅ 正確順序：先統一 imageIsActive，再處理 isActive
-							// 因為若先換 isActive，會覆蓋掉 imageIsActive=false
-							jsonText = jsonText
-								.Replace("\"imageIsActive\"", "\"ImageIsActive\"")
-								.Replace("\"isActive\"", "\"ImageIsActive\"");
-
-							var jsonOptions = new JsonSerializerOptions
-							{
-								PropertyNameCaseInsensitive = true
-							};
-
-							bannerProps = JsonSerializer.Deserialize<BannerPropsDto>(jsonText, jsonOptions);
-
-							// 🟢 同步兩個屬性
-							if (bannerProps != null)
-							{
-								bannerProps.IsActive = bannerProps.ImageIsActive;
-							}
-
-							Console.WriteLine($"[DEBUG] 最終解析 Props: FileId={bannerProps?.FileId}, ImageIsActive={bannerProps?.ImageIsActive}");
-						}
-						else
-						{
-							// 若 Props 不是 JsonElement，使用一般反序列化
-							bannerProps = JsonSerializer.Deserialize<BannerPropsDto>(
-								JsonSerializer.Serialize(bannerBlock.Props),
-								new JsonSerializerOptions { PropertyNameCaseInsensitive = true }
-							);
-
-							if (bannerProps != null)
-							{
-								bannerProps.IsActive = bannerProps.ImageIsActive;
-							}
-						}
-
-						Console.WriteLine($"[DEBUG] bannerProps.FileId={bannerProps?.FileId}, ImageIsActive={bannerProps?.ImageIsActive}");
-
-						if (bannerProps?.FileId.HasValue == true)
-						{
+							var asset = await _context.SysAssetFiles.FirstOrDefaultAsync(f => f.FileId == fileId && !f.IsDeleted);
 							var brand = await _context.SupBrands.FirstOrDefaultAsync(b => b.BrandId == dto.BrandId);
-							if (brand != null)
+							if (asset != null && brand != null)
 							{
-								brand.ImgId = bannerProps.FileId;
-								_context.SupBrands.Update(brand);
+								brand.ImgId = fileId;
+								asset.IsActive = true; // 品牌 Banner 使用中的圖片一律啟用
 								await _context.SaveChangesAsync();
-
-								// 🟢 同步更新 SYS_AssetFile 的啟用狀態
-								var asset = await _context.SysAssetFiles
-									.Where(f => f.FileId == bannerProps.FileId)
-									.FirstOrDefaultAsync();
-
-								if (asset != null)
-								{
-									// 🟢 改版：不再依前端傳入，統一啟用圖片
-									asset.IsActive = true;
-									_context.Entry(asset).Property(a => a.IsActive).IsModified = true;
-									await _context.SaveChangesAsync();
-									Console.WriteLine($"[DEBUG] Banner FileId={asset.FileId} 已強制啟用 (IsActive=true)");
-								}
-								else
-								{
-									Console.WriteLine($"[DEBUG] 找不到 FileId={bannerProps.FileId} 對應的 SYS_AssetFile");
-								}
 							}
-						}
-						else
-						{
-							Console.WriteLine("[DEBUG] BannerPropsDto.FileId 為 null，跳過同步。");
 						}
 					}
 				}
 				catch (Exception syncEx)
 				{
-					Console.Error.WriteLine($"[SaveLayout] 同步 Banner FileId 到 SUP_Brand 失敗: {syncEx}");
+					_logger.LogWarning(syncEx, "同步品牌 Banner 圖片失敗 BrandId={BrandId}", dto.BrandId);
 				}
-
-
-				// TODO:存完才會有fildid
-				// ============================================================
-
 
 				// 5. 成功回傳
 				// 從資料庫取出剛儲存的 Layout，判斷是否為啟用中版本
@@ -1278,12 +1198,14 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 				});
 
 			}
+			catch (UserFacingException ex)
+			{
+				return BadRequest(new { success = false, message = ex.Message });
+			}
 			catch (Exception ex)
 			{
-				// 確保任何未預期的 C# 異常都以 JSON 格式返回 500 錯誤
-				// 這樣前端就不會遇到 SyntaxError
-				Console.Error.WriteLine($"SaveLayout CRITICAL ERROR: {ex}");
-				return StatusCode(500, new { success = false, message = "伺服器發生未預期錯誤，請檢查伺服器 Console 日誌。", detail = ex.Message });
+				_logger.LogError(ex, "儲存品牌版面失敗 BrandId={BrandId}", dto?.BrandId);
+				return StatusCode(500, new { success = false, message = "儲存版面失敗，請稍後再試" });
 			}
 		}
 
@@ -1299,18 +1221,10 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 		[ValidateAntiForgeryToken]
 		public async Task<IActionResult> ActivateBrandLayout(int layoutId)
 		{
-			Console.WriteLine($"[PATCH] ActivateBrandLayout 被呼叫 layoutId={layoutId}");
-
-			var userId = _me.Id;
-			var user = await _userMgr.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId);
-
-			if (user == null)
-			{
-				Debug.WriteLine("User not found");
+			var reviser = await GetCurrentUserNumberIdAsync();
+			if (reviser == null)
 				return Json(new { success = false, message = "找不到使用者資料" });
-			}
-
-			int currentUserId = user.UserNumberId;
+			int currentUserId = reviser.Value;
 
 			try
 			{
@@ -1323,7 +1237,8 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 			}
 			catch (Exception ex)
 			{
-				return StatusCode(500, new { success = false, message = $"執行啟用操作時發生伺服器錯誤: {ex.Message}" });
+				_logger.LogError(ex, "啟用品牌版面失敗 LayoutId={LayoutId}", layoutId);
+				return StatusCode(500, new { success = false, message = "啟用版面失敗，請稍後再試" });
 			}
 		}
 
@@ -1335,18 +1250,10 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 		[ValidateAntiForgeryToken]
 		public async Task<IActionResult> DeleteBrandLayout(int layoutId)
 		{
-			Console.WriteLine($"[DELETE] DeleteBrandLayout 被呼叫 layoutId={layoutId}");
-
-			var userId = _me.Id;
-			var user = await _userMgr.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId);
-
-			if (user == null)
-			{
-				Debug.WriteLine("User not found");
+			var reviser = await GetCurrentUserNumberIdAsync();
+			if (reviser == null)
 				return Json(new { success = false, message = "找不到使用者資料" });
-			}
-
-			int currentUserId = user.UserNumberId;
+			int currentUserId = reviser.Value;
 
 			try
 			{
@@ -1358,7 +1265,8 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 			}
 			catch (Exception ex)
 			{
-				return StatusCode(500, new { success = false, message = "執行停用操作時發生伺服器錯誤: " + ex.Message });
+				_logger.LogError(ex, "停用品牌版面失敗 LayoutId={LayoutId}", layoutId);
+				return StatusCode(500, new { success = false, message = "停用版面失敗，請稍後再試" });
 			}
 		}
 

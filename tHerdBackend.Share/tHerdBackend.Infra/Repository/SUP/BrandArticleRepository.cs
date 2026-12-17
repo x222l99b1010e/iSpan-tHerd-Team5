@@ -77,7 +77,10 @@ namespace tHerdBackend.Infra.Repository.SUP
 			// 必須先載入 Entity
 			var entity = await _context.SupBrandArticles.FindAsync(dto.ContentId);
 
-			if (entity != null)
+			// 只能更新同一個品牌的文章
+			if (entity == null || entity.BrandId != dto.BrandId)
+				throw new ArgumentException("找不到這個品牌的文章");
+
 			{
 				// 【映射 DTO 到 Entity】
 				entity.ImgId = dto.ImgId;

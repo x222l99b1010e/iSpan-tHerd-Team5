@@ -105,7 +105,7 @@ namespace tHerdBackend.Core.Interfaces.SUP
 		/// <summary>
 		/// 【新增】更新現有的 LayoutJson 骨架。
 		/// </summary>
-		Task UpdateLayoutJsonAsync(int layoutId, string layoutJson, string? version, int reviserId);
+		Task<bool> UpdateLayoutJsonAsync(int layoutId, int brandId, string layoutJson, string? version, int reviserId);
 
 		/// <summary>
 		/// 【新增】建立一個新的 LayoutJson 骨架紀錄。

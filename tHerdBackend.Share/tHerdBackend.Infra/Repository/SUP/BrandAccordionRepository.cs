@@ -69,7 +69,10 @@ public class BrandAccordionRepository : IGenericContentRepository<BrandAccordion
 		// 必須先載入 Entity
 		var entity = await _context.SupBrandAccordionContents.FindAsync(dto.ContentId);
 
-		if (entity != null)
+		// 只能更新同一個品牌的內容
+		if (entity == null || entity.BrandId != dto.BrandId)
+			throw new ArgumentException("找不到這個品牌的摺疊內容");
+
 		{
 			// 【映射 DTO 到 Entity】
 			entity.ContentTitle = dto.ContentTitle;
