@@ -47,6 +47,5 @@ namespace tHerdBackend.Admin.Infrastructure.Auth
 			}
 		}
 
-		int ICurrentUser.UserNumberId => throw new NotImplementedException();
 	}
 }

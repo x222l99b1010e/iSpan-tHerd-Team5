@@ -324,7 +324,8 @@ namespace tHerdBackend.Admin
 					if (result.Succeeded)
 					{
 						Console.WriteLine($"✅ Created SuperAdmin: {email}");
-						await userMgr.AddToRoleAsync(superAdmin, "SuperAdmin");
+						// 角色名稱和 RoleInitializer、UserInitializer 一致
+						await userMgr.AddToRoleAsync(superAdmin, "超級管理員");
 					}
 					else
 					{
