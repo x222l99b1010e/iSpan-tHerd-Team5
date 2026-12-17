@@ -6,7 +6,9 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
+using tHerdBackend.Core.DTOs.MKT;
 using tHerdBackend.Core.DTOs.ORD;
+using tHerdBackend.Core.Interfaces.MKT;
 using tHerdBackend.Infra.Models;
 
 namespace tHerdBackend.Services.ORD
@@ -24,11 +26,13 @@ namespace tHerdBackend.Services.ORD
     {
         private readonly tHerdDBContext _context;
         private readonly HttpClient _httpClient;
+        private readonly IMktPromotionService _promotionService;
 
-		public OrderCalculationService(tHerdDBContext context, IHttpClientFactory httpClientFactory)
+		public OrderCalculationService(tHerdDBContext context, IHttpClientFactory httpClientFactory, IMktPromotionService promotionService)
 		{
 			_context = context;
 			_httpClient = httpClientFactory.CreateClient("InternalApi"); // ← 改這裡
+			_promotionService = promotionService;
 		}
 
 		//public async Task<CalculationResult> CalculateAsync(int? userNumberId, List<OrderItemDto> items, string? couponCode)
@@ -175,55 +179,19 @@ namespace tHerdBackend.Services.ORD
 
 			if (ownsCoupon)
 			{
-				try
+				// 直接呼叫 MKT 的試算服務（原本用 HTTP 呼叫寫死的 https://localhost:7103，換位址部署就不會折扣）
+				var promo = await _promotionService.CalculatePromotionAsync(new PromotionCalculateRequestDto
 				{
-					// 同時帶上 CouponId（若服務端允許用任一欄位）
-					var payload = new
-					{
-						userNumberId = userNumberId ?? 0,
-						subtotal = subtotal,
-						couponCode = couponCode,
-						couponId = couponCode    // 若你的服務用 couponId，也吃得到。不要就忽略。
-					};
+					UserNumberId = userNumberId!.Value,
+					Subtotal = subtotal,
+					CouponId = couponCode!.Trim()
+				});
 
-					var resp = await _httpClient.PostAsJsonAsync("api/promotion/calculate", payload);
-					var json = await resp.Content.ReadAsStringAsync();
-
-					if (resp.IsSuccessStatusCode && !string.IsNullOrWhiteSpace(json))
-					{
-						using var doc = JsonDocument.Parse(json);
-						var root = doc.RootElement;
-
-						bool ok = root.TryGetProperty("success", out var okEl) && okEl.GetBoolean();
-						if (ok && root.TryGetProperty("data", out var data))
-						{
-							// 1) data.discountAmount 直接數值
-							if (data.TryGetProperty("discountAmount", out var d1) && d1.ValueKind == JsonValueKind.Number)
-								discount = d1.GetDecimal();
-
-							// 2) data.discounts[] 陣列
-							if (data.TryGetProperty("discounts", out var discountsEl) && discountsEl.ValueKind == JsonValueKind.Array)
-							{
-								foreach (var item in discountsEl.EnumerateArray())
-								{
-									if (item.TryGetProperty("discountAmount", out var dEl) && dEl.ValueKind == JsonValueKind.Number)
-										discount += dEl.GetDecimal();
-								}
-							}
-
-							// 3) data.appliedCouponCode（若服務有回）
-							if (data.TryGetProperty("appliedCouponCode", out var acEl) && acEl.ValueKind == JsonValueKind.String)
-								appliedCouponCode = acEl.GetString();
-
-							// 4) 沒回 applied，但真的有折扣 → 以請求的 couponCode 當作 applied
-							if (string.IsNullOrWhiteSpace(appliedCouponCode) && discount > 0)
-								appliedCouponCode = couponCode;
-						}
-					}
-				}
-				catch (Exception ex)
+				if (promo.Success && promo.Data != null)
 				{
-					Console.WriteLine($"MKT優惠券API錯誤: {ex.Message}");
+					discount = promo.Data.TotalDiscount;
+					if (discount > 0)
+						appliedCouponCode = couponCode.Trim();
 				}
 			}
 
