@@ -255,11 +255,11 @@ namespace tHerdBackend.Services.PROD.API
             }
         }
 
-		public async Task<(bool IsLiked, string Message)> ToggleLikeAsync(int productId, int userNumberId, CancellationToken ct = default)
+		public async Task<(bool IsLiked, string Message)> ToggleLikeAsync(int userNumberId, int productId, CancellationToken ct = default)
 		{
 			try
 			{
-				return await _repo.ToggleLikeAsync(productId, userNumberId, ct);
+				return await _repo.ToggleLikeAsync(userNumberId, productId, ct);
 			}
 			catch (Exception ex)
 			{

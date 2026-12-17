@@ -339,12 +339,25 @@ namespace tHerdBackend.SharedApi.Controllers.Module.PROD
         /// </summary>
         /// <param name="productId"></param>
         /// <returns></returns>
-		[HttpPost("stats/{productId}")]
+		// 查詢用 GET；前台目前送 POST，保留相容
+		[HttpGet("stats/{productId:int}")]
+		[HttpPost("stats/{productId:int}")]
         public async Task<IActionResult> GetProductStats(int productId)
         {
-            var stats = await _service.GetProductStats(productId);
+            if (productId <= 0)
+                return BadRequest(ApiResponse<string>.Fail("商品 ID 錯誤"));
 
-            return Ok(ApiResponse<ProductStatsDto>.Ok(stats));
+            try
+            {
+                var stats = await _service.GetProductStats(productId);
+
+                return Ok(ApiResponse<ProductStatsDto>.Ok(stats));
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "查詢商品統計失敗 ProductId={ProductId}", productId);
+                return StatusCode(500, ApiResponse<string>.Fail("查詢商品統計時發生錯誤，請稍後再試"));
+            }
         }
 
         /// <summary>

@@ -1,5 +1,4 @@
 ﻿using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.Extensions.Logging;
 using tHerdBackend.Core.DTOs.PROD;
@@ -34,7 +33,7 @@ namespace tHerdBackend.Products.Rcl.Areas.PROD.Controllers
         }
 
         // 取得品牌選項
-        public async Task LoadBrandOptionsAsync()
+        private async Task LoadBrandOptionsAsync()
         {
             var brands = await _repo.LoadBrandOptionsAsync();
             ViewBag.BrandDtos = brands.Select(b => new LoadBrandOptionDto
@@ -47,7 +46,7 @@ namespace tHerdBackend.Products.Rcl.Areas.PROD.Controllers
         }
 
         // 取得產品分類
-		public async Task GetAllProductTypesAsync()
+		private async Task GetAllProductTypesAsync()
 		{
 			var Types = await _repo.GetAllProductTypesAsync();
 			ViewBag.TypeDtos = Types.Select(b => new ProdProductTypeConfigDto
@@ -59,7 +58,7 @@ namespace tHerdBackend.Products.Rcl.Areas.PROD.Controllers
 		}
 
 		// 取得系統代號
-		public async Task GetSysCodes()
+		private async Task GetSysCodes()
         {
             var syss = await _repo.GetSysCodes("PROD", new List<string> { "01" });
             ViewBag.Units = syss.Select(b => new SelectListItem
@@ -79,16 +78,6 @@ namespace tHerdBackend.Products.Rcl.Areas.PROD.Controllers
             await GetAllProductTypesAsync();
         }
 
-		//      public IActionResult AddSkuCard(int index)
-		//{
-		//	var newSku = new ProdProductSkuDto
-		//	{
-		//		SkuCode = $"TEMP-{DateTime.UtcNow.Ticks}" // 或 Guid.NewGuid().ToString()
-		//	};
-		//	ViewData["Index"] = index;
-		//	return PartialView("_SkuCard", newSku);
-		//}
-
 		public IActionResult AddSkuCard(int index)
 		{
 			// 新卡片預設啟用（存檔時採用表單的啟用勾選）
@@ -98,12 +87,8 @@ namespace tHerdBackend.Products.Rcl.Areas.PROD.Controllers
 				IsActive = true
 			};
 
-			// 從主頁的 ViewData 或資料庫帶 SpecConfigs
-			var specConfigs = ViewData["SpecConfigs"] as List<ProdSpecificationConfigDto> ?? new();
-
-			// 塞進 ViewData
+			// 新卡片的規格值欄位由頁面上的 JS（refreshSpecOptions）依目前的規格群組產生
 			ViewData["Index"] = index;
-			ViewData["SpecConfigs"] = specConfigs;
 
 			return PartialView("_SkuCard", newSku);
 		}
@@ -138,13 +123,6 @@ namespace tHerdBackend.Products.Rcl.Areas.PROD.Controllers
 				ModelState.Remove(nameof(dto.ProductCode)); // 關鍵！
 			}
 
-            foreach (var i in dto.Types) {
-                if (i.ProductId == null)
-                {
-                    i.ProductId = 0;
-                }
-            }
-
             var (isValid, errorMsg) = await _repo.ValidateProductAsync(dto);
 			if (!isValid)
 			{
@@ -153,36 +131,18 @@ namespace tHerdBackend.Products.Rcl.Areas.PROD.Controllers
 				return View("Upsert", dto);
 			}
 
-            // 🔹 Step 1. 清除錯誤
-            var keysToRemove = ModelState.Keys
-                .Where(k => k.Contains("Images[") && (k.EndsWith(".AltText") || k.EndsWith(".Caption")))
-                .ToList();
-
-            foreach (var key in keysToRemove)
-                ModelState[key].Errors.Clear();
-
-            // 🔹 Step 2. 清除狀態
-            ModelState.ClearValidationState("Images");
-
-            // 🔹 Step 3. 強制設定為 Valid ✅
-            foreach (var key in ModelState.Keys.Where(k => k.StartsWith("Images[")))
-            {
-                ModelState[key].ValidationState = ModelValidationState.Valid;
-            }
+            // 圖片欄位只用 ImgId 與順序存檔，網址、替代文字、說明是畫面顯示用的，不驗證
+            foreach (var key in ModelState.Keys.Where(k => k.StartsWith("Images")).ToList())
+                ModelState.Remove(key);
 
             if (!ModelState.IsValid)
             {
-                var errors = ModelState
-                    .Where(x => x.Value.Errors.Count > 0)
-                    .Select(x => new {
-                        Field = x.Key,
-                        Attempted = x.Value.AttemptedValue,
-                        Errors = x.Value.Errors.Select(e => e.ErrorMessage)
-                    })
-                    .ToList();
+                var firstError = ModelState.Values
+                    .SelectMany(v => v.Errors)
+                    .Select(e => e.ErrorMessage)
+                    .FirstOrDefault(m => !string.IsNullOrWhiteSpace(m));
 
-                // 先用 Debug/Console 看
-                System.Diagnostics.Debug.WriteLine(System.Text.Json.JsonSerializer.Serialize(errors));
+                ViewBag.ErrorMessage = firstError ?? "資料有誤，請檢查後再存檔";
                 await GetData();
                 return View("Upsert", dto);
             }
