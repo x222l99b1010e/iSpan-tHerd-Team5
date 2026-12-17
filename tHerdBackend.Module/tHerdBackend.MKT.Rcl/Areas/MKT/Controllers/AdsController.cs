@@ -253,6 +253,18 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
                 if (ad == null)
                     return Json(new { success = false, message = "找不到該廣告" });
 
+                // 有曝光紀錄或版位設定的廣告不能刪（外鍵），改成停用保留紀錄
+                var inUse = await _context.MktAdLogs.AnyAsync(l => l.AdId == id)
+                    || await _context.MktAdPlacementMaps.AnyAsync(m => m.AdId == id);
+                if (inUse)
+                {
+                    ad.IsActive = false;
+                    ad.Reviser = _me.UserNumberId;
+                    ad.RevisedDate = DateTime.Now;
+                    await _context.SaveChangesAsync();
+                    return Json(new { success = true, message = "這則廣告已有曝光紀錄或版位設定，已改為停用" });
+                }
+
                 _context.MktAds.Remove(ad);
                 await _context.SaveChangesAsync();
 
@@ -260,7 +272,8 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
             }
             catch (Exception ex)
             {
-                return Json(new { success = false, message = $"刪除失敗：{ex.Message}" });
+                _logger.LogError(ex, "Delete ad failed. AdId={AdId}", id);
+                return Json(new { success = false, message = "刪除失敗，請稍後再試" });
             }
         }
 

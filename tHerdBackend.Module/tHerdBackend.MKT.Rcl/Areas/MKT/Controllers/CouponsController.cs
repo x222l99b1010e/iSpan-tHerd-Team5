@@ -337,10 +337,21 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
             if (coupon == null)
                 return Json(new { success = false, message = "找不到優惠券" });
 
+            // 已經有會員領取或訂單用過的券不能刪（外鍵），改成停用保留紀錄
+            var inUse = _context.UserCouponWallets.Any(w => w.CouponId == id)
+                || _context.OrdOrders.Any(o => o.CouponId == id)
+                || _context.OrdOrderAdjustments.Any(a => a.CouponId == id);
+            if (inUse)
+            {
+                coupon.IsActive = false;
+                _context.SaveChanges();
+                return Json(new { success = true, message = "這張優惠券已有會員領取或訂單使用，已改為停用" });
+            }
+
             _context.MktCoupons.Remove(coupon);
             _context.SaveChanges();
 
-            return Json(new { success = true });
+            return Json(new { success = true, message = "優惠券已刪除" });
         }
 
         [HttpGet]

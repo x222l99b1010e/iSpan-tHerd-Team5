@@ -348,7 +348,7 @@
                         type: 'POST',
                         success: function (res) {
                             if (res.success) {
-                                Swal.fire('已刪除', '活動已刪除', 'success').then(() => {
+                                Swal.fire('完成', res.message || '活動已刪除', 'success').then(() => {
                                     $("#editModal").modal("hide");
                                     calendar.refetchEvents();
                                     updateCampaignCount();

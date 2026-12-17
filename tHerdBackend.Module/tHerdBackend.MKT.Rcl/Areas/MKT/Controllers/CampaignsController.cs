@@ -139,9 +139,19 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
             if (campaign == null)
                 return Json(new { success = false, message = "找不到活動" });
 
+            // 底下還有優惠券的活動不能刪（外鍵），改成停用保留紀錄
+            if (_context.MktCoupons.Any(c => c.CampaignId == id))
+            {
+                campaign.IsActive = false;
+                campaign.Reviser = _me.UserNumberId;
+                campaign.RevisedDate = DateTime.Now;
+                _context.SaveChanges();
+                return Json(new { success = true, message = "這個活動底下還有優惠券，已改為停用" });
+            }
+
             _context.MktCampaigns.Remove(campaign);
             _context.SaveChanges();
-            return Json(new { success = true });
+            return Json(new { success = true, message = "活動已刪除" });
         }
 
         // GET: 取得活動總數

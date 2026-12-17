@@ -221,7 +221,7 @@
             const result = await res.json();
 
             if (result.success) {
-                Swal.fire({ icon: 'success', title: '已永久刪除', timer: 1200, showConfirmButton: false });
+                Swal.fire({ icon: 'success', title: result.message || '已永久刪除', timer: 1500, showConfirmButton: false });
                 $('#editAdModal').modal('hide');
                 if (window.calendar && typeof window.calendar.refetchEvents === 'function') {
                     window.calendar.refetchEvents();

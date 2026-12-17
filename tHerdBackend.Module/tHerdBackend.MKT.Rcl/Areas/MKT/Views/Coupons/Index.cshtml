@@ -509,7 +509,7 @@
                             type: 'POST',
                             success: function(res){
                                 if(res.success){
-                                    Swal.fire('已刪除','優惠券已刪除','success').then(()=> {
+                                    Swal.fire('完成', res.message || '優惠券已刪除', 'success').then(()=> {
                                         $("#editCouponModal").modal("hide");
                                         window.dispatchEvent(new Event('coupon:changed'));
                                     });
