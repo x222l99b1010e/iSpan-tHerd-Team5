@@ -1,6 +1,8 @@
 ﻿using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Distributed;
+using System.ComponentModel.DataAnnotations;
 using System.Linq;
 using System.Threading.Tasks;
 using tHerdBackend.Core.Interfaces.SYS;
@@ -16,19 +18,42 @@ namespace tHerdBackend.SharedApi.Controllers.Module.MKT
         private readonly IEmailSender _emailSender;
         private readonly tHerdDBContext _db;
         private readonly ISysAssetFileService _fileService;
+        private readonly IDistributedCache _cache;
+        private readonly ILogger<NewsletterController> _logger;
 
-        public NewsletterController(IEmailSender emailSender, tHerdDBContext db, ISysAssetFileService fileService)
+        // 同一個信箱 10 分鐘內只寄一次；同一個 IP 一小時最多 5 次
+        private static readonly TimeSpan EmailCooldown = TimeSpan.FromMinutes(10);
+        private static readonly TimeSpan IpWindow = TimeSpan.FromHours(1);
+        private const int MaxPerIpPerWindow = 5;
+
+        public NewsletterController(IEmailSender emailSender, tHerdDBContext db, ISysAssetFileService fileService,
+            IDistributedCache cache, ILogger<NewsletterController> logger)
         {
             _emailSender = emailSender;
             _db = db;
             _fileService = fileService;
+            _cache = cache;
+            _logger = logger;
         }
 
         [HttpPost("subscribe")]
         public async Task<IActionResult> Subscribe([FromBody] SubscribeDto dto)
         {
-            if (string.IsNullOrEmpty(dto.Email))
+            var email = dto?.Email?.Trim();
+            if (string.IsNullOrEmpty(email))
                 return BadRequest(new { ok = false, message = "Email 不可為空" });
+            if (email.Length > 254 || !new EmailAddressAttribute().IsValid(email))
+                return BadRequest(new { ok = false, message = "Email 格式不正確" });
+
+            // 限速：避免被拿來大量寄信
+            var emailKey = $"newsletter:email:{email.ToLowerInvariant()}";
+            if (!string.IsNullOrEmpty(await _cache.GetStringAsync(emailKey)))
+                return StatusCode(StatusCodes.Status429TooManyRequests, new { ok = false, message = "這個信箱剛寄過，請稍後再試" });
+
+            var ipKey = $"newsletter:ip:{HttpContext.Connection.RemoteIpAddress}";
+            var ipCount = int.TryParse(await _cache.GetStringAsync(ipKey), out var n) ? n : 0;
+            if (ipCount >= MaxPerIpPerWindow)
+                return StatusCode(StatusCodes.Status429TooManyRequests, new { ok = false, message = "訂閱次數過多，請稍後再試" });
 
             // ✅ 撈出目前最新上架的廣告
             var ad = await _db.MktAds
@@ -107,8 +132,20 @@ namespace tHerdBackend.SharedApi.Controllers.Module.MKT
 </div>";
 
 
+            // 先記下次數再寄，寄信失敗也算一次，避免重試灌信
+            await _cache.SetStringAsync(emailKey, "1", new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = EmailCooldown });
+            await _cache.SetStringAsync(ipKey, (ipCount + 1).ToString(), new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = IpWindow });
+
             // ✅ 寄出信件
-            await _emailSender.SendEmailAsync(dto.Email, subject, html);
+            try
+            {
+                await _emailSender.SendEmailAsync(email, subject, html);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Newsletter email failed");
+                return StatusCode(StatusCodes.Status503ServiceUnavailable, new { ok = false, message = "電子報寄送失敗，請稍後再試" });
+            }
 
             return Ok(new { ok = true, message = "電子報已寄出，請查收信箱。" });
         }
