@@ -53,14 +53,6 @@ namespace tHerdBackend.SharedApi
 
             var builder = WebApplication.CreateBuilder(args);
 
-            // ✅ 測試：印出 ECPay 設定
-            var ecpayConfig = builder.Configuration.GetSection("ECPay");
-            Console.WriteLine("=== ECPay 設定檢查 ===");
-            Console.WriteLine($"MerchantID: {ecpayConfig["MerchantID"]}");
-            Console.WriteLine($"HashKey: {ecpayConfig["HashKey"]}");
-            Console.WriteLine($"PaymentUrl: {ecpayConfig["PaymentUrl"]}");
-            Console.WriteLine("=====================");
-
             builder.Host.ConfigureAppConfiguration((context, config) =>
             {
                 if (context.HostingEnvironment.IsDevelopment())
@@ -76,10 +68,6 @@ namespace tHerdBackend.SharedApi
 			//取得連線字串
 			var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
 	?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
-
-			Console.WriteLine(
-	builder.Configuration.GetConnectionString("DefaultConnection")
-);
 
 			//與後台管理系統共用 Identity 使用者資料庫
 			// === Identity 使用者資料庫（與後台共用） ===
