@@ -112,6 +112,7 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 		[HttpGet("ExternalLoginCallback")]
 		public async Task<IActionResult> ExternalLoginCallback([FromQuery] bool rememberMe = true, [FromQuery] string? redirect = "/")
 		{
+			redirect = SafeLocalPath(redirect);
 			var info = await _signInMgr.GetExternalLoginInfoAsync();
 			if (info == null)
 				return Redirect($"{(redirect ?? "/")}?login=failed");
@@ -209,6 +210,10 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 
 			return Redirect(target);
 		}
+		// 只接受站內相對路徑（"/" 開頭，不能是 "//" 或 "/\"），避免被導到外站
+		private static string SafeLocalPath(string? raw)
+			=> !string.IsNullOrWhiteSpace(raw) && raw.StartsWith('/') && !raw.StartsWith("//") && !raw.StartsWith("/\\") ? raw : "/";
+
 		public record RecaptchaVerifyResponse(bool success, decimal score, string action, DateTime challenge_ts, string hostname, string[]? errorCodes);
 
 		[AllowAnonymous]
@@ -606,10 +611,6 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 	[FromQuery] string token,
 	[FromQuery] string? redirect = "/")
 		{
-			// —— 工具函式：只允許相對路徑（避免外站跳轉）——
-			static string SafeRedirect(string? raw)
-				=> !string.IsNullOrWhiteSpace(raw) && raw.StartsWith("/") ? raw : "/";
-
 			// 記錄 rememberMe（支援 1/0/true/false），預設視為 true
 			var remember =
 				string.Equals(Request.Query["rememberMe"], "1", StringComparison.OrdinalIgnoreCase) ||
@@ -680,15 +681,18 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 				return Content(html, "text/html; charset=utf-8");
 			}
 
-			// 尚未確認才執行確認；已確認視為成功（避免重複點擊造成不友善）
-			if (!user.EmailConfirmed)
+			// 已經驗證過的帳號不再發登入憑證：這時不會檢查 token，發憑證等於任何人帶著 userId 就能登入
+			if (user.EmailConfirmed)
 			{
-				var result = await _userMgr.ConfirmEmailAsync(user, realToken);
-				if (!result.Succeeded)
-				{
-					var html = Html("驗證失敗", "<h1>驗證失敗</h1><p>連結無效或已過期，請重新索取驗證信。</p>", InfoWithVerified("0"));
-					return Content(html, "text/html; charset=utf-8");
-				}
+				var html = Html("信箱已驗證", "<h1>信箱已驗證</h1><p>這個信箱先前已完成驗證，請直接登入。</p>", InfoWithVerified("1"));
+				return Content(html, "text/html; charset=utf-8");
+			}
+
+			var result = await _userMgr.ConfirmEmailAsync(user, realToken);
+			if (!result.Succeeded)
+			{
+				var html = Html("驗證失敗", "<h1>驗證失敗</h1><p>連結無效或已過期，請重新索取驗證信。</p>", InfoWithVerified("0"));
+				return Content(html, "text/html; charset=utf-8");
 			}
 
 			// ✅ 確認成功 → 簽發 JWT + Refresh，讓前端 callback 儲存後自動導回個資頁
@@ -697,7 +701,7 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 			var (refreshPlain, _) = await _refreshSvc.IssueAsync(user.Id, jti);
 
 			// 將 redirect（若寄信時帶了）限制為相對路徑，並附帶 emailVerified=1
-			var safeRedirect = SafeRedirect(redirect);
+			var safeRedirect = SafeLocalPath(redirect);
 			// 在 redirect 後面加上 emailVerified=1（用最簡單方式拼接；若有現成 UrlHelper 可改用）
 			var redirectWithVerify = safeRedirect.Contains("?")
 				? $"{safeRedirect}&emailVerified=1"
