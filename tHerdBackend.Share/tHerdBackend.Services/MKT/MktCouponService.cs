@@ -56,39 +56,52 @@ namespace tHerdBackend.Infra.Services.MKT
 
         public string? ReceiveCoupon(int couponId, int memberId)
         {
-            // 1️⃣ 檢查優惠券是否存在且啟用
-            var coupon = _db.MktCoupons.FirstOrDefault(c => c.CouponId == couponId && c.IsActive);
+            // 1️⃣ 先檢查券本身能不能領（和資料庫觸發程序 TRG_CouponWallet_Insert 的條件一致，先擋下來才能回中文訊息）
+            var coupon = _db.MktCoupons.AsNoTracking().FirstOrDefault(c => c.CouponId == couponId && c.IsActive);
             if (coupon == null) return "優惠券不存在或已停用";
-
-            // 2️⃣ 剩餘數量不足
+            if (coupon.Status != "pActive") return "優惠券目前無法領取";
+            var today = DateTime.Today; // 觸發程序用資料庫的 GETDATE() 日期比較
+            if (coupon.StartDate > today) return "優惠券尚未開放領取";
+            if (coupon.EndDate.HasValue && coupon.EndDate.Value < today) return "優惠券已過期";
             if (coupon.LeftQty <= 0) return "優惠券已被領完";
 
-            // 3️⃣ 檢查會員是否已領取過、或達上限
+            // 2️⃣ 生日券、會員等級券、遊戲獎勵券要符合資格
+            var notEligible = CheckEligibility(coupon, memberId);
+            if (notEligible != null) return notEligible;
+
+            // 3️⃣ 鎖住這張券再檢查剩餘數量與領取上限，同時有人領同一張券時會依序處理
+            using var tx = _db.Database.BeginTransaction();
+            var leftQty = _db.MktCoupons
+                .FromSqlInterpolated($"SELECT * FROM MKT_Coupon WITH (UPDLOCK, ROWLOCK) WHERE CouponId = {couponId}")
+                .Select(c => (int?)c.LeftQty)
+                .FirstOrDefault();
+            if (leftQty == null || leftQty <= 0) return "優惠券已被領完";
+
             var receiveCount = _db.UserCouponWallets
                 .Count(w => w.CouponId == couponId && w.UserNumberId == memberId);
             if (receiveCount >= coupon.UserLimit)
                 return "已達此優惠券領取上限";
 
-            // 4️⃣ 生日券、會員等級券、遊戲獎勵券要符合資格
-            var notEligible = CheckEligibility(coupon, memberId);
-            if (notEligible != null) return notEligible;
-
-            // 5️⃣ 建立領券紀錄
-            var wallet = new UserCouponWallet
+            // 4️⃣ 建立領券紀錄；剩餘數量由觸發程序扣，程式不再扣（原本兩邊都扣，領 1 張少 2）
+            _db.UserCouponWallets.Add(new UserCouponWallet
             {
-                CouponId = coupon.CouponId,
+                CouponId = couponId,
                 UserNumberId = memberId,
                 ClaimedDate = DateTime.Now,
                 Status = "unuse"
-            };
+            });
 
-            _db.UserCouponWallets.Add(wallet);
+            try
+            {
+                _db.SaveChanges();
+            }
+            catch (DbUpdateException ex) when (ex.GetBaseException().Message.StartsWith("領取失敗"))
+            {
+                // 觸發程序擋下時訊息是中文（例如「領取失敗：活動已過期」），直接回給會員
+                return ex.GetBaseException().Message;
+            }
 
-            // 6️⃣ 扣除剩餘數量
-            coupon.LeftQty -= 1;
-
-            // 7️⃣ 寫入資料庫
-            _db.SaveChanges();
+            tx.Commit();
             return null;
         }
 

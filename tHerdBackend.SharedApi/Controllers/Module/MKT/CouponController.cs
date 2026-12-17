@@ -11,6 +11,7 @@ using System.Text;
 using tHerdBackend.Core.DTOs.MKT;
 using tHerdBackend.Core.Interfaces.MKT;  // 這邊請改成你實際的 Service namespace
 using tHerdBackend.Core.Abstractions; // 要加這行
+using Microsoft.Extensions.Logging;
 
 
 namespace tHerdBackend.SharedApi.Controllers.Module.MKT
@@ -22,12 +23,14 @@ namespace tHerdBackend.SharedApi.Controllers.Module.MKT
     {
         private readonly IMktCouponService _couponService;
         private readonly ICurrentUser _me;   // ✅ 新增這行
+        private readonly ILogger<CouponController> _logger;
 
 
-        public CouponController(IMktCouponService couponService, ICurrentUser me)
+        public CouponController(IMktCouponService couponService, ICurrentUser me, ILogger<CouponController> logger)
         {
             _couponService = couponService;
             _me = me;
+            _logger = logger;
         }
 
         /// <summary>
@@ -54,6 +57,9 @@ namespace tHerdBackend.SharedApi.Controllers.Module.MKT
         [HttpPost("receive")]
         public IActionResult Receive([FromBody] ReceiveCouponRequest request)
         {
+            if (request == null || request.CouponId <= 0)
+                return BadRequest(new { message = "請選擇要領取的優惠券" });
+
             if (!_me.IsAuthenticated || _me.UserNumberId <= 0)
             {
                 return Unauthorized(new { message = "請先登入會員再領取優惠券" });
@@ -71,20 +77,9 @@ namespace tHerdBackend.SharedApi.Controllers.Module.MKT
             }
             catch (Exception ex)
             {
-                // 🔍 詳細錯誤輸出
-                return StatusCode(500, new
-                {
-                    message = "伺服器錯誤",
-                    error = ex.Message,
-                    inner = ex.InnerException?.Message,
-                    stack = ex.StackTrace,
-                    user = new
-                    {
-                        _me.IsAuthenticated,
-                        _me.UserNumberId,
-                        
-                    }
-                });
+                // 例外內容只寫 log，不回給前端
+                _logger.LogError(ex, "Receive coupon failed. CouponId={CouponId}", request?.CouponId);
+                return StatusCode(500, new { message = "領取失敗，請稍後再試" });
             }
         }
 

@@ -62,60 +62,53 @@ namespace tHerdBackend.SharedApi.Controllers.Module.MKT
 			// 3) 取推薦回饋券的券碼（建議設定）
 			var inviteCouponCode = _cfg["MKT:Referral:InviteCouponCode"] ?? "INV800";
 
-			// 4) 讀取可用的券
-			var now = DateTime.UtcNow;
+			// 4) 讀取可用的券（日期條件和觸發程序一致，用伺服器本地日期）
+			var today = DateTime.Today;
 			var coupon = await _herdDb.MktCoupons
+				.AsNoTracking()
 				.Where(c =>
 					c.CouponCode == inviteCouponCode &&
 					c.IsActive == true &&
 					c.Status == "pActive" &&
-					c.StartDate <= now &&
-					(c.EndDate == null || c.EndDate >= now))
+					c.StartDate <= today &&
+					(c.EndDate == null || c.EndDate >= today))
 				.FirstOrDefaultAsync();
 
 			if (coupon == null)
 				return BadRequest(new { error = "推薦回饋優惠券尚未開放或已下架" });
 
-			// 5) 檢查該使用者是否已達上限 / 是否已領取
+			// 5) 鎖住這張券再檢查剩餘數量與領取上限；剩餘數量由觸發程序 TRG_CouponWallet_Insert 扣，程式不扣
+			using var tx = await _herdDb.Database.BeginTransactionAsync();
+
+			var leftQty = await _herdDb.MktCoupons
+				.FromSqlInterpolated($"SELECT * FROM MKT_Coupon WITH (UPDLOCK, ROWLOCK) WHERE CouponId = {coupon.CouponId}")
+				.Select(c => (int?)c.LeftQty)
+				.FirstOrDefaultAsync();
+			if (leftQty == null || leftQty <= 0)
+				return BadRequest(new { error = "優惠券已被領完" });
+
 			var myClaimCount = await _herdDb.UserCouponWallets
 				.CountAsync(w => w.UserNumberId == me.UserNumberId && w.CouponId == coupon.CouponId);
-
 			if (myClaimCount >= coupon.UserLimit)
 				return BadRequest(new { error = "已達此券領取上限" });
 
-			// 6) 交易：先扣 LeftQty，再插入 Wallet（確保 LeftQty>0 時才能成功）
-			using var tx = await _herdDb.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
-
-			// 6.1) 嘗試扣庫存（LeftQty > 0）
-#if NET7_0_OR_GREATER
-			var updated = await _herdDb.MktCoupons
-				.Where(c => c.CouponId == coupon.CouponId && c.LeftQty > 0)
-				.ExecuteUpdateAsync(s => s.SetProperty(c => c.LeftQty, c => c.LeftQty - 1));
-#else
-            var target = await _herdDb.MktCoupons
-                .Where(c => c.CouponId == coupon.CouponId)
-                .FirstOrDefaultAsync();
-            if (target == null || target.LeftQty <= 0)
-                return BadRequest(new { error = "優惠券已被領完" });
-            target.LeftQty -= 1;
-            var updated = await _herdDb.SaveChangesAsync();
-#endif
-			if (updated <= 0)
-			{
-				await tx.RollbackAsync();
-				return BadRequest(new { error = "優惠券已被領完" });
-			}
-
-			// 6.2) 插入錢包
+			// 6) 插入錢包
 			var wallet = new UserCouponWallet
 			{
 				UserNumberId = me.UserNumberId,
 				CouponId = coupon.CouponId,
-				ClaimedDate = DateTime.UtcNow,
+				ClaimedDate = DateTime.Now,
 				Status = "unuse"
 			};
 			_herdDb.UserCouponWallets.Add(wallet);
-			await _herdDb.SaveChangesAsync();
+			try
+			{
+				await _herdDb.SaveChangesAsync();
+			}
+			catch (DbUpdateException ex) when (ex.GetBaseException().Message.StartsWith("領取失敗"))
+			{
+				return BadRequest(new { error = ex.GetBaseException().Message });
+			}
 
 			await tx.CommitAsync();
 
