@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.AspNetCore.Mvc.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using System.Security.Claims;
 using System.Text;
 using tHerdBackend.Admin.Infrastructure.Auth;
 using tHerdBackend.Composition;
@@ -148,8 +149,8 @@ namespace tHerdBackend.Admin
 			{
 				options.Cookie.HttpOnly = true;
 				options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
-				//options.Cookie.SameSite = SameSiteMode.Lax;
-				options.Cookie.SameSite = SameSiteMode.None; // ⚠️ 必須是 None 才能跨網域帶 Cookie
+				// 前台用 JWT、不會呼叫後台；用 Lax 讓別的網站送來的 POST 不會帶上後台登入狀態
+				options.Cookie.SameSite = SameSiteMode.Lax;
 				options.ExpireTimeSpan = TimeSpan.FromDays(14);
 				options.LoginPath = "/Identity/Account/AdminLogin";
 				options.AccessDeniedPath = "/Identity/Account/AccessDenied";
@@ -192,11 +193,13 @@ namespace tHerdBackend.Admin
 				});
 			});
 
-			// 全站預設需要登入 
+			// 全站預設需要員工身分：已登入，且至少有一個會員以外的角色（前後台共用帳號，會員不能進後台）
 			var mvc = builder.Services.AddControllersWithViews(options =>
 			{
 				var policy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser()
-				.Build(); options.Filters.Add(new AuthorizeFilter(policy));
+					.RequireAssertion(ctx => ctx.User.FindAll(ClaimTypes.Role).Any(r => r.Value != "Member"))
+					.Build();
+				options.Filters.Add(new AuthorizeFilter(policy));
 			}).AddApplicationPart(typeof(UiKitRclMarker).Assembly)
 			  .AddApplicationPart(typeof(DashboardController).Assembly);
 			//----------------------------------------
@@ -208,6 +211,8 @@ namespace tHerdBackend.Admin
 				options.Conventions.AllowAnonymousToAreaPage("Identity", "/Account/ForgotPassword");
 				options.Conventions.AllowAnonymousToAreaPage("Identity", "/Account/ResendEmailConfirmation");
 				options.Conventions.AllowAnonymousToAreaPage("Identity", "/Account/ResetPassword");
+				// 沒有後台權限的帳號（例如會員）也要能登出
+				options.Conventions.AllowAnonymousToAreaPage("Identity", "/Account/Logout");
 			});
 
 			var app = builder.Build();
@@ -246,11 +251,15 @@ namespace tHerdBackend.Admin
 
 			app.UseCors("AllowFrontend");
 
-			if (app.Environment.IsDevelopment())
+			app.UseAuthentication();
+
+			// 開發用：還沒登入時自動登入超級管理員。放在 UseAuthentication 之後，已登入（例如用別的帳號測權限）就不會被蓋掉。
+			// 由 DevAutoLogin:Enabled 控制，只寫在 appsettings.Development.json；不想自動登入就改成 false。
+			if (app.Environment.IsDevelopment() && app.Configuration.GetValue<bool>("DevAutoLogin:Enabled"))
 			{
 				app.Use(async (context, next) =>
 				{
-					if (!context.User.Identity?.IsAuthenticated ?? true)
+					if (!(context.User.Identity?.IsAuthenticated ?? false))
 					{
 						var userMgr = context.RequestServices.GetRequiredService<UserManager<ApplicationUser>>();
 						var signInMgr = context.RequestServices.GetRequiredService<SignInManager<ApplicationUser>>();
@@ -259,14 +268,14 @@ namespace tHerdBackend.Admin
 						if (superAdmin != null)
 						{
 							await signInMgr.SignInAsync(superAdmin, isPersistent: true);
+							// 這次請求也當作已登入，不用先被導到登入頁
+							context.User = await signInMgr.CreateUserPrincipalAsync(superAdmin);
 							Console.WriteLine("✅ Auto signed in as SuperAdmin (Dev Mode)");
 						}
 					}
 					await next();
 				});
 			}
-
-			app.UseAuthentication();
 
 			app.UseAuthorization();
 

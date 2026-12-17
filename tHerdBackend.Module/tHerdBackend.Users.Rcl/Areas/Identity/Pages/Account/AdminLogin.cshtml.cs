@@ -22,11 +22,13 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account
 	public class AdminLoginModel : PageModel
     {
         private readonly SignInManager<ApplicationUser> _signInManager;
+        private readonly UserManager<ApplicationUser> _userManager;
         private readonly ILogger<AdminLoginModel> _logger;
 
-        public AdminLoginModel(SignInManager<ApplicationUser> signInManager, ILogger<AdminLoginModel> logger)
+        public AdminLoginModel(SignInManager<ApplicationUser> signInManager, UserManager<ApplicationUser> userManager, ILogger<AdminLoginModel> logger)
         {
             _signInManager = signInManager;
+            _userManager = userManager;
             _logger = logger;
         }
 
@@ -113,6 +115,13 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account
 			return returnUrl;
 		}
 
+		private async Task<bool> CanUseBackOfficeAsync(ApplicationUser user)
+		{
+			if (!user.IsActive) return false;
+			var roles = await _userManager.GetRolesAsync(user);
+			return roles.Any(r => r != "Member");
+		}
+
 		public async Task OnGetAsync(string returnUrl = null)
         {
             if (!string.IsNullOrEmpty(ErrorMessage))
@@ -139,6 +148,15 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account
 
             if (ModelState.IsValid)
             {
+                // 後台只給員工登入：帳號要啟用，且至少有一個會員以外的角色（前後台共用帳號）
+                var user = await _userManager.FindByNameAsync(Input.Email);
+                if (user != null && !await CanUseBackOfficeAsync(user))
+                {
+                    _logger.LogWarning("Rejected admin login for inactive or non-staff account.");
+                    ModelState.AddModelError(string.Empty, "Invalid login attempt.");
+                    return Page();
+                }
+
                 // This doesn't count login failures towards account lockout
                 // To enable password failures to trigger account lockout, set lockoutOnFailure: true
                 var result = await _signInManager.PasswordSignInAsync(Input.Email, Input.Password, Input.RememberMe, lockoutOnFailure: true);
