@@ -319,7 +319,7 @@ namespace tHerdBackend.Infra.Repository.PROD
 				if (query.IsFrontEnd != true)  // 自訂 flag，前台不載入
 				{
 					var resolver = new UserNameResolver(_factory, _db);
-					await resolver.LoadAsync(ct);
+					await resolver.LoadAsync(list.SelectMany(x => new[] { x.Creator, x.Reviser ?? 0 }), ct);
 					resolver.Apply(list);
 				}
 
@@ -386,7 +386,7 @@ namespace tHerdBackend.Infra.Repository.PROD
                 await assembler.AssembleDetailsAsync(item, skuId, conn, tx, ct);
 
                 var resolver = new UserNameResolver(_factory, _db);
-                await resolver.LoadAsync(ct);
+                await resolver.LoadAsync(new[] { item.Creator, item.Reviser ?? 0 }, ct);
                 resolver.Apply(item);
 
                 return item;
