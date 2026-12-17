@@ -6,6 +6,7 @@ using tHerdBackend.Core.DTOs.PROD.user;
 using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Interfaces.PROD;
 using tHerdBackend.Core.Interfaces.Products;
+using tHerdBackend.Infra.Repository.PROD.Builders;
 
 namespace tHerdBackend.Services.PROD.API
 {
@@ -15,8 +16,8 @@ namespace tHerdBackend.Services.PROD.API
 		private readonly IShoppingCartRepository _srepo;
         private readonly IProdProductFilterRepository _frepo;
 
-        // 伺服器端「單頁最大筆數」卡控
-        private const int MaxPageSize = 20;        // 每頁最多回 20 筆（自行調整）
+        // 伺服器端「單頁最大筆數」卡控（前台搜尋頁一頁 40 筆）
+        private const int MaxPageSize = 60;
 
         public ProductsForApiService(IProdProductRepository repo, IShoppingCartRepository srepo, IProdProductFilterRepository frepo)
         {
@@ -34,12 +35,26 @@ namespace tHerdBackend.Services.PROD.API
         public async Task<PagedResult<ProdProductSearchDto>> GetFrontProductListAsync(
             ProductFrontFilterQueryDto query, CancellationToken ct = default)
         {
+            if (query == null)
+                throw new UserFacingException("查詢條件不可為空");
+
+            // 參數防呆 + 卡控：夾過的值寫回 query，Repository 才會用到
+            query.PageIndex = Math.Max(1, query.PageIndex);
+            query.PageSize = Math.Clamp(query.PageSize, 1, MaxPageSize);
+
+            // 前台只查上架商品
+            query.IsPublished = true;
+
+            if (query.ProductIdList?.Count > ProductFrontQueryBuilder.MaxIdList
+                || query.BrandIds?.Count > ProductFrontQueryBuilder.MaxIdList)
+                throw new UserFacingException($"商品或品牌最多指定 {ProductFrontQueryBuilder.MaxIdList} 個");
+
+            if (query.AttributeFilters?.Count > ProductFrontQueryBuilder.MaxAttributeFilters
+                || query.AttributeFilters?.Any(a => a.ValueNames?.Count > ProductFrontQueryBuilder.MaxAttributeValues) == true)
+                throw new UserFacingException($"屬性篩選最多 {ProductFrontQueryBuilder.MaxAttributeFilters} 項，每項最多 {ProductFrontQueryBuilder.MaxAttributeValues} 個值");
+
             try
             {
-                // 參數防呆 + 卡控
-                var pageIndex = Math.Max(1, query.PageIndex);
-                var pageSize = Math.Clamp(query.PageSize, 1, MaxPageSize);
-
                 // 查詢商品基本資料
                 var (list, total) = await _repo.GetAllFrontAsync(query, ct);
 

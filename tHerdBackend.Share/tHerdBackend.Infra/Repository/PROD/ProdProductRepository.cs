@@ -72,222 +72,105 @@ namespace tHerdBackend.Infra.Repository.PROD
             }
         }
 
+		/// <summary>熱銷清單最多取幾筆，熱銷模式的分頁只在這個範圍內</summary>
+		private const int HotListMax = 200;
+
 		/// <summary>
-		/// 前台: 查詢商品清單 (增加效率)
+		/// 前台: 查詢商品清單
+		/// 先依條件篩出這一頁的商品編號，再補齊這些商品的欄位；
+		/// 分類只對設定表（約一千筆）展開一次祖先路徑，不再對全部商品跑遞迴。
+		/// 呼叫端（ProductsForApiService）已夾好頁碼與每頁筆數。
 		/// </summary>
-		/// <param name="query"></param>
-		/// <param name="ct"></param>
-		/// <returns></returns>
 		public async Task<(IEnumerable<ProdProductSearchDto> list, int totalCount)> GetAllFrontAsync(
 			ProductFrontFilterQueryDto query, CancellationToken ct = default)
 		{
-            var sql = new StringBuilder();
-            var includeHotRank = query.Other == "Hot";
+			var pageIndex = Math.Max(1, query.PageIndex);
+			var pageSize = Math.Clamp(query.PageSize, 1, 100);
+			var isHot = ProductFrontQueryBuilder.IsHot(query);
 
-            // === Step 1. 若為熱銷模式，建立 HotRank CTE ===
-            if (includeHotRank)
-            {
-                var hotList = (await GetOtherFilter(query.PageSize)).ToList();
-                if (hotList.Any())
-                {
-                    // 生成 HotRank 暫存表
-                    var tempValues = string.Join(",", hotList.Select(x => $"({x.ProductId}, {x.Rank})"));
-                    sql.AppendLine($@"
-                        ;WITH HotRank(ProductId, RankNo) AS (
-                            SELECT * FROM (VALUES {tempValues}) AS T(ProductId, RankNo)
-                        ),");
-                }
-                else
-                {
-                    // 若查無熱銷，仍保留正常結構
-                    sql.AppendLine(";WITH");
-                }
-            }
-            else
-            {
-                sql.AppendLine(";WITH");
-            }
+			// === Step 1. 熱銷模式：先取熱銷排名，沒有熱銷資料就直接回空結果 ===
+			var hotList = new List<(int ProductId, int Rank)>();
+			if (isHot)
+			{
+				hotList = (await GetOtherFilter(HotListMax, ct)).ToList();
+				if (hotList.Count == 0)
+					return (Enumerable.Empty<ProdProductSearchDto>(), 0);
+			}
 
-            // === Step 2. TypeHierarchy 與 CategoryPaths CTE ===
-            sql.AppendLine(@"TypeHierarchy (ProductId, ProductTypeId, ParentId, ProductTypeName, FullPath) AS (
-                    SELECT 
-                        pt.ProductId,
-                        ptc.ProductTypeId,
-                        ptc.ParentId,
-                        ptc.ProductTypeName,
-                        CAST(ptc.ProductTypeName AS NVARCHAR(MAX)) AS FullPath
-                    FROM PROD_ProductType pt
-                    JOIN PROD_ProductTypeConfig ptc ON pt.ProductTypeId = ptc.ProductTypeId
+			var parameters = new DynamicParameters();
+			parameters.Add("Skip", (pageIndex - 1) * pageSize);
+			parameters.Add("Take", pageSize);
 
-                    UNION ALL
+			// === Step 2. 篩選條件（分頁與計數共用）===
+			var filters = new StringBuilder();
+			ProductFrontQueryBuilder.AppendFilters(filters, query, parameters);
 
-                    SELECT 
-                        th.ProductId,
-                        p2.ProductTypeId,
-                        p2.ParentId,
-                        p2.ProductTypeName,
-                        CAST(p2.ProductTypeName + N' > ' + th.FullPath AS NVARCHAR(MAX)) AS FullPath
-                    FROM PROD_ProductTypeConfig p2
-                    JOIN TypeHierarchy th ON th.ParentId = p2.ProductTypeId
-                ),
-                CategoryPaths AS (
-                    SELECT 
-                        th.ProductId,
-                        STUFF((
-                            SELECT DISTINCT N' / ' + th2.FullPath
-                            FROM TypeHierarchy th2
-                            WHERE th2.ProductId = th.ProductId
-                            FOR XML PATH(''), TYPE
-                        ).value('.', 'NVARCHAR(MAX)'), 1, 3, '') AS ProductTypePath
-                    FROM TypeHierarchy th
-                    GROUP BY th.ProductId
-                )
-                SELECT 
+			var hotJoin = isHot ? " JOIN @HotRank hr ON hr.ProductId = p.ProductId " : "";
+			var fromFiltered = $@"
+                FROM PROD_Product p
+                JOIN SUP_Brand s ON s.BrandId = p.BrandId
+                LEFT JOIN PROD_ProductSku ps ON ps.SkuId = p.MainSkuId
+                {hotJoin}
+                WHERE 1 = 1 {filters}";
+
+			var orderBy = ProductFrontQueryBuilder.BuildOrderClause(query);
+
+			// === Step 3. 組 SQL ===
+			var sql = new StringBuilder();
+
+			// 分類篩選或關鍵字才需要分類祖先路徑
+			if (ProductFrontQueryBuilder.NeedsTypeChain(query))
+				sql.AppendLine(ProductFrontQueryBuilder.TypeChainSql);
+
+			if (isHot)
+			{
+				// 用資料表變數，分頁與計數兩句都看得到；值只有整數（商品編號、名次），不是使用者輸入
+				var values = string.Join(",", hotList.Select(x => $"({x.ProductId}, {x.Rank})"));
+				sql.AppendLine("DECLARE @HotRank TABLE (ProductId INT PRIMARY KEY, RankNo INT NOT NULL);");
+				sql.AppendLine($"INSERT INTO @HotRank (ProductId, RankNo) VALUES {values};");
+			}
+
+			sql.AppendLine($@"
+                SELECT
                     p.ProductId, p.ProductName,
                     p.BrandId, s.BrandName,
                     p.SeoId, p.Badge, sc.CodeDesc BadgeName,
                     p.MainSkuId, p.AvgRating, p.ReviewCount,
-                    af.FileUrl AS ImageUrl,
+                    img.FileUrl AS ImageUrl,
                     ps.ListPrice, ps.UnitPrice, ps.SalePrice,
-                    cp.ProductTypePath,
-                    ISNULL(fav.FavoriteCount, 0) AS FavoriteCount,
-                    ISNULL(lk.LikeCount, 0) AS LikeCount
-                FROM PROD_Product p
-                JOIN SUP_Brand s ON s.BrandId = p.BrandId
-                LEFT JOIN SYS_Code sc ON sc.ModuleId = 'PROD' AND sc.CodeId = '02' AND sc.CodeNo=p.Badge
-                LEFT JOIN PROD_ProductSku ps ON ps.SkuId = p.MainSkuId
-                LEFT JOIN PROD_ProductImage i ON i.ProductId = p.ProductId AND i.IsMain = 1
-                LEFT JOIN SYS_AssetFile af ON af.FileId = i.ImgId
-                LEFT JOIN (
-                    SELECT ProductId, COUNT(*) AS FavoriteCount
-                    FROM PROD_ProductFavorite
-                    GROUP BY ProductId
-                ) fav ON fav.ProductId = p.ProductId
-
-                LEFT JOIN (
-                    SELECT ProductId, COUNT(*) AS LikeCount
-                    FROM PROD_ProductLike
-                    GROUP BY ProductId
-                ) lk ON lk.ProductId = p.ProductId
-                LEFT JOIN CategoryPaths cp ON cp.ProductId = p.ProductId
-                " + (includeHotRank ? "JOIN HotRank hr ON hr.ProductId = p.ProductId" : "") + @"
-                WHERE 1 = 1
-                ");
-
-            // === Step 2. 條件過濾 ===
-            ProductFrontQueryBuilder.AppendFilters(sql, query);
-
-			sql.AppendLine(@"
-                GROUP BY 
-                    p.ProductId, p.ProductName, p.CreatedDate,
-                    p.BrandId, s.BrandName, 
-                    p.SeoId, p.Badge, sc.CodeDesc,
-                    p.MainSkuId, af.FileUrl, p.AvgRating, p.ReviewCount,
-                    ps.ListPrice, ps.UnitPrice, ps.SalePrice, 
-                    cp.ProductTypePath,
-                    fav.FavoriteCount, lk.LikeCount
-                " + (includeHotRank ? ", hr.RankNo" : ""));
-
-            // === Step 3. 排序與分頁 ===
-            var orderByClause = ProductFrontQueryBuilder.BuildOrderClause(query);
-            if (string.IsNullOrWhiteSpace(orderByClause) || !orderByClause.TrimStart().StartsWith("ORDER", StringComparison.OrdinalIgnoreCase))
-            {
-                orderByClause = includeHotRank ? " ORDER BY hr.RankNo ASC" : " ORDER BY p.ProductId DESC";
-            }
-
-            sql.AppendLine(orderByClause);
-			sql.AppendLine(" OFFSET @Skip ROWS FETCH NEXT @Take ROWS ONLY;");
-
-			// === Step 4. 統計筆數 ===
-			var countSql = new StringBuilder(@"
-                ;WITH TypeHierarchy (ProductId, ProductTypeId, ParentId, ProductTypeName, FullPath) AS (
-                    SELECT 
-                        pt.ProductId,
-                        ptc.ProductTypeId,
-                        ptc.ParentId,
-                        ptc.ProductTypeName,
-                        CAST(ptc.ProductTypeName AS NVARCHAR(MAX)) AS FullPath
-                    FROM PROD_ProductType pt
-                    JOIN PROD_ProductTypeConfig ptc ON pt.ProductTypeId = ptc.ProductTypeId
-
-                    UNION ALL
-
-                    SELECT 
-                        th.ProductId,
-                        p2.ProductTypeId,
-                        p2.ParentId,
-                        p2.ProductTypeName,
-                        CAST(p2.ProductTypeName + N' > ' + th.FullPath AS NVARCHAR(MAX)) AS FullPath
-                    FROM PROD_ProductTypeConfig p2
-                    JOIN TypeHierarchy th ON th.ParentId = p2.ProductTypeId
-                ),
-                CategoryPaths AS (
-                    SELECT 
-                        th.ProductId,
-                        STUFF((
-                            SELECT DISTINCT N' / ' + th2.FullPath
-                            FROM TypeHierarchy th2
-                            WHERE th2.ProductId = th.ProductId
-                            FOR XML PATH(''), TYPE
-                        ).value('.', 'NVARCHAR(MAX)'), 1, 3, '') AS ProductTypePath
-                    FROM TypeHierarchy th
-                    GROUP BY th.ProductId
-                )
-                SELECT COUNT(DISTINCT p.ProductId)
-                FROM PROD_Product p
+                    (SELECT COUNT(*) FROM PROD_ProductFavorite f WHERE f.ProductId = p.ProductId) AS FavoriteCount,
+                    (SELECT COUNT(*) FROM PROD_ProductLike l WHERE l.ProductId = p.ProductId) AS LikeCount
+                FROM (
+                    SELECT p.ProductId {fromFiltered}
+                    {orderBy}
+                    OFFSET @Skip ROWS FETCH NEXT @Take ROWS ONLY
+                ) pg
+                JOIN PROD_Product p ON p.ProductId = pg.ProductId
                 JOIN SUP_Brand s ON s.BrandId = p.BrandId
                 LEFT JOIN PROD_ProductSku ps ON ps.SkuId = p.MainSkuId
-                LEFT JOIN CategoryPaths cp ON cp.ProductId = p.ProductId
-                WHERE 1 = 1
-                ");
+                LEFT JOIN SYS_Code sc ON sc.ModuleId = 'PROD' AND sc.CodeId = '02' AND sc.CodeNo = p.Badge
+                OUTER APPLY (
+                    SELECT TOP 1 af.FileUrl
+                      FROM PROD_ProductImage i
+                      JOIN SYS_AssetFile af ON af.FileId = i.ImgId
+                     WHERE i.ProductId = p.ProductId AND i.IsMain = 1
+                     ORDER BY i.OrderSeq, i.ImageId
+                ) img
+                {hotJoin}
+                {orderBy};
 
-			ProductFrontQueryBuilder.AppendFilters(countSql, query);
+                SELECT COUNT(*) {fromFiltered};");
 
-			// === Step 5. 查詢執行 ===
+			// === Step 4. 查詢執行（錯誤交給呼叫端記錄，不吞掉）===
 			var (conn, tx, needDispose) = await DbConnectionHelper.GetConnectionAsync(_db, _factory, ct);
 			try
 			{
-                // 改成 DynamicParameters，支援多屬性傳值
-                var parameters = new DynamicParameters();
-                parameters.Add("Skip", (query.PageIndex - 1) * query.PageSize);
-                parameters.Add("Take", query.PageSize);
-                parameters.Add("ProductId", query.ProductId);
-                parameters.Add("Keyword", query.Keyword);
-                parameters.Add("BrandId", query.BrandId);
-                parameters.Add("ProductTypeId", query.ProductTypeId);
-                parameters.Add("MinPrice", query.MinPrice);
-                parameters.Add("MaxPrice", query.MaxPrice);
-                parameters.Add("IsPublished", query.IsPublished);
-                parameters.Add("Badge", query.Badge);
-                parameters.Add("ProductIdList", query.ProductIdList);
-                parameters.Add("BrandIds", query.BrandIds);
-                parameters.Add("Rating", query.Rating); // ✅ 改成多選評價
-
-                // 展開多層屬性篩選參數
-                if (query.AttributeFilters != null && query.AttributeFilters.Any())
-                {
-                    int i = 0;
-                    foreach (var attr in query.AttributeFilters)
-                    {
-                        for (int j = 0; j < attr.ValueNames.Count; j++)
-                        {
-                            parameters.Add($"Attr{i}_{j}", attr.ValueNames[j]);
-                        }
-                        i++;
-                    }
-                }
-
-
-                using var multi = await conn.QueryMultipleAsync($"{sql} {countSql}", parameters, tx);
+				using var multi = await conn.QueryMultipleAsync(
+					new CommandDefinition(sql.ToString(), parameters, tx, cancellationToken: ct));
 				var list = await multi.ReadAsync<ProdProductSearchDto>();
 				var total = await multi.ReadSingleAsync<int>();
 
 				return (list, total);
-			}
-			catch (Exception ex)
-			{
-				Console.WriteLine("❌ [GetAllFrontAsync] " + ex);
-				return (Enumerable.Empty<ProdProductSearchDto>(), 0);
 			}
 			finally
 			{
@@ -296,9 +179,9 @@ namespace tHerdBackend.Infra.Repository.PROD
 		}
 
         /// <summary>
-        /// 熱銷商品
+        /// 熱銷商品：近一年訂單中出現次數最多的上架商品
         /// </summary>
-        /// <param name="size"></param>
+        /// <param name="size">最多取幾筆</param>
         /// <param name="ct"></param>
         /// <returns></returns>
         private async Task<IEnumerable<(int ProductId, int Rank)>> GetOtherFilter(int size, CancellationToken ct = default)
@@ -318,12 +201,8 @@ namespace tHerdBackend.Infra.Repository.PROD
                     ORDER BY COUNT(1) DESC;
                 ";
 
-                return await conn.QueryAsync<(int ProductId, int Rank)>(sql, new { Size = size }, transaction: tx);
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"❌ [GetOtherFilter] {ex}");
-                return Enumerable.Empty<(int, int)>();
+                return await conn.QueryAsync<(int ProductId, int Rank)>(
+                    new CommandDefinition(sql, new { Size = size }, tx, cancellationToken: ct));
             }
             finally
             {

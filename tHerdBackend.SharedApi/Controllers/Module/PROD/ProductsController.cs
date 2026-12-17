@@ -57,10 +57,14 @@ namespace tHerdBackend.SharedApi.Controllers.Module.PROD
 
                 return Ok(ApiResponse<PagedResult<ProdProductSearchDto>>.Ok(result));
             }
+            catch (UserFacingException ex)
+            {
+                return BadRequest(ApiResponse<string>.Fail(ex.Message));
+            }
             catch (Exception ex)
             {
-                // 捕捉異常（例如 SQL 錯誤、參數錯誤）
-                return StatusCode(500, ApiResponse<string>.Fail($"伺服器錯誤：{ex.Message}"));
+                _logger.LogError(ex, "查詢商品清單失敗");
+                return StatusCode(500, ApiResponse<string>.Fail("查詢商品時發生錯誤，請稍後再試"));
             }
         }
 
