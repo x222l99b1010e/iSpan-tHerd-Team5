@@ -123,29 +123,11 @@
         </table>
     </div>
 
-    <div class="d-flex justify-content-center mb-2 text-muted">
-        顯示第 <strong>@Model.FirstItemOnPage</strong> - <strong>@Model.LastItemOnPage</strong> 筆，
-        共 <strong>@Model.TotalItemCount</strong> 筆資料
-        （每頁 <strong>@Model.PageSize</strong> 筆，共 <strong>@Model.PageCount</strong> 頁）
-    </div>
 
     <div class="card-footer">
         <div class="d-flex justify-content-between">
             <div class="d-flex justify-content-center flex-grow-1">
-                @Html.PagedListPager(
-                    Model,
-                    page => ListQuery.Page(Context, page), // 換頁時保留篩選與排序
-                    new PagedListRenderOptions
-                    {
-                        DisplayLinkToFirstPage = PagedListDisplayMode.Always,
-                        DisplayLinkToLastPage = PagedListDisplayMode.Always,
-                        DisplayLinkToPreviousPage = PagedListDisplayMode.Always,
-                        DisplayLinkToNextPage = PagedListDisplayMode.Always,
-                        UlElementClasses = new[] { "pagination" },
-                        LiElementClasses = new[] { "page-item" },
-                        PageClasses = new[] { "page-link" }
-                    }
-                )
+                @await Html.PartialAsync("_Pager", (Model.PageNumber, Model.PageCount, Model.TotalItemCount, "page"))
             </div>
         </div>
     </div>

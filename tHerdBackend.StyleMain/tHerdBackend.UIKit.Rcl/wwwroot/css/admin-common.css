@@ -708,3 +708,9 @@ label {
 .input-group label {
     margin-bottom: 0;
 }
+
+/* 共用分頁列的跳頁輸入框 */
+.admin-pager-input {
+    width: 5rem;
+    text-align: center;
+}

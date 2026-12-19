@@ -1,0 +1,20 @@
+@model (int Page, int TotalPages, int TotalCount, string Param)
+@*
+    伺服器分頁清單共用的分頁列。換頁只改網址上的頁碼參數（Param），其餘篩選、排序原樣保留；
+    按鈕與跳頁輸入框的行為在 admin-common.js。
+*@
+@{
+    var totalPages = Math.Max(Model.TotalPages, 1);
+    var current = Math.Clamp(Model.Page, 1, totalPages);
+}
+<nav class="d-flex flex-wrap flex-grow-1 align-items-center justify-content-between gap-2 mt-3" aria-label="分頁"
+     data-pager="@Model.Param" data-total-pages="@totalPages">
+    <div class="text-muted small">總筆數 <strong>@Model.TotalCount</strong></div>
+    <div class="d-flex align-items-center gap-2">
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-page="@(current - 1)" disabled="@(current <= 1)">上一頁</button>
+        <span>第</span>
+        <input type="number" class="form-control form-control-sm admin-pager-input" min="1" max="@totalPages" value="@current" data-page-input aria-label="跳至頁數" />
+        <span class="text-nowrap">/ 共 @totalPages 頁</span>
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-page="@(current + 1)" disabled="@(current >= totalPages)">下一頁</button>
+    </div>
+</nav>

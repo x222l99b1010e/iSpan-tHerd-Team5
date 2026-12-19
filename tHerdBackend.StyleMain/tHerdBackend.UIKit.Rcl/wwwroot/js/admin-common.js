@@ -215,4 +215,31 @@
             cell.removeAttribute('data-auto-title');
         }
     });
+
+    // ---------- 分頁列（Views/Shared/_Pager） ----------
+    // 只改網址上的頁碼參數，其他查詢條件原樣保留；超出範圍夾回第一頁或最後一頁
+    function goToPage(pager, value) {
+        var total = parseInt(pager.getAttribute('data-total-pages'), 10) || 1;
+        var page = parseInt(value, 10);
+        if (isNaN(page)) return;
+        page = Math.min(Math.max(page, 1), total);
+
+        var name = pager.getAttribute('data-pager');
+        var url = new URL(window.location.href);
+        // 伺服器端參數不分大小寫，先拿掉所有同名的，避免舊值蓋掉新值
+        Array.from(url.searchParams.keys()).forEach(function (key) {
+            if (key.toLowerCase() === name.toLowerCase()) url.searchParams.delete(key);
+        });
+        url.searchParams.set(name, page);
+        window.location.assign(url);
+    }
+    document.addEventListener('click', function (e) {
+        var button = e.target.closest && e.target.closest('[data-pager] button[data-page]');
+        if (button) goToPage(button.closest('[data-pager]'), button.getAttribute('data-page'));
+    });
+    // 改完數字按 Enter 或離開輸入框時跳頁
+    document.addEventListener('change', function (e) {
+        var input = e.target.closest && e.target.closest('[data-pager] [data-page-input]');
+        if (input) goToPage(input.closest('[data-pager]'), input.value);
+    });
 })();

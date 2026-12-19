@@ -1,5 +1,4 @@
 ﻿@using X.PagedList
-@using X.PagedList.Mvc.Core
 @model X.PagedList.IPagedList<tHerdBackend.CNT.Rcl.Areas.CNT.ViewModels.TagListVM>
 
 @section Styles {
@@ -15,12 +14,12 @@
     // 目前生效的排序（表頭排序連結、查詢表單都要帶著）
     string? sortField = ViewBag.SortField; string? sortOrder = ViewBag.SortOrder;
 }
-<form asp-action="Index" method="get" class="mb-2 d-flex align-items-center">
+<form asp-action="Index" method="get" class="mb-2 d-flex flex-wrap gap-2 align-items-center">
     <input type="hidden" name="sortField" value="@sortField" />
     <input type="hidden" name="sortOrder" value="@sortOrder" />
 
     <!-- 左邊：功能按鈕 -->
-    <div class="d-flex align-items-center me-auto">
+    <div class="d-flex align-items-center me-auto text-nowrap">
         <a asp-action="Create"
            class="btn btn-primary">
             <i class="fa-solid fa-plus me-1"></i>新增標籤
@@ -148,19 +147,7 @@
 
         <!-- 分頁控制 -->
         <div class="d-flex justify-content-center">
-            @Html.PagedListPager(
-            Model,
-            page => ListQuery.Page(Context, page), // 換頁時保留篩選與排序
-                        new PagedListRenderOptions
-                        {
-                            DisplayLinkToFirstPage = PagedListDisplayMode.Always,
-                            DisplayLinkToLastPage = PagedListDisplayMode.Always,
-                            DisplayLinkToPreviousPage = PagedListDisplayMode.Always,
-                            DisplayLinkToNextPage = PagedListDisplayMode.Always,
-                            UlElementClasses = new[] { "pagination" },
-                            LiElementClasses = new[] { "page-item" },
-                            PageClasses = new[] { "page-link" }
-                        })
+            @await Html.PartialAsync("_Pager", (Model.PageNumber, Model.PageCount, Model.TotalItemCount, "page"))
         </div>
     </div>
 </div>
