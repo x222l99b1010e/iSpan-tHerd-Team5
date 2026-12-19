@@ -648,22 +648,27 @@
         });
 
     /* ====== 熱銷 Top 表格 ====== */
+    // 商品名稱、SKU、分類來自資料庫，放進 innerHTML 前一律跳脫
+    function escHtml(v) {
+      return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
     function renderTopTable(list) {
       const tbody = document.getElementById('tblTopProducts');
       tbody.innerHTML = '';
       list.forEach(p => {
         const tr = document.createElement('tr');
         tr.innerHTML = `
-          <td class="text-muted">#${p.rank}</td>
+          <td class="text-muted">#${escHtml(p.rank)}</td>
           <td>
             <div class="d-flex flex-column">
-              <span class="fw-bold">${p.name}</span>
-              <small class="text-muted">SKU：${p.sku}　|　分類：${p.category}</small>
+              <span class="fw-bold">${escHtml(p.name)}</span>
+              <small class="text-muted">SKU：${escHtml(p.sku)}　|　分類：${escHtml(p.category)}</small>
             </div>
           </td>
           <td class="text-end">${fmtInt.format(p.qty)}</td>
           <td class="text-end">${fmtMoney.format(p.revenue)}</td>
-          <td class="text-end">${p.share}%</td>`;
+          <td class="text-end">${escHtml(p.share)}%</td>`;
         tbody.appendChild(tr);
       });
     }
@@ -708,8 +713,8 @@
               if (n > 0) badge.classList.add('ms-1'); else badge.classList.remove('ms-1');
             }
 
-            // === [新增] 載入異常數量（預設 demo=true，展示時保證有資料） ===
-            async function loadAnomalyBadge(demo = true) {
+            // === 載入異常數量（查真實資料；demo=true 只回固定示範文字） ===
+            async function loadAnomalyBadge(demo = false) {
               try {
                 const resp = await fetch(`/api/cs/dashboard/anomalies?demo=${demo}`);
                 if (!resp.ok) throw new Error('HTTP ' + resp.status);
@@ -723,8 +728,8 @@
                 return [];
               }
             }
-                        // === 共用：抓異常清單（demo=true 方便展示；要跑真資料改成 false）
-            async function fetchAnomalies(demo = true) {
+                        // === 共用：抓異常清單（查真實資料）
+            async function fetchAnomalies(demo = false) {
               const resp = await fetch(`/api/cs/dashboard/anomalies?demo=${demo}`, {
                 headers: { 'Accept': 'application/json' }
               });
@@ -869,8 +874,8 @@
                 document.getElementById('lastUpdated').textContent =
                   new Date().toLocaleString('zh-TW', { hour12: false });
 
-                           // ★ 用 API 更新徽章（demo 想切真資料就改 false）
-            await loadAnomalyBadge(true);
+                           // ★ 用 API 更新徽章（真實資料）
+            await loadAnomalyBadge();
 
 
               } catch (err) {
@@ -1026,7 +1031,7 @@
             document.getElementById('exportAnomaliesCsv')?.addEventListener('click', async (e) => {
               e.preventDefault();
               try {
-                const list = await fetchAnomalies(true);  // ← demo 想切真資料就改 false
+                const list = await fetchAnomalies();
                 const rows = [['#', '異常說明']];
                 list.forEach((msg, i) => rows.push([String(i + 1), msg]));
 
@@ -1041,7 +1046,7 @@
             document.getElementById('exportAnomaliesPdf')?.addEventListener('click', async (e) => {
               e.preventDefault();
               try {
-                const list = await fetchAnomalies(true);  // ← demo 想切真資料就改 false
+                const list = await fetchAnomalies();
 
                 let html = `
                   <style>
@@ -1121,14 +1126,13 @@
               // 異常：點按後叫 API -> 填 Modal -> 顯示
             document.getElementById('btnAnomalies')?.addEventListener('click', async () => {
               try {
-                // Demo 模式先 true，正式要跑真查詢就改成 false
-                const resp = await fetch('/api/cs/dashboard/anomalies?demo=true');
+                const resp = await fetch('/api/cs/dashboard/anomalies?demo=false');
                 if (!resp.ok) throw new Error('HTTP ' + resp.status);
                 const list = await resp.json();
 
                 const ul = document.getElementById('anomalyList');
                 ul.innerHTML = (list && list.length)
-                  ? list.map((x, i) => `<li class="mb-2">${i + 1}) ${x}</li>`).join('')
+                  ? list.map((x, i) => `<li class="mb-2">${i + 1}) ${escHtml(x)}</li>`).join('')
                   : '<li>目前沒有異常 ✅</li>';
 
                 const modal = new bootstrap.Modal(document.getElementById('anomalyModal'));

@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 
 namespace tHerdBackend.CS.Rcl.Areas.CS.Controllers
 {
@@ -21,12 +22,21 @@ namespace tHerdBackend.CS.Rcl.Areas.CS.Controllers
     public class DashboardApiController : ControllerBase
     {
         private readonly string _connStr;
+        private readonly ILogger<DashboardApiController> _logger;
+
+        /// <summary>天數上限（約 10 年），避免日期運算溢位與過大的查詢範圍</summary>
+        private const int MaxDays = 3650;
+        /// <summary>逐日走勢的天數上限（依天數配陣列）</summary>
+        private const int MaxTrendDays = 366;
+        private const int MaxTop = 100;
+        private const int MaxStatRows = 500;
 
         /// <summary>
         /// 連線字串：優先 THerdDB，找不到就用 DefaultConnection
         /// </summary>
-        public DashboardApiController(IConfiguration cfg)
+        public DashboardApiController(IConfiguration cfg, ILogger<DashboardApiController> logger)
         {
+            _logger = logger;
             _connStr =
                 cfg.GetConnectionString("THerdDB")
                 ?? cfg.GetConnectionString("DefaultConnection")
@@ -41,7 +51,7 @@ namespace tHerdBackend.CS.Rcl.Areas.CS.Controllers
             [FromQuery] bool includeSim = true     // 先預設含測試款，Demo 比較有數字；上線可改 false
         )
         {
-            if (days < 1) days = 30;
+            days = days < 1 ? 30 : Math.Min(days, MaxDays);
             mode = (mode ?? "prev").ToLower();
             if (mode != "prev" && mode != "yoy") mode = "prev";
 
@@ -210,7 +220,7 @@ DROP TABLE #prev_pay; DROP TABLE #curr_pay; DROP TABLE #pay;
         [HttpGet]
         public async Task<IActionResult> Overview([FromQuery] int days = 30)
         {
-            if (days < 1) days = 1;
+            days = Math.Clamp(days, 1, MaxTrendDays);
 
             var end = DateTime.Today;               // 含當天
             var start = end.AddDays(-(days - 1));   // 起日（含）
@@ -228,9 +238,9 @@ SELECT
   CAST(o.CreatedDate AS date) AS Dte,
   SUM(
       TRY_CONVERT(decimal(20,2), o.Subtotal)
+    - ISNULL(TRY_CONVERT(decimal(20,2), o.DiscountTotal), 0)
     + TRY_CONVERT(decimal(20,2), o.ShippingFee)
-    + TRY_CONVERT(decimal(20,2), o.DiscountTotal)
-  ) AS Net,
+  ) AS Net,                                  -- 淨額 = 小計 - 折扣 + 運費（與付款金額一致）
   COUNT(*) AS Orders
 FROM dbo.ORD_Order o
 WHERE o.PaymentStatus = 'paid'
@@ -304,7 +314,6 @@ ORDER BY Dte;";
         public record CodeName(string code, string name);
         // 明確路徑：/api/cs/dashboard/productTypes
         [HttpGet("productTypes")]
-        [AllowAnonymous]
         public async Task<IActionResult> GetProductTypes()
         {
             using var conn = new SqlConnection(_connStr);
@@ -387,8 +396,10 @@ WHERE pt.ProductId IS NULL;";
             [FromQuery] int top = 10,
             [FromQuery] string category = "")
         {
-            if (days < 1) days = 1;
-            if (top < 1) top = 10;
+            days = Math.Clamp(days, 1, MaxDays);
+            top = top < 1 ? 10 : Math.Min(top, MaxTop);
+            category = (category ?? "").Trim();
+            if (category.Length > 50) category = "";
 
             var end = DateTime.Today;               // 含當天
             var start = end.AddDays(-(days - 1));   // 起日（含）
@@ -593,8 +604,8 @@ DROP TABLE #valid_orders;
             }
             catch (Exception ex)
             {
-                // 開發期方便查 500 錯誤來源；上線前可移除或改為統一錯誤訊息
-                return Problem(title: "Tops failed", detail: ex.ToString(), statusCode: 500);
+                _logger.LogError(ex, "儀表板熱銷查詢失敗");
+                return Problem(title: "讀取熱銷資料失敗，請稍後再試", statusCode: 500);
             }
         }// using System.Data;
          // using Microsoft.Data.SqlClient;
@@ -602,17 +613,21 @@ DROP TABLE #valid_orders;
         [HttpGet("memberPurchaseStats")]
         public async Task<IActionResult> MemberPurchaseStats([FromQuery] int minUser = 1001, [FromQuery] int maxUser = 1100, [FromQuery] int days = 30)
         {
+            days = Math.Min(days, MaxDays);
+            if (minUser > maxUser) (minUser, maxUser) = (maxUser, minUser);
             var end = DateTime.Now.Date.AddDays(1);
-            var start = (days <= 0) ? DateTime.MinValue : end.AddDays(-days);
+            var start = (days <= 0) ? new DateTime(1900, 1, 1) : end.AddDays(-days);
 
+            // 只算已付款訂單；金額 = 小計 - 折扣 + 運費；最多回 MaxStatRows 位會員
             const string sql = @"
-SELECT 
+SELECT TOP (@maxRows)
     o.UserNumberId AS MemberId,
     COUNT(o.OrderId) AS OrderCount,
-    SUM(o.Subtotal + o.ShippingFee) AS TotalAmount,
-    AVG(o.Subtotal + o.ShippingFee) AS AvgAmount
+    SUM(o.Subtotal - o.DiscountTotal + o.ShippingFee) AS TotalAmount,
+    AVG(o.Subtotal - o.DiscountTotal + o.ShippingFee) AS AvgAmount
 FROM dbo.ORD_Order o
 WHERE o.UserNumberId BETWEEN @minUser AND @maxUser
+  AND o.PaymentStatus = 'paid'
   AND o.CreatedDate >= @start AND o.CreatedDate < @end
 GROUP BY o.UserNumberId
 HAVING COUNT(o.OrderId) > 0
@@ -622,6 +637,7 @@ ORDER BY o.UserNumberId;";
             await conn.OpenAsync();
 
             using var cmd = new SqlCommand(sql, conn);
+            cmd.Parameters.AddWithValue("@maxRows", MaxStatRows);
             cmd.Parameters.AddWithValue("@minUser", minUser);
             cmd.Parameters.AddWithValue("@maxUser", maxUser);
             cmd.Parameters.AddWithValue("@start", start);
@@ -659,8 +675,11 @@ ORDER BY o.UserNumberId;";
                                                        [FromQuery] string? orderNoTo = null)
         {
             // 支援二選一過濾：1) 以 CreatedDate 最近 N 天 2) 以 OrderNo 字串區間
+            days = Math.Min(days, MaxDays);
+            if ((orderNoFrom?.Length ?? 0) > 30 || (orderNoTo?.Length ?? 0) > 30)
+                return BadRequest(new { message = "訂單編號格式不正確" });
             var end = DateTime.Now.Date.AddDays(1);
-            var start = (days <= 0) ? DateTime.MinValue : end.AddDays(-days);
+            var start = (days <= 0) ? new DateTime(1900, 1, 1) : end.AddDays(-days);
 
             // 兩種 where 子句擇一
             var where = string.IsNullOrWhiteSpace(orderNoFrom) || string.IsNullOrWhiteSpace(orderNoTo)
@@ -672,10 +691,10 @@ SELECT
     ISNULL(l.LogisticsName, N'未指定') AS LogisticsName,
     COUNT(o.OrderId) AS UseCount,
     AVG(o.ShippingFee) AS AvgShippingFee,
-    SUM(o.Subtotal + o.ShippingFee) AS GrossRevenue
+    SUM(o.Subtotal - o.DiscountTotal + o.ShippingFee) AS GrossRevenue
 FROM dbo.ORD_Order o
 LEFT JOIN dbo.SUP_Logistics l ON o.LogisticsId = l.LogisticsId
-WHERE {where}
+WHERE o.PaymentStatus = 'paid' AND {where}
 GROUP BY l.LogisticsName
 ORDER BY COUNT(o.OrderId) DESC;";
 
@@ -722,9 +741,10 @@ ORDER BY COUNT(o.OrderId) DESC;";
         }
 
 [HttpGet]
-    public async Task<IActionResult> Anomalies([FromQuery] bool demo = true, [FromQuery] int days = 30)
+    public async Task<IActionResult> Anomalies([FromQuery] bool demo = false, [FromQuery] int days = 30)
     {
-        // --- 方案B：預設 demo=true，方便上課/組內展示 ---
+        days = days < 1 ? 30 : Math.Min(days, MaxDays);
+        // demo=true 只回固定的示範文字（展示用），預設查真實資料
         if (demo)
         {
             return Ok(new[]
@@ -745,7 +765,7 @@ ORDER BY COUNT(o.OrderId) DESC;";
         cmd.CommandText = @"
         SELECT CAST(SUM(Subtotal - DiscountTotal + ShippingFee) AS DECIMAL(20,2)) / NULLIF(COUNT(*),0)
         FROM ORD_Order
-        WHERE CreatedDate >= DATEADD(DAY, -@days, SYSUTCDATETIME())
+        WHERE CreatedDate >= DATEADD(DAY, -@days, GETDATE())
           AND PaymentStatus = 'paid'";
         cmd.Parameters.Clear();
         cmd.Parameters.AddWithValue("@days", days);
@@ -755,7 +775,7 @@ ORDER BY COUNT(o.OrderId) DESC;";
 
         // 2) 庫存為負
         cmd.CommandText = @"SELECT COUNT(*) FROM PROD_ProductSku WHERE StockQty < 0";
-        var negCount = (int)(await cmd.ExecuteScalarAsync());
+        var negCount = Convert.ToInt32(await cmd.ExecuteScalarAsync() ?? 0);
         if (negCount > 0) list.Add($"有 {negCount} 個 SKU 庫存為負數");
 
         // 3) 訂單 vs 發票金額不符（容許 1 元誤差）
@@ -764,7 +784,7 @@ ORDER BY COUNT(o.OrderId) DESC;";
         FROM ORD_Order o
         JOIN ORD_Invoice i ON i.OrderId = o.OrderId
         WHERE ABS((o.Subtotal - o.DiscountTotal + o.ShippingFee) - i.Amount) > 1";
-        var misAmt = (int)(await cmd.ExecuteScalarAsync());
+        var misAmt = Convert.ToInt32(await cmd.ExecuteScalarAsync() ?? 0);
         if (misAmt > 0) list.Add($"有 {misAmt} 張發票金額與訂單金額不符");
 
         // 4) 即期品仍上架（7天內到期）
@@ -773,9 +793,10 @@ ORDER BY COUNT(o.OrderId) DESC;";
         FROM SUP_StockBatch sb
         JOIN PROD_ProductSku s ON s.SkuId = sb.SkuId
         WHERE sb.ExpireDate IS NOT NULL
-          AND sb.ExpireDate < DATEADD(DAY, 7, SYSUTCDATETIME())
+          AND sb.ExpireDate < DATEADD(DAY, 7, GETDATE())
+          AND sb.Qty > 0
           AND s.IsActive = 1";
-        var nearExp = (int)(await cmd.ExecuteScalarAsync());
+        var nearExp = Convert.ToInt32(await cmd.ExecuteScalarAsync() ?? 0);
         if (nearExp > 0) list.Add($"7 天內有 {nearExp} 批即期品仍上架");
 
         return Ok(list);

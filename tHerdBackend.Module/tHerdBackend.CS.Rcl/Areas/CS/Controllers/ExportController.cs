@@ -22,6 +22,7 @@ namespace tHerdBackend.CS.Rcl.Areas.CS.Controllers
         [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
         public async Task<IActionResult> ExportKpi([FromQuery] int days = 30)
         {
+            days = Math.Min(days, 3650);                                 // 最多約 10 年，避免日期溢位
             var end = DateTime.Now.Date.AddDays(1);                    // 明天 00:00
             var start = (days <= 0) ? DateTime.MinValue : end.AddDays(-days);
 
@@ -79,6 +80,7 @@ namespace tHerdBackend.CS.Rcl.Areas.CS.Controllers
         [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
         public async Task<IActionResult> ExportKpiCsv([FromQuery] int days = 30)
         {
+            days = Math.Min(days, 3650);                                 // 最多約 10 年，避免日期溢位
             var end = DateTime.Now.Date.AddDays(1);                    // 明天 00:00（右開）
             var start = (days <= 0) ? DateTime.MinValue : end.AddDays(-days);
 
