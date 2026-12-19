@@ -248,6 +248,13 @@ table.dataTable .btn-sm.btn-outline-danger {
     --bs-btn-border-color: var(--admin-danger-soft-border);
 }
 
+/* ---------- 切換鈕組（清單 / 月曆、狀態分頁） ---------- */
+.segmented .btn {
+    --bs-btn-active-color: var(--admin-primary);
+    --bs-btn-active-bg: var(--admin-primary-soft);
+    --bs-btn-active-border-color: var(--admin-primary);
+}
+
 /* ---------- 分頁 ---------- */
 /* Bootstrap 分頁（X.PagedList 等） */
 .pagination .page-link {
