@@ -1,9 +1,10 @@
 // src/pages/modules/cnt/api/cntService.js
 import axios from "axios";
 import { http } from "@/api/http"; // ★ 新增
+import { API_ORIGIN } from "@/utils/apiOrigin";
 
 // 📌 統一 API 基底位址
-const API_BASE = "https://localhost:7103/api/cnt";
+const API_BASE = `${API_ORIGIN}/api/cnt`;
 
 /* ----------------------------------------------------
  * 📰 文章 Article API

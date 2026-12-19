@@ -44,21 +44,27 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import * as signalR from '@microsoft/signalr'
 import { useAuthStore } from '@/stores/auth'
+import { API_ORIGIN } from '@/utils/apiOrigin'
 
 const messages = ref([])
 const msg = ref('')
 const chatId = ref('chat-demo-001')
 const connected = ref(false)
 const auth = useAuthStore()
+// 聊天室顯示的名字要和後端 ChatHub 一致：會員用姓名（沒有就「會員編號」），沒登入是「訪客」
+const userName = computed(() => {
+  if (!auth.accessToken) return '訪客'
+  return auth.user?.name || (auth.user?.userNumberId ? `會員${auth.user.userNumberId}` : '訪客')
+})
 let connection = null
 
 onMounted(async () => {
   // 有登入就帶會員 token（伺服器依身分決定聊天室；沒登入以訪客身分連線）
   connection = new signalR.HubConnectionBuilder()
-    .withUrl('https://localhost:7103/chatHub', {
+    .withUrl(`${API_ORIGIN}/chatHub`, {
       accessTokenFactory: () => auth.accessToken || '',
     })
     .withAutomaticReconnect()
