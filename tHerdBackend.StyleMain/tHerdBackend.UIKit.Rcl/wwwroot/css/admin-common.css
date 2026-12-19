@@ -49,12 +49,14 @@
    ========================================================= */
 
 :root {
-    --admin-primary: #7a3a8f;
-    --admin-primary-hover: #652d77;
-    --admin-primary-active: #4e225d;
-    --admin-primary-rgb: 122, 58, 143;
-    --admin-primary-soft: #f5eef8;
-    --admin-primary-soft-border: #e3d0eb;
+    --admin-primary: #6941c6;
+    --admin-primary-hover: #5835ab;
+    --admin-primary-active: #482a8f;
+    --admin-primary-rgb: 105, 65, 198;
+    --admin-primary-soft: #f3f0ff;
+    --admin-primary-soft-border: #ddd3fb;
+    --admin-sidebar-top: #4a3490;
+    --admin-sidebar-bottom: #2c1f57;
 
     --admin-neutral: #667085;
     --admin-neutral-text: #344054;
@@ -75,15 +77,25 @@
     /* 列表（datagrid） */
     --grid-card-border: #e5e9f0;
     --grid-head-color: #2c3e50;
-    --grid-row-odd: #f9f4fc;
+    --grid-row-odd: #faf9fe;
     --grid-row-even: #fff;
-    --grid-row-hover: #f1e6f6;
+    --grid-row-hover: #f1eefd;
     --grid-line: #eceff3;
 }
 
 /* ---------- 版型 ---------- */
 .sidebar-brand .text-none { text-transform: none; }
 .sidebar-brand-sub { font-weight: 300; font-size: .9rem; }
+
+/* sb-admin-2 把舊的紫色寫死而且帶 !important，這裡改成跟著主題色走 */
+.bg-gradient-purple2 {
+    background-color: var(--admin-sidebar-top) !important;
+    background-image: linear-gradient(180deg, var(--admin-sidebar-top) 0%, var(--admin-sidebar-bottom) 100%) !important;
+}
+
+.bg-purple2 { background-color: var(--admin-primary) !important; }
+.text-purple2 { color: var(--admin-primary) !important; }
+.border-purple2 { border-color: var(--admin-primary) !important; }
 
 /* ---------- 彈窗（SweetAlert2）按鈕配色與頁面按鈕一致 ---------- */
 .swal2-popup .swal-pre { white-space: pre-line; }
@@ -101,6 +113,7 @@
 .btn {
     --bs-btn-font-weight: 500;
     --bs-btn-border-radius: .5rem;
+    letter-spacing: .02em;
     transition: color .15s ease, background-color .15s ease, border-color .15s ease, box-shadow .15s ease;
 }
 
@@ -117,7 +130,16 @@
     --bs-btn-active-border-color: var(--admin-primary-active);
     --bs-btn-disabled-bg: var(--admin-primary);
     --bs-btn-disabled-border-color: var(--admin-primary);
-    box-shadow: 0 1px 2px rgba(16, 24, 40, .08);
+    box-shadow: var(--admin-btn-shadow);
+}
+
+/* 上緣一道亮線加淡淡的陰影，實色按鈕才不會像一塊色塊；滑鼠移上去陰影帶品牌色 */
+:root {
+    --admin-btn-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 1px 2px rgba(16, 24, 40, .14);
+}
+
+.btn-primary:hover {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 4px 12px rgba(var(--admin-primary-rgb), .3);
 }
 
 .btn-outline-primary {
@@ -197,7 +219,7 @@ body .btn:focus:not(:focus-visible) {
 }
 
 body .btn-primary:focus:not(:focus-visible) {
-    box-shadow: 0 1px 2px rgba(16, 24, 40, .08);
+    box-shadow: var(--admin-btn-shadow);
 }
 
 /* 表格列內的按鈕：淡色底，滑鼠移上去才變實色，避免整欄按鈕太搶眼 */
@@ -442,15 +464,15 @@ body .card-body:has(> table.table-list)::-webkit-scrollbar {
 body div.dt-container .dt-layout-table > .dt-layout-full::-webkit-scrollbar-track,
 body div.dt-container div.dt-scroll-body::-webkit-scrollbar-track,
 body .card-body:has(> table.table-list)::-webkit-scrollbar-track {
-    background-color: #f3eef6;
+    background-color: #f2effb;
     border-radius: 6px;
 }
 
 body div.dt-container .dt-layout-table > .dt-layout-full::-webkit-scrollbar-thumb,
 body div.dt-container div.dt-scroll-body::-webkit-scrollbar-thumb,
 body .card-body:has(> table.table-list)::-webkit-scrollbar-thumb {
-    background-color: #c7a9d6;
-    border: 2px solid #f3eef6;
+    background-color: #c4b5f0;
+    border: 2px solid #f2effb;
     border-radius: 6px;
 }
 
@@ -465,7 +487,7 @@ body .card-body:has(> table.table-list)::-webkit-scrollbar-thumb:hover {
     body div.dt-container .dt-layout-table > .dt-layout-full,
     body div.dt-container div.dt-scroll-body,
     body .card-body:has(> table.table-list) {
-        scrollbar-color: #c7a9d6 #f3eef6;
+        scrollbar-color: #c4b5f0 #f2effb;
     }
 }
 
@@ -503,7 +525,7 @@ table.dataTable > tbody > tr > td.cell-wrap,
 }
 
 body .table > tbody > tr:target > * {
-    background-color: #eadcf1 !important;
+    background-color: #e9e3fc !important;
 }
 
 /* ---------- 表格：可排序的表頭（非 DataTables 列表） ---------- */

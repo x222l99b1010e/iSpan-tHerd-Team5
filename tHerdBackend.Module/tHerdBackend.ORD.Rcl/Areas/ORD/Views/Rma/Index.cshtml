@@ -8,11 +8,11 @@
     <style>
         /* ===== 主題變數 ===== */
         :root {
-            --brand-500: #652D77;
-            --brand-600: #7A3A8F;
-            --brand-700: #4E225D;
+            --brand-500: var(--admin-primary);
+            --brand-600: var(--admin-primary-hover);
+            --brand-700: var(--admin-primary-active);
             --bs-primary: var(--brand-500);
-            --bs-primary-rgb: 101,45,119;
+            --bs-primary-rgb: var(--admin-primary-rgb);
             /* 列底色跟著後台共用列表樣式（admin-common.css） */
             --row-odd: var(--grid-row-odd);
             --row-even: var(--grid-row-even);
@@ -32,7 +32,7 @@
         }
 
         .text-purple2 {
-            color: #7A3A8F;
+            color: var(--admin-primary);
         }
 
         .order-detail-card {
@@ -183,7 +183,7 @@
         }
 
         .form-check-input:focus {
-            box-shadow: 0 0 0 .25rem rgba(101,45,119,.25) !important;
+            box-shadow: 0 0 0 .25rem rgba(var(--admin-primary-rgb),.25) !important;
         }
 
         .form-check-input:disabled:checked {
@@ -248,7 +248,7 @@
         }
 
         .seg-btn {
-            --clr: #652D77; /* 預設主色，會被各狀態覆蓋 */
+            --clr: var(--admin-primary); /* 預設主色，會被各狀態覆蓋 */
             display: inline-block;
             padding: .5rem 1rem;
             border: 1px solid var(--clr);
@@ -302,12 +302,12 @@
 
         /* 表格 # 連結維持同風格 */
         a.id-link {
-            color: #652D77;
+            color: var(--admin-primary);
             text-decoration: underline;
         }
 
             a.id-link:hover {
-                color: #4E225D;
+                color: var(--admin-primary-active);
             }
 
 

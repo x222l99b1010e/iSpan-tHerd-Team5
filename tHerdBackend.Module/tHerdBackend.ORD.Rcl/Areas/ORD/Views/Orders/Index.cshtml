@@ -7,11 +7,11 @@
     <style>
         /* ===== 主題變數 ===== */
         :root {
-            --brand-500: #652D77;
-            --brand-600: #7A3A8F;
-            --brand-700: #4E225D;
+            --brand-500: var(--admin-primary);
+            --brand-600: var(--admin-primary-hover);
+            --brand-700: var(--admin-primary-active);
             --bs-primary: var(--brand-500);
-            --bs-primary-rgb: 101,45,119;
+            --bs-primary-rgb: var(--admin-primary-rgb);
             /* 列底色跟著後台共用列表樣式（admin-common.css） */
             --row-odd: var(--grid-row-odd);
             --row-even: var(--grid-row-even);
@@ -114,7 +114,7 @@
         }
 
         .form-check-input:focus {
-            box-shadow: 0 0 0 .25rem rgba(101,45,119,.25) !important;
+            box-shadow: 0 0 0 .25rem rgba(var(--admin-primary-rgb),.25) !important;
         }
 
         .form-check-input:disabled:checked {

@@ -14,7 +14,7 @@
         font-weight: 600;
         color: #2c3e50;
         margin-bottom: 1rem;
-        border-left: 4px solid var(--admin-primary, #7a3a8f);
+        border-left: 4px solid var(--admin-primary);
         padding-left: 0.5rem;
     }
 
@@ -47,7 +47,7 @@
     }
 
     .table tbody tr:nth-child(odd) td {
-        background-color: #f9f4fc;
+        background-color: var(--grid-row-odd);
     }
 
     /* ====== hover ====== */
@@ -433,8 +433,8 @@ button.dt-paging-button.current:not(:disabled):hover {
 /* 指定匯出按鈕紫色 */
 #exportStockBatchBtn,
 #exportHistoryBtn {
-    border-color: #a349a4 !important;
-    color: #a349a4 !important;
+    border-color: var(--admin-primary) !important;
+    color: var(--admin-primary) !important;
     background-color: transparent !important;
 }
 
@@ -443,9 +443,9 @@ button.dt-paging-button.current:not(:disabled):hover {
     #exportStockBatchBtn:focus,
     #exportHistoryBtn:hover,
     #exportHistoryBtn:focus {
-        border-color: #a349a4 !important;
+        border-color: var(--admin-primary) !important;
         color: #fff !important;
-        background-color: #a349a4 !important;
+        background-color: var(--admin-primary) !important;
     }
 
     /* 點擊 / active / show (下拉展開) */
@@ -455,9 +455,9 @@ button.dt-paging-button.current:not(:disabled):hover {
     #exportHistoryBtn:active,
     #exportHistoryBtn.active,
     #exportHistoryBtn.show {
-        border-color: #a349a4 !important;
+        border-color: var(--admin-primary) !important;
         color: #fff !important;
-        background-color: #a349a4 !important;
+        background-color: var(--admin-primary) !important;
         box-shadow: none;
     }
 
