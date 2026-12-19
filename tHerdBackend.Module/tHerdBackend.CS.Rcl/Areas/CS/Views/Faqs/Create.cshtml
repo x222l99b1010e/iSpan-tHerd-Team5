@@ -6,7 +6,7 @@
 }
 
 <!-- 內嵌樣式：沒有 Layout 就自己放 -->
-<link href="https://cdn.jsdelivr.net/npm/summernote@0.8.18/dist/summernote-lite.min.css" rel="stylesheet" />
+<link href="https://cdn.jsdelivr.net/npm/summernote@0.8.18/dist/summernote-lite.min.css" integrity="sha384-ymgpfvYiIE34y8f8FHcVzcMbjc71SGbtoAl9+ku7kaYjEVbxgF2CvkrwYeGywqyd" crossorigin="anonymous" rel="stylesheet" />
 <style>
     .page-actions.sticky-top {
         z-index: 1020;
@@ -135,7 +135,7 @@
 
 @* 用後台版型已載入的 jQuery／Bootstrap，腳本放在 Scripts 區段才會在它們之後執行 *@
 @section Scripts {
-<script src="https://cdn.jsdelivr.net/npm/summernote@0.8.18/dist/summernote-lite.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/summernote@0.8.18/dist/summernote-lite.min.js" integrity="sha384-llmpdW/XN7NR6OnZQFvy2xN3KRv+Br5lpV3IEJYCJITjcjlfdSdxb0R3hAhfPsGq" crossorigin="anonymous"></script>
 
 <script>
     // 幫手：穩定拿到 jQuery 物件（不要用 $，避免衝突）
@@ -191,10 +191,10 @@
           if (resp.ok && data.ok) {
             location.href = data.redirectUrl || '@Url.Action("Index", "Faqs", new { area = "CS" })';
           } else {
-            alert(data.message || '發生錯誤，請稍後重試。');
+            tHerd.error(data.message || '發生錯誤，請稍後重試。');
           }
         } catch {
-          alert('網路或伺服器發生錯誤。');
+          tHerd.error('網路或伺服器發生錯誤。');
         }
       });
     });

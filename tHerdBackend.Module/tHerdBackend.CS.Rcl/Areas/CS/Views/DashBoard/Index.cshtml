@@ -47,14 +47,14 @@
                     </button>
                     <div class="dropdown-menu">
                         <!-- KPI 總表 -->
-                        <h6 class="dropdown-header">📊 KPI 總表</h6>
+                        <h6 class="dropdown-header">KPI 總表</h6>
                         <a class="dropdown-item" href="#" id="exportKpiCsv">CSV</a>
                         <a class="dropdown-item" href="#" id="exportKpiExcel">Excel</a>
                         <a class="dropdown-item" href="#" id="exportKpiPdf">PDF</a>
                         <div class="dropdown-divider"></div>
 
                         <!-- 異常清單 -->
-                        <h6 class="dropdown-header">⚠️ 異常清單</h6>
+                        <h6 class="dropdown-header">異常清單</h6>
                         <a class="dropdown-item" href="#" id="exportAnomaliesCsv">CSV</a>
                         <a class="dropdown-item" href="#" id="exportAnomaliesPdf">PDF</a>
                     </div>
@@ -293,7 +293,7 @@
 
 
 <!-- Chart.js（v4） -->
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.js" integrity="sha384-TX/f1lZ1ZdNiOfK82U+1WdqZ2ROz/gZ1YoyFc8Dpf0ufPTgbFQHjAG1Ef1U5hGGo" crossorigin="anonymous"></script>
 
     <style>
         /* 小樣式微調：chips 間距與列印視圖 */
@@ -992,7 +992,7 @@
               const url = '@Url.Content("~/api/cs/export/kpi.csv")' + `?days=${days}&_=${Date.now()}`;
               const res = await fetch(url, { credentials: 'include' });
 
-              if (!res.ok) { alert('下載 CSV 失敗'); return; }
+              if (!res.ok) { tHerd.error('下載 CSV 失敗'); return; }
 
               // 從 Content-Disposition 取檔名（支援 filename*）
               const cd = res.headers.get('Content-Disposition') || '';
@@ -1039,7 +1039,7 @@
                 downloadFile('\uFEFF' + csv, `anomalies_${Date.now()}.csv`, 'text/csv;charset=utf-8;');
               } catch (err) {
                 console.error('匯出異常 CSV 失敗', err);
-                alert('匯出異常 CSV 失敗');
+                tHerd.error('匯出異常 CSV 失敗');
               }
             });
                         // 匯出 → 異常清單 → PDF（開新視窗列印）
@@ -1078,7 +1078,7 @@
                 w.print();
               } catch (err) {
                 console.error('匯出異常 PDF 失敗', err);
-                alert('匯出異常 PDF 失敗');
+                tHerd.error('匯出異常 PDF 失敗');
               }
             });
                         // 只因應品類變更而更新 Top10 與 品類長條，不動 Overview 與 KPI
@@ -1133,13 +1133,13 @@
                 const ul = document.getElementById('anomalyList');
                 ul.innerHTML = (list && list.length)
                   ? list.map((x, i) => `<li class="mb-2">${i + 1}) ${escHtml(x)}</li>`).join('')
-                  : '<li>目前沒有異常 ✅</li>';
+                  : '<li>目前沒有異常</li>';
 
                 const modal = new bootstrap.Modal(document.getElementById('anomalyModal'));
                 modal.show();
               } catch (e) {
                 console.error(e);
-                alert('取得異常資料失敗，請稍後再試');
+                tHerd.error('取得異常資料失敗，請稍後再試');
               }
             });
 

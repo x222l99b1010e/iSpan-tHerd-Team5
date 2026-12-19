@@ -5,7 +5,7 @@
     var replyAjaxUrl = Url.Action("ReplyAjax", "CsTickets", new { area = "CS" });
 }
 
-<link href="https://cdn.jsdelivr.net/npm/summernote@0.8.18/dist/summernote-lite.min.css" rel="stylesheet" />
+<link href="https://cdn.jsdelivr.net/npm/summernote@0.8.18/dist/summernote-lite.min.css" integrity="sha384-ymgpfvYiIE34y8f8FHcVzcMbjc71SGbtoAl9+ku7kaYjEVbxgF2CvkrwYeGywqyd" crossorigin="anonymous" rel="stylesheet" />
 
 <div class="page-header bg-white pt-3 pb-2 mb-3 border-bottom sticky-top">
     <div class="d-flex align-items-center justify-content-between">
@@ -26,7 +26,7 @@
         <p><b>信箱：</b>@Model.Email</p>
         <p><b>狀態：</b>@Model.StatusText</p>
         <p><b>建立時間：</b>@Model.CreatedDate.ToString("yyyy/MM/dd HH:mm")</p>
-        <h6>📩 問題內容：</h6>
+        <h6>問題內容：</h6>
         <div class="p-3 bg-light rounded border" style="white-space:pre-wrap;">@* 客戶輸入的是純文字，一律跳脫顯示 *@@if (string.IsNullOrWhiteSpace(Model.UserMessage)) {<i>（使用者未輸入內容）</i>} else {@Model.UserMessage}</div>
     </div>
 </div>
@@ -93,7 +93,7 @@
 
 @* 用後台版型已載入的 jQuery／Bootstrap，腳本放在 Scripts 區段才會在它們之後執行 *@
 @section Scripts {
-<script src="https://cdn.jsdelivr.net/npm/summernote@0.8.18/dist/summernote-lite.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/summernote@0.8.18/dist/summernote-lite.min.js" integrity="sha384-llmpdW/XN7NR6OnZQFvy2xN3KRv+Br5lpV3IEJYCJITjcjlfdSdxb0R3hAhfPsGq" crossorigin="anonymous"></script>
 
 <script>
     const $jq = window.jQuery;
@@ -126,7 +126,7 @@
             let plainText = $jq(html).text().trim();
 
             if (!plainText) {
-                alert('請輸入回覆內容後再送出。');
+                tHerd.warn('請輸入回覆內容後再送出。');
                 return;
             }
 
@@ -149,13 +149,13 @@
                 const data = await resp.json().catch(() => ({}));
 
                 if (resp.ok && data.ok) {
-                    alert(data.message || '✅ 回覆信件已寄出！');
+                    await tHerd.success(data.message || '回覆信件已寄出！');
                     location.href = data.redirectUrl;
                 } else {
-                    alert(data.message || '寄信失敗，請稍後再試。');
+                    tHerd.error(data.message || '寄信失敗，請稍後再試。');
                 }
             } catch {
-                alert('伺服器錯誤，請稍後再試。');
+                tHerd.error('伺服器錯誤，請稍後再試。');
             }
         });
     });

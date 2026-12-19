@@ -1,9 +1,8 @@
 ﻿@{
-    ViewData["Title"] = "即時客服 Dashboard";
+    ViewData["Title"] = "即時客服聊天室";
 }
 
 <div class="p-4">
-    <h3 class="mb-3 text-primary"><i class="fa-solid fa-comments"></i> 即時客服聊天室</h3>
     <div id="connectionStatus" class="mb-3 text-muted">連線中...</div>
 
     <!-- 要回覆的聊天室（收到會員或訪客的訊息時自動加入清單） -->
@@ -27,7 +26,7 @@
 </div>
 
 @section Scripts {
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/7.0.5/signalr.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/7.0.5/signalr.min.js" integrity="sha384-s8+CNpBuEeVEfTVqWZOkbtyTlUIgveOeQBMAJvBBl3XZTo5T1kpo9dp/JR93eT6V" crossorigin="anonymous"></script>
     <script>
         const hubBase = "https://localhost:7103";
         const tokenUrl = "@Url.Action("HubToken", "Chat", new { area = "CS" })";
@@ -79,7 +78,7 @@
             try {
                 await getHubToken(); // 先確認後台設定，取不到時直接顯示原因
             } catch (err) {
-                status.textContent = "❌ " + err.message;
+                status.textContent = "" + err.message;
                 return;
             }
 
@@ -95,11 +94,11 @@
 
             try {
                 await connection.start();
-                status.textContent = "✅ 已連線";
+                status.textContent = "已連線";
                 await connection.invoke("JoinChat", null);
             } catch (err) {
                 console.error("❌ 連線失敗：", err);
-                status.textContent = "❌ 連線失敗";
+                status.textContent = "連線失敗";
                 setTimeout(startConnection, 5000);
             }
         }
@@ -108,11 +107,11 @@
             const msg = msgInput.value.trim();
             if (!msg) return;
             if (!roomSelect.value) {
-                alert("請先選擇回覆對象");
+                tHerd.warn("請先選擇回覆對象");
                 return;
             }
             if (!connection || connection.state !== signalR.HubConnectionState.Connected) {
-                alert("尚未連線，請稍候再試");
+                tHerd.warn("尚未連線，請稍候再試");
                 return;
             }
             await connection.invoke("SendMessage", roomSelect.value, msg);

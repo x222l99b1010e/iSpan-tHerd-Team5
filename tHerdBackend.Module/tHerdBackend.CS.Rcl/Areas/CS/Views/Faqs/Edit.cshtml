@@ -9,7 +9,7 @@
 
 
 @section Styles {
-    <link href="https://cdn.jsdelivr.net/npm/summernote@0.8.18/dist/summernote-lite.min.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/npm/summernote@0.8.18/dist/summernote-lite.min.css" integrity="sha384-ymgpfvYiIE34y8f8FHcVzcMbjc71SGbtoAl9+ku7kaYjEVbxgF2CvkrwYeGywqyd" crossorigin="anonymous" rel="stylesheet" />
     <style>
         .page-actions.sticky-top {
             z-index: 1020;
@@ -164,7 +164,7 @@
 </form>
 
 @section Scripts {
-    <script src="https://cdn.jsdelivr.net/npm/summernote@0.8.18/dist/summernote-lite.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/summernote@0.8.18/dist/summernote-lite.min.js" integrity="sha384-llmpdW/XN7NR6OnZQFvy2xN3KRv+Br5lpV3IEJYCJITjcjlfdSdxb0R3hAhfPsGq" crossorigin="anonymous"></script>
     <script>
         // ===== 標題字數 =====
         const $title = document.querySelector('[name="Title"]');
@@ -240,13 +240,13 @@
 
                 if (resp.ok && data.ok) {
                     if (data.redirectUrl) location.href = data.redirectUrl;
-                    else alert('已儲存');
+                    else tHerd.success('已儲存');
                 } else {
-                    alert(data.message || `發生錯誤（${resp.status}）`);
+                    tHerd.error(data.message || `發生錯誤（${resp.status}）`);
                 }
             } catch (err) {
                 console.error(err);
-                alert('網路或伺服器發生錯誤。');
+                tHerd.error('網路或伺服器發生錯誤。');
             }
         });
     </script>

@@ -9,7 +9,7 @@
 
 @section Styles {
     <!-- DataTables × Bootstrap 5 -->
-    <link rel="stylesheet" href="https://cdn.datatables.net/v/bs5/dt-2.3.3/fh-4.0.3/datatables.min.css" />
+    <link rel="stylesheet" href="https://cdn.datatables.net/v/bs5/dt-2.3.3/fh-4.0.3/datatables.min.css" integrity="sha384-6KtZkDSdO44EMU961VLI0/0Oco+A3GTelgqMn4+yBwSTpccYmoKlhNf3qcqRsUhJ" crossorigin="anonymous" />
 
 
     <style>
@@ -211,7 +211,7 @@
 
 @section Scripts {
 
-    <script src="https://cdn.datatables.net/2.3.3/js/dataTables.bootstrap5.min.js"></script>
+    <script src="https://cdn.datatables.net/2.3.3/js/dataTables.bootstrap5.min.js" integrity="sha384-G85lmdZCo2WkHaZ8U1ZceHekzKcg37sFrs4St2+u/r2UtfvSDQmQrkMsEx4Cgv/W" crossorigin="anonymous"></script>
 
 
     <script>
@@ -237,7 +237,6 @@
              bottomStart: 'info',
              bottomEnd: { paging: { firstLast: true, numbers: 5 } }
            },
-                language: { url: "https://cdn.datatables.net/plug-ins/1.13.6/i18n/zh-HANT.json" },
                 columnDefs: [
                     { targets: 0, orderable:false, searchable:false, className:"text-center", width:36 },
                       { targets: 3,  orderable:false },

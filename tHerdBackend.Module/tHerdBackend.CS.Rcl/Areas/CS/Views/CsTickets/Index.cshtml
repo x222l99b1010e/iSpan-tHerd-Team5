@@ -1,5 +1,8 @@
 ﻿@model IEnumerable<tHerdBackend.Core.DTOs.CS.TicketsDto>
 @{
+    ViewData["Title"] = "客服工單";
+}
+@{
     // 工單狀態 → badge 顏色（規範見 admin-common.css）
     string StatusBadge(string status) => status switch
     {

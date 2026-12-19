@@ -3,7 +3,7 @@
 
 @section Styles {
     <!-- DataTables × Bootstrap 5 皮膚 -->
-    <link href="https://cdn.datatables.net/2.3.3/css/dataTables.bootstrap5.min.css" rel="stylesheet" />
+    <link href="https://cdn.datatables.net/2.3.3/css/dataTables.bootstrap5.min.css" integrity="sha384-zmMNeKbOwzvUmxN8Z/VoYM+i+cwyC14+U9lq4+ZL0Ro7p1GMoh8uq8/HvIBgnh9+" crossorigin="anonymous" rel="stylesheet" />
 
     <style>
         /* ===== 版面微調：較緊湊列距 ===== */
@@ -199,7 +199,7 @@
 }
 
 @section Scripts {
-    <script src="https://cdn.datatables.net/2.3.3/js/dataTables.bootstrap5.min.js"></script>
+    <script src="https://cdn.datatables.net/2.3.3/js/dataTables.bootstrap5.min.js" integrity="sha384-G85lmdZCo2WkHaZ8U1ZceHekzKcg37sFrs4St2+u/r2UtfvSDQmQrkMsEx4Cgv/W" crossorigin="anonymous"></script>
 
     <script>
         $(function () {
@@ -217,7 +217,6 @@
             searching: true,
             ordering: true,
             responsive: true,
-            language: { url: "https://cdn.datatables.net/plug-ins/1.13.6/i18n/zh-HANT.json" },
 
             // 欄位渲染與寬度設定（索引請與表頭一致）
             columnDefs: [
