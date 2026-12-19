@@ -37,12 +37,13 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account.Manage
             var user = await _userManager.GetUserAsync(User);
             if (user == null)
             {
-                return NotFound($"Unable to load user with ID '{_userManager.GetUserId(User)}'.");
+                return NotFound("找不到這個帳號。");
             }
 
             if (!await _userManager.GetTwoFactorEnabledAsync(user))
             {
-                throw new InvalidOperationException($"Cannot disable 2FA for user as it's not currently enabled.");
+                StatusMessage = "錯誤：雙因素驗證目前沒有啟用。";
+                return RedirectToPage("./TwoFactorAuthentication");
             }
 
             return Page();
@@ -53,17 +54,18 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account.Manage
             var user = await _userManager.GetUserAsync(User);
             if (user == null)
             {
-                return NotFound($"Unable to load user with ID '{_userManager.GetUserId(User)}'.");
+                return NotFound("找不到這個帳號。");
             }
 
             var disable2faResult = await _userManager.SetTwoFactorEnabledAsync(user, false);
             if (!disable2faResult.Succeeded)
             {
-                throw new InvalidOperationException($"Unexpected error occurred disabling 2FA.");
+                StatusMessage = "錯誤：停用雙因素驗證失敗，請稍後再試。";
+                return RedirectToPage("./TwoFactorAuthentication");
             }
 
             _logger.LogInformation("User with ID '{UserId}' has disabled 2fa.", _userManager.GetUserId(User));
-            StatusMessage = "2fa has been disabled. You can reenable 2fa when you setup an authenticator app";
+            StatusMessage = "已停用雙因素驗證；要再啟用請重新設定驗證器。";
             return RedirectToPage("./TwoFactorAuthentication");
         }
     }

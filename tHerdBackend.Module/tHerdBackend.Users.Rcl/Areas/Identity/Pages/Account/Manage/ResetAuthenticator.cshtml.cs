@@ -40,7 +40,7 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account.Manage
             var user = await _userManager.GetUserAsync(User);
             if (user == null)
             {
-                return NotFound($"Unable to load user with ID '{_userManager.GetUserId(User)}'.");
+                return NotFound("找不到這個帳號。");
             }
 
             return Page();
@@ -51,7 +51,7 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account.Manage
             var user = await _userManager.GetUserAsync(User);
             if (user == null)
             {
-                return NotFound($"Unable to load user with ID '{_userManager.GetUserId(User)}'.");
+                return NotFound("找不到這個帳號。");
             }
 
             await _userManager.SetTwoFactorEnabledAsync(user, false);
@@ -60,7 +60,7 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account.Manage
             _logger.LogInformation("User with ID '{UserId}' has reset their authentication app key.", user.Id);
 
             await _signInManager.RefreshSignInAsync(user);
-            StatusMessage = "Your authenticator app key has been reset, you will need to configure your authenticator app using the new key.";
+            StatusMessage = "驗證器金鑰已重設，請用新金鑰重新設定。";
 
             return RedirectToPage("./EnableAuthenticator");
         }

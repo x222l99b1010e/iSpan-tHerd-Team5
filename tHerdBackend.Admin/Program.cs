@@ -9,6 +9,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using System.Security.Claims;
 using System.Text;
+using tHerdBackend.Admin.Infrastructure;
 using tHerdBackend.Admin.Infrastructure.Auth;
 using tHerdBackend.Composition;
 using tHerdBackend.Core.Abstractions;
@@ -38,7 +39,8 @@ namespace tHerdBackend.Admin
 			builder.Services.AddDefaultIdentity<ApplicationUser>(options => { options.SignIn.RequireConfirmedAccount = true; options.SignIn.RequireConfirmedEmail = false; })
 				.AddRoles<ApplicationRole>()
 				.AddEntityFrameworkStores<ApplicationDbContext>()
-				.AddDefaultTokenProviders();
+				.AddDefaultTokenProviders()
+				.AddErrorDescriber<ChineseIdentityErrorDescriber>();
 
 
 
@@ -225,6 +227,28 @@ namespace tHerdBackend.Admin
 				options.Conventions.AllowAnonymousToAreaPage("Identity", "/Account/ResetPassword");
 				// 沒有後台權限的帳號（例如會員）也要能登出
 				options.Conventions.AllowAnonymousToAreaPage("Identity", "/Account/Logout");
+
+				// 後台不開放的內建頁面：帳號由管理者建立；個人資料、信箱、密碼在「個人資料」頁維護
+				var closedPages = new (string Page, string Target)[]
+				{
+					("/Account/Login", "/Identity/Account/AdminLogin"),
+					("/Account/Register", "/Identity/Account/AdminLogin"),
+					("/Account/RegisterConfirmation", "/Identity/Account/AdminLogin"),
+					("/Account/Manage/Index", "/USER/Me/Index"),
+					("/Account/Manage/Email", "/USER/Me/Index"),
+					("/Account/Manage/ChangePassword", "/USER/Me/Index"),
+					("/Account/Manage/SetPassword", "/USER/Me/Index"),
+					("/Account/Manage/ExternalLogins", "/USER/Me/Index"),
+					("/Account/Manage/PersonalData", "/USER/Me/Index"),
+					("/Account/Manage/DownloadPersonalData", "/USER/Me/Index"),
+					// 自行刪除帳號沒有任何保護（唯一的超級管理員也能刪掉自己）
+					("/Account/Manage/DeletePersonalData", "/USER/Me/Index"),
+				};
+				foreach (var (page, target) in closedPages)
+				{
+					options.Conventions.AddAreaPageApplicationModelConvention("Identity", page,
+						model => model.Filters.Add(new ClosedPageFilter(target)));
+				}
 			});
 
 			var app = builder.Build();

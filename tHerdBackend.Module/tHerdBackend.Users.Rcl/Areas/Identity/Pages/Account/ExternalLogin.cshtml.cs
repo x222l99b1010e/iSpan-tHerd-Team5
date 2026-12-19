@@ -82,8 +82,8 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account
             ///     This API supports the ASP.NET Core Identity default UI infrastructure and is not intended to be used
             ///     directly from your code. This API may change or be removed in future releases.
             /// </summary>
-            [Required]
-            [EmailAddress]
+            [Required(ErrorMessage = "請填寫{0}。")]
+            [EmailAddress(ErrorMessage = "Email 格式不正確。")]
             public string Email { get; set; }
         }
         
@@ -102,14 +102,14 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account
             returnUrl = returnUrl ?? Url.Content("~/");
             if (remoteError != null)
             {
-                ErrorMessage = $"Error from external provider: {remoteError}";
-                return RedirectToPage("./Login", new { ReturnUrl = returnUrl });
+                ErrorMessage = "外部登入失敗，請改用帳號密碼登入。";
+                return RedirectToPage("./AdminLogin", new { returnUrl });
             }
             var info = await _signInManager.GetExternalLoginInfoAsync();
             if (info == null)
             {
-                ErrorMessage = "Error loading external login information.";
-                return RedirectToPage("./Login", new { ReturnUrl = returnUrl });
+                ErrorMessage = "讀取外部登入資訊失敗，請重新登入。";
+                return RedirectToPage("./AdminLogin", new { returnUrl });
             }
 
             // Sign in the user with this external login provider if the user already has a login.
@@ -146,8 +146,8 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account
             var info = await _signInManager.GetExternalLoginInfoAsync();
             if (info == null)
             {
-                ErrorMessage = "Error loading external login information during confirmation.";
-                return RedirectToPage("./Login", new { ReturnUrl = returnUrl });
+                ErrorMessage = "讀取外部登入資訊失敗，請重新登入。";
+                return RedirectToPage("./AdminLogin", new { returnUrl });
             }
 
             if (ModelState.IsValid)

@@ -1,24 +1,18 @@
 ﻿@page
+@using tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account.Manage
 @model ResetAuthenticatorModel
 @{
-    ViewData["Title"] = "Reset authenticator key";
+    ViewData["Title"] = "重設驗證器";
+    ViewData["PageTitle"] = "重設驗證器";
     ViewData["ActivePage"] = ManageNavPages.TwoFactorAuthentication;
 }
 
 <partial name="_StatusMessage" for="StatusMessage" />
-<h3>@ViewData["Title"]</h3>
 <div class="alert alert-warning" role="alert">
-    <p>
-        <span class="glyphicon glyphicon-warning-sign"></span>
-        <strong>If you reset your authenticator key your authenticator app will not work until you reconfigure it.</strong>
-    </p>
-    <p>
-        This process disables 2FA until you verify your authenticator app.
-        If you do not complete your authenticator app configuration you may lose access to your account.
-    </p>
+    <p><strong>重設後，原本的驗證器會失效，要重新設定。</strong></p>
+    <p class="mb-0">在重新設定完成前，雙因素驗證會停用。</p>
 </div>
-<div>
-    <form id="reset-authenticator-form" method="post">
-        <button id="reset-authenticator-button" class="btn btn-danger" type="submit">Reset authenticator key</button>
-    </form>
-</div>
+<form id="reset-authenticator-form" method="post">
+    <button id="reset-authenticator-button" class="btn btn-danger" type="submit">重設驗證器</button>
+    <a asp-page="./TwoFactorAuthentication" class="btn btn-outline-secondary">返回</a>
+</form>

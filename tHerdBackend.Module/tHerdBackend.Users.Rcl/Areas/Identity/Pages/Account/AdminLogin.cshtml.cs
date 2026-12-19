@@ -68,8 +68,8 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account
             ///     This API supports the ASP.NET Core Identity default UI infrastructure and is not intended to be used
             ///     directly from your code. This API may change or be removed in future releases.
             /// </summary>
-            [Required]
-            [EmailAddress]
+            [Required(ErrorMessage = "請填寫{0}。")]
+            [EmailAddress(ErrorMessage = "Email 格式不正確。")]
 			[Display(Name = "電子郵件")]
 			public string Email { get; set; }
 
@@ -77,9 +77,9 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account
             ///     This API supports the ASP.NET Core Identity default UI infrastructure and is not intended to be used
             ///     directly from your code. This API may change or be removed in future releases.
             /// </summary>
-            [Required]
+            [Required(ErrorMessage = "請填寫{0}。")]
             [DataType(DataType.Password)]
-			[Display(Name = "輸入密碼")]
+			[Display(Name = "密碼")]
 			public string Password { get; set; }
 
             /// <summary>
@@ -153,7 +153,7 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account
                 if (user != null && !await CanUseBackOfficeAsync(user))
                 {
                     _logger.LogWarning("Rejected admin login for inactive or non-staff account.");
-                    ModelState.AddModelError(string.Empty, "Invalid login attempt.");
+                    ModelState.AddModelError(string.Empty, "帳號或密碼錯誤。");
                     return Page();
                 }
 
@@ -179,7 +179,7 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account
                 }
                 else
                 {
-                    ModelState.AddModelError(string.Empty, "Invalid login attempt.");
+                    ModelState.AddModelError(string.Empty, "帳號或密碼錯誤。");
                     return Page();
                 }
             }

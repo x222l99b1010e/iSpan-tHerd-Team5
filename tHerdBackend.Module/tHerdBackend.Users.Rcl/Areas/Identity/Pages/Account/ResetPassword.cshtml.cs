@@ -41,17 +41,18 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account
             ///     This API supports the ASP.NET Core Identity default UI infrastructure and is not intended to be used
             ///     directly from your code. This API may change or be removed in future releases.
             /// </summary>
-            [Required]
-            [EmailAddress]
+            [Required(ErrorMessage = "請填寫{0}。")]
+            [EmailAddress(ErrorMessage = "Email 格式不正確。")]
             public string Email { get; set; }
 
             /// <summary>
             ///     This API supports the ASP.NET Core Identity default UI infrastructure and is not intended to be used
             ///     directly from your code. This API may change or be removed in future releases.
             /// </summary>
-            [Required]
-            [StringLength(100, ErrorMessage = "The {0} must be at least {2} and at max {1} characters long.", MinimumLength = 6)]
+            [Required(ErrorMessage = "請填寫{0}。")]
+            [StringLength(100, ErrorMessage = "{0}長度需為 {2} 到 {1} 個字元。", MinimumLength = 6)]
             [DataType(DataType.Password)]
+            [Display(Name = "新密碼")]
             public string Password { get; set; }
 
             /// <summary>
@@ -59,15 +60,15 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account
             ///     directly from your code. This API may change or be removed in future releases.
             /// </summary>
             [DataType(DataType.Password)]
-            [Display(Name = "Confirm password")]
-            [Compare("Password", ErrorMessage = "The password and confirmation password do not match.")]
+            [Display(Name = "再輸入一次新密碼")]
+            [Compare("Password", ErrorMessage = "兩次輸入的密碼不一致。")]
             public string ConfirmPassword { get; set; }
 
             /// <summary>
             ///     This API supports the ASP.NET Core Identity default UI infrastructure and is not intended to be used
             ///     directly from your code. This API may change or be removed in future releases.
             /// </summary>
-            [Required]
+            [Required(ErrorMessage = "請填寫{0}。")]
             public string Code { get; set; }
 
         }
@@ -76,7 +77,7 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account
         {
             if (code == null)
             {
-                return BadRequest("A code must be supplied for password reset.");
+                return BadRequest("重設密碼連結缺少驗證碼，請重新申請。");
             }
             else
             {

@@ -78,10 +78,10 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account.Manage
             ///     This API supports the ASP.NET Core Identity default UI infrastructure and is not intended to be used
             ///     directly from your code. This API may change or be removed in future releases.
             /// </summary>
-            [Required]
-            [StringLength(7, ErrorMessage = "The {0} must be at least {2} and at max {1} characters long.", MinimumLength = 6)]
+            [Required(ErrorMessage = "請填寫{0}。")]
+            [StringLength(7, ErrorMessage = "{0}長度需為 {2} 到 {1} 個字元。", MinimumLength = 6)]
             [DataType(DataType.Text)]
-            [Display(Name = "Verification Code")]
+            [Display(Name = "驗證碼")]
             public string Code { get; set; }
         }
 
@@ -90,7 +90,7 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account.Manage
             var user = await _userManager.GetUserAsync(User);
             if (user == null)
             {
-                return NotFound($"Unable to load user with ID '{_userManager.GetUserId(User)}'.");
+                return NotFound("找不到這個帳號。");
             }
 
             await LoadSharedKeyAndQrCodeUriAsync(user);
@@ -103,7 +103,7 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account.Manage
             var user = await _userManager.GetUserAsync(User);
             if (user == null)
             {
-                return NotFound($"Unable to load user with ID '{_userManager.GetUserId(User)}'.");
+                return NotFound("找不到這個帳號。");
             }
 
             if (!ModelState.IsValid)
@@ -120,7 +120,7 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account.Manage
 
             if (!is2faTokenValid)
             {
-                ModelState.AddModelError("Input.Code", "Verification code is invalid.");
+                ModelState.AddModelError("Input.Code", "驗證碼不正確。");
                 await LoadSharedKeyAndQrCodeUriAsync(user);
                 return Page();
             }
@@ -129,7 +129,7 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account.Manage
             var userId = await _userManager.GetUserIdAsync(user);
             _logger.LogInformation("User with ID '{UserId}' has enabled 2FA with an authenticator app.", userId);
 
-            StatusMessage = "Your authenticator app has been verified.";
+            StatusMessage = "驗證器設定完成。";
 
             if (await _userManager.CountRecoveryCodesAsync(user) == 0)
             {

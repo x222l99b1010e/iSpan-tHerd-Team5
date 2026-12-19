@@ -45,8 +45,8 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account
             ///     This API supports the ASP.NET Core Identity default UI infrastructure and is not intended to be used
             ///     directly from your code. This API may change or be removed in future releases.
             /// </summary>
-            [Required]
-            [EmailAddress]
+            [Required(ErrorMessage = "請填寫{0}。")]
+            [EmailAddress(ErrorMessage = "Email 格式不正確。")]
             public string Email { get; set; }
         }
 

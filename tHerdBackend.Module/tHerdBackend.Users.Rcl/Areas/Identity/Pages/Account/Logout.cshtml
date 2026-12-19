@@ -1,21 +1,18 @@
 ﻿@page
 @model LogoutModel
 @{
-    ViewData["Title"] = "Log out";
+    ViewData["Title"] = "登出";
 }
 
-<header>
-    <h1>@ViewData["Title"]</h1>
-    @{
-        if (User.Identity?.IsAuthenticated ?? false)
-        {
-            <form class="form-inline" asp-area="Identity" asp-page="/Account/Logout" asp-route-returnUrl="@Url.Page("/", new { area = "" })" method="post">
-                <button type="submit" class="nav-link btn btn-link text-dark">Click here to Logout</button>
-            </form>
-        }
-        else
-        {
-            <p>You have successfully logged out of the application.</p>
-        }
-    }
-</header>
+<h1 class="h4 mb-3">@ViewData["Title"]</h1>
+@if (User.Identity?.IsAuthenticated ?? false)
+{
+    <form asp-area="Identity" asp-page="/Account/Logout" asp-route-returnUrl="@Url.Page("/", new { area = "" })" method="post">
+        <button type="submit" class="btn btn-primary">確定登出</button>
+    </form>
+}
+else
+{
+    <p class="mb-4">已登出。</p>
+    <a asp-page="./AdminLogin" class="btn btn-outline-secondary">重新登入</a>
+}

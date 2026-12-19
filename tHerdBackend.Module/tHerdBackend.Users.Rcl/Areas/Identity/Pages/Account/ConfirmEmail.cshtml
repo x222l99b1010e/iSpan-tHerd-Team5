@@ -1,8 +1,9 @@
 ﻿@page
 @model ConfirmEmailModel
 @{
-    ViewData["Title"] = "Confirm email";
+    ViewData["Title"] = "信箱驗證";
 }
 
-<h1>@ViewData["Title"]</h1>
+<h1 class="h4 mb-3">@ViewData["Title"]</h1>
 <partial name="_StatusMessage" model="Model.StatusMessage" />
+<a asp-page="./AdminLogin" class="btn btn-outline-secondary">回登入頁</a>

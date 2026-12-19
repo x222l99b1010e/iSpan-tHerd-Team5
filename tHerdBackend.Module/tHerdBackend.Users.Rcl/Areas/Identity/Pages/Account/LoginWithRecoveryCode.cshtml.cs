@@ -54,9 +54,9 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account
             ///     directly from your code. This API may change or be removed in future releases.
             /// </summary>
             [BindProperty]
-            [Required]
+            [Required(ErrorMessage = "請填寫{0}。")]
             [DataType(DataType.Text)]
-            [Display(Name = "Recovery Code")]
+            [Display(Name = "復原碼")]
             public string RecoveryCode { get; set; }
         }
 
@@ -66,7 +66,8 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account
             var user = await _signInManager.GetTwoFactorAuthenticationUserAsync();
             if (user == null)
             {
-                throw new InvalidOperationException($"Unable to load two-factor authentication user.");
+                // 直接開網址或停留太久：回登入頁重來，不要丟例外變成 500
+                return RedirectToPage("./AdminLogin", new { returnUrl });
             }
 
             ReturnUrl = returnUrl;
@@ -84,7 +85,8 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account
             var user = await _signInManager.GetTwoFactorAuthenticationUserAsync();
             if (user == null)
             {
-                throw new InvalidOperationException($"Unable to load two-factor authentication user.");
+                // 直接開網址或停留太久：回登入頁重來，不要丟例外變成 500
+                return RedirectToPage("./AdminLogin", new { returnUrl });
             }
 
             var recoveryCode = Input.RecoveryCode.Replace(" ", string.Empty);
@@ -106,7 +108,7 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account
             else
             {
                 _logger.LogWarning("Invalid recovery code entered for user with ID '{UserId}' ", user.Id);
-                ModelState.AddModelError(string.Empty, "Invalid recovery code entered.");
+                ModelState.AddModelError(string.Empty, "復原碼不正確。");
                 return Page();
             }
         }
