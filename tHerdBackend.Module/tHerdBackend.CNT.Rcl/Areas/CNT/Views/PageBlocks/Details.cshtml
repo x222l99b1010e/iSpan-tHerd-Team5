@@ -1,5 +1,5 @@
-﻿@using System.Text.Json
-@using tHerdBackend.CNT.Rcl.Areas.CNT.ViewModels  
+﻿@model tHerdBackend.Infra.Models.CntPage
+@using tHerdBackend.CNT.Rcl.Areas.CNT.ViewModels
 
 <h2>@Model.Title</h2>
 
@@ -11,29 +11,38 @@
             switch (block.BlockType)
             {
                 case "richtext":
-                    <div>@Html.Raw(block.Content)</div>
+                    <div>@Html.Raw(CntBlockView.RichHtml(block.Content))</div>
                     break;
 
                 case "image":
-                    <img src="@block.Content" class="img-fluid" alt="Page Image" />
+                    var imageUrl = CntBlockView.SafeUrl(block.Content);
+                    if (imageUrl.Length > 0)
+                    {
+                        <img src="@imageUrl" class="img-fluid" alt="Page Image" />
+                    }
                     break;
 
                 case "video":
-                    <div class="ratio ratio-16x9">
-                        <iframe src="@block.Content"
-                                frameborder="0"
-                                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                                allowfullscreen>
-                        </iframe>
-                    </div>
+                    var embedUrl = CntBlockView.EmbedUrl(block.Content);
+                    var videoUrl = CntBlockView.SafeUrl(block.Content);
+                    if (embedUrl != null)
+                    {
+                        <div class="ratio ratio-16x9">
+                            <iframe src="@embedUrl"
+                                    frameborder="0"
+                                    allowfullscreen>
+                            </iframe>
+                        </div>
+                    }
+                    else if (videoUrl.Length > 0)
+                    {
+                        <video src="@videoUrl" controls style="max-width:100%;"></video>
+                    }
                     break;
 
                 case "cta":
-                    var cta = JsonSerializer.Deserialize<CtaBlock>(block.Content);
-                    if (cta != null)
-                    {
-                        <a href="@cta.Url" class="btn btn-primary">@cta.Text</a>
-                    }
+                    var cta = CntBlockView.Cta(block.Content);
+                    <a href="@cta.Url" class="btn btn-primary" rel="noopener noreferrer">@cta.Text</a>
                     break;
             }
         }

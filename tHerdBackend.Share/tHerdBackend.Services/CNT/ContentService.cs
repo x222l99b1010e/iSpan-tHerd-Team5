@@ -42,8 +42,19 @@ namespace tHerdBackend.Services.CNT
 		/// <summary>
 		/// 取得單篇文章（含 Blocks、付費判斷、SEO）
 		/// </summary>
-		public Task<ArticleDetailDto?> GetArticleDetailAsync(int id, int? userNumberId)
-			=> _repo.GetArticleDetailAsync(id, userNumberId);
+		public async Task<ArticleDetailDto?> GetArticleDetailAsync(int id, int? userNumberId)
+			=> MakeBlocksSafe(await _repo.GetArticleDetailAsync(id, userNumberId));
+
+		// 區塊內容是後台編輯器產生的，前台會用 v-html、video src、window.open 直接使用，
+		// 輸出前再過一次白名單（舊資料或直接寫進資料庫的內容也擋得到）
+		private static ArticleDetailDto? MakeBlocksSafe(ArticleDetailDto? dto)
+		{
+			if (dto?.Blocks == null)
+				return dto;
+			foreach (var block in dto.Blocks)
+				block.Content = CntBlockContent.ToSafeContent(block.BlockType, block.Content);
+			return dto;
+		}
 
 		/// <summary>
 		/// 取得文章詳細 + 同分類推薦
@@ -53,7 +64,7 @@ namespace tHerdBackend.Services.CNT
 			GetArticleDetailWithRecommendedAsync(int id, int? userNumberId)
 		{
 			// 1) 取得文章詳細資料（含 SEO / Blocks / 付費）
-			var dto = await _repo.GetArticleDetailAsync(id, userNumberId);
+			var dto = MakeBlocksSafe(await _repo.GetArticleDetailAsync(id, userNumberId));
 			if (dto == null)
 				return (null, Array.Empty<ArticleListDto>());
 

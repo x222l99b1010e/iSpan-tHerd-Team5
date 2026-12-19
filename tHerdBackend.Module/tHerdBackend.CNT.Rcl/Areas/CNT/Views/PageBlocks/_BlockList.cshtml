@@ -1,8 +1,4 @@
 ﻿@model IEnumerable<tHerdBackend.Infra.Models.CntPageBlock>
-@{
-    int pageId = Model.FirstOrDefault()?.PageId ?? (ViewBag.PageId ?? 0);
-}
-<small class="text-muted">PageId: @pageId（來自 Model / ViewBag）</small>
 
 <div class="row row-cols-1 g-3" id="sortable-blocks">
     @foreach (var b in Model)
@@ -27,19 +23,20 @@
                     </div>
                 </div>
 
-                <!-- 卡片內容 -->
+                <!-- 卡片內容：文字區塊先過白名單，網址一律只收 http、https 與站內路徑 -->
                 <div class="card-body">
                     @switch (b.BlockType?.ToLower())
                     {
                         case "richtext":
-                            @Html.Raw(b.Content ?? "")
+                            @Html.Raw(CntBlockView.RichHtml(b.Content))
                             break;
 
                         case "image":
                             @* 新上傳的圖片存雲端完整網址（https），舊資料是站內相對路徑 *@
-                            if (!string.IsNullOrWhiteSpace(b.Content) && (b.Content.StartsWith("/") || b.Content.StartsWith("http", StringComparison.OrdinalIgnoreCase)))
+                            var imageUrl = CntBlockView.SafeUrl(b.Content);
+                            if (imageUrl.Length > 0)
                             {
-                                <img src="@b.Content" class="img-fluid rounded" style="max-height:160px;" />
+                                <img src="@imageUrl" class="img-fluid rounded" style="max-height:160px;" />
                             }
                             else if (b.ImgId.HasValue)
                             {
@@ -52,22 +49,21 @@
                             break;
 
                         case "video":
-                            if (!string.IsNullOrWhiteSpace(b.Content))
+                            var embedUrl = CntBlockView.EmbedUrl(b.Content);
+                            var videoUrl = CntBlockView.SafeUrl(b.Content);
+                            if (embedUrl != null)
                             {
-                                if (b.Content.Contains("youtube.com") || b.Content.Contains("youtu.be"))
-                                {
-                                    <iframe src="@b.Content"
-                                            width="100%" height="320"
-                                            frameborder="0"
-                                            allowfullscreen></iframe>
-                                }
-                                else
-                                {
-                                    <video src="@b.Content"
-                                           controls
-                                           style="max-width:100%;max-height:320px;"
-                                           class="rounded"></video>
-                                }
+                                <iframe src="@embedUrl"
+                                        width="100%" height="320"
+                                        frameborder="0"
+                                        allowfullscreen></iframe>
+                            }
+                            else if (videoUrl.Length > 0)
+                            {
+                                <video src="@videoUrl"
+                                       controls
+                                       style="max-width:100%;max-height:320px;"
+                                       class="rounded"></video>
                             }
                             else
                             {
@@ -76,34 +72,14 @@
                             break;
 
                         case "cta":
+                            if (!string.IsNullOrWhiteSpace(b.Content))
                             {
-                                try
-                                {
-                                    if (!string.IsNullOrWhiteSpace(b.Content))
-                                    {
-                                        var cta = System.Text.Json.JsonSerializer
-                                        .Deserialize<Dictionary<string, string>>(b.Content);
-
-                                        string url = "#";
-                                        string text = "未命名 CTA";
-
-                                        if (cta != null)
-                                        {
-                                            if (cta.TryGetValue("url", out var u)) url = u;
-                                            if (cta.TryGetValue("text", out var t)) text = t;
-                                        }
-
-                                        <a href="@url" class="btn btn-success btn-sm mt-2" target="_blank">@text</a>
-                                    }
-                                    else
-                                    {
-                                        <span class="text-muted">（CTA 尚未設定）</span>
-                                    }
-                                }
-                                catch
-                                {
-                                    <span class="text-danger">（CTA 格式錯誤，請檢查 JSON）</span>
-                                }
+                                var cta = CntBlockView.Cta(b.Content);
+                                <a href="@cta.Url" class="btn btn-success btn-sm mt-2" target="_blank" rel="noopener noreferrer">@cta.Text</a>
+                            }
+                            else
+                            {
+                                <span class="text-muted">（CTA 尚未設定）</span>
                             }
                             break;
 
@@ -116,7 +92,3 @@
         </div>
     }
 </div>
-
-@section Scripts {
-    <!-- 這裡之後可以加排序 JS 或其他互動功能 -->
-}

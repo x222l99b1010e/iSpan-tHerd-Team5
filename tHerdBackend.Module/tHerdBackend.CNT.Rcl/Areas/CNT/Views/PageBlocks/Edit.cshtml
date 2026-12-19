@@ -99,11 +99,19 @@
                 <div class="card-body">
                     <label class="form-label">影片連結 (YouTube / MP4)</label>
                     <input type="url" asp-for="VideoUrl" class="form-control" placeholder="https://..." />
-                    @if (Model.BlockType == "video" && !string.IsNullOrWhiteSpace(Model.Content))
+                    @if (Model.BlockType == "video" && CntBlockView.SafeUrl(Model.VideoUrl).Length > 0)
                     {
+                        var embedUrl = CntBlockView.EmbedUrl(Model.VideoUrl);
                         <div class="block-current">
                             <div class="text-muted small mb-2">目前影片</div>
-                            <video src="@Model.VideoUrl" controls></video>
+                            @if (embedUrl != null)
+                            {
+                                <iframe src="@embedUrl" width="100%" height="320" frameborder="0" allowfullscreen></iframe>
+                            }
+                            else
+                            {
+                                <video src="@CntBlockView.SafeUrl(Model.VideoUrl)" controls></video>
+                            }
                         </div>
                     }
                 </div>
@@ -125,7 +133,7 @@
                     {
                         <div class="block-current">
                             <div class="text-muted small mb-2">目前按鈕</div>
-                            <a href="@Model.CtaUrl" class="btn btn-primary" target="_blank">@Model.CtaText</a>
+                            <a href="@(CntBlockView.SafeUrl(Model.CtaUrl).Length > 0 ? CntBlockView.SafeUrl(Model.CtaUrl) : "#")" class="btn btn-primary" target="_blank" rel="noopener noreferrer">@Model.CtaText</a>
                         </div>
                     }
                 </div>

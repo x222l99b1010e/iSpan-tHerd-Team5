@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
 using tHerdBackend.CNT.Rcl.Helpers;
 using tHerdBackend.Core.Interfaces.SYS;
 
@@ -8,6 +9,7 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 	/// <summary>
 	/// TinyMCE 編輯器的圖片／影片上傳（/CNT/upload/image、/CNT/upload/media）。
 	/// 檔案存到雲端並登錄 SYS 圖片管理，原因見 <see cref="CntAssetUpload"/>。
+	/// 上傳前檢查副檔名、類型、大小與檔案內容（同 <see cref="CntAssetUpload.CheckAsync"/>）。
 	/// 回傳格式依 TinyMCE 規定：{ location: "圖片網址" }。
 	/// </summary>
 	[Area("CNT")]
@@ -15,10 +17,12 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 	public class UploadController : Controller
 	{
 		private readonly ISysAssetFileService _files;
+		private readonly ILogger<UploadController> _logger;
 
-		public UploadController(ISysAssetFileService files)
+		public UploadController(ISysAssetFileService files, ILogger<UploadController> logger)
 		{
 			_files = files;
+			_logger = logger;
 		}
 
 		[HttpPost("image")]
@@ -33,13 +37,21 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 
 		private async Task<IActionResult> UploadAsync(IFormFile file, string[] allowed, string typeError)
 		{
-			if (file == null || file.Length == 0)
-				return BadRequest(new { message = "沒有收到檔案" });
+			var error = await CntAssetUpload.CheckAsync(file, allowed, typeError, HttpContext.RequestAborted);
+			if (error != null)
+				return BadRequest(new { message = error });
 
-			if (!CntAssetUpload.HasExtension(file, allowed))
-				return BadRequest(new { message = typeError });
+			string? url;
+			try
+			{
+				url = await CntAssetUpload.UploadAsync(_files, file, "PageBlocks", HttpContext.RequestAborted);
+			}
+			catch (Exception ex) when (ex is not OperationCanceledException)
+			{
+				_logger.LogError(ex, "CNT 編輯器上傳失敗");
+				url = null;
+			}
 
-			var url = await CntAssetUpload.UploadAsync(_files, file, "PageBlocks", HttpContext.RequestAborted);
 			if (url == null)
 				return StatusCode(StatusCodes.Status502BadGateway, new { message = "上傳到雲端失敗，請稍後再試" });
 

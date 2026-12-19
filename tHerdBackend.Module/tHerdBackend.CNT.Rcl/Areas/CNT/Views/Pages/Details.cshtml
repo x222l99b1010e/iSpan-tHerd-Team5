@@ -123,16 +123,13 @@
 
                     @if (block.BlockType == "richtext")
                     {
-                        @Html.Raw(block.Content)
+                        @Html.Raw(CntBlockView.RichHtml(block.Content))
                     }
                     else if (block.BlockType == "image")
                     {
-                        if (!string.IsNullOrWhiteSpace(block.Content) &&
-                        (block.Content.StartsWith("http") ||
-                        block.Content.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase) ||
-                        block.Content.EndsWith(".png", StringComparison.OrdinalIgnoreCase)))
+                        if (CntBlockView.SafeUrl(block.Content).Length > 0)
                         {
-                            <img src="@block.Content" class="img-fluid rounded shadow-sm" />
+                            <img src="@CntBlockView.SafeUrl(block.Content)" class="img-fluid rounded shadow-sm" />
                         }
                         else
                         {
@@ -141,11 +138,16 @@
                     }
                     else if (block.BlockType == "video")
                     {
-                        if (!string.IsNullOrWhiteSpace(block.Content) && block.Content.StartsWith("http"))
+                        var embedUrl = CntBlockView.EmbedUrl(block.Content);
+                        if (embedUrl != null)
                         {
                             <div class="ratio ratio-16x9">
-                                <iframe src="@block.Content" frameborder="0" allowfullscreen></iframe>
+                                <iframe src="@embedUrl" frameborder="0" allowfullscreen></iframe>
                             </div>
+                        }
+                        else if (CntBlockView.SafeUrl(block.Content).Length > 0)
+                        {
+                            <video src="@CntBlockView.SafeUrl(block.Content)" controls style="max-width:100%;"></video>
                         }
                         else
                         {
@@ -154,22 +156,12 @@
                     }
                     else if (block.BlockType == "cta")
                     {
-                        try
-                        {
-                            var cta = System.Text.Json.JsonSerializer
-                            .Deserialize<Dictionary<string, string>>(block.Content ?? "{}");
-
-                            <div class="text-center">
-                                <a href="@cta?.GetValueOrDefault("url", "#")"
-                                   class="btn btn-lg btn-success px-4 shadow-sm">
-                                    @cta?.GetValueOrDefault("text", "未命名 CTA")
-                                </a>
-                            </div>
-                        }
-                        catch
-                        {
-                            <div class="text-danger mb-2">⚠ CTA 格式錯誤</div>
-                        }
+                        var cta = CntBlockView.Cta(block.Content);
+                        <div class="text-center">
+                            <a href="@cta.Url" class="btn btn-lg btn-success px-4 shadow-sm" rel="noopener noreferrer">
+                                @cta.Text
+                            </a>
+                        </div>
                     }
                 </div>
             }

@@ -16,13 +16,13 @@
             <dd class="col-sm-10">
                 @if (Model.BlockType == "richtext")
                 {
-                    @Html.Raw(Model.Content ?? "")
+                    @Html.Raw(CntBlockView.RichHtml(Model.Content))
                 }
                 else if (Model.BlockType == "image")
                 {
-                    if (!string.IsNullOrWhiteSpace(Model.Content))
+                    if (CntBlockView.SafeUrl(Model.Content).Length > 0)
                     {
-                        <img src="@Model.Content" style="max-height:120px" class="img-fluid rounded" />
+                        <img src="@CntBlockView.SafeUrl(Model.Content)" style="max-height:120px" class="img-fluid rounded" />
                     }
                     else
                     {
@@ -31,16 +31,17 @@
                 }
                 else if (Model.BlockType == "video")
                 {
-                    if (!string.IsNullOrWhiteSpace(Model.Content))
+                    if (CntBlockView.SafeUrl(Model.Content).Length > 0)
                     {
-                        if (Model.Content.Contains("youtube.com") || Model.Content.Contains("youtu.be"))
+                        var embedUrl = CntBlockView.EmbedUrl(Model.Content);
+                        if (embedUrl != null)
                         {
-                            <iframe src="@Model.Content" width="320" height="200"
+                            <iframe src="@embedUrl" width="320" height="200"
                                     frameborder="0" allowfullscreen></iframe>
                         }
                         else
                         {
-                            <video src="@Model.Content" controls style="max-width:100%; max-height:200px;"></video>
+                            <video src="@CntBlockView.SafeUrl(Model.Content)" controls style="max-width:100%; max-height:200px;"></video>
                         }
                     }
                     else
