@@ -27,7 +27,8 @@ namespace tHerdBackend.Services.CNT
 			services.Configure<LinePayOptions>(configuration.GetSection("LinePay"));
 
 			// 2) 註冊 HttpClient + LinePayClient
-			services.AddHttpClient<LinePayClient>();
+			//    金流呼叫最多等 15 秒（預設是 100 秒，會卡住請求）
+			services.AddHttpClient<LinePayClient>(c => c.Timeout = TimeSpan.FromSeconds(15));
 
 			return services;
 		}
