@@ -133,7 +133,7 @@
             const isCalendar = view === 'calendar';
             press($('[data-view]'), $(`[data-view="${view}"]`));
             $('#listView').toggleClass('d-none', isCalendar);
-            $('#calendar, #jumpBox').toggleClass('d-none', !isCalendar);
+            $('#calendarView').toggleClass('d-none', !isCalendar);
             if (!isCalendar) {
                 table.columns.adjust();
             } else if (calendar) {

@@ -5,43 +5,53 @@
 @* 表頭、斑馬紋、hover 顏色用後台共用列表樣式（admin-common.css） *@
 
 <div class="card mb-4">
-    <div class="card-header py-3 d-flex justify-content-between align-items-center">
-        <h6 class="m-0 text-purple2">清單查詢</h6>
-        <a asp-area="PROD" asp-controller="Products" asp-action="Upsert" class="btn btn-primary">
-            <i class="fa-solid fa-plus me-1"></i>新增產品
-        </a>
+    <div class="card-header list-head">
+        <h6 class="m-0">清單查詢</h6>
+        <div class="list-actions">
+            <a asp-area="PROD" asp-controller="Products" asp-action="Upsert" class="btn btn-primary">
+                <i class="fa-solid fa-plus me-1"></i>新增產品
+            </a>
+        </div>
     </div>
 
-    <div class="card-body">
-        @* 篩選區：條件併成一排，查詢按鈕接在最後（規範見 admin-common.css） *@
-        <div class="input-group filter-bar mb-3">
-            <span class="input-group-text">品牌</span>
-            <select id="brandFilter" class="form-select" aria-label="品牌">
-                <option value="">全部</option>
-                @foreach (var b in (List<LoadBrandOptionDto>)ViewBag.BrandDtos)
-                {
-                    <option value="@b.BrandId">@b.BrandName</option>
-                }
-            </select>
+    <div class="card-body list-wait">
+        @* 查詢列版面規範見 admin-common.css *@
+        <div class="list-toolbar">
+            <div class="input-group">
+                <label class="input-group-text" for="productId">商品編號</label>
+                <input type="text" id="productId" class="form-control" placeholder="輸入商品編號">
+            </div>
 
-            <span class="input-group-text">分類</span>
-            <select id="typeFilter" class="form-select" aria-label="分類">
-                <option value="">全部</option>
-                @foreach (var t in (List<ProdProductTypeConfigDto>)ViewBag.TypeDtos)
-                {
-                    <option value="@t.ProductTypeId">@t.ProductTypeName</option>
-                }
-            </select>
+            <div class="input-group">
+                <label class="input-group-text" for="brandFilter">品牌</label>
+                <select id="brandFilter" class="form-select">
+                    <option value="">全部</option>
+                    @foreach (var b in (List<LoadBrandOptionDto>)ViewBag.BrandDtos)
+                    {
+                        <option value="@b.BrandId">@b.BrandName</option>
+                    }
+                </select>
+            </div>
 
-            <span class="input-group-text">是否上架</span>
-            <select id="publishFilter" class="form-select" aria-label="是否上架">
-                <option value="">全部</option>
-                <option value="true">上架</option>
-                <option value="false">下架</option>
-            </select>
+            <div class="input-group">
+                <label class="input-group-text" for="typeFilter">分類</label>
+                <select id="typeFilter" class="form-select">
+                    <option value="">全部</option>
+                    @foreach (var t in (List<ProdProductTypeConfigDto>)ViewBag.TypeDtos)
+                    {
+                        <option value="@t.ProductTypeId">@t.ProductTypeName</option>
+                    }
+                </select>
+            </div>
 
-            <span class="input-group-text">商品編號</span>
-            <input type="text" id="productId" class="form-control" placeholder="輸入商品編號" aria-label="商品編號">
+            <div class="input-group">
+                <label class="input-group-text" for="publishFilter">是否上架</label>
+                <select id="publishFilter" class="form-select">
+                    <option value="">全部</option>
+                    <option value="true">上架</option>
+                    <option value="false">下架</option>
+                </select>
+            </div>
 
             <button id="btnSearch" type="button" class="btn btn-primary">
                 <i class="fa-solid fa-magnifying-glass me-1"></i>查詢

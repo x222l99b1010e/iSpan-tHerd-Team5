@@ -11,12 +11,23 @@
 }
 
 
-<button type="button"
-        class="btn btn-outline-primary btn-sm"
-        data-bs-toggle="modal"
-        data-bs-target="#uploadImageModal">
-    <i class="bi bi-upload"></i> 檔案上傳
-</button>
+<div class="card mb-4">
+    <div class="card-header list-head">
+        <h6 class="m-0">已上傳的檔案</h6>
+        <div class="list-actions">
+            <button type="button"
+                    class="btn btn-primary"
+                    data-bs-toggle="modal"
+                    data-bs-target="#uploadImageModal">
+                <i class="bi bi-upload me-1"></i>檔案上傳
+            </button>
+        </div>
+    </div>
+    <div class="card-body">
+        <!-- 🔹 檔案清單容器（Partial 可被 AJAX 刷新）；預設先留空，讓 JS 初次載入時顯示全域遮罩 -->
+        <div id="fileListContainer"></div>
+    </div>
+</div>
 
 <!-- 🔹 上傳模組（Modal） -->
 @await Component.InvokeAsync("UploadImageModal", new {
@@ -24,11 +35,6 @@
     progId = ViewContext.RouteData.Values["controller"],
     modalId = "uploadImageModal"
 })
-
-<!-- 🔹 檔案清單容器（Partial 可被 AJAX 刷新） -->
-<div id="fileListContainer">
-    <!-- 預設先留空，讓 JS 初次載入時顯示全域遮罩 -->
-</div>
 
 <!-- 編輯圖片 -->
 @await Component.InvokeAsync("UpdateImage", new { 

@@ -82,15 +82,6 @@
     ViewData["Title"] = "FAQ內容管理";
 }
 
-<p class="d-flex gap-2">
-    <a asp-action="Create" class="btn btn-primary">
-        <i class="fa-solid fa-plus"></i> 新增Faq
-    </a>
-    <button type="button" id="btnDeleteSelected" class="btn btn-outline-danger" disabled>
-        <i class="fa-regular fa-trash-can"></i> 刪除所選
-    </button>
-</p>
-
 @* Anti-forgery：提供 AJAX 使用 *@
 <form id="antiForgeryForm" method="post">
     @Html.AntiForgeryToken()
@@ -103,8 +94,19 @@
 -->
 
 <div class="card mb-4">
-    <div class="card-body">
-        <h6 class="mb-3">FAQ 列表</h6>
+    <div class="card-header list-head">
+        <h6 class="m-0">FAQ 列表</h6>
+        <div class="list-actions">
+            <button type="button" id="btnDeleteSelected" class="btn btn-outline-danger" disabled>
+                <i class="fa-regular fa-trash-can me-1"></i>刪除所選
+            </button>
+            <a asp-action="Create" class="btn btn-primary">
+                <i class="fa-solid fa-plus me-1"></i>新增Faq
+            </a>
+        </div>
+    </div>
+    <div class="card-body list-wait">
+        <div class="list-toolbar"></div>
 <table id="faqTable" class="dt-loading table table-sm align-middle">
     <thead>
         <tr>

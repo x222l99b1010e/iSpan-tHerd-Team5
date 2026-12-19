@@ -6,21 +6,24 @@
     <link rel="stylesheet" href="~/_content/tHerdBackend.SUP.Rcl/css/supstylesheet.css" asp-append-version="true" />
 }
 
-<div class="d-flex flex-wrap gap-2 align-items-center mb-3">
-    <div class="me-2">
-        <label class="form-label me-1">角色篩選</label>
-        <select id="roleFilter" class="form-select form-select-sm d-inline-block" style="width:220px">
-            <option value="">（全部非 Member 員工）</option>
-        </select>
-    </div>
-    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#dlgCreate">
-        <i class="fa-solid fa-plus me-1"></i>新增員工
-    </button>
-</div>
-
 <div class="card shadow">
-    <div class="card-header"><h6 class="m-0">員工列表</h6></div>
-    <div class="card-body">
+    <div class="card-header list-head">
+        <h6 class="m-0">員工列表</h6>
+        <div class="list-actions">
+            <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#dlgCreate">
+                <i class="fa-solid fa-plus me-1"></i>新增員工
+            </button>
+        </div>
+    </div>
+    <div class="card-body list-wait">
+        <div class="list-toolbar">
+            <div class="input-group">
+                <label class="input-group-text" for="roleFilter">角色篩選</label>
+                <select id="roleFilter" class="form-select">
+                    <option value="">（全部非 Member 員工）</option>
+                </select>
+            </div>
+        </div>
         <table id="tblUsers" class="table table-striped w-100">
             <thead>
                 <tr>

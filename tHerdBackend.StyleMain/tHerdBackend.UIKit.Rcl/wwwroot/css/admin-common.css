@@ -27,6 +27,7 @@
 
    列表（datagrid）外觀：全後台一致，以供應商模組的品牌列表為準
      外框：白底圓角卡片、淡陰影；卡片標題（h5 / h6）左側加品牌紫色條，不用灰底標題列。
+     有 .list-head 的卡片（清單版面）即使裡面沒有表格也套用同一外觀。
      表頭：白底、深色粗體；列：單雙列交錯底色（斑馬紋，淡紫 / 白），滑鼠移過加深。
      卡片內含 DataTables 表格或 table-list 表格時自動套用，頁面不需要自己寫表頭、條紋、hover 顏色。
      表格不用 table-bordered（直線格線），也不要再包一層有邊框的容器。
@@ -43,9 +44,16 @@
      開關 / 勾選欄置中（th、td 都加 text-center）。
      非 DataTables 的列表要排序時，表頭用 th-sort 連結（點一次升冪、再點一次降冪）。
 
-   查詢列規範
-     查詢條件放在同一個 input-group（加 filter-bar）：標題用 input-group-text，
-     欄位緊接在後、彼此相連，查詢按鈕接在最後面。
+   清單頁版面（全後台同一套，控制項都放在列表的卡片裡）
+     .card-header.list-head   標題在左；.list-actions（新增、批次動作、回收桶）靠右，主要動作排最後。
+     .list-toolbar            順序固定：搜尋框、下拉與日期、查詢／清除靠左，「顯示 N 筆」靠右。
+                              每個條件是一組 input-group（input-group-text＋欄位）；
+                              查詢、清除兩顆都有時包在 .list-buttons，換行時不拆開。
+                              DataTables 的搜尋框與筆數下拉由 admin-common.js 自動搬進來。
+     .list-tabs               狀態分頁鈕，放在查詢列下面靠左。
+     用 table-list 的頁面，查詢列放在自己的 .card-body.list-controls（表格那一層才有捲軸）。
+     尺寸：按鈕與欄位同一高度；文字框與下拉同一套寬度，下拉的選項較長時自動加寬。
+     頁面不要在這些控制項上另外設寬高，也不要用 -sm 尺寸。
    ========================================================= */
 
 :root {
@@ -586,50 +594,173 @@ body div.dt-container .dt-input:focus {
     box-shadow: 0 0 0 .2rem rgba(var(--admin-primary-rgb), .2);
 }
 
-/* ---------- 查詢列：條件併成一排，查詢按鈕接在最後 ---------- */
-/* 一般螢幕維持一排（欄位自己縮），手機等窄螢幕才換行 */
-@media (min-width: 992px) {
-    .filter-bar {
-        flex-wrap: nowrap;
-    }
-}
-
-.filter-bar .input-group-text {
-    font-weight: 600;
-    color: var(--admin-neutral-text);
-    background-color: var(--admin-neutral-soft);
-}
-
-/* 下拉選單依內容寬度（太長的選項以 14rem 為上限），文字框吃剩下的寬度，按鈕不被擠壓 */
-.filter-bar .form-select {
-    flex: 0 1 auto;
-    width: auto;
-    max-width: 14rem;
-}
-
-.filter-bar .btn,
-.filter-bar .input-group-text {
-    flex: 0 0 auto;
-    white-space: nowrap;
-}
-
-.filter-bar .form-control {
-    flex: 1 1 12rem;
-    min-width: 9rem;
-}
-
-.filter-bar input[type="date"].form-control {
-    flex: 0 1 11rem;
-}
-
-/* ---------- 頁面動作列 ---------- */
-/* 頁面頂端的動作列（新增、回收桶等） */
+/* ---------- 表單頁動作列 ---------- */
 .page-actions {
     display: flex;
     flex-wrap: wrap;
     gap: .5rem;
     align-items: center;
     margin-bottom: 1rem;
+}
+
+/* ---------- 清單頁版面 ---------- */
+:root {
+    --admin-control-height: 2.375rem;
+    --admin-field-width: 16rem;
+}
+
+/* 清單卡片：部分模組的樣式表替 .card 加了內距與間距，清單卡片一律以這裡為準 */
+body .card:has(> .list-head) {
+    padding: 0;
+    margin-bottom: 1.5rem;
+}
+
+/* 標題列：標題在左、按鈕靠右。有沒有按鈕高度都一樣，下面的查詢列才會在同一個位置
+   （選擇器權重要高過上面「列表外觀」的卡片規則） */
+.list-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem 1rem;
+}
+
+body .card > .card-header.list-head:first-child {
+    min-height: calc(var(--admin-control-height) + 1.75rem);
+    padding: 1rem 1.5rem .75rem;
+}
+
+body .card > .card-header.list-head + .card-body {
+    padding-top: 0;
+}
+
+body .card > .card-body.list-controls {
+    padding-bottom: 0;
+}
+
+.list-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: .5rem;
+    margin-left: auto;
+}
+
+/* 新增類的主要按鈕同寬，不會因為字數不同長短不一 */
+.list-actions .btn-primary {
+    min-width: 8.5rem;
+}
+
+/* 查詢列 */
+.list-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+}
+
+.list-toolbar:not(:empty) {
+    margin-bottom: .75rem;
+}
+
+.list-buttons {
+    display: flex;
+    flex: 0 0 auto;
+    gap: .5rem;
+}
+
+.list-toolbar .input-group {
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+    width: auto;
+    max-width: 100%;
+}
+
+.list-toolbar .input-group-text {
+    font-weight: 600;
+    color: var(--admin-neutral-text);
+    background-color: var(--admin-neutral-soft);
+    white-space: nowrap;
+}
+
+/* 文字框同寬、下拉有最小寬度並隨選項加寬；窄螢幕放不下時才縮 */
+.list-toolbar .input-group > .form-control {
+    flex: 0 1 auto;
+    width: var(--admin-field-width);
+    min-width: 0;
+}
+
+.list-toolbar .input-group > input[type="date"].form-control {
+    width: 11rem;
+}
+
+.list-toolbar .input-group > .form-select {
+    flex: 0 1 auto;
+    width: auto;
+    min-width: 9rem;
+    max-width: 22rem;
+}
+
+.list-toolbar :is(.form-control, .form-select, .input-group-text, .btn),
+.list-actions .btn {
+    height: var(--admin-control-height);
+}
+
+/* 標題列上的清單／月曆切換鈕同高 */
+.list-head .segmented .btn {
+    height: var(--admin-control-height);
+}
+
+.list-toolbar .btn,
+.list-actions .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+}
+
+/* 每頁筆數靠右（DataTables 的 .dt-length 與自己輸出的 .list-length 同一個樣子） */
+.list-toolbar > :is(.dt-length, .list-length) {
+    margin-left: auto;
+}
+
+.list-toolbar :is(.dt-length, .list-length) label {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    margin: 0;
+    white-space: nowrap;
+}
+
+.list-toolbar :is(.dt-length, .list-length) .form-select {
+    width: auto;
+}
+
+/* 搜尋框、筆數下拉搬走後留下的空列不佔高度 */
+body div.dt-container .dt-layout-row:not(.dt-layout-table):not(:has(.dt-layout-cell > *)) {
+    display: none;
+}
+
+/* 查詢列下方的「已套用條件」提示 */
+.list-controls > .alert {
+    margin-bottom: .75rem;
+}
+
+/* DataTables 建好之前先不顯示查詢列和表格，搜尋框出現時版面才不會跳；
+   腳本沒跑起來（例如 CDN 載入失敗）時 3 秒後照樣顯示 */
+.list-wait {
+    visibility: hidden;
+    animation: list-reveal 0s linear 3s forwards;
+}
+
+@keyframes list-reveal {
+    to { visibility: visible; }
+}
+
+.list-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    margin-bottom: .75rem;
 }
 
 /* ---------- 頁面標題（版型左上角） ---------- */
@@ -650,7 +781,7 @@ body div.dt-container .dt-input:focus {
 /* ---------- 列表（datagrid）：全後台同一種外觀 ---------- */
 /* 外框：包住列表的卡片（內含 DataTables 或 table-list 表格）一律白底、圓角、淡陰影。
    頁面上的 shadow、border-0 等工具類別帶 !important，這裡也要用 !important 才蓋得過。 */
-body .card:has(table.dataTable, table.table-list) {
+body .card:has(> .list-head, table.dataTable, table.table-list) {
     background-color: #fff;
     border: 1px solid var(--grid-card-border) !important;
     border-radius: .75rem;
@@ -658,16 +789,16 @@ body .card:has(table.dataTable, table.table-list) {
 }
 
 /* 卡片標題列：不要灰底與分隔線，只留文字（和按鈕） */
-body .card:has(table.dataTable, table.table-list) > .card-header {
+body .card:has(> .list-head, table.dataTable, table.table-list) > .card-header {
     background-color: transparent !important;
     border-bottom: 0;
     padding: 1rem 1.5rem .25rem;
 }
 
 /* 卡片標題文字：深色粗體，左側品牌紫色條 */
-body .card:has(table.dataTable, table.table-list) > .card-header :is(h5, h6),
-body .card:has(table.dataTable, table.table-list) > :is(h5, h6),
-body .card:has(table.dataTable, table.table-list) > .card-body > :is(h5, h6):first-child {
+body .card:has(> .list-head, table.dataTable, table.table-list) > .card-header :is(h5, h6),
+body .card:has(> .list-head, table.dataTable, table.table-list) > :is(h5, h6),
+body .card:has(> .list-head, table.dataTable, table.table-list) > .card-body > :is(h5, h6):first-child {
     font-size: 1.1rem;
     font-weight: 600;
     color: var(--grid-head-color) !important;
@@ -676,13 +807,13 @@ body .card:has(table.dataTable, table.table-list) > .card-body > :is(h5, h6):fir
 }
 
 /* 卡片底部（分頁列）：同樣白底、不加分隔線 */
-body .card:has(table.dataTable, table.table-list) > .card-footer {
+body .card:has(> .list-head, table.dataTable, table.table-list) > .card-footer {
     background-color: transparent;
     border-top: 0;
     padding: .25rem 1.5rem 1.25rem;
 }
 
-body .card:has(table.dataTable, table.table-list) > .card-body {
+body .card:has(> .list-head, table.dataTable, table.table-list) > .card-body {
     padding: 1rem 1.5rem 1.25rem;
 }
 

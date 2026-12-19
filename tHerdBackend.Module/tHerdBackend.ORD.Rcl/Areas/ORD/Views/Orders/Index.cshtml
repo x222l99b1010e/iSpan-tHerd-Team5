@@ -182,82 +182,91 @@
 }
 
 <div class="card mb-4">
-    <div class="card-header py-3">
-        <h6 class="m-0 text-purple2">訂單清單查詢</h6>
+    <div class="card-header list-head">
+        <h6 class="m-0">訂單清單查詢</h6>
+        <div class="list-actions">
+            <button type="button" id="bulkPrint" class="btn btn-outline-secondary"><i class="fa-solid fa-print me-1"></i>列印出貨單</button>
+            <button type="button" id="bulkUpdate" class="btn btn-primary"><i class="fa-solid fa-pen-to-square me-1"></i>批量更改狀態</button>
+        </div>
     </div>
 
     <div class="card-body">
 
-        <!-- 批次操作（兩顆功能主按鈕） -->
-        <div class="d-flex flex-wrap align-items-end justify-content-between mb-3 gap-2">
-            <div class="d-flex gap-2">
-                <button type="button" id="bulkUpdate" class="btn btn-primary"><i class="fa-solid fa-pen-to-square me-1"></i>批量更改狀態</button>
-                <button type="button" id="bulkPrint" class="btn btn-outline-secondary"><i class="fa-solid fa-print me-1"></i>列印出貨單</button>
-            </div>
-
-            <!-- 日期 + 快速篩選（擺在右側） -->
-            <div class="input-group filter-bar w-auto">
-                <span class="input-group-text">建立日期</span>
-                <input type="date" id="dtFrom" class="form-control" aria-label="建立日期起">
-                <span class="input-group-text">~</span>
-                <input type="date" id="dtTo" class="form-control" aria-label="建立日期迄">
-                <select id="quickRange" class="form-select" aria-label="快速篩選">
-                    <option value="">快速篩選</option>
-                    <option value="1">近 1 個月</option>
-                    <option value="3">近 3 個月</option>
-                    <option value="6">近 6 個月</option>
-                    <option value="9">近 9 個月</option>
-                    <option value="12">近 1 年</option>
-                </select>
-            </div>
-        </div>
-
-
         <!-- 篩選（即時跳轉版） -->
-        <form id="searchForm" asp-action="Index" method="get" class="mb-3">
+        <form id="searchForm" asp-action="Index" method="get">
             <input type="hidden" id="hfStartDate" name="StartDate" value="@(Model.SearchParams.StartDate?.ToString("yyyy-MM-dd"))" />
             <input type="hidden" id="hfEndDate" name="EndDate" value="@(Model.SearchParams.EndDate?.ToString("yyyy-MM-dd"))" />
-            @* 條件併成一排，查詢按鈕接在最後（規範見 admin-common.css）；下拉選單一改就會自動查詢 *@
-            <div class="input-group filter-bar">
-                <span class="input-group-text">關鍵字</span>
-                <input type="text" class="form-control" name="Keyword" placeholder="訂單編號/收件人/電話" value="@Model.SearchParams.Keyword" aria-label="關鍵字" />
+            @* 查詢列版面規範見 admin-common.css；下拉選單一改就會自動查詢 *@
+            <div class="list-toolbar">
+                <div class="input-group">
+                    <label class="input-group-text" for="kwOrder">關鍵字</label>
+                    <input type="text" id="kwOrder" class="form-control" name="Keyword" placeholder="訂單編號/收件人/電話" value="@Model.SearchParams.Keyword" />
+                </div>
 
-                <span class="input-group-text">付款狀態</span>
-                <select class="form-select" name="PaymentStatus" aria-label="付款狀態">
-                    <option value="">全部</option>
-                    @foreach (var option in Model.PaymentStatusOptions)
-                    {
-                        <option value="@option.Value" selected="@(option.Value == Model.SearchParams.PaymentStatus)">@option.Text</option>
-                    }
-                </select>
+                <div class="input-group">
+                    <label class="input-group-text" for="paymentStatus">付款狀態</label>
+                    <select id="paymentStatus" class="form-select" name="PaymentStatus">
+                        <option value="">全部</option>
+                        @foreach (var option in Model.PaymentStatusOptions)
+                        {
+                            <option value="@option.Value" selected="@(option.Value == Model.SearchParams.PaymentStatus)">@option.Text</option>
+                        }
+                    </select>
+                </div>
 
-                <span class="input-group-text">配送狀態</span>
-                <select class="form-select" name="ShippingStatusId" aria-label="配送狀態">
-                    <option value="">全部</option>
-                    @foreach (var option in Model.ShippingStatusOptions)
-                    {
-                        <option value="@option.Value" selected="@(option.Value == Model.SearchParams.ShippingStatusId)">@option.Text</option>
-                    }
-                </select>
+                <div class="input-group">
+                    <label class="input-group-text" for="shippingStatus">配送狀態</label>
+                    <select id="shippingStatus" class="form-select" name="ShippingStatusId">
+                        <option value="">全部</option>
+                        @foreach (var option in Model.ShippingStatusOptions)
+                        {
+                            <option value="@option.Value" selected="@(option.Value == Model.SearchParams.ShippingStatusId)">@option.Text</option>
+                        }
+                    </select>
+                </div>
 
-                <span class="input-group-text">訂單狀態</span>
-                <select class="form-select" name="OrderStatusId" aria-label="訂單狀態">
-                    <option value="">全部</option>
-                    @foreach (var option in Model.OrderStatusOptions)
-                    {
-                        <option value="@option.Value" selected="@(option.Value == Model.SearchParams.OrderStatusId)">@option.Text</option>
-                    }
-                </select>
+                <div class="input-group">
+                    <label class="input-group-text" for="orderStatus">訂單狀態</label>
+                    <select id="orderStatus" class="form-select" name="OrderStatusId">
+                        <option value="">全部</option>
+                        @foreach (var option in Model.OrderStatusOptions)
+                        {
+                            <option value="@option.Value" selected="@(option.Value == Model.SearchParams.OrderStatusId)">@option.Text</option>
+                        }
+                    </select>
+                </div>
 
-                <span class="input-group-text">每頁筆數</span>
-                <select class="form-select" name="PageSize" aria-label="每頁筆數">
-                    @foreach (var size in new[] { 10, 25, 50, 100 })
-                    {
-                        <option value="@size" selected="@(size == Model.SearchParams.PageSize)">@size</option>
-                    }
-                </select>
+                <div class="input-group">
+                    <span class="input-group-text">建立日期</span>
+                    <input type="date" id="dtFrom" class="form-control" aria-label="建立日期起">
+                    <span class="input-group-text">~</span>
+                    <input type="date" id="dtTo" class="form-control" aria-label="建立日期迄">
+                </div>
+                <div class="input-group">
+                    <select id="quickRange" class="form-select" aria-label="快速篩選">
+                        <option value="">快速篩選</option>
+                        <option value="1">近 1 個月</option>
+                        <option value="3">近 3 個月</option>
+                        <option value="6">近 6 個月</option>
+                        <option value="9">近 9 個月</option>
+                        <option value="12">近 1 年</option>
+                    </select>
+                </div>
 
                 <button type="submit" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass me-1"></i>查詢</button>
+
+                <div class="list-length">
+                    <label>
+                        顯示
+                        <select class="form-select" name="PageSize" aria-label="每頁筆數">
+                            @foreach (var size in new[] { 10, 25, 50, 100 })
+                            {
+                                <option value="@size" selected="@(size == Model.SearchParams.PageSize)">@size</option>
+                            }
+                        </select>
+                        筆
+                    </label>
+                </div>
             </div>
         </form>
 
@@ -514,7 +523,8 @@
             }
 
             // 下拉選單改變立即提交
-            $form.find('select').on('change', function(){
+            // 快速篩選要先換算日期才能送出，由下面自己處理
+            $form.find('select').not('#quickRange').on('change', function(){
                 ensurePage1();
                 $form[0].submit();
             });

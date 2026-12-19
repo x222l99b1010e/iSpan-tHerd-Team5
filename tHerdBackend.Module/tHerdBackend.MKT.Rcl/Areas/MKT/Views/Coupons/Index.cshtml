@@ -1,12 +1,13 @@
 ﻿@using tHerdBackend.Infra.Models
 @using tHerdBackend.MKT.Rcl.Areas.MKT.ViewModels
 @addTagHelper Microsoft.AspNetCore.Mvc.TagHelpers.ScriptTagHelper, Microsoft.AspNetCore.Mvc.TagHelpers
+@addTagHelper Microsoft.AspNetCore.Mvc.TagHelpers.LinkTagHelper, Microsoft.AspNetCore.Mvc.TagHelpers
 @{
     ViewData["Title"] = "優惠券管理";
 }
 @section Styles {
     <link href="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.css" integrity="sha384-39yVKLsD9lMelmY+ij49KZgE+Mfk6hjdUPNE8yKHqdMPceLXzhlCJAK81xlD5jDj" crossorigin="anonymous" rel="stylesheet" />
-    <link rel="stylesheet" href="~/_content/tHerdBackend.UIKit.Rcl/css/admin-calendar.css" />
+    <link rel="stylesheet" href="~/_content/tHerdBackend.UIKit.Rcl/css/admin-calendar.css" asp-append-version="true" />
     <style>
         .coupon-stock { width: 7rem; height: .35rem; margin-top: .25rem; }
         .coupon-stock .progress-bar { background-color: var(--admin-primary); }
@@ -14,17 +15,18 @@
 }
 
 <div class="container-fluid px-0">
-    <div class="page-actions">
-        @await Html.PartialAsync("~/Areas/MKT/Views/Partial/_ViewSwitch.cshtml")
-        <div class="ms-auto d-flex flex-wrap gap-2">
-            <button id="btnAddRule" type="button" class="btn btn-outline-secondary"><i class="fa-solid fa-plus me-1"></i>新增優惠規則</button>
-            <button id="btnEditRule" type="button" class="btn btn-outline-secondary"><i class="fa-solid fa-pen-to-square me-1"></i>修改優惠規則</button>
-            <button id="CreateCoupon" type="button" class="btn btn-primary"><i class="fa-solid fa-plus me-1"></i>新增優惠券</button>
+    <div class="card">
+        <div class="card-header list-head">
+            <h6 class="m-0">優惠券清單</h6>
+            @await Html.PartialAsync("~/Areas/MKT/Views/Partial/_ViewSwitch.cshtml")
+            <div class="list-actions">
+                <button id="btnAddRule" type="button" class="btn btn-outline-secondary"><i class="fa-solid fa-plus me-1"></i>新增優惠規則</button>
+                <button id="btnEditRule" type="button" class="btn btn-outline-secondary"><i class="fa-solid fa-pen-to-square me-1"></i>修改優惠規則</button>
+                <button id="CreateCoupon" type="button" class="btn btn-primary"><i class="fa-solid fa-plus me-1"></i>新增優惠券</button>
+            </div>
         </div>
+        @await Html.PartialAsync("~/Areas/MKT/Views/Partial/_ListCard.cshtml", new[] { "優惠券", "折抵", "發放期間", "剩餘數量", "狀態", "操作" })
     </div>
-
-    @await Html.PartialAsync("~/Areas/MKT/Views/Partial/_ListCard.cshtml",
-        new MktListCard("優惠券清單", new[] { "優惠券", "折抵", "發放期間", "剩餘數量", "狀態", "操作" }))
 </div>
 
 <!-- Modal 區塊 -->

@@ -11,73 +11,70 @@
 }
 <partial name="_AlertMessage" />
 
-@* 條件多，分兩排：上排篩選（下拉一改就自動查詢），下排關鍵字＋每頁筆數＋查詢／清除（規範見 admin-common.css） *@
-<form asp-area="CNT" asp-controller="Schedules" asp-action="Index" method="get" class="mb-2">
-    <input type="hidden" name="sortField" value="@sortField" />
-    <input type="hidden" name="sortOrder" value="@sortOrder" />
-
-    <div class="input-group input-group-sm filter-bar mb-2">
-        <span class="input-group-text">文章分類</span>
-        <select name="pageTypeId" class="form-select form-select-sm" aria-label="文章分類"
-                asp-items="ViewBag.PageTypeList" onchange="this.form.submit()">
-        </select>
-
-        <span class="input-group-text">文章狀態</span>
-        <select name="pageStatus" class="form-select form-select-sm" aria-label="文章狀態"
-                asp-items="ViewBag.PageStatusList" onchange="this.form.submit()">
-        </select>
-
-        <span class="input-group-text">預約動作</span>
-        <select name="actionType" class="form-select form-select-sm" aria-label="預約動作"
-                asp-items="ViewBag.ActionTypeList" onchange="this.form.submit()">
-        </select>
-
-        <span class="input-group-text">排程執行狀態</span>
-        <select name="scheduleStatus" class="form-select form-select-sm" aria-label="排程執行狀態"
-                asp-items="ViewBag.ScheduleStatusList" onchange="this.form.submit()">
-        </select>
-    </div>
-
-    <div class="input-group input-group-sm filter-bar">
-        <span class="input-group-text">關鍵字</span>
-        <input type="text" name="keyword"
-               value="@ViewBag.Keyword"
-               class="form-control form-control-sm" aria-label="關鍵字"
-               placeholder="搜尋文章標題..." />
-
-        <span class="input-group-text">每頁筆數</span>
-        <select name="pageSize" class="form-select form-select-sm" aria-label="每頁筆數"
-                asp-items="ViewBag.PageSizeList" onchange="this.form.submit()">
-        </select>
-
-        <button type="submit" class="btn btn-sm btn-primary"><i class="fa-solid fa-magnifying-glass me-1"></i>查詢</button>
-        <a asp-area="CNT" asp-controller="Schedules" asp-action="Index" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-xmark me-1"></i>清除</a>
-    </div>
-</form>
-@* 行內改預定時間的 AJAX 用；放在查詢表單外，才不會被帶進網址 *@
-@Html.AntiForgeryToken()
-
-@if (ViewBag.ActiveFilters != null && ((List<(string Label, string Value, string RemoveUrl)>)ViewBag.ActiveFilters).Any())
-{
-    <div class="alert alert-info py-2 px-3 d-flex align-items-center flex-wrap">
-        <span class="me-2 fw-bold">篩選條件：</span>
-
-        @foreach (var f in (List<(string Label, string Value, string RemoveUrl)>)ViewBag.ActiveFilters)
-        {
-            <span class="badge badge-tag me-2">
-                @f.Label：@f.Value
-                <a href="@f.RemoveUrl" class="text-white ms-1" style="text-decoration:none;">✕</a>
-            </span>
-        }
-
-        <a href="@Url.Action("Index", new { pageSize = ViewBag.PageSize })"
-           class="btn btn-sm btn-outline-secondary ms-2"><i class="fa-solid fa-xmark me-1"></i>清除全部</a>
-    </div>
-}
-
 <div class="card">
-    <div class="card-header">
+    <div class="card-header list-head">
         <h6 class="m-0">排程列表</h6>
+    </div>
+    <div class="card-body list-controls">
+        @* 下拉一改就自動查詢；版面規範見 admin-common.css *@
+        <form asp-area="CNT" asp-controller="Schedules" asp-action="Index" method="get">
+            <input type="hidden" name="sortField" value="@sortField" />
+            <input type="hidden" name="sortOrder" value="@sortOrder" />
+            <div class="list-toolbar">
+                <div class="input-group">
+                    <label class="input-group-text" for="keyword">關鍵字</label>
+                    <input type="text" id="keyword" name="keyword" value="@ViewBag.Keyword" class="form-control" placeholder="搜尋文章標題..." />
+                </div>
+                <div class="input-group">
+                    <label class="input-group-text" for="pageTypeId">文章分類</label>
+                    <select id="pageTypeId" name="pageTypeId" class="form-select" asp-items="ViewBag.PageTypeList" onchange="this.form.submit()"></select>
+                </div>
+                <div class="input-group">
+                    <label class="input-group-text" for="pageStatus">文章狀態</label>
+                    <select id="pageStatus" name="pageStatus" class="form-select" asp-items="ViewBag.PageStatusList" onchange="this.form.submit()"></select>
+                </div>
+                <div class="input-group">
+                    <label class="input-group-text" for="actionType">預約動作</label>
+                    <select id="actionType" name="actionType" class="form-select" asp-items="ViewBag.ActionTypeList" onchange="this.form.submit()"></select>
+                </div>
+                <div class="input-group">
+                    <label class="input-group-text" for="scheduleStatus">排程執行狀態</label>
+                    <select id="scheduleStatus" name="scheduleStatus" class="form-select" asp-items="ViewBag.ScheduleStatusList" onchange="this.form.submit()"></select>
+                </div>
+                <div class="list-buttons">
+                    <button type="submit" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass me-1"></i>查詢</button>
+                    <a asp-area="CNT" asp-controller="Schedules" asp-action="Index" class="btn btn-outline-secondary"><i class="fa-solid fa-xmark me-1"></i>清除</a>
+                </div>
+                <div class="list-length">
+                    <label>
+                        顯示
+                        <select name="pageSize" class="form-select" aria-label="每頁筆數" asp-items="ViewBag.PageSizeList" onchange="this.form.submit()"></select>
+                        筆
+                    </label>
+                </div>
+            </div>
+        </form>
+
+        @* 行內改預定時間的 AJAX 用；放在查詢表單外，才不會被帶進網址 *@
+        @Html.AntiForgeryToken()
+
+        @if (ViewBag.ActiveFilters != null && ((List<(string Label, string Value, string RemoveUrl)>)ViewBag.ActiveFilters).Any())
+        {
+            <div class="alert alert-info py-2 px-3 d-flex align-items-center flex-wrap">
+                <span class="me-2 fw-bold">篩選條件：</span>
+
+                @foreach (var f in (List<(string Label, string Value, string RemoveUrl)>)ViewBag.ActiveFilters)
+                {
+                    <span class="badge badge-tag me-2">
+                        @f.Label：@f.Value
+                        <a href="@f.RemoveUrl" class="text-white ms-1" style="text-decoration:none;">✕</a>
+                    </span>
+                }
+
+                <a href="@Url.Action("Index", new { pageSize = ViewBag.PageSize })"
+                   class="btn btn-sm btn-outline-secondary ms-2"><i class="fa-solid fa-xmark me-1"></i>清除全部</a>
+            </div>
+        }
     </div>
     <div class="card-body">
         <table class="table table-list align-middle mb-0">

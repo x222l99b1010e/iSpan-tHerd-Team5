@@ -11,15 +11,18 @@
 
 
 
-<div class="page-actions">
-    <button type="button" class="btn btn-primary"
-            data-bs-toggle="modal" data-bs-target="#dlgCreateRole">
-        <i class="fa-solid fa-plus me-1"></i>新增角色
-    </button>
-</div>
 <div class="card shadow">
-    <div class="card-header"><h6 class="m-0">角色列表</h6></div>
-    <div class="card-body">
+    <div class="card-header list-head">
+        <h6 class="m-0">角色列表</h6>
+        <div class="list-actions">
+            <button type="button" class="btn btn-primary"
+                    data-bs-toggle="modal" data-bs-target="#dlgCreateRole">
+                <i class="fa-solid fa-plus me-1"></i>新增角色
+            </button>
+        </div>
+    </div>
+    <div class="card-body list-wait">
+        <div class="list-toolbar"></div>
         <table id="tblRoles" class="table table-striped w-100">
             <thead>
                 <tr>

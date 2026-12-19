@@ -1,22 +1,5 @@
 /* 行銷月曆（優惠券、活動、廣告三頁共用）。主題色沿用 admin-common.css 的變數 */
 
-.calendar-jump {
-    width: auto;
-    flex-wrap: nowrap;
-}
-
-.calendar-jump .form-control {
-    flex: 0 0 11rem;
-}
-
-#calendar {
-    background: #fff;
-    border: 1px solid var(--grid-card-border);
-    border-radius: .75rem;
-    box-shadow: 0 6px 16px rgba(0, 0, 0, .08);
-    padding: 1.25rem;
-}
-
 #calendar .fc-toolbar-title {
     font-size: 1.35rem;
     font-weight: 700;

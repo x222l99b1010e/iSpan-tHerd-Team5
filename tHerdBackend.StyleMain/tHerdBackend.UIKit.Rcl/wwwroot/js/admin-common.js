@@ -159,7 +159,7 @@
             language: {
                 processing: '<i class="fa-solid fa-dog fa-bounce fa-3x"></i>',
                 lengthMenu: '顯示 _MENU_ 筆',
-                search: '搜尋：',
+                search: '搜尋',
                 info: '顯示第 _START_ 至 _END_ 筆，共 _TOTAL_ 筆',
                 infoEmpty: '共 0 筆',
                 infoFiltered: '（從 _MAX_ 筆中篩選）',
@@ -170,6 +170,46 @@
                 aria: { paginate: { first: '第一頁', previous: '上一頁', next: '下一頁', last: '最後一頁' } }
             }
         });
+    }
+
+    // ---------- 清單頁查詢列 ----------
+    // 表格所在的卡片有 .list-toolbar 時，把 DataTables 的搜尋框放到最前面、筆數下拉放到最後面，
+    // 並套上和其他條件相同的樣式類別，全後台的位置與外觀才會一致（見 admin-common.css「清單頁版面」）。
+    // 搬動的是原本的元素，DataTables 綁的事件和 id 都還在
+    function findToolbar(node) {
+        for (var el = node.parentElement; el; el = el.parentElement) {
+            var bar = el.querySelector(':scope > .list-toolbar');
+            if (bar) return bar;
+            if (el.classList.contains('card')) return null;
+        }
+        return null;
+    }
+
+    function moveTableControls(table) {
+        var container = table.closest('.dt-container, .dataTables_wrapper');
+        if (!container) return;
+        // 表格建好了，查詢列和表格可以顯示了（見 admin-common.css 的 .list-wait）
+        var waiting = container.closest('.list-wait');
+        if (waiting) waiting.classList.remove('list-wait');
+
+        var toolbar = findToolbar(container);
+        if (!toolbar) return;
+        var search = container.querySelector('.dt-search, .dataTables_filter');
+        var length = container.querySelector('.dt-length, .dataTables_length');
+        if (search) {
+            addClass(search, 'input-group');
+            addClass(search.querySelector('label'), 'input-group-text');
+            addClass(search.querySelector('input'), 'form-control');
+            toolbar.prepend(search);
+        }
+        if (length) {
+            addClass(length.querySelector('select'), 'form-select');
+            toolbar.append(length);
+        }
+    }
+
+    function addClass(element, name) {
+        if (element) element.classList.add(name);
     }
 
     // ---------- DataTables 共用設定 ----------
@@ -184,15 +224,19 @@
         if (!$ || !$.fn || hooked.indexOf($) !== -1) return;
         hooked.push($);
 
+        // preInit 時搜尋框、筆數下拉已經建好但還沒畫到畫面上，這時就搬；
+        // 等到 init 才搬的話，伺服器分頁的表格要等資料回來，會先看到原本的排法再跳一次
         $(document).on('preInit.dt', function (e, settings) {
             if (settings && settings.oFeatures) {
                 settings.oFeatures.bAutoWidth = false;
             }
+            moveTableControls(e.target);
         });
 
         $(document).on('init.dt', function (e) {
             if (e.target && e.target.classList) {
                 e.target.classList.remove('dt-loading');
+                moveTableControls(e.target);
             }
         });
     }

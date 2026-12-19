@@ -1,23 +1,28 @@
 ﻿@using tHerdBackend.MKT.Rcl.Areas.MKT.ViewModels
 @addTagHelper Microsoft.AspNetCore.Mvc.TagHelpers.ScriptTagHelper, Microsoft.AspNetCore.Mvc.TagHelpers
+@addTagHelper Microsoft.AspNetCore.Mvc.TagHelpers.LinkTagHelper, Microsoft.AspNetCore.Mvc.TagHelpers
 @{
     ViewData["Title"] = "廣告管理";
 }
 @section Styles {
     <link href="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.css" integrity="sha384-39yVKLsD9lMelmY+ij49KZgE+Mfk6hjdUPNE8yKHqdMPceLXzhlCJAK81xlD5jDj" crossorigin="anonymous" rel="stylesheet" />
-    <link rel="stylesheet" href="~/_content/tHerdBackend.UIKit.Rcl/css/admin-calendar.css" />
+    <link rel="stylesheet" href="~/_content/tHerdBackend.UIKit.Rcl/css/admin-calendar.css" asp-append-version="true" />
     <style>
         .ad-thumb { width: 6rem; height: 3.25rem; object-fit: cover; border-radius: .5rem; flex: 0 0 auto; }
     </style>
 }
 
 <div class="container-fluid px-0">
-    <div class="page-actions">
-        @await Html.PartialAsync("~/Areas/MKT/Views/Partial/_ViewSwitch.cshtml")
-        <button id="btnCreateAd" type="button" class="btn btn-primary ms-auto"><i class="fa-solid fa-plus me-1"></i>新增廣告</button>
+    <div class="card">
+        <div class="card-header list-head">
+            <h6 class="m-0">廣告清單</h6>
+            @await Html.PartialAsync("~/Areas/MKT/Views/Partial/_ViewSwitch.cshtml")
+            <div class="list-actions">
+                <button id="btnCreateAd" type="button" class="btn btn-primary"><i class="fa-solid fa-plus me-1"></i>新增廣告</button>
+            </div>
+        </div>
+        @await Html.PartialAsync("~/Areas/MKT/Views/Partial/_ListCard.cshtml", new[] { "廣告", "版位", "上架期間", "狀態", "操作" })
     </div>
-    @await Html.PartialAsync("~/Areas/MKT/Views/Partial/_ListCard.cshtml",
-        new MktListCard("廣告清單", new[] { "廣告", "版位", "上架期間", "狀態", "操作" }))
 </div>
 
 <div id="adModalContainer"></div>

@@ -358,29 +358,35 @@
     };
 }
 
-<div class="card my-3">
-    <div class="card-header py-3">
-         <h6 class="m-0 text-purple2">申請列表</h6>
+<div class="card mb-4">
+    <div class="card-header list-head">
+        <h6 class="m-0">申請列表</h6>
     </div>
     <div class="card-body">
 
-        <!-- 搜尋 / 每頁 -->
-        @* 條件併成一排，搜尋按鈕接在最後（規範見 admin-common.css） *@
-        <form method="get" class="mb-3">
+        <!-- 查詢列（版面規範見 admin-common.css） -->
+        <form method="get">
             <input type="hidden" name="group" value="@Model.Group" />
             <input type="hidden" name="page" value="1" />
 
-            <div class="input-group filter-bar w-auto d-inline-flex">
-                <span class="input-group-text">訂單號</span>
-                <input type="text" name="keyword" value="@Model.Keyword" class="form-control" placeholder="輸入訂單號" aria-label="訂單號">
-                <span class="input-group-text">每頁筆數</span>
-                <select name="pageSize" class="form-select" onchange="this.form.submit()" aria-label="每頁筆數">
-                    @foreach (var size in new[] { 10, 25, 50, 100 })
-                    {
-                        <option value="@size" selected="@(Model.PageSize == size)">@size 筆/頁</option>
-                    }
-                </select>
-                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass me-1"></i>搜尋</button>
+            <div class="list-toolbar">
+                <div class="input-group">
+                    <label class="input-group-text" for="kwRma">訂單號</label>
+                    <input type="text" id="kwRma" name="keyword" value="@Model.Keyword" class="form-control" placeholder="輸入訂單號">
+                </div>
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass me-1"></i>查詢</button>
+                <div class="list-length">
+                    <label>
+                        顯示
+                        <select name="pageSize" class="form-select" onchange="this.form.submit()" aria-label="每頁筆數">
+                            @foreach (var size in new[] { 10, 25, 50, 100 })
+                            {
+                                <option value="@size" selected="@(Model.PageSize == size)">@size</option>
+                            }
+                        </select>
+                        筆
+                    </label>
+                </div>
             </div>
         </form>
 

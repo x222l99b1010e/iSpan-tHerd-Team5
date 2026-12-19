@@ -26,37 +26,35 @@
     </style>
 }
 
-<!-- 按鈕、提示文字區 -->
-<div class="d-flex justify-content-between align-items-center mb-2">
-    <div>
-        <button id="create" class="btn btn-primary me-2"><i class="fa-solid fa-plus me-1"></i>新增品牌</button>
-        <button id="createBrandDiscount" class="btn btn-outline-secondary me-2"><i class="fa-solid fa-tags me-1"></i>新增全館品牌折扣</button>
-        <button id="refreshDiscountStatusBtn" class="btn btn-outline-secondary" title="批次刷新全部品牌折扣狀態">
-            <i class="fa-solid fa-arrows-rotate"></i>
-        </button>
-    </div>
-
-    <div class="text-muted small fst-italic">
-        點擊「折扣狀態」欄內文字可查看品牌折扣詳情
-    </div>
-</div>
-
 @* 渲染 DataTable：#brandTable *@
 <div class="card brand-card">
-    <h5>品牌資料</h5>
-    <table id="brandTable" class="display table" style="width:100%">
-        <thead>
-            <tr>
-                <th></th>
-                <th></th>
-                <th></th>
-                <th></th>
-                <th></th>
-                <th></th>
-            </tr>
-        </thead>
-        <tbody></tbody>
-    </table>
+    <div class="card-header list-head">
+        <h5 class="m-0">品牌資料</h5>
+        <span class="text-muted small fst-italic">點擊「折扣狀態」欄內文字可查看品牌折扣詳情</span>
+        <div class="list-actions">
+            <button id="refreshDiscountStatusBtn" class="btn btn-outline-secondary" title="批次刷新全部品牌折扣狀態" aria-label="批次刷新全部品牌折扣狀態">
+                <i class="fa-solid fa-arrows-rotate"></i>
+            </button>
+            <button id="createBrandDiscount" class="btn btn-outline-secondary"><i class="fa-solid fa-tags me-1"></i>新增全館品牌折扣</button>
+            <button id="create" class="btn btn-primary"><i class="fa-solid fa-plus me-1"></i>新增品牌</button>
+        </div>
+    </div>
+    <div class="card-body list-wait">
+        <div class="list-toolbar"></div>
+        <table id="brandTable" class="display table" style="width:100%">
+            <thead>
+                <tr>
+                    <th></th>
+                    <th></th>
+                    <th></th>
+                    <th></th>
+                    <th></th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+    </div>
 </div>
 
 <!-- 新增/修改/詳情品牌 Modal -->

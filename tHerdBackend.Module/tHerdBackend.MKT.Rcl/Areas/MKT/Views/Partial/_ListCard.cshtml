@@ -1,23 +1,21 @@
-﻿@using tHerdBackend.MKT.Rcl.Areas.MKT.ViewModels
-@model MktListCard
+﻿@model string[]
 
-@* 清單卡片（狀態分頁籤＋表格）與月曆容器，優惠券、活動、廣告三頁共用 *@
-<div class="card d-none" id="listView">
-    <div class="card-header d-flex flex-wrap align-items-center gap-3">
-        <h6 class="m-0">@Model.Title</h6>
-        <div class="btn-group btn-group-sm segmented ms-auto" role="group" aria-label="狀態">
-            <button type="button" class="btn btn-outline-secondary active" data-tab="active" aria-pressed="true">進行中 <span data-count="active"></span></button>
-            <button type="button" class="btn btn-outline-secondary" data-tab="upcoming" aria-pressed="false">即將開始 <span data-count="upcoming"></span></button>
-            <button type="button" class="btn btn-outline-secondary" data-tab="ended" aria-pressed="false">已結束 <span data-count="ended"></span></button>
-            <button type="button" class="btn btn-outline-secondary" data-tab="disabled" aria-pressed="false">停用 <span data-count="disabled"></span></button>
-            <button type="button" class="btn btn-outline-secondary" data-tab="all" aria-pressed="false">全部 <span data-count="all"></span></button>
+@* 清單卡片的內容（查詢列、狀態分頁鈕、表格）與月曆，優惠券、活動、廣告三頁共用。傳入表頭文字 *@
+<div class="card-body list-wait">
+    <div id="listView" class="d-none">
+        @* DataTables 的搜尋框與筆數下拉由 admin-common.js 搬進來 *@
+        <div class="list-toolbar"></div>
+        <div class="list-tabs segmented" role="group" aria-label="狀態">
+            <button type="button" class="btn btn-sm btn-outline-secondary active" data-tab="active" aria-pressed="true">進行中 <span data-count="active"></span></button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-tab="upcoming" aria-pressed="false">即將開始 <span data-count="upcoming"></span></button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-tab="ended" aria-pressed="false">已結束 <span data-count="ended"></span></button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-tab="disabled" aria-pressed="false">停用 <span data-count="disabled"></span></button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-tab="all" aria-pressed="false">全部 <span data-count="all"></span></button>
         </div>
-    </div>
-    <div class="card-body">
         <table id="mktTable" class="table w-100">
             <thead>
                 <tr>
-                    @foreach (var header in Model.Headers)
+                    @foreach (var header in Model)
                     {
                         <th>@header</th>
                     }
@@ -25,6 +23,14 @@
             </thead>
         </table>
     </div>
-</div>
 
-<div id="calendar" class="d-none"></div>
+    <div id="calendarView" class="d-none">
+        <div class="list-toolbar">
+            <div class="input-group">
+                <label class="input-group-text" for="jumpToDate">跳至日期</label>
+                <input type="date" id="jumpToDate" class="form-control" />
+            </div>
+        </div>
+        <div id="calendar"></div>
+    </div>
+</div>

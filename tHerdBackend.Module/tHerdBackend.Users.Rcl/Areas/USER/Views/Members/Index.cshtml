@@ -9,15 +9,17 @@
     <link rel="stylesheet" href="~/_content/tHerdBackend.SUP.Rcl/css/supstylesheet.css" asp-append-version="true" />
 }
 
-<div class="d-flex flex-wrap gap-2 align-items-center mb-3">
-    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#dlgCreate">
-        <i class="fa-solid fa-plus me-1"></i>新增會員
-    </button>
-</div>
-
 <div class="card shadow">
-    <div class="card-header"><h6 class="m-0">會員列表</h6></div>
-    <div class="card-body">
+    <div class="card-header list-head">
+        <h6 class="m-0">會員列表</h6>
+        <div class="list-actions">
+            <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#dlgCreate">
+                <i class="fa-solid fa-plus me-1"></i>新增會員
+            </button>
+        </div>
+    </div>
+    <div class="card-body list-wait">
+        <div class="list-toolbar"></div>
         <table id="tblUsers" class="table table-striped w-100">
             <thead>
                 <tr>

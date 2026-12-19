@@ -14,87 +14,83 @@
     // 目前生效的排序（表頭排序連結、查詢表單都要帶著）
     string? sortField = ViewBag.SortField; string? sortOrder = ViewBag.SortOrder;
 }
-<form asp-action="Index" method="get" class="mb-2 d-flex flex-wrap gap-2 align-items-center">
-    <input type="hidden" name="sortField" value="@sortField" />
-    <input type="hidden" name="sortOrder" value="@sortOrder" />
-
-    <!-- 左邊：功能按鈕 -->
-    <div class="d-flex align-items-center me-auto text-nowrap">
-        <a asp-action="Create"
-           class="btn btn-primary">
-            <i class="fa-solid fa-plus me-1"></i>新增標籤
-        </a>
-    </div>
-
-    <!-- 中間：查詢條件 -->
-    <div class="mx-auto">
-        <div class="input-group input-group-sm filter-bar" style="max-width:720px;">
-            <span class="input-group-text">每頁筆數</span>
-            <select name="pageSize" class="form-select form-select-sm"
-                    style="max-width:100px;"
-                    onchange="this.form.submit()">
-                <option value="5" selected="@(ViewBag.PageSize == 5)">5 筆</option>
-                <option value="10" selected="@(ViewBag.PageSize == 10)">10 筆</option>
-                <option value="20" selected="@(ViewBag.PageSize == 20)">20 筆</option>
-                <option value="50" selected="@(ViewBag.PageSize == 50)">50 筆</option>
-                <option value="100" selected="@(ViewBag.PageSize == 100)">100 筆</option>
-            </select>
-
-            <span class="input-group-text">狀態</span>
-            <select name="status" class="form-select form-select-sm"
-                    style="max-width:120px;"
-                    onchange="this.form.submit()">
-                <option value="" selected="@(String.IsNullOrEmpty(ViewBag.Status))">全部</option>
-                <option value="active" selected="@(ViewBag.Status == "active")">啟用</option>
-                <option value="inactive" selected="@(ViewBag.Status == "inactive")">停用</option>
-            </select>
-
-            <input type="text" name="keyword" value="@ViewBag.Keyword"
-                   class="form-control form-control-sm"
-                   style="max-width:240px;"
-                   placeholder="輸入標籤名稱..." />
-
-            <button type="submit" class="btn btn-sm btn-primary"><i class="fa-solid fa-magnifying-glass me-1"></i>搜尋</button>
-            <a asp-action="Index" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-xmark me-1"></i>清除</a>
+<div class="card">
+    <div class="card-header list-head">
+        <h6 class="m-0">標籤列表</h6>
+        <div class="list-actions">
+            <a asp-action="Create" class="btn btn-primary">
+                <i class="fa-solid fa-plus me-1"></i>新增標籤
+            </a>
         </div>
     </div>
-</form>
+    <div class="card-body list-controls">
+        <form asp-action="Index" method="get">
+            <input type="hidden" name="sortField" value="@sortField" />
+            <input type="hidden" name="sortOrder" value="@sortOrder" />
+            <div class="list-toolbar">
+                <div class="input-group">
+                    <label class="input-group-text" for="keyword">關鍵字</label>
+                    <input type="text" id="keyword" name="keyword" value="@ViewBag.Keyword" class="form-control" placeholder="輸入標籤名稱..." />
+                </div>
+                <div class="input-group">
+                    <label class="input-group-text" for="status">狀態</label>
+                    <select id="status" name="status" class="form-select" onchange="this.form.submit()">
+                        <option value="" selected="@(String.IsNullOrEmpty(ViewBag.Status))">全部</option>
+                        <option value="active" selected="@(ViewBag.Status == "active")">啟用</option>
+                        <option value="inactive" selected="@(ViewBag.Status == "inactive")">停用</option>
+                    </select>
+                </div>
+                <div class="list-buttons">
+                    <button type="submit" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass me-1"></i>查詢</button>
+                    <a asp-action="Index" class="btn btn-outline-secondary"><i class="fa-solid fa-xmark me-1"></i>清除</a>
+                </div>
+                <div class="list-length">
+                    <label>
+                        顯示
+                        <select name="pageSize" class="form-select" aria-label="每頁筆數" onchange="this.form.submit()">
+                            <option value="5" selected="@(ViewBag.PageSize == 5)">5</option>
+                            <option value="10" selected="@(ViewBag.PageSize == 10)">10</option>
+                            <option value="20" selected="@(ViewBag.PageSize == 20)">20</option>
+                            <option value="50" selected="@(ViewBag.PageSize == 50)">50</option>
+                            <option value="100" selected="@(ViewBag.PageSize == 100)">100</option>
+                        </select>
+                        筆
+                    </label>
+                </div>
+            </div>
+        </form>
 
-<!-- ⭐ 篩選條件列 -->
-@if (!string.IsNullOrEmpty(ViewBag.Keyword) || !string.IsNullOrEmpty(ViewBag.StatusName))
-{
-    <div class="alert alert-info border rounded p-2 mb-2 d-flex align-items-center flex-wrap">
-        <span class="fw-bold me-2">篩選條件：</span>
-
-        @* 關鍵字 *@
-        @if (!string.IsNullOrEmpty(ViewBag.Keyword))
+        <!-- ⭐ 篩選條件列 -->
+        @if (!string.IsNullOrEmpty(ViewBag.Keyword) || !string.IsNullOrEmpty(ViewBag.StatusName))
         {
-            <span class="badge badge-tag d-flex align-items-center me-2">
-                關鍵字：「@ViewBag.Keyword」
-                <a href="@ListQuery.With(Context, ("keyword", null), ("page", null))"
-                   class="btn-close btn-close-white ms-2"
-                   title="移除關鍵字"></a>
-            </span>
+            <div class="alert alert-info border rounded p-2 mb-2 d-flex align-items-center flex-wrap">
+                <span class="fw-bold me-2">篩選條件：</span>
+
+                @* 關鍵字 *@
+                @if (!string.IsNullOrEmpty(ViewBag.Keyword))
+                {
+                    <span class="badge badge-tag d-flex align-items-center me-2">
+                        關鍵字：「@ViewBag.Keyword」
+                        <a href="@ListQuery.With(Context, ("keyword", null), ("page", null))"
+                           class="btn-close btn-close-white ms-2"
+                           title="移除關鍵字"></a>
+                    </span>
+                }
+
+                @* 狀態 *@
+                @if (!string.IsNullOrEmpty(ViewBag.StatusName))
+                {
+                    <span class="badge badge-tag d-flex align-items-center me-2">
+                        狀態：@ViewBag.StatusName
+                        <a href="@ListQuery.With(Context, ("status", null), ("page", null))"
+                           class="btn-close btn-close-white ms-2"
+                           title="移除狀態"></a>
+                    </span>
+                }
+
+                <a asp-action="Index" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-xmark me-1"></i>清除全部</a>
+            </div>
         }
-
-        @* 狀態 *@
-        @if (!string.IsNullOrEmpty(ViewBag.StatusName))
-        {
-            <span class="badge badge-tag d-flex align-items-center me-2">
-                狀態：@ViewBag.StatusName
-                <a href="@ListQuery.With(Context, ("status", null), ("page", null))"
-                   class="btn-close btn-close-white ms-2"
-                   title="移除狀態"></a>
-            </span>
-        }
-
-        <a asp-action="Index" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-xmark me-1"></i>清除全部</a>
-    </div>
-}
-
-<div class="card">
-    <div class="card-header">
-        <h6 class="m-0">標籤列表</h6>
     </div>
     <div class="card-body">
         <!-- 標籤列表 -->

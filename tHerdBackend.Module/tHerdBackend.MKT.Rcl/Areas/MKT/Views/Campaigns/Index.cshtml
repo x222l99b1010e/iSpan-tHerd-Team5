@@ -1,20 +1,25 @@
 ﻿@using tHerdBackend.MKT.Rcl.Areas.MKT.ViewModels
 @addTagHelper Microsoft.AspNetCore.Mvc.TagHelpers.ScriptTagHelper, Microsoft.AspNetCore.Mvc.TagHelpers
+@addTagHelper Microsoft.AspNetCore.Mvc.TagHelpers.LinkTagHelper, Microsoft.AspNetCore.Mvc.TagHelpers
 @{
     ViewData["Title"] = "活動管理";
 }
 @section Styles {
     <link href="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.css" integrity="sha384-39yVKLsD9lMelmY+ij49KZgE+Mfk6hjdUPNE8yKHqdMPceLXzhlCJAK81xlD5jDj" crossorigin="anonymous" rel="stylesheet" />
-    <link rel="stylesheet" href="~/_content/tHerdBackend.UIKit.Rcl/css/admin-calendar.css" />
+    <link rel="stylesheet" href="~/_content/tHerdBackend.UIKit.Rcl/css/admin-calendar.css" asp-append-version="true" />
 }
 
 <div class="container-fluid px-0">
-    <div class="page-actions">
-        @await Html.PartialAsync("~/Areas/MKT/Views/Partial/_ViewSwitch.cshtml")
-        <button id="openCreateCampaign" type="button" class="btn btn-primary ms-auto"><i class="fa-solid fa-plus me-1"></i>新增活動</button>
+    <div class="card">
+        <div class="card-header list-head">
+            <h6 class="m-0">活動清單</h6>
+            @await Html.PartialAsync("~/Areas/MKT/Views/Partial/_ViewSwitch.cshtml")
+            <div class="list-actions">
+                <button id="openCreateCampaign" type="button" class="btn btn-primary"><i class="fa-solid fa-plus me-1"></i>新增活動</button>
+            </div>
+        </div>
+        @await Html.PartialAsync("~/Areas/MKT/Views/Partial/_ListCard.cshtml", new[] { "活動", "活動期間", "優惠券", "狀態", "操作" })
     </div>
-    @await Html.PartialAsync("~/Areas/MKT/Views/Partial/_ListCard.cshtml",
-        new MktListCard("活動清單", new[] { "活動", "活動期間", "優惠券", "狀態", "操作" }))
 </div>
 
 <!-- Modals -->

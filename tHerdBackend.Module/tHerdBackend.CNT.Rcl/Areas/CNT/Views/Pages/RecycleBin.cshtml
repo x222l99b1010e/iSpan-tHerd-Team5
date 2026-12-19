@@ -13,104 +13,105 @@
     // 目前生效的排序（表頭排序連結、查詢表單都要帶著）
     string? sortField = ViewBag.SortField; string? sortOrder = ViewBag.SortOrder;
 }
-<!-- 🔍 搜尋表單 -->
-<form asp-action="RecycleBin" method="get" class="mb-2 d-flex justify-content-center">
-    <input type="hidden" name="sortField" value="@sortField" />
-    <input type="hidden" name="sortOrder" value="@sortOrder" />
-    <div class="input-group input-group-sm filter-bar" style="max-width:960px;">
-        <span class="input-group-text">每頁筆數</span>
-        <select name="pageSize" class="form-select form-select-sm"
-                style="max-width:90px;"
-                asp-items="ViewBag.PageSizeList"
-                onchange="this.form.submit()"></select>
-
-        <!-- 📂 分類 -->
-        <span class="input-group-text">分類</span>
-        <select name="pageTypeId" class="form-select form-select-sm"
-                style="max-width:140px;"
-                asp-items="ViewBag.PageTypeList"
-                onchange="this.form.submit()"></select>
-
-        <!-- 📌 狀態 -->
-        <span class="input-group-text">狀態</span>
-        <select name="status" class="form-select form-select-sm"
-                style="max-width:140px;"
-                asp-items="ViewBag.StatusList"
-                onchange="this.form.submit()"></select>
-
-        <!-- 🔍 關鍵字 -->
-        <input type="text" name="keyword"
-               value="@ViewBag.Keyword"
-               class="form-control form-control-sm"
-               style="max-width:300px;"
-               placeholder="輸入ID或標題..." />
-
-        <button type="submit" class="btn btn-sm btn-primary"><i class="fa-solid fa-magnifying-glass me-1"></i>查詢</button>
-        <a asp-action="RecycleBin" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-xmark me-1"></i>清除</a>
-    </div>
-</form>
-@if ((ViewBag.PageTypeId != null && (int)ViewBag.PageTypeId > 0)
-    || !string.IsNullOrEmpty(ViewBag.Status as string)
-    || !string.IsNullOrEmpty(ViewBag.Keyword as string))
-{
-    <div class="alert alert-info border rounded p-2 mb-2 d-flex align-items-center flex-wrap">
-        <span class="fw-bold me-2">篩選條件：</span>
-
-        @* 分類 Badge *@
-        @if (ViewBag.PageTypeId != null && (int)ViewBag.PageTypeId > 0)
-        {
-            var pageTypeSelect = (SelectList)ViewBag.PageTypeList;
-            var pageTypeText = pageTypeSelect
-            .FirstOrDefault(x => x.Value == ViewBag.PageTypeId.ToString())?.Text;
-
-            <span class="badge badge-tag me-2">
-                分類：@pageTypeText
-                <a href="@ListQuery.With(Context, ("pageTypeId", null), ("page", null))"
-                   class="btn-close btn-close-white ms-2"
-                   title="移除分類"></a>
-            </span>
-        }
-
-        @* 狀態 Badge *@
-        @if (!string.IsNullOrEmpty(ViewBag.Status as string))
-        {
-            var statusSelect = (SelectList)ViewBag.StatusList;
-            var statusText = statusSelect
-            .FirstOrDefault(x => x.Value == ViewBag.Status.ToString())?.Text ?? "已刪除";
-
-            <span class="badge badge-tag me-2">
-                狀態：@statusText
-                <a href="@ListQuery.With(Context, ("status", null), ("page", null))"
-                   class="btn-close btn-close-white ms-2"
-                   title="移除狀態"></a>
-            </span>
-        }
-
-        @* 關鍵字 Badge *@
-        @if (!string.IsNullOrEmpty(ViewBag.Keyword as string))
-        {
-            <span class="badge badge-tag me-2">
-                關鍵字：「@ViewBag.Keyword」
-                <a href="@ListQuery.With(Context, ("keyword", null), ("page", null))"
-                   class="btn-close btn-close-white ms-2"
-                   title="移除關鍵字"></a>
-            </span>
-        }
-
-        @* 清除全部 *@
-        <a asp-action="RecycleBin"
-           asp-route-pageSize="@Model.PageSize"
-           class="btn btn-sm btn-outline-secondary ms-2"><i class="fa-solid fa-xmark me-1"></i>清除全部</a>
-    </div>
-}
 <div class="card">
-    <div class="card-header">
+    <div class="card-header list-head">
         <h6 class="m-0">已刪除的文章</h6>
+        <div class="list-actions">
+            <a asp-area="CNT" asp-controller="Pages" asp-action="Index" class="btn btn-outline-secondary">
+                <i class="fa-solid fa-arrow-left me-1"></i>返回文章列表
+            </a>
+        </div>
     </div>
-    <div class="card-body">
+    <div class="card-body list-controls">
+        <form asp-action="RecycleBin" method="get">
+            <input type="hidden" name="sortField" value="@sortField" />
+            <input type="hidden" name="sortOrder" value="@sortOrder" />
+            <div class="list-toolbar">
+                <div class="input-group">
+                    <label class="input-group-text" for="keyword">關鍵字</label>
+                    <input type="text" id="keyword" name="keyword" value="@ViewBag.Keyword" class="form-control" placeholder="輸入ID或標題..." />
+                </div>
+                <div class="input-group">
+                    <label class="input-group-text" for="pageTypeId">分類</label>
+                    <select id="pageTypeId" name="pageTypeId" class="form-select" asp-items="ViewBag.PageTypeList" onchange="this.form.submit()"></select>
+                </div>
+                <div class="input-group">
+                    <label class="input-group-text" for="status">狀態</label>
+                    <select id="status" name="status" class="form-select" asp-items="ViewBag.StatusList" onchange="this.form.submit()"></select>
+                </div>
+                <div class="list-buttons">
+                    <button type="submit" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass me-1"></i>查詢</button>
+                    <a asp-action="RecycleBin" class="btn btn-outline-secondary"><i class="fa-solid fa-xmark me-1"></i>清除</a>
+                </div>
+                <div class="list-length">
+                    <label>
+                        顯示
+                        <select name="pageSize" class="form-select" aria-label="每頁筆數" asp-items="ViewBag.PageSizeList" onchange="this.form.submit()"></select>
+                        筆
+                    </label>
+                </div>
+            </div>
+        </form>
+
+        @if ((ViewBag.PageTypeId != null && (int)ViewBag.PageTypeId > 0)
+            || !string.IsNullOrEmpty(ViewBag.Status as string)
+            || !string.IsNullOrEmpty(ViewBag.Keyword as string))
+        {
+            <div class="alert alert-info border rounded p-2 mb-2 d-flex align-items-center flex-wrap">
+                <span class="fw-bold me-2">篩選條件：</span>
+
+                @* 分類 Badge *@
+                @if (ViewBag.PageTypeId != null && (int)ViewBag.PageTypeId > 0)
+                {
+                    var pageTypeSelect = (SelectList)ViewBag.PageTypeList;
+                    var pageTypeText = pageTypeSelect
+                    .FirstOrDefault(x => x.Value == ViewBag.PageTypeId.ToString())?.Text;
+
+                    <span class="badge badge-tag me-2">
+                        分類：@pageTypeText
+                        <a href="@ListQuery.With(Context, ("pageTypeId", null), ("page", null))"
+                           class="btn-close btn-close-white ms-2"
+                           title="移除分類"></a>
+                    </span>
+                }
+
+                @* 狀態 Badge *@
+                @if (!string.IsNullOrEmpty(ViewBag.Status as string))
+                {
+                    var statusSelect = (SelectList)ViewBag.StatusList;
+                    var statusText = statusSelect
+                    .FirstOrDefault(x => x.Value == ViewBag.Status.ToString())?.Text ?? "已刪除";
+
+                    <span class="badge badge-tag me-2">
+                        狀態：@statusText
+                        <a href="@ListQuery.With(Context, ("status", null), ("page", null))"
+                           class="btn-close btn-close-white ms-2"
+                           title="移除狀態"></a>
+                    </span>
+                }
+
+                @* 關鍵字 Badge *@
+                @if (!string.IsNullOrEmpty(ViewBag.Keyword as string))
+                {
+                    <span class="badge badge-tag me-2">
+                        關鍵字：「@ViewBag.Keyword」
+                        <a href="@ListQuery.With(Context, ("keyword", null), ("page", null))"
+                           class="btn-close btn-close-white ms-2"
+                           title="移除關鍵字"></a>
+                    </span>
+                }
+
+                @* 清除全部 *@
+                <a asp-action="RecycleBin"
+                   asp-route-pageSize="@Model.PageSize"
+                   class="btn btn-sm btn-outline-secondary ms-2"><i class="fa-solid fa-xmark me-1"></i>清除全部</a>
+            </div>
+        }
         <div class="mb-2 text-muted">
             目前找到 <strong>@Model.TotalItemCount</strong> 筆已刪除的文章
         </div>
+    </div>
+    <div class="card-body">
 
         <table class="table table-list align-middle mb-0">
             <thead>
@@ -179,15 +180,8 @@
             </tbody>
         </table>
     </div>
-    <div class="card-footer d-flex align-items-center">
-        <div class="flex-grow-1 d-flex justify-content-center">
-            @await Html.PartialAsync("_Pager", (Model.PageNumber, Model.PageCount, Model.TotalItemCount, "page"))
-        </div>
-
-        <a asp-area="CNT" asp-controller="Pages" asp-action="Index"
-           class="btn btn-outline-secondary ms-2">
-            <i class="fa-solid fa-arrow-left me-1"></i>返回文章列表
-        </a>
+    <div class="card-footer d-flex justify-content-center">
+        @await Html.PartialAsync("_Pager", (Model.PageNumber, Model.PageCount, Model.TotalItemCount, "page"))
     </div>
     <!-- ⬆️ 回頂部 -->
     <button onclick="scrollToTop()" id="btnTop"

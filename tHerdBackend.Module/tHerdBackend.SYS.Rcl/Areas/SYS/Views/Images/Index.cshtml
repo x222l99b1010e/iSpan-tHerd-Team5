@@ -10,16 +10,6 @@
     <link href="https://cdnjs.cloudflare.com/ajax/libs/jstree/3.3.12/themes/default/style.min.css" integrity="sha384-5BJyHQxjYGbDVZGcamhOsAONslKY8cIDK03gh3J/mgzCI10yZgJVPrr9pwXkzBAU" crossorigin="anonymous" rel="stylesheet" />
 
     <style>
-        .file-browser {
-            background: #fff;
-            border-radius: 8px;
-            box-shadow: 0 2px 6px rgba(0,0,0,0.08);
-            padding: 1.5rem;
-            width: 100%;
-            max-width: none; /* 取消最大寬度限制 */
-            margin-left: 20px; /* 左邊保留一點空間 */
-        }
-
         .breadcrumb {
             background: #f8f9fa;
             border-radius: 6px;
@@ -122,38 +112,40 @@
     </style>
 }
 
-<div class="container-fluid py-4 file-browser">
-    <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3 sticky-top bg-white pb-2" style="z-index:10;">
+<div class="card">
+    <div class="card-header list-head">
+        <h6 class="m-0">檔案列表</h6>
+        <div class="list-actions" role="group" aria-label="圖片操作">
+            <button id="btnEnable" type="button" class="btn btn-outline-secondary">
+                <i class="bi bi-check2-circle me-1"></i>啟用
+            </button>
+            <button id="btnDisable" type="button" class="btn btn-outline-secondary">
+                <i class="bi bi-slash-circle me-1"></i>停用
+            </button>
+            <button id="btnDelete" type="button" class="btn btn-outline-danger">
+                <i class="bi bi-trash me-1"></i>刪除
+            </button>
+            <button id="btnMove" type="button" class="btn btn-outline-secondary">
+                <i class="bi bi-folder2-open me-1"></i>移動資料夾
+            </button>
+            <button id="btnAddFolder" type="button" class="btn btn-primary">
+                <i class="bi bi-folder-plus me-1"></i>新增資料夾
+            </button>
+        </div>
+    </div>
+    <div class="card-body">
+        <div class="list-toolbar">
+            <div class="input-group">
+                <label class="input-group-text" for="searchBox">關鍵字</label>
+                <input type="text" id="searchBox" class="form-control" placeholder="搜尋檔名或關鍵字...">
+            </div>
+            <button id="btnSearch" type="button" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass me-1"></i>查詢</button>
+        </div>
         <nav aria-label="breadcrumb">
-            <ol class="breadcrumb mb-0" id="breadcrumb">
+            <ol class="breadcrumb mb-2" id="breadcrumb">
                 <li class="breadcrumb-item"><a href="#" class="crumb" data-id="">根目錄</a></li>
             </ol>
         </nav>
-        <div class="btn-group rounded-pill shadow-sm overflow-hidden text-nowrap" role="group" aria-label="圖片操作">
-            <button id="btnEnable" class="btn btn-outline-primary btn-sm fw-semibold">
-                <i class="bi bi-check2-circle me-1"></i> 啟用
-            </button>
-            <button id="btnDisable" class="btn btn-outline-primary btn-sm fw-semibold">
-                <i class="bi bi-slash-circle me-1"></i> 停用
-            </button>
-            <button id="btnDelete" class="btn btn-outline-danger btn-sm fw-semibold">
-                <i class="bi bi-trash me-1"></i> 刪除
-            </button>
-            <button id="btnMove" class="btn btn-outline-primary btn-sm fw-semibold">
-                <i class="bi bi-folder2-open me-1"></i> 移動資料夾
-            </button>
-            <button id="btnAddFolder" class="btn btn-outline-primary btn-sm fw-semibold">
-                <i class="bi bi-folder-plus me-1"></i> 新增資料夾
-            </button>
-        </div>
-        <div class="d-flex align-items-center">
-            <input id="searchBox" class="form-control form-control-sm" placeholder="搜尋檔名或關鍵字..." style="width:250px;">
-            <button id="btnSearch" class="btn btn-primary btn-sm ms-2"><i class="fa-solid fa-magnifying-glass me-1"></i>搜尋</button>
-        </div>
-    </div>
-    <div class="card">
-    <div class="card-body table-responsive">
-        <h6 class="mb-3">檔案列表</h6>
         <table id="fileTable" class="table align-middle w-100">
             <thead>
                 <tr>
@@ -172,7 +164,6 @@
           <input id="gotoPage" type="number" class="form-control form-control-sm" style="width: 100px;" placeholder="跳至頁數">
           <button id="btnGoto" class="btn btn-sm btn-outline-primary">Go</button>
         </div>
-    </div>
     </div>
 </div>
 

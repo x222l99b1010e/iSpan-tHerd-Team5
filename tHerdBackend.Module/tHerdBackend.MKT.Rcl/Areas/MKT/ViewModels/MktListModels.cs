@@ -24,7 +24,4 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.ViewModels
         public string? ImageUrl { get; set; }
         public string? Link { get; set; }
     }
-
-    // _ListCard 部分頁要的標題與表頭
-    public record MktListCard(string Title, string[] Headers);
 }

@@ -14,71 +14,82 @@
 
 <!-- 主庫存表格*2區塊 (.stockbatch-card) -->
 <div class="card stockbatch-card">
-    @* 標題放在卡片表頭，套用後台共用列表樣式（admin-common.css） *@
-    <div class="card-header d-flex justify-content-between align-items-center">
-        <h5 id="tableTitle" class="mb-0">庫存紀錄</h5>
-        <button id="btnToggleStock" class="btn btn-outline-secondary">
-            <span class="arrow"><i class="fa-solid fa-arrow-right"></i></span> 全站異動紀錄
-        </button>
+    @* 標題放在卡片表頭，套用後台共用列表樣式（admin-common.css）。庫存與異動紀錄各有自己的按鈕，切換時一起換 *@
+    <div class="card-header list-head">
+        <h5 id="tableTitle" class="m-0">庫存紀錄</h5>
+        <div class="list-actions">
+            <button id="btnToggleStock" type="button" class="btn btn-outline-secondary">
+                <span class="arrow"><i class="fa-solid fa-arrow-right"></i></span>&nbsp;全站異動紀錄
+            </button>
+
+            <div class="list-actions" id="stockActions">
+                <div class="btn-group">
+                    <button id="importDropdownBtn" type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown">
+                        匯入
+                    </button>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" id="downloadTemplateExcel">下載Excel匯入範例</a></li>
+                        <li><a class="dropdown-item" id="downloadTemplateCsv">下載CSV匯入範例</a></li>
+                        <li><a class="dropdown-item" id="importStockBatchExcel">匯入 Excel (.xlsx,.xls)</a></li>
+                        <li><a class="dropdown-item" id="importStockBatchCSV">匯入 CSV (.csv)</a></li>
+                    </ul>
+                </div>
+                <div class="btn-group">
+                    <button id="exportStockBatchBtn" type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown">
+                        匯出
+                    </button>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" id="exportStockCsv">CSV</a></li>
+                        <li><a class="dropdown-item" id="exportStockExcel">Excel</a></li>
+                        <li><a class="dropdown-item" id="exportStockPdf">PDF</a></li>
+                    </ul>
+                </div>
+                <button id="createStockBatchBtn" type="button" class="btn btn-primary"><i class="fa-solid fa-boxes-stacked me-1"></i>庫存操作</button>
+                <!-- 隱藏的檔案選擇器 -->
+                <input type="file" id="fileInputExcel" accept=".xlsx" style="display:none" />
+                <input type="file" id="fileInputCsv" accept=".csv" style="display:none" />
+            </div>
+
+            <div class="list-actions d-none" id="historyActions">
+                <div class="btn-group">
+                    <button id="exportHistoryBtn" type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown">
+                        匯出
+                    </button>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" id="exportHistoryCsv">CSV</a></li>
+                        <li><a class="dropdown-item" id="exportHistoryExcel">Excel</a></li>
+                        <li><a class="dropdown-item" id="exportHistoryPdf">PDF</a></li>
+                    </ul>
+                </div>
+            </div>
+        </div>
     </div>
-    <div class="card-body">
+    <div class="card-body list-wait">
         <!-- 庫存紀錄 stockBatchTable -->
         <div id="stockTableWrapper">
-            <div class="d-flex align-items-center mb-2">
-                <!-- 第一排：按鈕 -->
-                <div class="btn-group me-2">
-                    <!-- 庫存操作 -->
-                    <button id="createStockBatchBtn" class="btn btn-primary"><i class="fa-solid fa-boxes-stacked me-1"></i>庫存操作</button>
+            <!-- 篩選（改了就立即套用） -->
+            <div class="list-toolbar">
+                <div class="input-group">
+                    <label class="input-group-text" for="stockExpireFilter">過期與否</label>
+                    <select id="stockExpireFilter" class="form-select">
+                        <option value="">全部</option>
+                        <option value="valid" selected>未過期</option>
+                        <option value="expired">已過期</option>
+                    </select>
+                </div>
 
-                    <!-- 匯入下拉 -->
-                    <div class="btn-group">
-                        <button id="importDropdownBtn" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown">
-                            匯入
-                        </button>
-                        <ul class="dropdown-menu">
-                            <li><a class="dropdown-item" id="downloadTemplateExcel">下載Excel匯入範例</a></li>
-                            <li><a class="dropdown-item" id="downloadTemplateCsv">下載CSV匯入範例</a></li>
-                            <li><a class="dropdown-item" id="importStockBatchExcel">匯入 Excel (.xlsx,.xls)</a></li>
-                            <li><a class="dropdown-item" id="importStockBatchCSV">匯入 CSV (.csv)</a></li>
-                        </ul>
-                    </div>
-                    <!-- 隱藏的檔案選擇器 -->
-                    <input type="file" id="fileInputExcel" accept=".xlsx" style="display:none" />
-                    <input type="file" id="fileInputCsv" accept=".csv" style="display:none" />
-
-                    <!-- 匯出下拉 -->
-                    <div class="btn-group">
-                        <button id="exportStockBatchBtn" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown">
-                            匯出
-                        </button>
-                        <ul class="dropdown-menu">
-                            <li><a class="dropdown-item" id="exportStockCsv">CSV</a></li>
-                            <li><a class="dropdown-item" id="exportStockExcel">Excel</a></li>
-                            <li><a class="dropdown-item" id="exportStockPdf">PDF</a></li>
-                        </ul>
-                    </div>
+                <div class="input-group">
+                    <span class="input-group-text">建立日期</span>
+                    <input type="date" id="startDate" class="form-control" aria-label="建立日期起" />
+                    <span class="input-group-text">~</span>
+                    <input type="date" id="endDate" class="form-control" aria-label="建立日期迄" />
                 </div>
 
                 <!-- 標示圖例 -->
-                <div class="legend ms-auto">
+                <div class="legend mb-0 ms-2">
                     <span><span class="dot danger"></span> 危險（低於安全庫存）</span>
                     <span><span class="dot low"></span> 須補貨（低於再訂購點）</span>
                 </div>
-            </div>
-
-            <!-- 第二排：篩選（條件併成一排，改了就立即套用） -->
-            <div class="input-group input-group-sm filter-bar mb-2">
-                <span class="input-group-text">過期與否</span>
-                <select id="stockExpireFilter" class="form-select" aria-label="過期與否">
-                    <option value="">全部</option>
-                    <option value="valid" selected>未過期</option>
-                    <option value="expired">已過期</option>
-                </select>
-
-                <span class="input-group-text">建立日期</span>
-                <input type="date" id="startDate" class="form-control" aria-label="建立日期起" />
-                <span class="input-group-text">~</span>
-                <input type="date" id="endDate" class="form-control" aria-label="建立日期迄" />
             </div>
 
             <!-- DataTable -->
@@ -104,33 +115,23 @@
 
         <!-- 異動紀錄 historyTable -->
         <div id="historyTableWrapper" style="display:none;">
-            <!-- 第一排：匯出按鈕 -->
-            <div class="d-flex align-items-center mb-2">
-                <div class="btn-group me-2">
-                    <button id="exportHistoryBtn" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown">
-                        匯出
-                    </button>
-                    <ul class="dropdown-menu">
-                        <li><a class="dropdown-item" id="exportHistoryCsv">CSV</a></li>
-                        <li><a class="dropdown-item" id="exportHistoryExcel">Excel</a></li>
-                        <li><a class="dropdown-item" id="exportHistoryPdf">PDF</a></li>
-                    </ul>
+            <!-- 篩選（改了就立即套用） -->
+            <div class="list-toolbar">
+                <div class="input-group">
+                    <label class="input-group-text" for="historyExpireFilter">過期與否</label>
+                    <select id="historyExpireFilter" class="form-select">
+                        <option value="">全部</option>
+                        <option value="valid" selected>未過期</option>
+                        <option value="expired">已過期</option>
+                    </select>
                 </div>
-            </div>
 
-            <!-- 第二排：篩選（條件併成一排，改了就立即套用） -->
-            <div class="input-group input-group-sm filter-bar mb-2">
-                <span class="input-group-text">過期與否</span>
-                <select id="historyExpireFilter" class="form-select" aria-label="過期與否">
-                    <option value="">全部</option>
-                    <option value="valid" selected>未過期</option>
-                    <option value="expired">已過期</option>
-                </select>
-
-                <span class="input-group-text">最後異動日期</span>
-                <input type="date" id="historyStartDate" class="form-control" aria-label="最後異動日期起" />
-                <span class="input-group-text">~</span>
-                <input type="date" id="historyEndDate" class="form-control" aria-label="最後異動日期迄" />
+                <div class="input-group">
+                    <span class="input-group-text">最後異動日期</span>
+                    <input type="date" id="historyStartDate" class="form-control" aria-label="最後異動日期起" />
+                    <span class="input-group-text">~</span>
+                    <input type="date" id="historyEndDate" class="form-control" aria-label="最後異動日期迄" />
+                </div>
             </div>
 
             <!-- DataTable -->
@@ -727,36 +728,21 @@
             $('#historyStartDate, #historyEndDate, #historyExpireFilter').on('change', () => historyTable.ajax.reload());
 
             // 點擊按鈕切換 datatable
+            function showStockView(isHistory) {
+                $('#stockTableWrapper').toggle(!isHistory);
+                $('#historyTableWrapper').toggle(isHistory);
+                $('#stockActions').toggleClass('d-none', isHistory);
+                $('#historyActions').toggleClass('d-none', !isHistory);
+                $('#tableTitle').text(isHistory ? '全站異動紀錄' : '庫存紀錄');
+                $('#btnToggleStock').html(isHistory
+                    ? '<span class="arrow"><i class="fa-solid fa-arrow-left"></i></span>&nbsp;顯示庫存紀錄'
+                    : '<span class="arrow"><i class="fa-solid fa-arrow-right"></i></span>&nbsp;全站異動紀錄');
+            }
+
             $('#btnToggleStock').on('click', function () {
-                var btn = $(this);
-                var arrow = btn.find('.arrow i'); // 取到 <i class="...">
-
-                if ($('#stockTableWrapper').is(':visible')) {
-                    // 切換到異動紀錄
-                    // $('#stockTableWrapper, #tableTitle').fadeOut(200, function () {
-                    //     $('#tableTitle').text('全站異動紀錄').fadeIn(200);
-                    //     $('#historyTableWrapper').fadeIn(200);
-                    // });
-                    $('#stockTableWrapper').hide();
-                    $('#historyTableWrapper').show();
-                    $('#tableTitle').text('全站異動紀錄');
-
-                    btn.html('<span class="arrow"><i class="fa-solid fa-arrow-left"></i></span> 顯示庫存紀錄');
-                    historyTable.ajax.reload();
-                } else {
-                    // 切換回庫存紀錄
-                    // $('#historyTableWrapper, #tableTitle').fadeOut(200, function () {
-                    //     $('#tableTitle').text('庫存紀錄').fadeIn(200);
-                    //     $('#stockTableWrapper').fadeIn(200);
-                    // });
-
-                    $('#historyTableWrapper').hide();
-                    $('#stockTableWrapper').show();
-                    $('#tableTitle').text('庫存紀錄');
-
-                    btn.html('<span class="arrow"><i class="fa-solid fa-arrow-right"></i></span> 顯示異動紀錄');
-                    stockBatchTable.ajax.reload();
-                }
+                const toHistory = $('#stockTableWrapper').is(':visible');
+                showStockView(toHistory);
+                (toHistory ? historyTable : stockBatchTable).ajax.reload();
             });
 
             // 每次 redraw 都重新初始化 tooltip
@@ -872,8 +858,7 @@
                 if (!brandname) return console.warn('brandname is undefined!');
 
                 // 切換顯示 table
-                $('#stockTableWrapper').hide();
-                $('#historyTableWrapper').show();
+                showStockView(true);
 
 
                 // DataTable 搜尋並刷新

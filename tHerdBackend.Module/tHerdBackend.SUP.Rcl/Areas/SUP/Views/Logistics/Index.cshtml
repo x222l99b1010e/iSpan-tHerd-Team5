@@ -12,24 +12,30 @@
     ViewData["Title"] = "物流 / 運費一覽";
 }
 
-<button id="create" class="btn btn-primary mb-2"><i class="fa-solid fa-plus me-1"></i>新增物流商</button>
-
 @* 渲染 DataTable *@
 <div class="card logistics-card">
-    <h5>物流 / 運費管理</h5>
-    <table id="logisticsTable" class="display table" style="width:100%">
-        <thead>
-            <tr>
-                <th></th> <!-- 展開列按鈕 -->
-                <th>物流Id</th>
-                <th>物流商名稱</th>
-                <th>配送方式</th>
-                <th>啟用狀態</th>
-                <th>操作</th>
-            </tr>
-        </thead>
-        <tbody></tbody>
-    </table>
+    <div class="card-header list-head">
+        <h5 class="m-0">物流 / 運費管理</h5>
+        <div class="list-actions">
+            <button id="create" class="btn btn-primary"><i class="fa-solid fa-plus me-1"></i>新增物流商</button>
+        </div>
+    </div>
+    <div class="card-body list-wait">
+        <div class="list-toolbar"></div>
+        <table id="logisticsTable" class="display table" style="width:100%">
+            <thead>
+                <tr>
+                    <th></th> <!-- 展開列按鈕 -->
+                    <th>物流Id</th>
+                    <th>物流商名稱</th>
+                    <th>配送方式</th>
+                    <th>啟用狀態</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+    </div>
 </div>
 
 <!-- 新增/修改/詳情物流 Modal -->

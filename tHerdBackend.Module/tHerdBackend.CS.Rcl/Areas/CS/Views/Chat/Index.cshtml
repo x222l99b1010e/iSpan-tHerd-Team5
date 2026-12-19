@@ -2,27 +2,33 @@
     ViewData["Title"] = "即時客服聊天室";
 }
 
-<div class="p-4">
-    <div id="connectionStatus" class="mb-3 text-muted">連線中...</div>
-
-    <!-- 要回覆的聊天室（收到會員或訪客的訊息時自動加入清單） -->
-    <div class="input-group mb-3" style="max-width:420px;">
-        <label class="input-group-text" for="roomSelect">回覆對象</label>
-        <select id="roomSelect" class="form-select">
-            <option value="">（尚無聊天室）</option>
-        </select>
+<div class="card mb-4">
+    <div class="card-header list-head">
+        <h6 class="m-0">聊天室</h6>
+        <span id="connectionStatus" class="small text-muted">連線中...</span>
     </div>
+    <div class="card-body">
+        <!-- 要回覆的聊天室（收到會員或訪客的訊息時自動加入清單） -->
+        <div class="list-toolbar">
+            <div class="input-group">
+                <label class="input-group-text" for="roomSelect">回覆對象</label>
+                <select id="roomSelect" class="form-select">
+                    <option value="">（尚無聊天室）</option>
+                </select>
+            </div>
+        </div>
 
-    <!-- 聊天框 -->
-    <div id="chatArea" class="border rounded p-3 bg-white" style="height:400px; overflow-y:auto;">
-    </div>
+        <!-- 聊天框 -->
+        <div id="chatArea" class="border rounded p-3 bg-white" style="height:400px; overflow-y:auto;">
+        </div>
 
-    <!-- 輸入框 -->
-    <div class="input-group mt-3">
-        <input id="msg" class="form-control" maxlength="1000" placeholder="輸入訊息..." />
-        <button id="sendBtn" class="btn btn-primary">送出</button>
+        <!-- 輸入框 -->
+        <div class="input-group mt-3">
+            <input id="msg" class="form-control" maxlength="1000" placeholder="輸入訊息..." />
+            <button id="sendBtn" class="btn btn-primary">送出</button>
+        </div>
+        @Html.AntiForgeryToken()
     </div>
-    @Html.AntiForgeryToken()
 </div>
 
 @section Scripts {

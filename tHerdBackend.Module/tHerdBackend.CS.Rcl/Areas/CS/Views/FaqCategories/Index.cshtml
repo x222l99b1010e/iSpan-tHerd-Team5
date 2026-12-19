@@ -61,23 +61,25 @@
     </style>
 }
 
-<p class="d-flex gap-2">
-    <a asp-area="CS" asp-controller="FaqCategories" asp-action="Create" class="btn btn-primary">
-        <i class="fa-solid fa-plus"></i> 新增分類
-    </a>
-    <button type="button" id="btnDeleteSelected" class="btn btn-outline-danger" disabled>
-        <i class="fa-regular fa-trash-can"></i> 刪除所選
-    </button>
-</p>
-
 <!-- 供 AJAX 取防偽權杖 -->
 <form id="antiForgeryForm" method="post">
     @Html.AntiForgeryToken()
 </form>
 
 <div class="card mb-4">
-    <div class="card-body">
-        <h6 class="mb-3">分類列表</h6>
+    <div class="card-header list-head">
+        <h6 class="m-0">分類列表</h6>
+        <div class="list-actions">
+            <button type="button" id="btnDeleteSelected" class="btn btn-outline-danger" disabled>
+                <i class="fa-regular fa-trash-can me-1"></i>刪除所選
+            </button>
+            <a asp-area="CS" asp-controller="FaqCategories" asp-action="Create" class="btn btn-primary">
+                <i class="fa-solid fa-plus me-1"></i>新增分類
+            </a>
+        </div>
+    </div>
+    <div class="card-body list-wait">
+        <div class="list-toolbar"></div>
 <table id="catTable" class="dt-loading table table-sm align-middle">
     <thead>
         <tr>
