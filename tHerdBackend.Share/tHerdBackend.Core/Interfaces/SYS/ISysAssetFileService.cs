@@ -21,10 +21,8 @@ namespace tHerdBackend.Core.Interfaces.SYS
         Task<object> UpdateImageMeta(SysAssetFileDto dto, CancellationToken ct = default);
         Task<bool> UpdateFileMetaField(FileMetaUpdateDto model);
         Task<object> DeleteImage(int fileId, CancellationToken ct = default);
-        Task<object> DeleteImages(List<int> ids, CancellationToken ct = default);
         Task<object> BatchDelete(List<int> ids, CancellationToken ct = default);
         Task<object> BatchSetActive(BatchActiveRequest req);
-        Task<object> CleanOrphanCloudinaryFiles(CancellationToken ct = default);
 
         // ============================================================
         //  資料夾操作
@@ -33,7 +31,6 @@ namespace tHerdBackend.Core.Interfaces.SYS
         Task<object> CreateFolderAsync(string folderName, int? parentId);
         Task<object> RenameFolder(SysFolderDto dto);
         Task<object> DeleteFolder(int folderId);
-        Task<List<SysFolderDto>> GetSubFoldersAsync(int? parentId);
         Task<object> GetTreeData();
         Task<object> GetAllFolders();
         Task<object> MoveToFolder(MoveRequestDto dto);

@@ -333,7 +333,8 @@ public class AssetsController : ControllerBase
 	[HttpPost("move-items")]
 	public async Task<IActionResult> MoveItems([FromBody] MoveRequestDto dto)
 	{
-		if (dto.Ids == null || !dto.Ids.Any())
+		// 檔案與資料夾的編號是兩套，分開送（FileIds、FolderIds）
+		if (dto == null || ((dto.FileIds?.Count ?? 0) + (dto.FolderIds?.Count ?? 0)) == 0)
 		{
 			return BadRequest(new { success = false, message = "請提供要移動的項目 ID。" });
 		}

@@ -1,28 +1,31 @@
-﻿using CloudinaryDotNet;
-using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
 using System.Text.Json;
 using tHerdBackend.Core.DTOs;
 using tHerdBackend.Core.DTOs.SYS;
+using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Interfaces.SYS;
-using tHerdBackend.Infra.Models;
 
 namespace tHerdBackend.SYS.Rcl.Areas.SYS.Controllers
 {
     /// <summary>
-    /// 圖片管理
+    /// 圖片管理（資料夾、檔案資訊、批次操作）。
+    /// 圖片只做軟刪除，不會動 Cloudinary 上的檔案（D3）；輸入檢查在 <see cref="ISysAssetFileService"/>。
     /// </summary>
     [Area("SYS")]
     public class ImagesController : Controller
     {
-		private readonly Cloudinary _cloudinary;
-		private readonly tHerdDBContext _db;
-        private readonly ISysAssetFileService _frepo;
+        private const int MaxPartialBodyBytes = 1_000_000;
+        private const int MaxPartialFiles = 200;
+        private const string SaveFailedMessage = "儲存失敗，請稍後再試";
 
-        public ImagesController(Cloudinary cloudinary, tHerdDBContext db, ISysAssetFileService frepo)
+        private readonly ISysAssetFileService _frepo;
+        private readonly ILogger<ImagesController> _logger;
+
+        public ImagesController(ISysAssetFileService frepo, ILogger<ImagesController> logger)
         {
-            _cloudinary = cloudinary;
-            _db = db;
             _frepo = frepo;
+            _logger = logger;
         }
 
         // === 頁面 ===
@@ -33,30 +36,42 @@ namespace tHerdBackend.SYS.Rcl.Areas.SYS.Controllers
             public List<SimpleAssetFileDto> Files { get; set; } = new();
         }
 
+        /// <summary>
+        /// 把前端傳來的檔案清單轉成共用的檔案清單畫面（只輸出畫面，不存資料）。
+        /// 本文最多 1 MB、最多 200 筆；格式不對回 400。
+        /// </summary>
         [HttpPost]
         [IgnoreAntiforgeryToken]
+        [RequestSizeLimit(MaxPartialBodyBytes)]
         public async Task<IActionResult> RenderFileListPartial()
         {
-            using var reader = new StreamReader(Request.Body);
-            var body = await reader.ReadToEndAsync();
-
-            // 若前端不小心多包一層字串（例如 "\"{...}\""）
-            if (body.StartsWith("\"") && body.EndsWith("\""))
-                body = JsonSerializer.Deserialize<string>(body)!;
-
-            var options = new JsonSerializerOptions
+            List<SimpleAssetFileDto>? files;
+            try
             {
-                PropertyNameCaseInsensitive = true,
-                Converters = { new FlexibleStringConverter() }
-            };
+                using var reader = new StreamReader(Request.Body);
+                var body = await reader.ReadToEndAsync();
 
-            var wrapper = JsonSerializer.Deserialize<FileListWrapper>(body, options);
-            var files = wrapper?.Files;
+                // 若前端不小心多包一層字串（例如 "\"{...}\""）
+                if (body.StartsWith("\"") && body.EndsWith("\""))
+                    body = JsonSerializer.Deserialize<string>(body)!;
+
+                var options = new JsonSerializerOptions
+                {
+                    PropertyNameCaseInsensitive = true,
+                    Converters = { new FlexibleStringConverter() }
+                };
+
+                files = JsonSerializer.Deserialize<FileListWrapper>(body, options)?.Files;
+            }
+            catch (JsonException)
+            {
+                return BadRequest("資料格式不正確");
+            }
 
             if (files == null || !files.Any())
                 return PartialView("_FileListPartial", new List<SysAssetFileDto>());
 
-            var mapped = files.Select(f => new SysAssetFileDto
+            var mapped = files.Take(MaxPartialFiles).Select(f => new SysAssetFileDto
             {
                 FileId = f.FileId,
                 FileUrl = f.FileUrl,
@@ -98,7 +113,9 @@ namespace tHerdBackend.SYS.Rcl.Areas.SYS.Controllers
 
         [HttpPost]
         public async Task<IActionResult> CreateFolder([FromBody] SysFolderDto dto)
-            => Json(await _frepo.CreateFolderAsync(dto.FolderName, dto.ParentId));
+            => dto == null
+                ? Json(new { success = false, message = "資料格式不正確" })
+                : Json(await _frepo.CreateFolderAsync(dto.FolderName, dto.ParentId));
 
         [HttpPost]
         public async Task<IActionResult> RenameFolder([FromBody] SysFolderDto dto)
@@ -144,10 +161,16 @@ namespace tHerdBackend.SYS.Rcl.Areas.SYS.Controllers
                 await _frepo.UpdateFileMetaField(model);
                 return Json(new { success = true });
             }
+            catch (UserFacingException ex)
+            {
+                // 輸入不合法或找不到檔案：訊息本來就是給使用者看的
+                return Json(new { success = false, message = ex.Message });
+            }
             catch (Exception ex)
             {
-                // 攔截錯誤，確保回傳 JSON 而不是 .NET 例外字串
-                return Json(new { success = false, message = ex.Message });
+                // 其他錯誤只記 log，確保回傳 JSON 而不是 .NET 例外字串
+                _logger.LogError(ex, "即時更新圖片欄位失敗 FileId={FileId}", model?.FileId);
+                return Json(new { success = false, message = SaveFailedMessage });
             }
         }
 
@@ -157,16 +180,18 @@ namespace tHerdBackend.SYS.Rcl.Areas.SYS.Controllers
             if (fileId == null)
                 return Json(new { success = false, message = "請選擇檔案" });
 
-            var result = await _frepo.DeleteImage((int)fileId, ct);
+            var result = await _frepo.DeleteImage(fileId.Value, ct);
 
-            var success = (bool)(result.GetType().GetProperty("success")?.GetValue(result) ?? false);
-            var message = (string)(result.GetType().GetProperty("message")?.GetValue(result) ?? "未知狀態");
+            // Service 回傳匿名物件 { success, message }
+            var json = JsonSerializer.SerializeToElement(result);
+            var success = json.TryGetProperty("success", out var s) && s.ValueKind == JsonValueKind.True;
+            var message = json.TryGetProperty("message", out var m) ? m.GetString() : null;
 
             return Json(new
             {
                 success,
                 status = success ? "ok" : "error",
-                message
+                message = message ?? "未知狀態"
             });
         }
 
@@ -176,34 +201,18 @@ namespace tHerdBackend.SYS.Rcl.Areas.SYS.Controllers
 
         [HttpPost]
         public async Task<IActionResult> BatchSetActive([FromBody] BatchActiveRequest req)
-        {
-            if (req.Ids == null || req.Ids.Count == 0)
-                return Json(new { success = false, message = "未選取任何項目" });
-
-            return Json(await _frepo.BatchSetActive(req));
-        }
+            => Json(await _frepo.BatchSetActive(req));
 
         [HttpPost]
         public async Task<IActionResult> BatchDelete([FromBody] List<int> ids)
         {
-            if (ids == null || ids.Count == 0)
-                return Json(new { success = false, message = "未選取任何項目" });
-
             var result = await _frepo.BatchDelete(ids);
 
             // 確保即使部分刪除也回傳 200，不要拋例外
             return Json(result);
         }
 
-        // ============================================================
-        // ☁️ Cloudinary 清理
-        // ============================================================
-
-        [HttpPost]
-        public async Task<IActionResult> CleanCloudinaryOrphans(CancellationToken ct)
-            => Json(await _frepo.CleanOrphanCloudinaryFiles(ct));
-
-        // === 刪除資料夾 ===
+        // === 刪除資料夾（只允許刪除空資料夾） ===
         [HttpPost]
         public async Task<IActionResult> DeleteFolder([FromBody] int folderId)
             => Json(await _frepo.DeleteFolder(folderId));

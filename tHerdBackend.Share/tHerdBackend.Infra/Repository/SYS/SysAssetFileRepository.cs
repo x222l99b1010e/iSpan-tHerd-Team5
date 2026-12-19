@@ -12,6 +12,7 @@ using tHerdBackend.Infra.DBSetting;
 using tHerdBackend.Infra.Models;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
+using Microsoft.Extensions.Logging;
 
 namespace tHerdBackend.Infra.Repository.SYS
 {
@@ -21,13 +22,24 @@ namespace tHerdBackend.Infra.Repository.SYS
         private readonly Cloudinary _cloudinary;
         private readonly ISqlConnectionFactory _factory;     // 給「純查詢」或「無交易時」使用
         private readonly tHerdDBContext _db;                 // 寫入與交易來源
+        private readonly ILogger<SysAssetFileRepository> _logger;
 
         public SysAssetFileRepository(Cloudinary cloudinary, ISqlConnectionFactory factory,
-            tHerdDBContext db)
+            tHerdDBContext db, ILogger<SysAssetFileRepository> logger)
         {
             _cloudinary = cloudinary;
             _factory = factory;
             _db = db;
+            _logger = logger;
+        }
+
+        /// <summary>
+        /// 副檔名：只留英數字、最多 10 字（資料表欄位 varchar(10)），統一小寫、含點；不合格回空字串。
+        /// </summary>
+        private static string SafeExtension(string? fileName)
+        {
+            var ext = Path.GetExtension(fileName ?? "").TrimStart('.').ToLowerInvariant();
+            return ext.Length is > 0 and <= 10 && ext.All(char.IsAsciiLetterOrDigit) ? "." + ext : "";
         }
 
         // 共用 Entity → DTO 投影
@@ -56,6 +68,11 @@ namespace tHerdBackend.Infra.Repository.SYS
             string fileUrl,
             CancellationToken ct = default)
         {
+            // 代號會變成資料夾名稱與路徑，只允許英數字、底線、連字號
+            var segmentError = AssetUploadRules.CheckSegments(uploadDto.ModuleId, uploadDto.ProgId);
+            if (segmentError != null)
+                throw new UserFacingException(segmentError);
+
             var now = DateTime.Now;
             var fileName = Path.GetFileName(fileUrl);
             var fileExt = Path.GetExtension(fileName)?.TrimStart('.');
@@ -83,7 +100,7 @@ namespace tHerdBackend.Infra.Repository.SYS
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"⚠️ 無法讀取圖片尺寸：{fileUrl}，原因：{ex.Message}");
+                _logger.LogWarning(ex, "無法讀取圖片尺寸 {FileUrl}", fileUrl);
             }
 
             // === 4️ 寫入資料庫 ===
@@ -162,8 +179,13 @@ namespace tHerdBackend.Infra.Repository.SYS
             if (uploadDto.Meta == null || uploadDto.Meta.Count == 0)
                 return new { success = false, message = "沒有上傳內容" };
 
+            // 代號會變成雲端路徑與資料夾名稱，只允許英數字、底線、連字號
+            var segmentError = AssetUploadRules.CheckSegments(uploadDto.ModuleId, uploadDto.ProgId);
+            if (segmentError != null)
+                return new { success = false, message = segmentError };
+
             // === 常數設定 ===
-            const long CHUNK_THRESHOLD = 30 * 1024 * 1024; // 超過 100MB 啟用分段
+            const long CHUNK_THRESHOLD = 30 * 1024 * 1024; // 超過 30MB 啟用分段
             const int CHUNK_SIZE = 20 * 1024 * 1024;        // 每段 20MB
 
             // === 建立資料夾階層（例如 PROD/ProductEdit） ===
@@ -172,6 +194,7 @@ namespace tHerdBackend.Infra.Repository.SYS
 
             var now = DateTime.Now;
             var entities = new List<SysAssetFile>();
+            var failed = 0;
 
             foreach (var meta in uploadDto.Meta)
             {
@@ -179,13 +202,11 @@ namespace tHerdBackend.Infra.Repository.SYS
                 if (file == null || file.Length == 0)
                     continue;
 
-                Console.WriteLine($"➡️ 開始上傳: {file.FileName} ({file.Length / 1024 / 1024:F2} MB)");
-
                 await using var ms = new MemoryStream();
                 await file.CopyToAsync(ms, ct);
                 ms.Position = 0;
 
-                var ext = Path.GetExtension(file.FileName);
+                var ext = SafeExtension(file.FileName);
                 var unique = $"{DateTime.UtcNow:yyyyMMdd_HHmmss}_{Guid.NewGuid():N}{ext}";
                 var publicId = Path.GetFileNameWithoutExtension(unique);
                 var folderPath = $"{uploadDto.ModuleId}/{uploadDto.ProgId}/";
@@ -204,7 +225,6 @@ namespace tHerdBackend.Infra.Repository.SYS
                         case ResourceType.Image:
                             if (file.Length > CHUNK_THRESHOLD)
                             {
-                                Console.WriteLine($"[Chunked] 圖片分段上傳: {file.FileName}");
                                 var imgParams = new ImageUploadParams
                                 {
                                     File = new FileDescription(file.FileName, ms),
@@ -236,7 +256,6 @@ namespace tHerdBackend.Infra.Repository.SYS
                         case ResourceType.Video:
                             if (file.Length > CHUNK_THRESHOLD)
                             {
-                                Console.WriteLine($"[Chunked] 影片分段上傳: {file.FileName}");
                                 var videoParams = new VideoUploadParams
                                 {
                                     File = new FileDescription(file.FileName, ms),
@@ -268,7 +287,6 @@ namespace tHerdBackend.Infra.Repository.SYS
                         default:
                             if (file.Length > CHUNK_THRESHOLD)
                             {
-                                Console.WriteLine($"[Chunked] RAW 分段上傳: {file.FileName}");
                                 ms.Position = 0;
 
                                 // 注意：BasicRawUploadParams 沒有 Folder，用 PublicId 模擬階層
@@ -299,8 +317,16 @@ namespace tHerdBackend.Infra.Repository.SYS
                 }
                 catch (Exception ex)
                 {
-                    Console.WriteLine($"❌ Cloudinary 上傳失敗: {file.FileName}, {ex.Message}");
+                    _logger.LogError(ex, "Cloudinary 上傳失敗 {FileName}", file.FileName);
+                    failed++;
                     continue; // 跳過這筆檔案，不寫入 DB
+                }
+
+                if (string.IsNullOrEmpty(resultUrl))
+                {
+                    _logger.LogError("Cloudinary 上傳沒有回傳網址 {FileName}", file.FileName);
+                    failed++;
+                    continue;
                 }
 
                 // === 寫入 DB 實體 ===
@@ -326,7 +352,6 @@ namespace tHerdBackend.Infra.Repository.SYS
                 };
 
                 entities.Add(entity);
-                Console.WriteLine($"✅ 上傳完成: {file.FileName}");
             }
 
             if (entities.Any())
@@ -337,8 +362,12 @@ namespace tHerdBackend.Infra.Repository.SYS
 
             return new
             {
-                success = true,
-                message = $"成功上傳 {entities.Count} 筆檔案",
+                success = entities.Count > 0,
+                message = entities.Count == 0
+                    ? "上傳失敗，請稍後再試"
+                    : failed == 0
+                        ? $"成功上傳 {entities.Count} 筆檔案"
+                        : $"成功上傳 {entities.Count} 筆檔案，{failed} 筆失敗",
                 data = entities.Select(e => new
                 {
                     e.FileId,
@@ -369,152 +398,23 @@ namespace tHerdBackend.Infra.Repository.SYS
         }
         #endregion
 
-        #region === 刪除（含雲端同步） ===
+        #region === 刪除（軟刪除，不動雲端） ===
         /// <summary>
-        /// 真正呼叫 Cloudinary API 刪除檔案的小工具
+        /// 刪除圖片：只做軟刪除（標記刪除並停用），不刪 Cloudinary 上的檔案（D3）。
         /// </summary>
-        private async Task<bool> DeleteCloudinaryAsync(string fileKey, ResourceType type = ResourceType.Image)
-        {
-            if (string.IsNullOrWhiteSpace(fileKey))
-                return false;
-
-            try
-            {
-                var del = await _cloudinary.DestroyAsync(new DeletionParams(fileKey)
-                {
-                    ResourceType = type
-                });
-
-                return del.Result == "ok" || del.Result == "not found";
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"Cloudinary 刪除失敗：{fileKey}，原因：{ex.Message}");
-                return false;
-            }
-        }
-
-        /// <summary>
-        /// 刪除圖片（同步刪除 Cloudinary 與 DB）
-        /// </summary>
-        /// <param name="fileId"></param>
-        /// <param name="ct"></param>
-        /// <returns></returns>
         public async Task<object> DeleteImage(int fileId, CancellationToken ct = default)
         {
             var file = await _db.SysAssetFiles
-                .FirstOrDefaultAsync(f => f.FileId == fileId, ct);
+                .FirstOrDefaultAsync(f => f.FileId == fileId && !f.IsDeleted, ct);
 
             if (file == null)
                 return new { success = false, message = "找不到指定檔案。" };
 
             file.IsDeleted = true;
             file.IsActive = false;
-
-            _db.SysAssetFiles.Update(file);
             await _db.SaveChangesAsync(ct);
 
             return new { success = true, message = "已軟刪除該圖片。" };
-        }
-
-        /// <summary>
-        /// 刪除多個圖片（同步刪除 Cloudinary 與 DB）
-        /// </summary>
-        /// <param name="ids"></param>
-        /// <param name="ct"></param>
-        /// <returns></returns>
-        public async Task<object> DeleteImages(List<int> ids, CancellationToken ct = default)
-        {
-            var files = await _db.SysAssetFiles
-                .Where(f => ids.Contains(f.FileId) && !f.IsDeleted)
-                .ToListAsync(ct);
-
-            int cloudDeleted = 0;
-
-            foreach (var file in files)
-            {
-                file.IsDeleted = true;
-                file.IsActive = false;
-                _db.SysAssetFiles.Update(file);
-            }
-
-            await _db.SaveChangesAsync(ct);
-
-            return new
-            {
-                success = true,
-                message = "批次刪除完成",
-                data = new
-                {
-                    total = files.Count,
-                    cloudDeleted
-                }
-            };
-        }
-        #endregion
-
-        #region === Cloudinary 清理孤檔 ===
-        public async Task<object> CleanOrphanCloudinaryFiles(CancellationToken ct = default)
-        {
-            var dbKeys = new HashSet<string>(
-                await _db.SysAssetFiles
-                    .Select(f => f.FileKey)
-                    .ToListAsync(ct)
-            );
-
-            var deletedKeys = new List<string>();
-            int totalChecked = 0;
-            int deletedCount = 0;
-            string? cursor = null;
-
-            do
-            {
-                var listResult = await _cloudinary.ListResourcesAsync(new ListResourcesParams
-                {
-                    Type = "upload",
-                    ResourceType = ResourceType.Image,
-                    MaxResults = 500,
-                    NextCursor = cursor
-                }, ct);
-
-                var resources = listResult.Resources ?? Enumerable.Empty<Resource>();
-                totalChecked += resources.Count();
-
-                foreach (var res in resources)
-                {
-                    var publicId = res.PublicId;
-                    if (!dbKeys.Contains(publicId))
-                    {
-                        // DB 沒有，但 Cloudinary 有 -> 刪掉
-                        var delParams = new DeletionParams(publicId)
-                        {
-                            ResourceType = ResourceType.Image
-                        };
-                        var delResult = await _cloudinary.DestroyAsync(delParams);
-
-                        if (delResult.Result == "ok" || delResult.Result == "not found")
-                        {
-                            deletedKeys.Add(publicId);
-                            deletedCount++;
-                        }
-                    }
-                }
-
-                cursor = listResult.NextCursor;
-            }
-            while (!string.IsNullOrEmpty(cursor));
-
-            return new
-            {
-                success = true,
-                message = "孤立檔案清理完成",
-                data = new
-                {
-                    totalChecked,
-                    deletedCount,
-                    deletedKeys
-                }
-            };
         }
         #endregion
 
@@ -543,7 +443,7 @@ namespace tHerdBackend.Infra.Repository.SYS
             // 驗證 parent 是否存在（如果有傳 parentId）
             if (parentId.HasValue)
             {
-                bool parentExists = await _db.SysFolders.AnyAsync(f => f.FolderId == parentId.Value);
+                bool parentExists = await _db.SysFolders.AnyAsync(f => f.FolderId == parentId.Value && f.IsActive);
                 if (!parentExists)
                 {
                     return new
@@ -556,7 +456,7 @@ namespace tHerdBackend.Infra.Repository.SYS
 
             var folder = new SysFolder
             {
-                FolderName = folderName.Trim(),
+                FolderName = folderName,
                 ParentId = parentId,
                 IsActive = true
             };
@@ -582,24 +482,7 @@ namespace tHerdBackend.Infra.Repository.SYS
         }
 
         /// <summary>
-        /// 取得子資料夾列表
-        /// </summary>
-        public async Task<List<SysFolderDto>> GetSubFoldersAsync(int? parentId)
-        {
-            return await _db.SysFolders
-                .Where(f => f.IsActive && f.ParentId == parentId)
-                .OrderBy(f => f.FolderName)
-                .Select(f => new SysFolderDto
-                {
-                    FolderId = f.FolderId,
-                    FolderName = f.FolderName,
-                    ParentId = f.ParentId
-                })
-                .ToListAsync();
-        }
-
-        /// <summary>
-        /// 重新命名資料夾
+        /// 重新命名資料夾（名稱已由 Service 去空白並檢查長度與字元）
         /// </summary>
         public async Task<object> RenameFolder(SysFolderDto dto)
         {
@@ -612,7 +495,7 @@ namespace tHerdBackend.Infra.Repository.SYS
             bool duplicate = await _db.SysFolders.AnyAsync(f =>
                 f.ParentId == folder.ParentId &&
                 f.FolderId != folder.FolderId &&
-                f.FolderName.ToLower() == dto.FolderName.ToLower());
+                f.FolderName == dto.FolderName);
 
             if (duplicate)
             {
@@ -623,14 +506,14 @@ namespace tHerdBackend.Infra.Repository.SYS
                 };
             }
 
-            folder.FolderName = dto.FolderName.Trim();
+            folder.FolderName = dto.FolderName;
             await _db.SaveChangesAsync();
 
             return new { success = true, message = "資料夾名稱已更新" };
         }
 
         /// <summary>
-        /// 移動資料夾 / 檔案
+        /// 移動資料夾 / 檔案。檔案與資料夾的編號是兩套，分開找，不會因為編號相同而一起移動。
         /// </summary>
         public async Task<object> MoveToFolder(MoveRequestDto dto)
         {
@@ -638,45 +521,41 @@ namespace tHerdBackend.Infra.Repository.SYS
             SysFolder? targetFolder = null;
             if (dto.FolderId.HasValue)
             {
-                targetFolder = await _db.SysFolders.FindAsync(dto.FolderId);
+                targetFolder = await _db.SysFolders.FindAsync(dto.FolderId.Value);
                 if (targetFolder == null)
                 {
-                    return new
-                    {
-                        success = false,
-                        message = "找不到目標資料夾"
-                    };
+                    return new { success = false, message = "找不到目標資料夾" };
                 }
             }
 
             // 2. 找出待移動的檔案與資料夾
-            var files = await _db.SysAssetFiles
-                .Where(f => dto.Ids.Contains(f.FileId))
-                .ToListAsync();
+            var files = dto.FileIds.Count == 0
+                ? new List<SysAssetFile>()
+                : await _db.SysAssetFiles
+                    .Where(f => dto.FileIds.Contains(f.FileId) && !f.IsDeleted)
+                    .ToListAsync();
 
-            var folders = await _db.SysFolders
-                .Where(f => dto.Ids.Contains(f.FolderId))
-                .ToListAsync();
+            var folders = dto.FolderIds.Count == 0
+                ? new List<SysFolder>()
+                : await _db.SysFolders
+                    .Where(f => dto.FolderIds.Contains(f.FolderId))
+                    .ToListAsync();
 
-            // 3. 防呆：不能把資料夾移到自己裡面
-            if (dto.FolderId != null)
+            if (files.Count == 0 && folders.Count == 0)
             {
-                var movingIds = folders.Select(f => f.FolderId).ToHashSet();
-                if (movingIds.Contains(dto.FolderId.Value))
-                {
-                    return new
-                    {
-                        success = false,
-                        message = "無法將資料夾移動到自己"
-                    };
-                }
+                return new { success = false, message = "找不到要移動的項目" };
             }
 
-            // 4. 防呆：不能把資料夾移到自己的子層
-            if (dto.FolderId != null && folders.Any())
+            if (dto.FolderId != null && folders.Count > 0)
             {
-                var allFolders = await _db.SysFolders.ToListAsync();
+                // 3. 防呆：不能把資料夾移到自己裡面
+                if (folders.Any(f => f.FolderId == dto.FolderId.Value))
+                {
+                    return new { success = false, message = "無法將資料夾移動到自己" };
+                }
 
+                // 4. 防呆：不能把資料夾移到自己的子層
+                var allFolders = await _db.SysFolders.AsNoTracking().ToListAsync();
                 foreach (var movingFolder in folders)
                 {
                     if (IsDescendant(dto.FolderId.Value, movingFolder.FolderId, allFolders))
@@ -690,7 +569,30 @@ namespace tHerdBackend.Infra.Repository.SYS
                 }
             }
 
-            // 5. 實際更新
+            // 5. 防呆：目標資料夾底下不能已有同名資料夾
+            if (folders.Count > 0)
+            {
+                var movingIds = folders.Select(f => f.FolderId).ToList();
+                var existingNames = await _db.SysFolders
+                    .Where(f => f.ParentId == dto.FolderId && !movingIds.Contains(f.FolderId))
+                    .Select(f => f.FolderName)
+                    .ToListAsync();
+                var taken = new HashSet<string>(existingNames, StringComparer.OrdinalIgnoreCase);
+
+                foreach (var movingFolder in folders)
+                {
+                    if (!taken.Add(movingFolder.FolderName))
+                    {
+                        return new
+                        {
+                            success = false,
+                            message = $"目標位置已有同名資料夾「{movingFolder.FolderName}」"
+                        };
+                    }
+                }
+            }
+
+            // 6. 實際更新（一次存檔）
             foreach (var f in files)
             {
                 f.FolderId = dto.FolderId; // null 代表移到根目錄
@@ -710,23 +612,25 @@ namespace tHerdBackend.Infra.Repository.SYS
                 data = new
                 {
                     targetFolderId = dto.FolderId,
-                    targetFolderName = targetFolder?.FolderName ?? "根目錄"
+                    targetFolderName = targetFolder?.FolderName ?? "根目錄",
+                    moved = files.Count + folders.Count
                 }
             };
         }
 
         /// <summary>
-        /// 判斷 targetId 是否是 sourceId 的子孫層級（用來防止把資料夾塞到自己的子層）
+        /// 判斷 targetId 是否是 sourceId 的子孫層級（用來防止把資料夾塞到自己的子層）。
+        /// 往上走時記錄走過的資料夾，資料有循環也不會卡住。
         /// </summary>
-        private bool IsDescendant(int targetId, int sourceId, List<SysFolder> all)
+        private static bool IsDescendant(int targetId, int sourceId, List<SysFolder> all)
         {
-            var current = all.FirstOrDefault(f => f.FolderId == targetId);
-            while (current != null)
+            var byId = all.ToDictionary(f => f.FolderId);
+            var visited = new HashSet<int>();
+            var current = byId.GetValueOrDefault(targetId);
+            while (current != null && visited.Add(current.FolderId))
             {
                 if (current.ParentId == sourceId) return true;
-                current = current.ParentId.HasValue
-                    ? all.FirstOrDefault(f => f.FolderId == current.ParentId.Value)
-                    : null;
+                current = current.ParentId.HasValue ? byId.GetValueOrDefault(current.ParentId.Value) : null;
             }
             return false;
         }
@@ -736,6 +640,7 @@ namespace tHerdBackend.Infra.Repository.SYS
         /// 條件：
         /// 1. 不能有任何子資料夾
         /// 2. 不能有任何未刪除的檔案（IsDeleted = false）
+        /// 已軟刪除的檔案會一併改回根目錄，避免留下指向不存在資料夾的編號。
         /// </summary>
         public async Task<object> DeleteFolder(int folderId)
         {
@@ -772,7 +677,15 @@ namespace tHerdBackend.Infra.Repository.SYS
                 };
             }
 
-            // 4. 通過檢查，允許刪除這個資料夾
+            // 4. 通過檢查：已軟刪除的檔案改回根目錄，再刪除這個資料夾
+            var deletedFiles = await _db.SysAssetFiles
+                .Where(f => f.FolderId == folderId && f.IsDeleted)
+                .ToListAsync();
+            foreach (var f in deletedFiles)
+            {
+                f.FolderId = null;
+            }
+
             _db.SysFolders.Remove(folder);
             await _db.SaveChangesAsync();
 
@@ -780,50 +693,6 @@ namespace tHerdBackend.Infra.Repository.SYS
             {
                 success = true,
                 message = $"已刪除資料夾「{folder.FolderName}」。"
-            };
-        }
-
-        /// <summary>
-        /// 真正刪除已標記刪除的檔案（含 Cloudinary 同步）
-        /// </summary>
-        /// <param name="ct"></param>
-        /// <returns></returns>
-        public async Task<object> PurgeDeletedFiles(CancellationToken ct = default)
-        {
-            var deletedFiles = await _db.SysAssetFiles
-                .Where(f => f.IsDeleted)
-                .ToListAsync(ct);
-
-            int cloudDeleted = 0;
-            foreach (var f in deletedFiles)
-            {
-                if (f.IsExternal && !string.IsNullOrEmpty(f.FileKey))
-                {
-                    if (await DeleteCloudinaryAsync(f.FileKey))
-                        cloudDeleted++;
-                }
-                else
-                {
-                    // ✅ 同步刪除本地檔案
-                    var localPath = Path.Combine("wwwroot", f.FileKey.Replace("/", Path.DirectorySeparatorChar.ToString()));
-                    if (File.Exists(localPath))
-                    {
-                        try { File.Delete(localPath); }
-                        catch (Exception ex)
-                        {
-                            Console.WriteLine($"⚠️ 無法刪除本地檔案：{localPath}，原因：{ex.Message}");
-                        }
-                    }
-                }
-            }
-
-            _db.SysAssetFiles.RemoveRange(deletedFiles);
-            await _db.SaveChangesAsync(ct);
-
-            return new
-            {
-                success = true,
-                message = $"已永久刪除 {deletedFiles.Count} 筆（Cloudinary 清除 {cloudDeleted} 筆）"
             };
         }
         #endregion
@@ -930,16 +799,17 @@ namespace tHerdBackend.Infra.Repository.SYS
         }
 
         /// <summary>
-        /// 取得資料夾麵包屑路徑
+        /// 取得資料夾麵包屑路徑（由根到指定資料夾；資料有循環時只走到重複前為止）
         /// </summary>
         /// <param name="folderId"></param>
         /// <returns></returns>
         public async Task<dynamic> GetBreadcrumbPath(int folderId)
         {
             var list = new List<object>();
+            var visited = new HashSet<int>();
             var folder = await _db.SysFolders.FindAsync(folderId);
 
-            while (folder != null)
+            while (folder != null && visited.Add(folder.FolderId))
             {
                 list.Insert(0, new { folder.FolderId, folder.FolderName });
                 folder = folder.ParentId.HasValue
@@ -1009,17 +879,20 @@ namespace tHerdBackend.Infra.Repository.SYS
             }
             catch (Exception ex)
             {
+                _logger.LogError(ex, "讀取資料夾清單失敗");
                 return new
                 {
                     success = false,
-                    message = ex.Message
+                    message = "讀取資料夾失敗，請稍後再試"
                 };
             }
         }
 
         /// <summary>
-        /// 取得指定資料夾底下的「子資料夾 + 檔案」清單，支援搜尋、排序、分頁
-        /// 同時支援 DataTables (start/length/draw) 和一般模式
+        /// 取得指定資料夾底下的「子資料夾 + 檔案」清單，支援搜尋、排序、分頁。
+        /// 同時支援 DataTables (start/length/draw) 和一般模式。
+        /// 資料夾數量少，全部載入後排在前面；檔案在資料庫端排序、分頁，不把整層載入記憶體。
+        /// 一般模式（沒帶 start/length）最多回 <see cref="UnpagedFileLimit"/> 個檔案。
         /// </summary>
         public async Task<object> GetPagedFolderItems(
             int? parentId = null,
@@ -1031,27 +904,31 @@ namespace tHerdBackend.Infra.Repository.SYS
             string? orderDir = "asc"
         )
         {
-            // 1. 先找當層的資料夾
-            var folderQuery = _db.SysFolders.AsQueryable();
+            var kw = keyword?.Trim();
+            bool desc = string.Equals(orderDir, "desc", StringComparison.OrdinalIgnoreCase);
+            var order = (orderColumn ?? "name").Trim().ToLowerInvariant();
+
+            // 1. 當層的資料夾
+            var folderQuery = _db.SysFolders.AsNoTracking().AsQueryable();
 
             // 停用的資料夾一律顯示在根層
-            if (parentId == null)
+            folderQuery = parentId == null
+                ? folderQuery.Where(f => !f.IsActive || f.ParentId == null)
+                : folderQuery.Where(f => f.IsActive && f.ParentId == parentId);
+
+            if (!string.IsNullOrEmpty(kw))
             {
-                folderQuery = folderQuery.Where(f =>
-                    !f.IsActive || f.ParentId == null);
-            }
-            else
-            {
-                folderQuery = folderQuery.Where(f =>
-                    f.IsActive && f.ParentId == parentId);
+                folderQuery = folderQuery.Where(f => f.FolderName.Contains(kw));
             }
 
-            if (!string.IsNullOrWhiteSpace(keyword))
-            {
-                folderQuery = folderQuery.Where(f => f.FolderName.Contains(keyword));
-            }
+            var folderRows = await folderQuery
+                .Select(f => new { f.FolderId, f.FolderName })
+                .ToListAsync();
 
-            var folders = await folderQuery
+            // 資料夾永遠排在檔案前面；依名稱排序時照方向，其他欄位資料夾沒有值，固定依名稱由小到大
+            var folders = (desc && order == "name"
+                    ? folderRows.OrderByDescending(f => f.FolderName)
+                    : folderRows.OrderBy(f => f.FolderName))
                 .Select(f => new FolderItemDto
                 {
                     Id = f.FolderId,
@@ -1063,91 +940,87 @@ namespace tHerdBackend.Infra.Repository.SYS
                     Url = string.Empty,
                     IsActive = true
                 })
-                .ToListAsync();
+                .ToList();
 
-            // 2. 再找當層的檔案
-            var fileQuery = _db.SysAssetFiles.Where(f => !f.IsDeleted);
+            // 2. 當層的檔案（只算筆數，內容依分頁範圍再取）
+            var fileQuery = _db.SysAssetFiles.AsNoTracking().Where(f => !f.IsDeleted);
 
             fileQuery = parentId == null
                 ? fileQuery.Where(f => f.FolderId == null)
                 : fileQuery.Where(f => f.FolderId == parentId);
 
-            if (!string.IsNullOrWhiteSpace(keyword))
+            if (!string.IsNullOrEmpty(kw))
             {
                 fileQuery = fileQuery.Where(f =>
-                    f.FileKey.Contains(keyword) ||
-                    f.AltText.Contains(keyword) ||
-                    f.Caption.Contains(keyword));
+                    f.FileKey.Contains(kw) ||
+                    f.AltText.Contains(kw) ||
+                    f.Caption.Contains(kw));
             }
 
-            var files = await fileQuery
-                .Select(f => new FolderItemDto
+            var fileCount = await fileQuery.CountAsync();
+            var totalCount = folders.Count + fileCount;
+
+            // 3. 排序（每個欄位都對應到實際的資料欄位，最後用編號固定順序）
+            IOrderedQueryable<SysAssetFile> orderedFiles = order switch
+            {
+                "alttext" => desc ? fileQuery.OrderByDescending(f => f.AltText) : fileQuery.OrderBy(f => f.AltText),
+                "caption" => desc ? fileQuery.OrderByDescending(f => f.Caption) : fileQuery.OrderBy(f => f.Caption),
+                "mimetype" => desc ? fileQuery.OrderByDescending(f => f.MimeType) : fileQuery.OrderBy(f => f.MimeType),
+                "isactive" => desc ? fileQuery.OrderByDescending(f => f.IsActive) : fileQuery.OrderBy(f => f.IsActive),
+                _ => desc ? fileQuery.OrderByDescending(f => f.FileKey) : fileQuery.OrderBy(f => f.FileKey),
+            };
+            orderedFiles = orderedFiles.ThenBy(f => f.FileId);
+
+            // 4. 分頁：先用掉資料夾的名額，剩下的才取檔案
+            List<FolderItemDto> pagedFolders;
+            int fileSkip, fileTake;
+            if (start.HasValue && length.HasValue && length > 0)
+            {
+                var skip = Math.Max(0, start.Value);
+                pagedFolders = folders.Skip(skip).Take(length.Value).ToList();
+                fileSkip = Math.Max(0, skip - folders.Count);
+                fileTake = Math.Max(0, length.Value - pagedFolders.Count);
+            }
+            else
+            {
+                pagedFolders = folders; // 不分頁模式
+                fileSkip = 0;
+                fileTake = UnpagedFileLimit;
+            }
+
+            var fileRows = fileTake == 0
+                ? new List<SysAssetFile>()
+                : await orderedFiles.Skip(fileSkip).Take(fileTake).ToListAsync();
+
+            // 本機檔案的網址前綴：/uploads/{上層資料夾}/{這個資料夾}（同一層的檔案共用，只查一次）
+            var localPrefix = fileRows.Any(f => !f.IsExternal)
+                ? await BuildLocalUrlPrefixAsync(parentId)
+                : "/uploads";
+
+            var files = fileRows.Select(f =>
+            {
+                var fileName = Path.GetFileName(f.FileKey);
+                if (string.IsNullOrEmpty(fileName)) fileName = f.FileKey;
+
+                return new FolderItemDto
                 {
                     Id = f.FileId,
-                    Name = Path.GetFileName(f.FileKey) ?? f.FileKey,
-                    Url = f.IsExternal
-                        ? f.FileUrl
-                        : Path.Combine(
-                            "/uploads",
-                            // === 動態取得對應模組 / 程式資料夾 ===
-                            _db.SysFolders
-                                .Where(p2 => p2.FolderId == f.FolderId)
-                                .Select(p2 => _db.SysFolders
-                                    .Where(p1 => p1.FolderId == p2.ParentId)
-                                    .Select(p1 => p1.FolderName + "/" + p2.FolderName)
-                                    .FirstOrDefault())
-                                .FirstOrDefault() ?? "",
-                            Path.GetFileName(f.FileKey)
-                          ).Replace("\\", "/"),
+                    Name = fileName,
+                    Url = f.IsExternal ? f.FileUrl : $"{localPrefix}/{fileName}",
                     MimeType = f.MimeType,
                     IsFolder = false,
                     AltText = f.AltText,
                     Caption = f.Caption,
                     IsActive = f.IsActive
-                })
-                .ToListAsync();
+                };
+            }).ToList();
 
-            // 3. 合併
-            var combined = folders.Concat(files).ToList();
-            var totalCount = combined.Count;
+            var paged = pagedFolders.Concat(files).ToList();
 
-            // 4. 排序
-            bool desc = string.Equals(orderDir, "desc", StringComparison.OrdinalIgnoreCase);
-
-            combined = orderColumn?.ToLower() switch
-            {
-                "modifieddate" => desc
-                    ? combined.OrderByDescending(x => x.IsFolder).ThenByDescending(x => x.AltText).ToList()
-                    : combined.OrderByDescending(x => x.IsFolder).ThenBy(x => x.AltText).ToList(),
-
-                "size" => desc
-                    ? combined.OrderByDescending(x => x.IsFolder).ThenByDescending(x => x.Caption).ToList()
-                    : combined.OrderByDescending(x => x.IsFolder).ThenBy(x => x.Caption).ToList(),
-
-                "mimetype" => desc
-                    ? combined.OrderByDescending(x => x.IsFolder).ThenByDescending(x => x.MimeType).ToList()
-                    : combined.OrderByDescending(x => x.IsFolder).ThenBy(x => x.MimeType).ToList(),
-
-                _ => desc
-                    ? combined.OrderByDescending(x => x.IsFolder).ThenByDescending(x => x.Name).ToList()
-                    : combined.OrderByDescending(x => x.IsFolder).ThenBy(x => x.Name).ToList(),
-            };
-
-            // 5. 分頁
-            List<FolderItemDto> paged;
-            if (start.HasValue && length.HasValue && length > 0)
-            {
-                paged = combined.Skip(start.Value).Take(length.Value).ToList();
-            }
-            else
-            {
-                paged = combined; // 不分頁模式
-            }
-
-            // 6. 麵包屑
+            // 5. 麵包屑
             var breadcrumb = await GetBreadcrumbAsync(parentId);
 
-            // 7. 回傳格式
+            // 6. 回傳格式
             if (start.HasValue && length.HasValue)
             {
                 // DataTables 模式：不要多包 data = {}
@@ -1160,29 +1033,45 @@ namespace tHerdBackend.Infra.Repository.SYS
                     breadcrumb
                 };
             }
-            else
+
+            // 一般模式
+            return new
             {
-                // 一般模式
-                return new
-                {
-                    success = true,
-                    message = "OK",
-                    data = new { items = paged, breadcrumb }
-                };
-            }
+                success = true,
+                message = "OK",
+                data = new { items = paged, breadcrumb }
+            };
+        }
+
+        /// <summary>一般模式（不分頁）最多回傳的檔案數</summary>
+        private const int UnpagedFileLimit = 1000;
+
+        /// <summary>
+        /// 本機檔案的網址前綴。檔案放在「模組/程式」兩層資料夾底下，其他位置的本機檔案直接放在 /uploads。
+        /// </summary>
+        private async Task<string> BuildLocalUrlPrefixAsync(int? folderId)
+        {
+            if (!folderId.HasValue) return "/uploads";
+
+            var folder = await _db.SysFolders.AsNoTracking().FirstOrDefaultAsync(f => f.FolderId == folderId.Value);
+            if (folder?.ParentId == null) return "/uploads";
+
+            var parent = await _db.SysFolders.AsNoTracking().FirstOrDefaultAsync(f => f.FolderId == folder.ParentId.Value);
+            return parent == null ? "/uploads" : $"/uploads/{parent.FolderName}/{folder.FolderName}";
         }
 
         /// <summary>
-        /// 產生麵包屑（由當前往上推到根）
+        /// 產生麵包屑（由當前往上推到根；資料有循環時只走到重複前為止）
         /// </summary>
         private async Task<List<SysFolderDto>> GetBreadcrumbAsync(int? folderId)
         {
             var breadcrumb = new List<SysFolderDto>();
             if (!folderId.HasValue) return breadcrumb;
 
+            var visited = new HashSet<int>();
             var current = await _db.SysFolders.FindAsync(folderId);
 
-            while (current != null)
+            while (current != null && visited.Add(current.FolderId))
             {
                 breadcrumb.Insert(0, new SysFolderDto
                 {
@@ -1204,21 +1093,21 @@ namespace tHerdBackend.Infra.Repository.SYS
         #region 修改 / 刪除圖片屬性
         /// <summary>
         /// 更新圖片的 AltText / Caption / 寬高 / 啟用狀態
-        /// 對應「圖片資訊」Modal 的儲存
+        /// 對應「圖片資訊」Modal 的儲存（欄位長度、寬高範圍已由 Service 檢查）
         /// </summary>
         public async Task<object> UpdateImageMeta(SysAssetFileDto dto, CancellationToken ct = default)
         {
             try
             {
                 var file = await _db.SysAssetFiles
-                    .FirstOrDefaultAsync(f => f.FileId == dto.FileId, ct);
+                    .FirstOrDefaultAsync(f => f.FileId == dto.FileId && !f.IsDeleted, ct);
 
                 if (file == null)
                 {
                     return new
                     {
                         success = false,
-                        message = $"找不到 FileId={dto.FileId} 的圖片"
+                        message = "找不到指定的圖片"
                     };
                 }
 
@@ -1238,27 +1127,27 @@ namespace tHerdBackend.Infra.Repository.SYS
             }
             catch (Exception ex)
             {
-                ErrorHandler.HandleErrorMsg(ex);
+                _logger.LogError(ex, "更新圖片資訊失敗 FileId={FileId}", dto.FileId);
                 return new
                 {
                     success = false,
-                    message = ex.Message
+                    message = "更新失敗，請稍後再試"
                 };
             }
         }
 
         /// <summary>
-        /// 照片資訊即時更新
+        /// 照片資訊即時更新（只允許 AltText、Caption，欄位與長度已由 Service 檢查）
         /// </summary>
         /// <param name="model"></param>
         /// <returns></returns>
         public async Task<bool> UpdateFileMetaField(FileMetaUpdateDto model)
         {
-            var file = await _db.SysAssetFiles.FindAsync(model.FileId);
+            var file = await _db.SysAssetFiles.FirstOrDefaultAsync(f => f.FileId == model.FileId && !f.IsDeleted);
             if (file == null)
-                throw new Exception($"找不到檔案 ID {model.FileId}");
+                throw new UserFacingException("找不到指定的檔案");
 
-            switch (model.Field?.ToLower())
+            switch (model.Field?.ToLowerInvariant())
             {
                 case "alttext":
                     file.AltText = model.Value;
@@ -1267,7 +1156,7 @@ namespace tHerdBackend.Infra.Repository.SYS
                     file.Caption = model.Value;
                     break;
                 default:
-                    throw new Exception($"不允許的欄位 {model.FileId}");
+                    throw new UserFacingException("不允許修改這個欄位");
             }
 
             await _db.SaveChangesAsync();
@@ -1275,7 +1164,7 @@ namespace tHerdBackend.Infra.Repository.SYS
         }
 
         /// <summary>
-        /// 刪除多個檔案
+        /// 刪除多個檔案（一律軟刪除，不動雲端）
         /// </summary>
         /// <param name="ids"></param>
         /// <returns></returns>
@@ -1302,7 +1191,6 @@ namespace tHerdBackend.Infra.Repository.SYS
                 {
                     file.IsDeleted = true;
                     file.IsActive = false;
-                    _db.SysAssetFiles.Update(file);
                 }
 
                 await _db.SaveChangesAsync(ct);
@@ -1319,23 +1207,23 @@ namespace tHerdBackend.Infra.Repository.SYS
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"❌ BatchDelete 發生例外: {ex}");
+                _logger.LogError(ex, "批次刪除圖片失敗");
                 return new
                 {
                     success = false,
-                    message = $"刪除時發生錯誤：{ex.Message}"
+                    message = "刪除失敗，請稍後再試"
                 };
             }
         }
 
 
         /// <summary>
-        /// 批次啟用 / 停用 多張圖片
+        /// 批次啟用 / 停用 多張圖片（已刪除的檔案不處理）
         /// </summary>
         public async Task<object> BatchSetActive(BatchActiveRequest req)
         {
             var files = await _db.SysAssetFiles
-                .Where(f => req.Ids.Contains(f.FileId))
+                .Where(f => req.Ids.Contains(f.FileId) && !f.IsDeleted)
                 .ToListAsync();
 
             foreach (var f in files)
@@ -1355,14 +1243,15 @@ namespace tHerdBackend.Infra.Repository.SYS
         #endregion
 
         /// <summary>
-        /// 產生完整路徑（/根/子層/...）
+        /// 產生完整路徑（/根/子層/...；資料有循環時只走到重複前為止）
         /// </summary>
         private async Task<string> BuildFullPathAsync(int folderId)
         {
             var names = new List<string>();
+            var visited = new HashSet<int>();
             var folder = await _db.SysFolders.FindAsync(folderId);
 
-            while (folder != null)
+            while (folder != null && visited.Add(folder.FolderId))
             {
                 names.Insert(0, folder.FolderName);
                 folder = folder.ParentId.HasValue
