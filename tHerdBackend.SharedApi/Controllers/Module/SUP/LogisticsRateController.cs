@@ -1,5 +1,4 @@
-﻿using Microsoft.AspNetCore.Antiforgery;
-using Microsoft.AspNetCore.Authorization;
+﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using tHerdBackend.Core.DTOs.SUP.Logistics;
 using tHerdBackend.Core.ValueObjects;
@@ -12,29 +11,14 @@ namespace tHerdBackend.SharedApi.Controllers.Module.SUP
 	public class LogisticsRateController : ControllerBase
 	{
 		private readonly ILogisticsRateService _service;
-		private readonly IAntiforgery _antiforgery;
 		private readonly ILogger<LogisticsRateController> _logger;
 
 		public LogisticsRateController(
 			ILogisticsRateService service,
-			IAntiforgery antiforgery,
 			ILogger<LogisticsRateController> logger)
 		{
 			_service = service;
-			_antiforgery = antiforgery;
 			_logger = logger;
-		}
-
-		//GET /api/sup/LogisticsRate/token
-		/// <summary>
-		/// 取得 AntiForgery Token （如前端需用，可保留此匿名）
-		/// </summary>
-		[HttpGet("token")]
-		[AllowAnonymous]
-		public IActionResult GetToken()
-		{
-			var tokens = _antiforgery.GetAndStoreTokens(HttpContext);
-			return Ok(ApiResponse<string>.Ok(tokens.RequestToken, "取得成功"));
 		}
 
 		//GET /api/sup/LogisticsRate/bylogistics/{logisticsId}

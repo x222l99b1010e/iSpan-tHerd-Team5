@@ -33,7 +33,6 @@ namespace tHerdBackend.SharedApi.Controllers.Module.ORD
 		private readonly ICurrentUser _currentUser;
 		private readonly ICurrentUserService _current;
 		private readonly UserManager<ApplicationUser>? _userManager;
-		private readonly HttpClient _httpClient;
 		private readonly ILogger<CartController> _logger;
 
 		public CartController(
@@ -43,7 +42,6 @@ namespace tHerdBackend.SharedApi.Controllers.Module.ORD
 			IShoppingCartRepository cartRepository,
 			ICurrentUser currentUser,
 			UserManager<ApplicationUser>? userManager,
-			IHttpClientFactory httpClientFactory,
 			ICurrentUserService current,
 			ILogger<CartController> logger)
 		{
@@ -54,7 +52,6 @@ namespace tHerdBackend.SharedApi.Controllers.Module.ORD
 			_cartRepository = cartRepository;
 			_currentUser = currentUser;
 			_userManager = userManager;
-			_httpClient = httpClientFactory.CreateClient("InternalApi");
 			_current = current;
 		}
 
@@ -340,22 +337,6 @@ namespace tHerdBackend.SharedApi.Controllers.Module.ORD
 			{
 				_logger.LogError(ex, "試算訂單金額失敗");
 				return Ok(new { success = false, message = "試算金額時發生錯誤，請稍後再試" });
-			}
-		}
-
-		/// <summary>發送地址至 SUP</summary>
-		[HttpPost("send-address")]
-		[AllowAnonymous]
-		public async Task<IActionResult> SendAddressToSUP([FromBody] ShippingAddressDto dto)
-		{
-			try
-			{
-				await Task.Delay(100);
-				return Ok(new { success = true, message = "地址已傳送至 SUP 系統" });
-			}
-			catch (Exception ex)
-			{
-				return Ok(new { success = false, message = ex.Message });
 			}
 		}
 
@@ -677,13 +658,5 @@ namespace tHerdBackend.SharedApi.Controllers.Module.ORD
 	{
 		public List<OrderItemDto> CartItems { get; set; } = new();
 		public string? CouponCode { get; set; }
-	}
-
-	/// <summary>收件地址</summary>
-	public class ShippingAddressDto
-	{
-		public string ReceiverName { get; set; } = "";
-		public string ReceiverPhone { get; set; } = "";
-		public string ReceiverAddress { get; set; } = "";
 	}
 }

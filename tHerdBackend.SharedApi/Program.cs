@@ -35,10 +35,7 @@ using tHerdBackend.Services.SUP;
 using tHerdBackend.Services.USER;
 using tHerdBackend.SharedApi.Controllers.Common;
 using tHerdBackend.SharedApi.Infrastructure.Auth;
-using tHerdBackend.SharedApi.Infrastructure.Config;
 using tHerdBackend.SharedApi.Infrastructure.Referral;
-using tHerdBackend.SharedApi.Infrastructure.Services;
-using SharedECPayService = tHerdBackend.SharedApi.Infrastructure.Services.ECPayService;
 
 
 
@@ -294,30 +291,29 @@ namespace tHerdBackend.SharedApi
 			//			.AllowAnyMethod()
 			//			.AllowAnyHeader());
 			//});
+			// 允許跨來源呼叫的網站：部署時在設定 Cors:AllowedOrigins 填陣列；沒設定就用本機開發的三個網址
+			var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>();
+			if (allowedOrigins == null || allowedOrigins.Length == 0)
+			{
+				allowedOrigins = new[]
+				{
+					"http://localhost:5173",  // Vue 前台（http）
+					"https://localhost:5173", // Vue 前台（https）
+					"https://localhost:7157"  // Admin 後台
+				};
+			}
 			builder.Services.AddCors(options =>
 			{
 				options.AddPolicy("AllowFrontend", policy =>
-	policy
-		.WithOrigins(
-			"http://localhost:5173",  // Vue 前台（http）
-			"https://localhost:5173", // Vue 前台（https）
-			"https://localhost:7157"  // Admin 後台
-		)
-		.AllowAnyHeader()
-		.AllowAnyMethod()
-		.AllowCredentials()
-);
+					policy
+						.WithOrigins(allowedOrigins)
+						.AllowAnyHeader()
+						.AllowAnyMethod()
+						.AllowCredentials());
 			});
 
 			// 前台依賴註冊Identity，註冊 CurrentUser 本體（不要掛 ICurrentUser）
 			builder.Services.AddScoped<ICurrentUser, CurrentUser>();
-
-			// 註冊 InternalApi HttpClient
-			builder.Services.AddHttpClient("InternalApi", client =>
-			{
-				client.BaseAddress = new Uri("https://localhost:7103"); // 換成你實際後端 BaseUrl
-																		// client.DefaultRequestHeaders.Add("X-Internal", "true"); // 需要可加
-			});
 
 			//前台圖片上傳註冊
 			builder.Services.AddScoped<ISysAssetFileRepository, SysAssetFileRepository>();
@@ -353,21 +349,16 @@ namespace tHerdBackend.SharedApi
 
 
             // === 綠界設定 ===
-            // 1. 金流設定 (SharedApi 使用的 ECPaySettings)
-            builder.Services.Configure<ECPaySettings>(
-                builder.Configuration.GetSection("ECPay"));
-            builder.Services.AddScoped<SharedECPayService>();
-
-            // 2. 金流設定 (Services/ORD 使用的 ECPayConfigDTO)
+            // 1. 金流設定 (Services/ORD 使用的 ECPayConfigDTO)
             builder.Services.Configure<ECPayConfigDTO>(
                 builder.Configuration.GetSection("ECPay"));
 
-            // 3. 物流設定 (ECPayLogisticsConfig)
+            // 2. 物流設定 (ECPayLogisticsConfig)
             builder.Services.Configure<ECPayLogisticsConfig>(
                 builder.Configuration.GetSection("ECPay:Logistics"));
             builder.Services.AddScoped<ECPayLogisticsService>();
 
-            // 4. 訂單計算服務
+            // 3. 訂單計算服務
             builder.Services.AddScoped<IOrderCalculationService, OrderCalculationService>();
 
             // 註冊 Cloudinary 為 Singleton
@@ -439,22 +430,7 @@ namespace tHerdBackend.SharedApi
 
             
 
-            			// 訪客追蹤：若無 guestId 就建立
-            			app.Use(async (ctx, next) =>
-
-            			{
-
-            				if (string.IsNullOrEmpty(ctx.Session.GetString("guestId")))
-
-            					ctx.Session.SetString("guestId", Guid.NewGuid().ToString("N"));
-
-            				await next();
-
-            			});
-
-            
-
-            			app.UseCors("AllowFrontend");   // 確保這行存在且在 UseAuthorization 之前
+			app.UseCors("AllowFrontend");   // 確保這行存在且在 UseAuthorization 之前
 
             								   // 啟用 JWT 驗證
 
