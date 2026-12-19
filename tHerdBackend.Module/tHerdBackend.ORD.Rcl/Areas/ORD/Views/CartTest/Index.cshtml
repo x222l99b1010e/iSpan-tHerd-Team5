@@ -2,75 +2,81 @@
     ViewData["Title"] = "購物車測試";
 }
 
-<div id="app" class="cart-container">
-    <h1 class="mb-4"><i class="fas fa-shopping-cart"></i> 購物車測試</h1>
-
+<div id="app" class="container-fluid px-0">
     <!-- 訂單成功提示 -->
-    <div v-if="orderSuccess" class="order-success">
-        <h4><i class="fas fa-check-circle"></i> {{ orderMessage }}</h4>
-        <p>訂單編號：<span class="order-no">{{ orderNo }}</span></p>
-        <p>訂單金額：NT$ {{ orderTotal.toLocaleString() }}</p>
-        <button class="btn btn-primary" @@click="resetCart">繼續購物</button>
+    <div v-if="orderSuccess" class="alert alert-success d-flex flex-wrap align-items-center gap-3">
+        <i class="fa-solid fa-circle-check fa-lg"></i>
+        <div>
+            <div class="fw-bold">{{ orderMessage }}</div>
+            <div>訂單編號：<span class="fw-bold">{{ orderNo }}</span>　訂單金額：NT$ {{ orderTotal.toLocaleString() }}</div>
+        </div>
+        <button type="button" class="btn btn-primary ms-auto" @@click="resetCart">繼續購物</button>
     </div>
 
-    <div class="row">
-        <div class="col-lg-8">
-            <div v-if="cartItems.length === 0" class="alert alert-info">
-                <i class="fas fa-info-circle"></i> 購物車是空的
-            </div>
-
-            <div v-for="(item, index) in cartItems" :key="index" class="cart-item card-float">
-                <div class="row align-items-center">
-                    <div class="col-md-6">
-                        <div class="product-name">{{ item.productName }}</div>
-                        <div class="product-option">規格：{{ item.optionName }}</div>
-                        <div>
-                            <span class="original-price">NT$ {{ item.unitPrice.toLocaleString() }}</span>
-                            <span class="sale-price">NT$ {{ item.salePrice.toLocaleString() }}</span>
-                        </div>
-                    </div>
-
-                    <div class="col-md-3 text-center">
-                        <div class="quantity-control">
-                            <button @@click="decreaseQuantity(index)">-</button>
-                            <input type="number" v-model.number="item.quantity" min="1" @@change="updateQuantity(index)">
-                            <button @@click="increaseQuantity(index)">+</button>
-                        </div>
-                    </div>
-
-                    <div class="col-md-2 text-end">
-                        <div class="item-subtotal">NT$ {{ (item.salePrice * item.quantity).toLocaleString() }}</div>
-                    </div>
-
-                    <div class="col-md-1 text-end">
-                        <button class="btn btn-sm btn-outline-danger" @@click="removeItem(index)">
-                            <i class="fas fa-trash"></i>
-                        </button>
-                    </div>
+    <div class="row g-3 align-items-start">
+        <div class="col-xl-9">
+            <div class="card">
+                <div class="card-header"><h6 class="m-0">購物車內容</h6></div>
+                <div class="card-body">
+                    <table class="table table-list align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>商品</th>
+                                <th class="text-end">單價</th>
+                                <th class="text-center">數量</th>
+                                <th class="text-end">小計</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-if="cartItems.length === 0">
+                                <td colspan="5" class="text-center text-muted py-4">購物車是空的</td>
+                            </tr>
+                            <tr v-for="(item, index) in cartItems" :key="item.skuId">
+                                <td class="cell-wrap">
+                                    {{ item.productName }}
+                                    <div class="small text-muted">規格：{{ item.optionName }}</div>
+                                </td>
+                                <td class="text-end">
+                                    <div class="fw-bold text-danger">NT$ {{ item.salePrice.toLocaleString() }}</div>
+                                    <del v-if="item.unitPrice > item.salePrice" class="small text-muted">NT$ {{ item.unitPrice.toLocaleString() }}</del>
+                                </td>
+                                <td>
+                                    <div class="input-group input-group-sm flex-nowrap cart-qty mx-auto">
+                                        <button type="button" class="btn btn-outline-secondary" aria-label="減少數量" :disabled="item.quantity <= 1" @@click="decreaseQuantity(index)"><i class="fa-solid fa-minus"></i></button>
+                                        <input type="number" class="form-control text-center" min="1" aria-label="數量" v-model.number="item.quantity" @@change="updateQuantity(index)">
+                                        <button type="button" class="btn btn-outline-secondary" aria-label="增加數量" @@click="increaseQuantity(index)"><i class="fa-solid fa-plus"></i></button>
+                                    </div>
+                                </td>
+                                <td class="text-end fw-bold">NT$ {{ (item.salePrice * item.quantity).toLocaleString() }}</td>
+                                <td>
+                                    <div class="table-actions">
+                                        <button type="button" class="btn btn-sm btn-outline-danger" @@click="removeItem(index)"><i class="fa-solid fa-trash me-1"></i>移除</button>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
                 </div>
             </div>
         </div>
 
-        <div class="col-lg-4">
-            <div class="summary-card card-float">
-                <h5><i class="fas fa-file-invoice-dollar"></i> 訂單摘要</h5>
-                <hr>
-                <div class="d-flex justify-content-between">
-                    <span>商品數量：</span><span>{{ totalItems }} 件</span>
+        <div class="col-xl-3">
+            <div class="card">
+                <div class="card-header"><h6 class="m-0">訂單摘要</h6></div>
+                <div class="card-body">
+                    <table class="table table-list align-middle mb-3">
+                        <tbody>
+                            <tr><th scope="row" class="fw-normal">商品數量</th><td class="text-end">{{ totalItems }} 件</td></tr>
+                            <tr><th scope="row" class="fw-normal">原價小計</th><td class="text-end">NT$ {{ totalOriginalPrice.toLocaleString() }}</td></tr>
+                            <tr class="text-success"><th scope="row" class="fw-normal text-success">折扣金額</th><td class="text-end text-success">- NT$ {{ totalDiscount.toLocaleString() }}</td></tr>
+                            <tr><th scope="row" class="text-danger">應付金額</th><td class="text-end text-danger fw-bold fs-5">NT$ {{ totalAmount.toLocaleString() }}</td></tr>
+                        </tbody>
+                    </table>
+                    <button type="button" class="btn btn-primary w-100" @@click="checkout" :disabled="cartItems.length === 0 || isProcessing">
+                        <i class="fa-solid fa-credit-card me-1"></i>{{ isProcessing ? '處理中...' : '立即結帳' }}
+                    </button>
                 </div>
-                <div class="d-flex justify-content-between">
-                    <span>原價小計：</span><span>NT$ {{ totalOriginalPrice.toLocaleString() }}</span>
-                </div>
-                <div class="d-flex justify-content-between text-success">
-                    <span>折扣金額：</span><span>- NT$ {{ totalDiscount.toLocaleString() }}</span>
-                </div>
-                <hr>
-                <div class="d-flex justify-content-between summary-total">
-                    <span>應付金額：</span><span>NT$ {{ totalAmount.toLocaleString() }}</span>
-                </div>
-                <button class="btn-checkout mt-3" @@click="checkout" :disabled="cartItems.length === 0 || isProcessing">
-                    <i class="fas fa-credit-card"></i> {{ isProcessing ? '處理中...' : '立即結帳' }}
-                </button>
             </div>
         </div>
     </div>
@@ -78,137 +84,7 @@
 
 @section Styles {
     <style>
-        body {
-            background-color: #f8f9fa;
-        }
-
-        .cart-container {
-            max-width: 1200px;
-            margin: 30px auto;
-            padding: 0 15px;
-        }
-
-        .card-float {
-            background: #fff;
-            border-radius: 12px;
-            box-shadow: 0 2px 8px rgba(0,0,0,.08);
-            transition: all .25s;
-        }
-
-            .card-float:hover {
-                transform: translateY(-3px);
-                box-shadow: 0 6px 16px rgba(0,0,0,.15);
-            }
-
-        .cart-item {
-            padding: 20px 25px;
-            margin-bottom: 18px;
-        }
-
-        .product-name {
-            font-weight: 600;
-            color: #2c3e50;
-            font-size: 16px;
-        }
-
-        .product-option {
-            color: #6c757d;
-            font-size: 14px;
-            margin-bottom: 6px;
-        }
-
-        .original-price {
-            text-decoration: line-through;
-            color: #adb5bd;
-            margin-right: 8px;
-        }
-
-        .sale-price {
-            color: #e74c3c;
-            font-weight: bold;
-            font-size: 18px;
-        }
-
-        .quantity-control {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 10px;
-        }
-
-            .quantity-control button {
-                width: 36px;
-                height: 36px;
-                border-radius: 50%;
-                border: none;
-                background: linear-gradient(135deg,#667eea 0%, #764ba2 100%);
-                color: #fff;
-                font-size: 18px;
-                font-weight: bold;
-            }
-
-            .quantity-control input {
-                width: 55px;
-                text-align: center;
-                border: 2px solid #e9ecef;
-                border-radius: 6px;
-                height: 36px;
-            }
-
-        .item-subtotal {
-            font-size: 20px;
-            font-weight: 600;
-            color: #000;
-        }
-
-        .summary-card {
-            padding: 25px;
-            border-radius: 12px;
-        }
-
-        .summary-total {
-            font-size: 22px;
-            font-weight: bold;
-            color: #e74c3c;
-        }
-
-        .btn-checkout {
-            width: 100%;
-            padding: 14px;
-            font-size: 18px;
-            font-weight: 600;
-            border: none;
-            border-radius: 10px;
-            color: #fff;
-            background: linear-gradient(135deg,#667eea 0%, #764ba2 100%);
-            box-shadow: 0 3px 10px rgba(102,79,200,.25);
-            transition: all .3s;
-        }
-
-            .btn-checkout:hover {
-                transform: scale(1.02);
-                background: linear-gradient(135deg,#5a67d8 0%, #6b46c1 100%);
-                box-shadow: 0 6px 15px rgba(102,79,200,.35);
-            }
-
-        .order-success {
-            background: #d4edda;
-            border: 1px solid #c3e6cb;
-            border-radius: 10px;
-            padding: 20px;
-            margin-bottom: 20px;
-        }
-
-            .order-success h4 {
-                color: #155724;
-                margin-bottom: 10px;
-            }
-
-        .order-no {
-            font-size: 20px;
-            font-weight: bold;
-            color: #28a745;
-        }
+        .cart-qty { width: 8.5rem; }
     </style>
 }
 
@@ -237,12 +113,17 @@
           },
           methods: {
             async loadInitialCart(){
-              const res = await fetch('/ORD/CartTest/GetInitialCart');
-              this.cartItems = await res.json();
+              try{
+                const res = await fetch('/ORD/CartTest/GetInitialCart', { signal: AbortSignal.timeout(10000) });
+                if(!res.ok) throw new Error(`伺服器回應 ${res.status}`);
+                this.cartItems = await res.json();
+              } catch(err){
+                tHerd.error('購物車載入失敗，請稍後再試');
+              }
             },
             increaseQuantity(i){ this.cartItems[i].quantity++; },
             decreaseQuantity(i){ if(this.cartItems[i].quantity>1) this.cartItems[i].quantity--; },
-            updateQuantity(i){ if(this.cartItems[i].quantity<1) this.cartItems[i].quantity=1; },
+            updateQuantity(i){ this.cartItems[i].quantity = Math.max(1, Math.floor(Number(this.cartItems[i].quantity)) || 1); },
             async removeItem(i){
               const removed = this.cartItems[i];
               this.cartItems.splice(i,1);
@@ -295,7 +176,7 @@
                 html += list.map((entry,idx)=>{
                   const [product, option, status] = entry.split('||');
                   return `
-                    <div style="margin-bottom:12px;padding-left:10px;border-left:3px solid #667eea;">
+                    <div style="margin-bottom:12px;padding-left:10px;border-left:3px solid var(--admin-primary);">
                       <div style="font-weight:700;color:#2c3e50;">${idx+1}. ${tHerd.escapeHtml((product || '').trim())}</div>
                       <div style="color:#6c757d;">規格：${tHerd.escapeHtml((option || '').trim())}</div>
                       <div style="color:#c0392b;font-weight:600;">狀態：${tHerd.escapeHtml((status || '').trim())}</div>
