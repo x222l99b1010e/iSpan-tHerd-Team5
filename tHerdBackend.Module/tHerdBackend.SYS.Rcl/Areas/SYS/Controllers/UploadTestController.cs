@@ -1,10 +1,16 @@
 ﻿using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
+using tHerdBackend.Core.DTOs.SYS;
 using tHerdBackend.Core.Interfaces.SYS;
 using tHerdBackend.Infra.Helpers;
 
 namespace tHerdBackend.SYS.Rcl.Areas.SYS.Controllers
 {
+    /// <summary>
+    /// 共用上傳端點（各模組的上傳視窗都呼叫這裡）與測試頁。
+    /// 檢查與寫入都在 <see cref="BaseUploadController"/>：代號白名單、副檔名與類型、大小。
+    /// </summary>
     [Area("SYS")]
     [Route("SYS/[controller]/[action]")]
     public class UploadTestController : BaseUploadController
@@ -12,13 +18,16 @@ namespace tHerdBackend.SYS.Rcl.Areas.SYS.Controllers
         private const string MODULE_ID = "SYS";
         private const string PROG_ID = "UploadTest";
 
-        public UploadTestController(ISysAssetFileService frepo, IWebHostEnvironment env)
-            : base(frepo, env)
+        private readonly ILogger<UploadTestController> _logger;
+
+        public UploadTestController(ISysAssetFileService frepo, IWebHostEnvironment env, ILogger<UploadTestController> logger)
+            : base(frepo, env, logger)
         {
+            _logger = logger;
         }
 
         /// <summary>
-        /// ✅ 通用上傳 API，可跨模組呼叫
+        /// 通用上傳 API，可跨模組呼叫
         /// 前端呼叫：POST /SYS/UploadTest/SaveFiles
         /// </summary>
         [HttpPost]
@@ -26,50 +35,38 @@ namespace tHerdBackend.SYS.Rcl.Areas.SYS.Controllers
         public async Task<IActionResult> SaveFiles(
             [FromForm] string moduleId,
             [FromForm] string progId,
-            [FromForm] bool isExternal)
+            [FromForm] bool isExternal,
+            CancellationToken ct)
         {
-            if (string.IsNullOrWhiteSpace(moduleId) || string.IsNullOrWhiteSpace(progId))
-                return BadRequest(new { success = false, message = "缺少 moduleId 或 progId" });
+            var outcome = await HandleUploadAsync(moduleId, progId, isExternal, ct);
 
-            try
-            {
-                // 把 IsExternal 一起傳給 HandleUploadAsync
-                var result = await HandleUploadAsync(moduleId, progId, isExternal);
-                return Json(new { success = true, message = "上傳成功", result });
-            }
-            catch (Exception ex)
-            {
-                return StatusCode(500, new { success = false, message = ex.Message });
-            }
+            if (!outcome.Success)
+                return BadRequest(new { success = false, message = outcome.Message });
+
+            return Json(new { success = true, message = outcome.Message });
         }
 
         /// <summary>
-        /// 初次載入（GET）
+        /// 測試頁：顯示測試資料夾的檔案
         /// </summary>
         [HttpGet]
-        public async Task<IActionResult> Index(string? moduleId, string? progId)
+        public async Task<IActionResult> Index()
         {
             var files = await _fileService.GetFilesByProg(MODULE_ID, PROG_ID);
             return View(files);
         }
 
-        /// <summary>
-        /// 覆寫基底回傳方式（確保使用正確 View）
-        /// </summary>
-        protected override async Task<IActionResult> ReturnIndexViewAsync(string moduleId, string progId)
-        {
-            var files = await _fileService.GetFilesByProg(MODULE_ID, PROG_ID);
-            return View("Index", files);
-        }
-
         [HttpGet]
-        public async Task<IActionResult> GetFilesByProg(string moduleId, string progId, bool json = false)
+        public async Task<IActionResult> GetFilesByProg(string? moduleId, string? progId, bool json = false)
         {
+            moduleId = string.IsNullOrWhiteSpace(moduleId) ? MODULE_ID : moduleId;
+            progId = string.IsNullOrWhiteSpace(progId) ? PROG_ID : progId;
+
+            if (AssetUploadRules.CheckSegments(moduleId, progId) != null)
+                return BadRequest("模組或程式代號不正確");
+
             try
             {
-                moduleId ??= "SYS";
-                progId ??= "UploadTest";
-
                 var files = await _fileService.GetFilesByProg(moduleId, progId);
 
                 if (json)
@@ -79,19 +76,9 @@ namespace tHerdBackend.SYS.Rcl.Areas.SYS.Controllers
             }
             catch (Exception ex)
             {
-                // 若要除錯，這行可以暫時開啟
-                // return StatusCode(500, new { error = ex.Message, stack = ex.StackTrace });
-
-                // 正式環境建議用這行
+                _logger.LogError(ex, "讀取檔案列表失敗 {ModuleId}/{ProgId}", moduleId, progId);
                 return StatusCode(500, "伺服器內部錯誤，請稍後再試。");
             }
-        }
-
-        [HttpGet]
-        public async Task<IActionResult> GetSelectableFiles(string moduleId, string progId)
-        {
-            var files = await _fileService.GetFilesByProg(moduleId, progId);
-            return PartialView("~/Views/Shared/_FileSelectPartial.cshtml", files);
         }
     }
 }

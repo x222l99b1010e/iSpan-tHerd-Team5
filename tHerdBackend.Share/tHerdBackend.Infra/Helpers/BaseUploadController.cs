@@ -1,106 +1,160 @@
 ﻿using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
+using System.Text.Json;
 using tHerdBackend.Core.DTOs;
+using tHerdBackend.Core.DTOs.SYS;
+using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Interfaces.SYS;
 
 namespace tHerdBackend.Infra.Helpers
 {
     /// <summary>
-    /// 共用上傳控制器基底，處理 Cloudinary / 本地上傳邏輯
+    /// 共用上傳控制器基底：雲端（Cloudinary）或本地上傳。
+    /// 先檢查模組代號、檔案數量、副檔名、類型、大小與欄位長度，全部通過才寫入；任何一個不通過整批不寫。
+    /// 結果用 <see cref="UploadOutcome"/> 回報，錯誤只記 log，回給使用者的是固定訊息。
     /// </summary>
     public abstract class BaseUploadController : Controller
     {
+        protected const string UploadFailedMessage = "上傳失敗，請稍後再試";
+
         protected readonly ISysAssetFileService _fileService;
         protected readonly IWebHostEnvironment _env;
+        private readonly ILogger _logger;
 
-        protected BaseUploadController(ISysAssetFileService fileService, IWebHostEnvironment env)
+        protected BaseUploadController(ISysAssetFileService fileService, IWebHostEnvironment env, ILogger logger)
         {
             _fileService = fileService;
             _env = env;
+            _logger = logger;
         }
 
+        protected sealed record UploadOutcome(bool Success, string Message);
+
         /// <summary>
-        /// 上傳檔案邏輯（支援 API JSON 模式）
+        /// 上傳檔案。表單欄位：Meta[i].File、Meta[i].AltText、Meta[i].Caption。
         /// </summary>
-        protected async Task<IActionResult> HandleUploadAsync(string moduleId, string progId, bool isApiMode = false)
+        protected async Task<UploadOutcome> HandleUploadAsync(string moduleId, string progId, bool isExternal, CancellationToken ct = default)
         {
             try
             {
-                var form = await Request.ReadFormAsync();
+                var segmentError = AssetUploadRules.CheckSegments(moduleId, progId);
+                if (segmentError != null)
+                    return new UploadOutcome(false, segmentError);
+
+                var form = await Request.ReadFormAsync(ct);
+
+                if (form.Files.Count == 0)
+                    return new UploadOutcome(false, "請至少選擇一個檔案");
+                if (form.Files.Count > AssetUploadRules.MaxFilesPerRequest)
+                    return new UploadOutcome(false, $"一次最多上傳 {AssetUploadRules.MaxFilesPerRequest} 個檔案");
 
                 var uploadDto = new AssetFileUploadDto
                 {
                     ModuleId = moduleId,
                     ProgId = progId,
-                    IsExternal = bool.TryParse(form["IsExternal"], out var isExt) && isExt,
+                    IsExternal = isExternal,
                     Meta = new List<AssetFileDetailsDto>()
                 };
 
+                // 先全部檢查，沒問題才寫入
                 for (int i = 0; i < form.Files.Count; i++)
                 {
                     var file = form.Files[i];
+                    var fileError = AssetUploadRules.CheckFile(file.FileName, file.ContentType, file.Length);
+                    if (fileError != null)
+                        return new UploadOutcome(false, fileError);
+
+                    var alt = ((string?)form[$"Meta[{i}].AltText"])?.Trim();
+                    var caption = ((string?)form[$"Meta[{i}].Caption"])?.Trim();
+                    var metaError = AssetUploadRules.CheckMeta(alt, caption);
+                    if (metaError != null)
+                        return new UploadOutcome(false, metaError);
+
                     uploadDto.Meta.Add(new AssetFileDetailsDto
                     {
                         File = file,
-                        AltText = form[$"Meta[{i}].AltText"],
-                        Caption = form[$"Meta[{i}].Caption"],
+                        AltText = alt,
+                        Caption = caption,
                         IsActive = true
                     });
                 }
 
-                // 驗證
-                if (uploadDto.Meta.Count == 0)
-                {
-                    TempData["ErrorMessage"] = "請至少選擇一個檔案";
-                    return await ReturnIndexViewAsync(moduleId, progId);
-                }
-
-                if (uploadDto.IsExternal)
-                {
-                    await _fileService.AddFilesAsync(uploadDto);
-                    TempData["SuccessMessage"] = $"✅ 已成功上傳 {uploadDto.Meta.Count} 個檔案至 Cloudinary";
-                }
-                else
-                {
-                    var uploadRoot = Path.Combine(_env.WebRootPath, "uploads", moduleId, progId);
-                    if (!Directory.Exists(uploadRoot))
-                        Directory.CreateDirectory(uploadRoot);
-
-                    foreach (var meta in uploadDto.Meta)
-                    {
-                        if (meta.File == null || meta.File.Length == 0)
-                            continue;
-
-                        var fileExt = Path.GetExtension(meta.File.FileName);
-                        var fileName = $"{Guid.NewGuid()}{fileExt}";
-                        var filePath = Path.Combine(uploadRoot, fileName);
-
-                        using (var stream = new FileStream(filePath, FileMode.Create))
-                            await meta.File.CopyToAsync(stream);
-
-                        var relativeUrl = $"/uploads/{moduleId}/{progId}/{fileName}";
-                        await _fileService.AddLocalFileAsync(uploadDto, meta, relativeUrl);
-                    }
-
-                    TempData["SuccessMessage"] = $"✅ 已成功上傳 {uploadDto.Meta.Count} 個檔案至本地";
-                }
+                return isExternal
+                    ? await UploadToCloudAsync(uploadDto, ct)
+                    : await UploadToLocalAsync(uploadDto, moduleId, progId, ct);
+            }
+            catch (UserFacingException ex)
+            {
+                return new UploadOutcome(false, ex.Message);
+            }
+            catch (OperationCanceledException)
+            {
+                return new UploadOutcome(false, "上傳已取消");
             }
             catch (Exception ex)
             {
-                TempData["ErrorMessage"] = $"❌ 上傳失敗：{ex.Message}";
+                _logger.LogError(ex, "上傳失敗 {ModuleId}/{ProgId}", moduleId, progId);
+                return new UploadOutcome(false, UploadFailedMessage);
             }
-
-            // 回傳子類別的最新資料畫面
-            return await ReturnIndexViewAsync(moduleId, progId);
         }
 
-        /// <summary>
-        /// 可由子類別覆寫，用於回傳最新檔案清單
-        /// </summary>
-        protected virtual async Task<IActionResult> ReturnIndexViewAsync(string moduleId, string progId)
+        private async Task<UploadOutcome> UploadToCloudAsync(AssetFileUploadDto uploadDto, CancellationToken ct)
         {
-            var files = await _fileService.GetFilesByProg(moduleId, progId);
-            return RedirectToAction("Index", new { area = "SYS" });
+            var result = await _fileService.AddFilesAsync(uploadDto, ct);
+
+            // AddFilesAsync 回傳匿名物件：{ success, message, data = [...] }
+            var json = JsonSerializer.SerializeToElement(result);
+            var success = json.TryGetProperty("success", out var s) && s.ValueKind == JsonValueKind.True;
+            var message = json.TryGetProperty("message", out var m) ? m.GetString() : null;
+
+            if (!success)
+                return new UploadOutcome(false, string.IsNullOrWhiteSpace(message) ? UploadFailedMessage : message);
+
+            var saved = json.TryGetProperty("data", out var d) && d.ValueKind == JsonValueKind.Array ? d.GetArrayLength() : 0;
+            if (saved == 0)
+                return new UploadOutcome(false, UploadFailedMessage);
+            if (saved < uploadDto.Meta.Count)
+                return new UploadOutcome(true, $"成功上傳 {saved} 個檔案，另有 {uploadDto.Meta.Count - saved} 個失敗");
+
+            return new UploadOutcome(true, $"成功上傳 {saved} 個檔案");
+        }
+
+        private async Task<UploadOutcome> UploadToLocalAsync(AssetFileUploadDto uploadDto, string moduleId, string progId, CancellationToken ct)
+        {
+            var uploadsRoot = Path.GetFullPath(Path.Combine(_env.WebRootPath, "uploads"));
+            var targetDir = Path.GetFullPath(Path.Combine(uploadsRoot, moduleId, progId));
+
+            // 代號已檢查過；這裡再確認一次路徑真的在上傳資料夾底下
+            if (!targetDir.StartsWith(uploadsRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                return new UploadOutcome(false, "模組或程式代號不正確");
+
+            Directory.CreateDirectory(targetDir);
+
+            var saved = 0;
+            foreach (var meta in uploadDto.Meta)
+            {
+                var ext = AssetUploadRules.GetExtension(meta.File.FileName);
+                var fileName = $"{Guid.NewGuid():N}.{ext}";
+                var filePath = Path.Combine(targetDir, fileName);
+
+                try
+                {
+                    await using (var stream = new FileStream(filePath, FileMode.CreateNew))
+                        await meta.File.CopyToAsync(stream, ct);
+
+                    await _fileService.AddLocalFileAsync(uploadDto, meta, $"/uploads/{moduleId}/{progId}/{fileName}", ct);
+                    saved++;
+                }
+                catch
+                {
+                    // 資料庫沒寫成功就不留下檔案
+                    try { if (System.IO.File.Exists(filePath)) System.IO.File.Delete(filePath); } catch { /* 清理失敗不影響原本的錯誤 */ }
+                    throw;
+                }
+            }
+
+            return new UploadOutcome(true, $"成功上傳 {saved} 個檔案");
         }
     }
 }
