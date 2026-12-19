@@ -3,13 +3,6 @@
 
 @* 圖片模組 *@
 
-<!-- ✅ 局部補 jQuery（若全域沒載入） -->
-<script>
-    if (typeof window.jQuery === "undefined") {
-        document.write('<script src="https://code.jquery.com/jquery-3.6.4.min.js"><\/script>');
-    }
-</script>
-
 <div class="modal fade" id="imageSelectorModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-xl modal-dialog-centered">
         <div class="modal-content shadow-lg rounded-3 overflow-hidden">
@@ -17,7 +10,7 @@
             <!-- Header -->
             <div class="modal-header sticky-top bg-white border-bottom shadow-sm" style="z-index:10;">
                 <h5 class="modal-title fw-bold">
-                    <i class="bi bi-images me-2 text-primary"></i>選擇圖片
+                    <i class="bi bi-images me-2"></i>選擇圖片
                 </h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
@@ -27,7 +20,7 @@
                 <div class="d-flex align-items-center gap-2 flex-wrap">
                     <div class="input-group input-group-sm" style="max-width: 260px;">
                         <input id="filterInput" type="text" class="form-control" placeholder="搜尋 AltText / Caption...">
-                        <button id="btnClearFilter" class="btn btn-outline-secondary" title="清除搜尋"><i class="bi bi-x-circle"></i></button>
+                        <button type="button" id="btnClearFilter" class="btn btn-outline-secondary" title="清除搜尋"><i class="bi bi-x-circle"></i></button>
                     </div>
 
                     <div class="ms-auto d-flex gap-2">
@@ -63,7 +56,7 @@
 
                 <!-- 🔹 右側：操作按鈕群 -->
                 <div class="d-flex align-items-center gap-2">
-                    <button class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
                     <button type="button" class="btn btn-primary" id="btnConfirmSelectImages">
                         <i class="bi bi-check-circle me-1"></i>確定選取
                     </button>
@@ -99,7 +92,7 @@
         }
 
         .selector-img-item.selected {
-            outline: 3px solid #0d6efd;
+            outline: 3px solid var(--admin-primary);
             box-shadow: 0 0 12px rgba(13,110,253,0.4);
             transform: translateY(-2px) scale(1.01);
         }
@@ -169,36 +162,7 @@
         _fileSelectModal.show();
     };
 
-    // ✅ 當上傳成功時，自動關閉上傳視窗、刷新圖片清單並回到選擇器
-    document.addEventListener("upload-success", async function (e) {
-        const moduleId = e.detail?.moduleId || "SYS";
-        const progId = e.detail?.progId || "Images";
-
-        try {
-            showGlobalLoading("重新載入圖片中，請稍候...");
-
-            await loadModuleImages(moduleId, progId);
-
-            // 關閉上傳 Modal，回到選擇器
-            const uploadModalEl = document.getElementById("uploadImageModal");
-            const uploadModal = bootstrap.Modal.getInstance(uploadModalEl);
-            if (uploadModal) uploadModal.hide();
-
-            // 只有存在圖片選擇器時才顯示
-            const selectorModalEl = document.getElementById("imageSelectorModal");
-            if (selectorModalEl) {
-                const selectorModal = bootstrap.Modal.getOrCreateInstance(selectorModalEl);
-                selectorModal.show();
-            }
-
-        } catch (err) {
-            console.error("❌ 無法刷新選擇器圖片：", err);
-            Swal.fire("錯誤", "載入圖片時發生問題，請稍後再試。", "error");
-        } finally {
-            // ✅ 無論成功或失敗都關閉 Loading
-            hideGlobalLoading();
-        }
-    });
+    // 上傳成功後回到選擇器並重新載入，由 upload-image-modal.js 處理
 
     // 🖼️ 渲染圖片
     function renderFileGrid(data) {
@@ -228,11 +192,11 @@
 
             // ✅ Lazy Load 圖片
             col.innerHTML = `
-                <img src="${f.fileUrl}" alt="${f.altText || ""}"
+                <img src="${tHerd.escapeHtml(f.fileUrl)}" alt="${tHerd.escapeHtml(f.altText)}"
                      loading="lazy"
                      class="w-100"
                      style="height:200px;object-fit:cover;">
-                <div class="selector-filename-label">${f.altText || f.fileKey || ""}</div>
+                <div class="selector-filename-label">${tHerd.escapeHtml(f.altText || f.fileKey)}</div>
             `;
 
             fragment.appendChild(col);
@@ -242,115 +206,68 @@
         grid.appendChild(row);
     }
 
-    // 🖱️ 點擊選取（改用 selector-img-item）
-    $(document).on("click", ".selector-img-item", function () {
-        $(this).toggleClass("selected");
-        $("#selectedCount").text($(".selector-img-item.selected").length + " 已選");
-    });
+    // 版型把 jQuery 放在頁尾，事件綁定要等頁面載完
+    document.addEventListener("DOMContentLoaded", function () {
+        // 初始化上傳模組
+        UploadImageModal.init("uploadImageModal");
 
-    // ❌ 清除選取
-    $("#btnClearSelection").on("click", function () {
-        $(".selector-img-item").removeClass("selected");
-        $("#selectedCount").text("0 已選");
-    });
+        // 🖱️ 點擊選取
+        $(document).on("click", ".selector-img-item", function () {
+            $(this).toggleClass("selected");
+            $("#selectedCount").text($(".selector-img-item.selected").length + " 已選");
+        });
 
-    // ✅ 確定選取
-    $("#btnConfirmSelectImages").on("click", function (e) {
-        e.preventDefault();   // ✅ 阻止瀏覽器預設行為（避免觸發 form.submit）
-        e.stopPropagation();  // ✅ 阻止事件冒泡到父層 form
+        // ❌ 清除選取
+        $("#btnClearSelection").on("click", function () {
+            $(".selector-img-item").removeClass("selected");
+            $("#selectedCount").text("0 已選");
+        });
 
-        const selected = $(".selector-img-item.selected").map(function () {
-            return {
-                fileId: $(this).data("id"),
-                fileUrl: $(this).data("url"),
-                altText: $(this).data("alt") || "",
-                caption: $(this).data("caption") || ""
-            };
-        }).get();
+        // ✅ 確定選取
+        $("#btnConfirmSelectImages").on("click", function (e) {
+            e.preventDefault();   // 選擇器放在表單裡，擋掉送出
+            e.stopPropagation();
 
-        // 🟢 通知父層（例如商品頁）回傳結果
-        const event = new CustomEvent("images-selected", { detail: selected });
-        document.dispatchEvent(event);
+            const selected = $(".selector-img-item.selected").map(function () {
+                return {
+                    fileId: $(this).data("id"),
+                    fileUrl: $(this).data("url"),
+                    altText: $(this).data("alt") || "",
+                    caption: $(this).data("caption") || ""
+                };
+            }).get();
 
-        if (typeof _onFileSelectConfirm === "function") {
-            _onFileSelectConfirm(selected);
-        }
+            // 通知父層（例如商品頁）回傳結果
+            document.dispatchEvent(new CustomEvent("images-selected", { detail: selected }));
 
-        if (_fileSelectModal) _fileSelectModal.hide();
-    });
+            if (typeof _onFileSelectConfirm === "function") {
+                _onFileSelectConfirm(selected);
+            }
 
-    // 🟢 接收從圖片選擇器回傳的結果 → 通知父層負責畫面更新
-    document.addEventListener("images-selected", function (e) {
-        // ❌ 不在這裡渲染圖片
-        // ✅ 由父層 appendSelectedImages(selectedFiles) 去呼叫後端 _FileListPartial
-    });
+            if (_fileSelectModal) _fileSelectModal.hide();
+        });
 
+        // 🔍 即時搜尋：AltText、Caption、FileKey、Name
+        $(document).on("input", "#filterInput", function () {
+            const keyword = $(this).val().trim().toLowerCase();
+            const btnClear = $("#btnClearFilter");
 
-    // =======================================================
-    // 🔍 即時搜尋篩選功能
-    // =======================================================
-    $(document).on("input", "#filterInput", function () {
-        const keyword = $(this).val().trim().toLowerCase();
-        const btnClear = $("#btnClearFilter");
+            if (keyword === "") {
+                renderFileGrid(_allData);
+                btnClear.prop("disabled", true);
+                return;
+            }
 
-        if (keyword === "") {
-            // 若清空輸入框，就恢復全部資料
+            btnClear.prop("disabled", false);
+            renderFileGrid(_allData.filter(f =>
+                [f.altText, f.caption, f.fileKey, f.name].some(v => (v || "").toLowerCase().includes(keyword))));
+        });
+
+        // ❌ 一鍵清除搜尋
+        $(document).on("click", "#btnClearFilter", function () {
+            $("#filterInput").val("");
             renderFileGrid(_allData);
-            btnClear.prop("disabled", true);
-            return;
-        }
-
-        btnClear.prop("disabled", false);
-
-        // 篩選邏輯：AltText、Caption、FileKey、Name 中有包含關鍵字者
-        const filtered = _allData.filter(f => {
-            const alt = (f.altText || "").toLowerCase();
-            const caption = (f.caption || "").toLowerCase();
-            const fileKey = (f.fileKey || "").toLowerCase();
-            const name = (f.name || "").toLowerCase();
-            return alt.includes(keyword) || caption.includes(keyword) || fileKey.includes(keyword) || name.includes(keyword);
+            $(this).prop("disabled", true);
         });
-
-        renderFileGrid(filtered);
     });
-
-    // ❌ 一鍵清除搜尋
-    $(document).on("click", "#btnClearFilter", function () {
-        $("#filterInput").val("");
-        renderFileGrid(_allData);
-        $(this).prop("disabled", true);
-    });
-
-        document.addEventListener("DOMContentLoaded", async function () {
-            // 初始化上傳模組
-            UploadImageModal.init("uploadImageModal");
-
-            // === ✅ 顯示全域遮罩 ===
-            if (typeof showGlobalLoading === "function") {
-                showGlobalLoading("載入中，請稍候...");
-            }
-
-            try {
-                // 呼叫初次載入函式（由 update-image.js 提供）
-                if (typeof refreshFileList === "function") {
-                    await refreshFileList();
-                } else {
-                    console.warn("⚠️ 找不到 refreshFileList()");
-                }
-            } catch (err) {
-                console.error("❌ 初次載入失敗：", err);
-                Swal.fire("錯誤", "載入圖片列表時發生問題", "error");
-            } finally {
-                // === ✅ 隱藏全域遮罩 ===
-                if (typeof hideGlobalLoading === "function") {
-                    hideGlobalLoading();
-                }
-            }
-
-            // Debug：確認全域遮罩存在
-            const loader = document.getElementById("globalLoading");
-            if (!loader) {
-                console.warn("⚠️ 找不到 #globalLoading，請確認 _GlobalLoadingPartial 有正確載入。");
-            }
-        });
 </script>

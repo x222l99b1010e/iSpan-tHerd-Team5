@@ -26,7 +26,7 @@
                     <div class="col-md-6">
                         <div class="card shadow-sm border-0 h-100">
                             <div class="card-header bg-light text-dark fw-bold">
-                                📁 檔案資訊
+                                檔案資訊
                             </div>
                             <div class="card-body">
                                 <div class="mb-3 text-start">
@@ -71,7 +71,7 @@
                     <div class="col-md-6">
                         <div class="card shadow-sm border-0 h-100">
                             <div class="card-header bg-light text-dark fw-bold">
-                                📝 說明與狀態
+                                說明與狀態
                             </div>
                             <div class="card-body">
                                 <div class="mb-3 text-start">
@@ -106,139 +106,9 @@
             </div>
 
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
                 <button type="button" id="confirmMetaBtn" class="btn btn-primary">確定</button>
             </div>
         </div>
     </div>
 </div>
-
-@section Scripts {
-    @await Html.PartialAsync("/Views/Shared/_SweetAlertPartial.cshtml")
-
-    <script>
-        // === 開啟原圖 ===
-        document.addEventListener("click", e => {
-            const img = e.target.closest(".img-zoomable");
-            if (img && img.id === "modalPreview") {
-                window.open(img.src, "_blank");
-            }
-        });
-
-        // === 關閉時暫停影片（若有）===
-        document.addEventListener("hidden.bs.modal", e => {
-            if (e.target.id !== "imgMetaModal") return;
-            const video = e.target.querySelector("video");
-            if (video) video.pause();
-        });
-
-        // === 儲存按鈕 ===
-        document.addEventListener("click", async e => {
-            if (e.target.id !== "confirmMetaBtn") return;
-
-            const modal = e.target.closest(".modal");
-            const payload = {
-                FileId: modal.querySelector("#modalFileId").value,
-                AltText: modal.querySelector("#modalAlt").value,
-                Caption: modal.querySelector("#modalCaption").value,
-                IsActive: modal.querySelector("#modalIsActive").checked,
-                Width: modal.querySelector("#modalWidth").value,
-                Height: modal.querySelector("#modalHeight").value
-            };
-
-            showGlobalLoading("正在儲存中...");
-
-            try {
-                const res = await fetch("/SYS/Images/UpdateFile", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify(payload)
-                });
-
-                const result = await res.json();
-
-                if (!result.success) {
-                    Swal.fire({ icon: "error", title: "更新失敗", text: result.message });
-                    hideGlobalLoading();
-                    return;
-                }
-
-                // ✅ 成功提示
-                Swal.fire({
-                    icon: "success",
-                    title: "更新成功",
-                    timer: 1000,
-                    showConfirmButton: false
-                });
-
-                // ✅ 更新畫面資料（不 reload 全頁）
-                if (typeof updateBoundImage === "function") updateBoundImage(result.data);
-                if (typeof fillImageModal === "function") fillImageModal(result.data);
-
-                bootstrap.Modal.getInstance(modal)?.hide();
-            } catch (err) {
-                Swal.fire({ icon: "error", title: "錯誤", text: err.message });
-            } finally {
-                hideGlobalLoading();
-            }
-        });
-
-        // === 將 DTO 套入 Modal（唯一真實資料來源）===
-        window.fillImageModal = function (fileDto) {
-            const modal = document.getElementById("imgMetaModal");
-            if (!modal || !fileDto) return;
-
-            // 預覽圖
-            const img = modal.querySelector("#modalPreview");
-            img.src = fileDto.fileUrl || "/images/No-Image.svg";
-            img.dataset.fileId = fileDto.fileId;
-
-            // 基本資訊
-            modal.querySelector("#modalFileId").value = fileDto.fileId ?? "";
-            modal.querySelector("#modalFileKey").value = fileDto.fileKey ?? "";
-            modal.querySelector("#modalWidth").value = fileDto.width ?? "";
-            modal.querySelector("#modalHeight").value = fileDto.height ?? "";
-            modal.querySelector("#modalFileSizeBytes").value = `${fileDto.fileSizeBytes ?? 0} Bytes`;
-            modal.querySelector("#modalMimeType").value = fileDto.mimeType ?? "";
-        // === 直接在這裡強制格式化 ===
-        const rawCreated = fileDto.formateCreatedDate || fileDto.FormateCreatedDate || fileDto.createdDate || fileDto.CreatedDate || "";
-        modal.querySelector("#modalCreatedDate").value = String(rawCreated)
-            .replace("T", " ")
-            .split(".")[0]
-            .replace(/-/g, "/");
-
-            // Meta 資料
-            modal.querySelector("#modalAlt").value = fileDto.altText ?? "";
-            modal.querySelector("#modalCaption").value = fileDto.caption ?? "";
-            modal.querySelector("#modalIsActive").checked = fileDto.isActive === true || fileDto.isActive === "true";
-
-            // 外部連結顯示
-            const badge = modal.querySelector("#modalIsExternalBadge");
-            const isExternal = fileDto.isExternal === true || fileDto.isExternal === "true";
-            badge.textContent = isExternal ? "外部連結" : "自有檔案";
-            badge.classList.remove("bg-success", "bg-secondary");
-            badge.classList.add(isExternal ? "bg-success" : "bg-secondary");
-        };
-
-        // === 通用日期格式化 ===
-        function formatDateTime(dateStr) {
-            if (!dateStr) return "";
-
-            // 若已是格式化字串（例如 "2025/10/19 18:24:15"），直接回傳
-            if (typeof dateStr === "string" && dateStr.includes("/") && !dateStr.includes("T"))
-                return dateStr;
-
-            // 🔹 若含「.」(毫秒) 時，去掉小數部分
-            if (typeof dateStr === "string" && dateStr.includes("T") && dateStr.includes(".")) {
-                dateStr = dateStr.split(".")[0]; // 去掉 .3050966
-            }
-
-            // 🔹 嘗試解析成日期物件
-            const d = new Date(dateStr);
-            if (isNaN(d)) return dateStr; // 若仍無法解析，保留原樣
-
-            const pad = n => n.toString().padStart(2, "0");
-            return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-        }
-    </script>
-}

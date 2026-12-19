@@ -117,7 +117,6 @@ window.updateBoundImage = function (fileDto) {
         }
     }
 
-    console.log("✅ 已同步更新圖片資料", fileDto);
 };
 
 // === 用最新 DTO 更新 Modal ===
@@ -199,17 +198,6 @@ window.openImageEditModal = async function (fileId) {
 };
 
 document.addEventListener("DOMContentLoaded", async function () {
-    // 初次載入：顯示全頁遮罩
-    showGlobalLoading("載入中，請稍候...", "global");
-
-    try {
-        await window.refreshFileList();
-    } catch (err) {
-        console.error("初次載入失敗：", err);
-    } finally {
-        hideGlobalLoading(); // 保證無論成功與否都會關閉
-    }
-
     // === DOM 元素 ===
     const resetBtn = document.getElementById("resetBtn");
     const selectBtn = document.getElementById("selectBtn");
@@ -291,7 +279,7 @@ document.addEventListener("DOMContentLoaded", async function () {
                     timer: 1000
                 });
             } else {
-                Swal.fire("❌ 更新失敗", data.message || "", "error");
+                Swal.fire({ title: "❌ 更新失敗", text: data.message || "", icon: "error" });
             }
         } catch (err) {
             Swal.fire("❌ 錯誤", "伺服器連線失敗", "error");
@@ -322,7 +310,7 @@ document.addEventListener("DOMContentLoaded", async function () {
                              style="width:100%;height:100%;object-fit:cover;border-radius:6px;">
                     </div>
                     <div class="flex-grow-1">
-                        <p class="mb-1 text-muted small">${file.name}</p>
+                        <p class="mb-1 text-muted small">${tHerd.escapeHtml(file.name)}</p>
                         <input type="text" class="form-control form-control-sm mb-2 alt-input"
                             placeholder="AltText (可選)" name="Meta[${index}].AltText">
                         <textarea class="form-control form-control-sm caption-input"
@@ -346,7 +334,7 @@ document.addEventListener("DOMContentLoaded", async function () {
                     <i class="bi bi-file-earmark-play fs-1 text-info"></i>
                 </div>
                 <div class="flex-grow-1">
-                    <p class="mb-1 text-muted small">${file.name}</p>
+                    <p class="mb-1 text-muted small">${tHerd.escapeHtml(file.name)}</p>
                     <input type="text" class="form-control form-control-sm mb-2 alt-input"
                         placeholder="影片描述 (可選)" name="Meta[${index}].AltText">
                     <textarea class="form-control form-control-sm caption-input"
@@ -368,7 +356,7 @@ document.addEventListener("DOMContentLoaded", async function () {
                     <i class="bi bi-file-earmark-pdf fs-1 text-danger"></i>
                 </div>
                 <div class="flex-grow-1">
-                    <p class="mb-1 text-muted small">${file.name}</p>
+                    <p class="mb-1 text-muted small">${tHerd.escapeHtml(file.name)}</p>
                     <input type="text" class="form-control form-control-sm mb-2 alt-input"
                         placeholder="文件標題 (可選)" name="Meta[${index}].AltText">
                     <textarea class="form-control form-control-sm caption-input"
@@ -390,7 +378,7 @@ document.addEventListener("DOMContentLoaded", async function () {
                     <i class="bi bi-file-earmark fs-1 text-secondary"></i>
                 </div>
                 <div class="flex-grow-1">
-                    <p class="mb-1 text-muted small">不支援預覽：${file.name}</p>
+                    <p class="mb-1 text-muted small">不支援預覽：${tHerd.escapeHtml(file.name)}</p>
                 </div>
                 <button type="button" class="btn-close-custom position-absolute top-0 end-0 mt-2 me-2" aria-label="Close">
                     <i class="bi bi-x-lg text-muted"></i>
@@ -652,11 +640,6 @@ document.addEventListener("DOMContentLoaded", async function () {
         const modalImg = modalElement.querySelector(".img-zoomable");
         if (!modalImg) return;
 
-        const modalAlt = modalElement.querySelector("#modalAlt");
-        const modalCaption = modalElement.querySelector("#modalCaption");
-        const modalIsActive = modalElement.querySelector("#modalIsActive");
-        const confirmBtn = modalElement.querySelector("#confirmMetaBtn");
-
         // === 點擊 Modal 內圖片 → 開原圖 ===
         modalImg.addEventListener("click", e => {
             e.preventDefault();
@@ -684,125 +667,13 @@ document.addEventListener("DOMContentLoaded", async function () {
                 // ✅ 開啟 Modal 並填入最新資料
                 openImageModal(latest, modalId);
             } catch (err) {
-                Swal.fire("錯誤", "讀取資料失敗：" + err.message, "error");
+                Swal.fire({ title: "錯誤", text: "讀取資料失敗：" + err.message, icon: "error" });
             } finally {
                 hideGlobalLoading();
             }
         });
 
-        // === 儲存（更新圖片 Meta）===
-        if (confirmBtn) {
-            confirmBtn.addEventListener("click", async () => {
-                const modalImg = modalElement.querySelector(".img-zoomable");
-                if (!modalImg) {
-                    Swal.fire({ icon: "error", title: "找不到圖片預覽", text: "請重新開啟圖片視窗" });
-                    return;
-                }
-
-                // ✅ 建立 payload：這裡宣告在同一個作用域
-                const payload = {
-                    FileId: modalImg.dataset.fileId,
-                    AltText: modalElement.querySelector("#modalAlt").value,
-                    Caption: modalElement.querySelector("#modalCaption").value,
-                    IsActive: modalElement.querySelector("#modalIsActive").checked,
-                    Width: modalElement.querySelector("#modalWidth").value,
-                    Height: modalElement.querySelector("#modalHeight").value
-                };
-
-                showGlobalLoading("正在儲存中...");
-
-                try {
-                    // 1️⃣ 呼叫 API 更新
-                    const res = await fetch("/SYS/Images/UpdateFile", {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify(payload)
-                    });
-
-                    const result = await res.json();
-                    if (!result.success) {
-                        Swal.fire({ icon: "error", title: "更新失敗", text: result.message });
-                        hideGlobalLoading();
-                        return;
-                    }
-
-                    // 2️⃣ 顯示成功提示
-                    Swal.fire({
-                        icon: "success",
-                        title: "更新成功",
-                        timer: 1000,
-                        showConfirmButton: false
-                    });
-
-                    // 3️⃣ 關閉 Modal
-                    const bsModal = bootstrap.Modal.getInstance(modalElement);
-                    if (bsModal?._element) {
-                        bsModal._element.removeEventListener("hidden.bs.modal", refreshFileList, true);
-                    }
-                    bsModal?.hide();
-
-                    // 4️⃣ 用最新資料更新畫面
-                    const freshDto = await fetchFileDetail(payload.FileId);
-                    if (freshDto) {
-                        updateBoundImage(freshDto);  // 更新圖片列表
-                        fillImageModal(freshDto);    // 更新 Modal 內容
-                    } else {
-                        await refreshFileList();
-                    }
-                } catch (err) {
-                    Swal.fire({ icon: "error", title: "錯誤", text: err.message });
-                } finally {
-                    hideGlobalLoading();
-                }
-            });
-        }
-
-        // === 更新 Razor 隱藏輸入欄位（for MVC ModelBinding） ===
-        function syncImageInput(fileDto) {
-            const idxInput = document.querySelector(`[name^="Images"][value="${fileDto.fileId}"]`);
-            if (!idxInput) return;
-
-            const parentIndex = idxInput.name.match(/\[(\d+)\]/)?.[1];
-            if (parentIndex) {
-                document.querySelector(`[name="Images[${parentIndex}].AltText"]`).value = fileDto.altText;
-                document.querySelector(`[name="Images[${parentIndex}].Caption"]`).value = fileDto.caption;
-                document.querySelector(`[name="Images[${parentIndex}].IsActive"]`).checked = fileDto.isActive;
-            }
-        }
     });
-
-    // === 更新畫面資料 ===
-    function updateImageState(fileId, altText, caption, isActive) {
-        const img = document.querySelector(`.thumb-clickable[data-file-id="${fileId}"]`);
-        if (!img) return;
-
-        const modal = document.querySelector("#imgMetaModal");
-
-        // === 從 Modal 取出最新值 ===
-        const width = modal?.querySelector("#modalWidth")?.value;
-        const height = modal?.querySelector("#modalHeight")?.value;
-        const mimeType = modal?.querySelector("#modalMimeType")?.value;
-        const fileSizeBytes = modal?.querySelector("#modalFileSizeBytes")?.value;
-        const createdDate = modal?.querySelector("#modalCreatedDate")?.value;
-
-        // === 更新 dataset ===
-        img.alt = altText;
-        img.dataset.altText = altText;
-        img.dataset.caption = caption;
-        img.dataset.isActive = isActive.toString();
-        img.dataset.width = width;
-        img.dataset.height = height;
-        img.dataset.mimeType = mimeType;
-        img.dataset.fileSizeBytes = fileSizeBytes;
-        img.dataset.createdDate = createdDate;
-
-        // === 更新 UI 狀態 ===
-        const parent = img.closest(".img-item");
-        parent.classList.toggle("inactive", !isActive);
-
-        const toggleBtn = parent.querySelector(".toggle-active-btn");
-        if (toggleBtn) toggleBtn.textContent = isActive ? "停用" : "啟用";
-    }
 
     // === 修正版本：正確更新 Modal 內容 ===
     document.addEventListener("shown.bs.modal", async function (event) {
@@ -1011,7 +882,7 @@ document.addEventListener("DOMContentLoaded", async function () {
             });
         } catch (err) {
             console.error("❌ 移除錯誤：", err);
-            Swal.fire("錯誤", err.message || "移除過程中發生錯誤", "error");
+            Swal.fire({ title: "錯誤", text: err.message || "移除過程中發生錯誤", icon: "error" });
         } finally {
             hideGlobalLoading?.();
         }
@@ -1129,6 +1000,8 @@ document.addEventListener("DOMContentLoaded", async function () {
                 if (freshDto) {
                     updateBoundImage(freshDto);  // 更新外部清單
                     fillImageModal(freshDto);    // ⬅️ 再同步更新 Modal 內欄位
+                } else if (document.getElementById("fileListContainer")) {
+                    await refreshFileList();
                 }
 
             } catch (err) {

@@ -150,7 +150,7 @@ window.UploadImageModal = (function () {
                     }
                 }));
             } catch (err) {
-                Swal.fire("錯誤", err.message || "上傳失敗", "error");
+                Swal.fire({ title: "錯誤", text: err.message || "上傳失敗", icon: "error" });
             } finally {
                 hideGlobalLoading();
             }
@@ -196,7 +196,7 @@ window.UploadImageModal = (function () {
                   </button>
                 </div>
                 ${content}
-                <p class="small text-muted text-break mt-1">${file.name}</p>
+                <p class="small text-muted text-break mt-1">${tHerd.escapeHtml(file.name)}</p>
                 <input type="text" class="form-control form-control-sm mt-2"
                        name="Meta[${index}].AltText" placeholder="AltText (可選)">
                 <textarea class="form-control form-control-sm mt-2"
@@ -246,7 +246,7 @@ window.UploadImageModal = (function () {
                 renderPreview(`
                 <div class="d-flex justify-content-center align-items-center flex-column">
                     <i class="bi bi-file-earmark-text text-secondary" style="font-size:3rem;"></i>
-                    <p class="small text-muted">${ext.toUpperCase()} 檔案</p>
+                    <p class="small text-muted">${tHerd.escapeHtml(ext.toUpperCase())} 檔案</p>
                 </div>
             `);
             }

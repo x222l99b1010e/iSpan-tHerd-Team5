@@ -95,16 +95,3 @@ else
 title = "圖片資訊",
     file = new SysAssetFileDto()
 })
-
-@section Scripts {
-    <script>
-        // 打開圖片編輯 Modal
-        async function openUpdateImageModal(fileId) {
-            if (typeof openImageEditModal === "function") {
-                await openImageEditModal(fileId);
-            } else {
-                Swal.fire("錯誤", "找不到圖片編輯模組", "error");
-            }
-        }
-    </script>
-}
