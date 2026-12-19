@@ -917,14 +917,8 @@
                                     Swal.fire({ title: '啟用失敗', text: data.message, icon: 'error' });
                                 }
                             },
-                            error: function(data, textStatus, jqXHR) {
-                                console.error("❌ 錯誤:", jqXHR.status, jqXHR.responseText);
-                                console.error('[Activate] 失敗:', {
-                                    status: data.status, // e.g., 302, 401, 500
-                                    statusText: data.statusText, // e.g., "Found"
-                                    responseText: data.responseText, // 登入頁面的 HTML
-                                    errorThrown: error
-                                });
+                            error: function(jqXHR, textStatus, errorThrown) {
+                                console.error('[Activate] 失敗:', jqXHR.status, textStatus, errorThrown);
                                 Swal.fire('伺服器錯誤', '啟用操作失敗。', 'error');
                             }
                         });

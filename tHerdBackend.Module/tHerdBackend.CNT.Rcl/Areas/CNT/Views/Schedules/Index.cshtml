@@ -189,15 +189,15 @@
                             },
                             success: function (res) {
                                 if (res.success) {
-                                    toastr.success("時間已更新！");
+                                    tHerd.success("時間已更新！");
                                     instance.input.defaultValue = dateStr;
                                 } else {
-                                    toastr.error("" + (res.message || "輸入不合法"));
+                                    tHerd.error(res.message || "輸入不合法");
                                     instance.setDate(instance.input.defaultValue, true);
                                 }
                             },
                             error: function () {
-                                toastr.error("伺服器錯誤，請稍後再試");
+                                tHerd.error("伺服器錯誤，請稍後再試");
                                 instance.setDate(instance.input.defaultValue, true);
                             }
                         });

@@ -622,6 +622,8 @@ document.addEventListener("DOMContentLoaded", async function () {
     // 在 modal 關閉前觸發事件，例如 UpdateImageModal.js 裡
     document.addEventListener("imageUpdated", (e) => {
         const updated = e.detail; // e.g. { fileId: 123, altText: "...", caption: "...", isActive: true }
+        // 只有清單頁有 table，其他頁面（例如商品編輯）不需要更新列
+        if (!window.table) return;
         const row = table.rows().data().toArray().find(r =>
             (r.fileId || r.FileId) === updated.fileId
         );
