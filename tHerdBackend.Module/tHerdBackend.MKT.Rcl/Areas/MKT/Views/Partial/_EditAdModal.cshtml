@@ -153,7 +153,8 @@
         const startDate = new Date(startDateStr);
         const endDate = endDateStr ? new Date(endDateStr) : null;
 
-        if (startDate < today) {
+        const startChanged = startDateStr !== $('input[name="StartDate"]')[0].defaultValue;
+        if (startChanged && startDate < today) {
             Swal.fire({
                 icon: 'warning',
                 title: '開始日期無效',
