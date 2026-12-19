@@ -132,7 +132,7 @@ $(function () {
                 className: "cell-truncate",
                 orderable: false, // 一個商品可有多個分類，不提供排序
                 render: function (data) {
-                    return data && data.length ? data.map(escapeHtml).join(", ") : "-";
+                    return data && data.length ? data.map(tHerd.escapeHtml).join(", ") : "-";
                 }
             },
             { data: "productCode", name: "code", render: textCell },
