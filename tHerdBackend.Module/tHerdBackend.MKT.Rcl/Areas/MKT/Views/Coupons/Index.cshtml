@@ -4,142 +4,24 @@
 }
 @section Styles {
     <link href="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.css" integrity="sha384-39yVKLsD9lMelmY+ij49KZgE+Mfk6hjdUPNE8yKHqdMPceLXzhlCJAK81xlD5jDj" crossorigin="anonymous" rel="stylesheet" />
+    <link rel="stylesheet" href="~/_content/tHerdBackend.UIKit.Rcl/css/admin-calendar.css" />
 }
 
-<style>
-    /* 日曆外觀 */
-    #calendar {
-        background: #fff;
-        border-radius: 16px;
-        box-shadow: 0 4px 12px rgba(0,0,0,0.1);
-        padding: 15px;
-        margin-top: 15px;
-    }
-
-    /* 標題 */
-    .fc-toolbar-title {
-        font-size: 1.5rem;
-        font-weight: bold;
-        color: #4a148c;
-    }
-
-    /* 紫色按鈕統一 */
-    /* 只套用在行事曆（FullCalendar）按鈕，頁面按鈕使用後台共用規範 */
-    .fc-button {
-        background-color: #6a1b9a !important;
-        border: none !important;
-        color: #fff !important;
-        border-radius: 8px !important;
-        transition: all 0.2s ease-in-out;
-    }
-
-        .fc-button:hover {
-            background-color: #8e24aa !important;
-        }
-
-    .fc-prev-button, .fc-next-button {
-        border-radius: 50% !important;
-        width: 36px !important;
-        height: 36px !important;
-        padding: 0 !important;
-    }
-
-    /* 今日高亮 */
-    .fc-day-today {
-        background-color: rgba(156, 39, 176, 0.15) !important;
-        border: 2px solid #8e24aa !important;
-    }
-
-    /* 事件 (顏色後端控制) */
-    .fc-event {
-        border-radius: 8px;
-        padding: 2px 6px;
-        font-size: 0.85rem;
-        font-weight: 500;
-        transition: transform 0.15s ease-in-out;
-    }
-
-        .fc-event:hover {
-            transform: scale(1.05);
-        }
-
-    /* 總數字樣 */
-    #campaignCount {
-        font-size: 1.2rem;
-        font-weight: bold;
-        color: #6a1b9a;
-        padding: 4px 10px;
-        border-radius: 6px;
-        background: rgba(106,27,154,0.1);
-    }
-
-    /* 日期選擇器 */
-    #jumpToDate {
-        border-radius: 8px;
-        border: 1px solid #6a1b9a;
-        padding: 4px 8px;
-    }
-
-        #jumpToDate:focus {
-            outline: none;
-            border-color: #8e24aa;
-            box-shadow: 0 0 4px rgba(142,36,170,0.6);
-        }
-
-    /* 浮動回今天 */
-    #goTodayBtn {
-        position: fixed;
-        bottom: 30px;
-        right: 30px;
-        width: 50px;
-        height: 50px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        background-color: #6a1b9a;
-        border: none;
-        border-radius: 50%;
-        color: #fff;
-        z-index: 9999;
-        transition: all 0.2s ease-in-out;
-    }
-
-        #goTodayBtn:hover {
-            background-color: #8e24aa;
-            transform: scale(1.1);
-        }
-
-    /* 週六 (六) */
-    .fc-day-sat {
-        background-color: rgba(106, 27, 154, 0.05); /* 淡紫色 */
-    }
-
-    /* 週日 (日) */
-    .fc-day-sun {
-        background-color: rgba(106, 27, 154, 0.1); /* 深一點紫色 */
-    }
-</style>
-
-<div class="container my-4">
-
-    <div class="mb-2">
-        <button id="btnAddRule" class="btn btn-outline-secondary"><i class="fa-solid fa-plus me-1"></i>新增優惠規則</button>
-        <button id="btnEditRule" class="btn btn-outline-secondary"><i class="fa-solid fa-pen-to-square me-1"></i>修改優惠規則</button>
+<div class="container-fluid px-0">
+    <div class="page-actions">
+        <div class="calendar-summary">共 <strong id="campaignCount">0</strong> 張優惠券</div>
+        <div class="input-group calendar-jump">
+            <label class="input-group-text" for="jumpToDate">跳至日期</label>
+            <input type="date" id="jumpToDate" class="form-control" />
+        </div>
+        <div class="ms-auto d-flex flex-wrap gap-2">
+            <button id="btnAddRule" type="button" class="btn btn-outline-secondary"><i class="fa-solid fa-plus me-1"></i>新增優惠規則</button>
+            <button id="btnEditRule" type="button" class="btn btn-outline-secondary"><i class="fa-solid fa-pen-to-square me-1"></i>修改優惠規則</button>
+            <button id="CreateCoupon" type="button" class="btn btn-primary"><i class="fa-solid fa-plus me-1"></i>新增優惠券</button>
+        </div>
     </div>
-    <div class="mb-2">
-        <button id="CreateCoupon" class="btn btn-primary"><i class="fa-solid fa-plus me-1"></i>新增優惠券</button>
-        <input type="date" id="jumpToDate" class="form-control d-inline-block w-auto ms-2" />
-        <span class="ms-2">優惠總數 :</span>
-        <span id="campaignCount" class="text-dark">0</span>
-    </div>
-
     <div id="calendar"></div>
 </div>
-
-<!-- 浮動回今天 -->
-<button id="goTodayBtn" class="btn shadow">
-    <i class="bi bi-calendar-event"></i>
-</button>
 
 <!-- Modal 區塊 -->
 <div class="modal fade" id="couponRuleModal" tabindex="-1">
@@ -216,13 +98,14 @@
                 height: 700,
                 locale: 'zh-tw',
                 headerToolbar: {
-                    left: "prev,next",
+                    left: 'prev,next today',
                     center: "title",
                     right: "dayGridMonth,timeGridWeek,timeGridDay"
                      
                 },
                    
                 buttonText: {
+                    today: '今天',
                     month: '月',
                     week: '週',
                     day: '日'
@@ -335,10 +218,6 @@
                 }
             });
 
-            $("#goTodayBtn").on("click", function () {
-                calendar.today();
-            });
-
             $("#CreateCoupon").on("click", function () {
                 $("#createCouponForm")[0].reset();
                 loadRules("#createRuleId");
@@ -371,6 +250,8 @@
                     });
                 });
             }
+            // 修改規則的部分頁也要重新整理下拉選單
+            window.loadRules = loadRules;
 
                 // ===== 新增優惠券 =====
         $("#createCouponSubmitBtn").on("click", function(e){

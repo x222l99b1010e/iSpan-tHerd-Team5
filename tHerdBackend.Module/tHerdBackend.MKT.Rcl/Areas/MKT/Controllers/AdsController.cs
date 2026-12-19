@@ -238,7 +238,7 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
                         : a.StartDate.AddDays(1).ToString("yyyy-MM-dd"),
                     backgroundColor = a.AdType == "Popup" ? "#f57c00"
                         : a.AdType == "Marquee" ? "#43a047"
-                        : "#6a1b9a",
+                        : "#6941c6",
                     borderColor = "#ffffff",
                     textColor = "#ffffff"
                 })

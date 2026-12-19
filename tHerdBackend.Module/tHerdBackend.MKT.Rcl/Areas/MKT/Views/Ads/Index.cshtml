@@ -1,113 +1,18 @@
 ﻿@{
     ViewData["Title"] = "廣告管理";
 }
-<!-- ✅ CSS 套件 -->
-<link href="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.css" integrity="sha384-39yVKLsD9lMelmY+ij49KZgE+Mfk6hjdUPNE8yKHqdMPceLXzhlCJAK81xlD5jDj" crossorigin="anonymous" rel="stylesheet" />
+@section Styles {
+    <link href="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.css" integrity="sha384-39yVKLsD9lMelmY+ij49KZgE+Mfk6hjdUPNE8yKHqdMPceLXzhlCJAK81xlD5jDj" crossorigin="anonymous" rel="stylesheet" />
+    <link rel="stylesheet" href="~/_content/tHerdBackend.UIKit.Rcl/css/admin-calendar.css" />
+}
 
-<style>
-    #calendar {
-        background: #fff;
-        border-radius: 16px;
-        box-shadow: 0 4px 12px rgba(0,0,0,0.1);
-        padding: 15px;
-        margin-top: 15px;
-    }
-
-    .fc-toolbar-title {
-        font-size: 1.5rem;
-        font-weight: bold;
-        color: #4a148c;
-    }
-
-    /* 只套用在行事曆（FullCalendar）按鈕，頁面按鈕使用後台共用規範 */
-    .fc-button {
-        background-color: #6a1b9a !important;
-        border: none !important;
-        color: #fff !important;
-        border-radius: 8px !important;
-        transition: all 0.2s ease-in-out;
-    }
-
-        .fc-button:hover {
-            background-color: #8e24aa !important;
-        }
-
-    .fc-prev-button, .fc-next-button {
-        border-radius: 50% !important;
-        width: 36px !important;
-        height: 36px !important;
-        padding: 0 !important;
-    }
-
-    .fc-day-today {
-        background-color: rgba(156,39,176,0.15) !important;
-        border: 2px solid #8e24aa !important;
-    }
-
-    .fc-event {
-        border-radius: 8px;
-        padding: 2px 6px;
-        font-size: 0.85rem;
-        font-weight: 500;
-        transition: transform 0.15s ease-in-out;
-    }
-
-        .fc-event:hover {
-            transform: scale(1.05);
-        }
-
-    #adCount {
-        font-size: 1.2rem;
-        font-weight: bold;
-        color: #6a1b9a;
-        padding: 4px 10px;
-        border-radius: 6px;
-        background: rgba(106,27,154,0.1);
-    }
-
-    #goTodayBtn {
-        position: fixed;
-        bottom: 30px;
-        right: 30px;
-        width: 50px;
-        height: 50px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        background-color: #6a1b9a;
-        border: none;
-        border-radius: 50%;
-        color: #fff;
-        z-index: 9999;
-        transition: all 0.2s ease-in-out;
-    }
-
-        #goTodayBtn:hover {
-            background-color: #8e24aa;
-            transform: scale(1.1);
-        }
-
-    .fc-day-sat {
-        background-color: rgba(106,27,154,0.05);
-    }
-
-    .fc-day-sun {
-        background-color: rgba(106,27,154,0.1);
-    }
-</style>
-
-<div class="container my-4">
-
-    <button id="btnCreateAd" class="btn btn-primary mb-3"><i class="fa-solid fa-plus me-1"></i>新增廣告</button>
-    <span class="ms-2">廣告總數 :</span>
-    <span id="adCount" class="text-dark fw-bold">0</span>
-
+<div class="container-fluid px-0">
+    <div class="page-actions">
+        <div class="calendar-summary">共 <strong id="adCount">0</strong> 則廣告</div>
+        <button id="btnCreateAd" type="button" class="btn btn-primary ms-auto"><i class="fa-solid fa-plus me-1"></i>新增廣告</button>
+    </div>
     <div id="calendar"></div>
 </div>
-
-<button id="goTodayBtn" class="btn shadow">
-    <i class="bi bi-calendar-event"></i>
-</button>
 
 <div id="adModalContainer"></div>
 @Html.AntiForgeryToken()
@@ -180,8 +85,6 @@
             }
         });
 
-        // ✅ 回到今天按鈕
-        $('#goTodayBtn').click(() => window.calendar.today());
     });
 </script>
 }

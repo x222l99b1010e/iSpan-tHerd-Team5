@@ -1,137 +1,22 @@
 ﻿@{
     ViewData["Title"] = "活動管理";
 }
-<link href="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.css" integrity="sha384-39yVKLsD9lMelmY+ij49KZgE+Mfk6hjdUPNE8yKHqdMPceLXzhlCJAK81xlD5jDj" crossorigin="anonymous" rel="stylesheet" />
+@section Styles {
+    <link href="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.css" integrity="sha384-39yVKLsD9lMelmY+ij49KZgE+Mfk6hjdUPNE8yKHqdMPceLXzhlCJAK81xlD5jDj" crossorigin="anonymous" rel="stylesheet" />
+    <link rel="stylesheet" href="~/_content/tHerdBackend.UIKit.Rcl/css/admin-calendar.css" />
+}
 
-<style>
-    /* 日曆外框 */
-    #calendar {
-        background: #fff;
-        border-radius: 16px;
-        box-shadow: 0 4px 12px rgba(0,0,0,0.1);
-        padding: 15px;
-        margin-top: 15px;
-    }
-
-    /* 標題 */
-    .fc-toolbar-title {
-        font-size: 1.5rem;
-        font-weight: bold;
-        color: #4a148c;
-    }
-
-    /* 統一紫色按鈕 */
-    /* 只套用在行事曆（FullCalendar）按鈕，頁面按鈕使用後台共用規範 */
-    .fc-button {
-        background-color: #6a1b9a !important;
-        border: none !important;
-        color: #fff !important;
-        border-radius: 8px !important;
-        transition: all 0.2s ease-in-out;
-    }
-
-        .fc-button:hover {
-            background-color: #8e24aa !important;
-        }
-
-    /* 左右箭頭圓形化 */
-    .fc-prev-button, .fc-next-button {
-        border-radius: 50% !important;
-        width: 36px !important;
-        height: 36px !important;
-        padding: 0 !important;
-    }
-
-    /* 今日日期高亮 */
-    .fc-day-today {
-        background-color: rgba(156, 39, 176, 0.15) !important;
-        border: 2px solid #8e24aa !important;
-    }
-
-    /* 事件卡片（顏色由後端 color 屬性決定） */
-    .fc-event {
-        border-radius: 8px;
-        padding: 2px 6px;
-        font-size: 0.85rem;
-        font-weight: 500;
-        transition: transform 0.15s ease-in-out;
-    }
-
-        .fc-event:hover {
-            transform: scale(1.05);
-        }
-
-    /* 活動總數 */
-    #campaignCount {
-        font-size: 1.2rem;
-        font-weight: bold;
-        color: #6a1b9a;
-        padding: 4px 10px;
-        border-radius: 6px;
-        background: rgba(106,27,154,0.1);
-    }
-
-    /* 日期選擇器 */
-    #jumpToDate {
-        border-radius: 8px;
-        border: 1px solid #6a1b9a;
-        padding: 4px 8px;
-    }
-
-        #jumpToDate:focus {
-            outline: none;
-            border-color: #8e24aa;
-            box-shadow: 0 0 4px rgba(142,36,170,0.6);
-        }
-
-    /* 浮動按鈕樣式 */
-    #goTodayBtn {
-        position: fixed;
-        bottom: 30px;
-        right: 30px;
-        width: 50px;
-        height: 50px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        background-color: #6a1b9a;
-        border: none;
-        border-radius: 50%;
-        color: #fff;
-        z-index: 9999;
-        transition: all 0.2s ease-in-out;
-    }
-
-        #goTodayBtn:hover {
-            background-color: #8e24aa;
-            transform: scale(1.1);
-        }
-
-    /* 週六 (六) */
-    .fc-day-sat {
-        background-color: rgba(106, 27, 154, 0.05); /* 淡紫色 */
-    }
-
-    /* 週日 (日) */
-    .fc-day-sun {
-        background-color: rgba(106, 27, 154, 0.1); /* 深一點紫色 */
-    }
-</style>
-
-<div class="container my-4">
-    <button id="openCreateCampaign" class="btn btn-primary mb-3">
-        <i class="fa-solid fa-plus me-1"></i>新增活動
-    </button>
-    <input type="date" id="jumpToDate" class="form-control d-inline-block w-auto ms-2 mb-3" />
-    <span class="ms-2">活動總數 :</span>
-    <span id="campaignCount" class="text-dark">0</span>
+<div class="container-fluid px-0">
+    <div class="page-actions">
+        <div class="calendar-summary">共 <strong id="campaignCount">0</strong> 個活動</div>
+        <div class="input-group calendar-jump">
+            <label class="input-group-text" for="jumpToDate">跳至日期</label>
+            <input type="date" id="jumpToDate" class="form-control" />
+        </div>
+        <button id="openCreateCampaign" type="button" class="btn btn-primary ms-auto"><i class="fa-solid fa-plus me-1"></i>新增活動</button>
+    </div>
     <div id="calendar"></div>
 </div>
-
-<!-- 浮動回到今天按鈕 -->
-<button id="goTodayBtn" class="btn shadow">
-    <i class="bi bi-calendar-event"></i>
-</button>
 
 <!-- Modals -->
 @Html.Partial("~/Areas/MKT/Views/Partial/_EditModal.cshtml")
@@ -164,11 +49,12 @@
             locale: 'zh-tw',
             aspectRatio: 1.5,
             headerToolbar: {
-                left: 'prev,next',
+                left: 'prev,next today',
                 center: 'title',
                 right: 'dayGridMonth,timeGridWeek,timeGridDay'
             },
             buttonText: {
+                today: '今天',
                 month: '月',
                 week: '週',
                 day: '日'
@@ -236,11 +122,6 @@
             if (selectedDate) {
                 calendar.gotoDate(selectedDate);
             }
-        });
-
-        // 🔹 浮動按鈕：回到今天
-        $("#goTodayBtn").on("click", function () {
-            calendar.today();
         });
 
         // 🔹 CRUD (保持原邏輯不變)

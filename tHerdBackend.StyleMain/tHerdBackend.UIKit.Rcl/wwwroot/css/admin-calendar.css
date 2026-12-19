@@ -1,0 +1,84 @@
+/* 行銷月曆（優惠券、活動、廣告三頁共用）。主題色沿用 admin-common.css 的變數 */
+
+.calendar-summary {
+    color: var(--admin-neutral);
+}
+
+.calendar-summary strong {
+    color: var(--admin-primary);
+    font-size: 1.15rem;
+    margin: 0 .15rem;
+}
+
+.calendar-jump {
+    width: auto;
+    flex-wrap: nowrap;
+}
+
+.calendar-jump .form-control {
+    flex: 0 0 11rem;
+}
+
+#calendar {
+    background: #fff;
+    border: 1px solid var(--grid-card-border);
+    border-radius: .75rem;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, .08);
+    padding: 1.25rem;
+}
+
+#calendar .fc-toolbar-title {
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: #1f2937;
+}
+
+/* 月曆上方是切換用的按鈕，用白底細框；只有目前選取的檢視帶主題色。
+   三頁都用 FullCalendar 的 bootstrap5 主題，按鈕類別是 .btn，不是 .fc-button */
+#calendar .fc-toolbar .btn {
+    background: #fff !important;
+    border: 1px solid var(--admin-neutral-border) !important;
+    color: var(--admin-neutral-text) !important;
+    box-shadow: none !important;
+    font-weight: 500;
+    padding: .375rem .85rem;
+}
+
+#calendar .fc-toolbar .btn:hover {
+    background: var(--admin-neutral-soft) !important;
+}
+
+#calendar .fc-toolbar .btn.active {
+    background: var(--admin-primary-soft) !important;
+    border-color: var(--admin-primary) !important;
+    color: var(--admin-primary) !important;
+}
+
+#calendar .fc-toolbar .btn:focus-visible {
+    box-shadow: 0 0 0 .2rem rgba(var(--admin-primary-rgb), .25) !important;
+}
+
+#calendar .fc-toolbar .btn:disabled {
+    opacity: .5;
+}
+
+#calendar .fc-day-sat,
+#calendar .fc-day-sun {
+    background-color: #fbfbfd;
+}
+
+#calendar .fc-day-today {
+    background-color: var(--admin-primary-soft) !important;
+}
+
+#calendar .fc-event {
+    border-radius: 6px;
+    padding: 2px 6px;
+    font-size: .85rem;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+#calendar .fc-event:hover {
+    filter: brightness(1.08);
+}
