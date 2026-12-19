@@ -28,6 +28,7 @@
                             asp-items="@(ViewData["ParentCategoryId"] as SelectList)">
                         <option value="">— 無（最上層）—</option>
                     </select>
+                    <span asp-validation-for="ParentCategoryId" class="text-danger"></span>
                 </div>
 
                 <!-- 排序 -->

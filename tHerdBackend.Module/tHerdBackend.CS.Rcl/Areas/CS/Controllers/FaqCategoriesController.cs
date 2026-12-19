@@ -39,16 +39,6 @@ namespace tHerdBackend.CS.Rcl.Areas.CS.Controllers
             return View(list);
         }
 
-        // （可選）給 Index.cshtml AJAX 載入的 Partial
-        [HttpGet]
-        public async Task<IActionResult> IndexPartial()
-        {
-            var list = await _context.CsFaqCategories
-                                     .OrderBy(c => c.OrderSeq)
-                                     .ToListAsync();
-            return PartialView("~/Areas/CS/Views/Shared/_FaqCategoriesTable.cshtml", list);
-        }
-
         // ===== AJAX：切換啟用/停用 =====
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -58,7 +48,7 @@ namespace tHerdBackend.CS.Rcl.Areas.CS.Controllers
             if (cat == null) return NotFound(new { ok = false, message = "找不到分類" });
 
             cat.IsActive = isActive;
-            cat.RevisedDate = DateTime.UtcNow;
+            cat.RevisedDate = DateTime.Now;
             await _context.SaveChangesAsync();
             return Json(new { ok = true });
         }
@@ -73,7 +63,7 @@ namespace tHerdBackend.CS.Rcl.Areas.CS.Controllers
 
             if (orderSeq < 0) orderSeq = 0;
             cat.OrderSeq = orderSeq;
-            cat.RevisedDate = DateTime.UtcNow;
+            cat.RevisedDate = DateTime.Now;
             await _context.SaveChangesAsync();
             return Json(new { ok = true, order = cat.OrderSeq });
         }
@@ -105,6 +95,8 @@ namespace tHerdBackend.CS.Rcl.Areas.CS.Controllers
         {
             if (ids == null || ids.Length == 0)
                 return Json(new { ok = false, message = "沒有要刪除的項目" });
+            if (ids.Length > 100)
+                return Json(new { ok = false, message = "一次最多刪除 100 筆" });
 
             var list = await _context.CsFaqCategories
                                      .Where(c => ids.Contains(c.CategoryId))
@@ -148,13 +140,16 @@ namespace tHerdBackend.CS.Rcl.Areas.CS.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create([Bind("CategoryId,ParentCategoryId,CategoryName,OrderSeq,IsActive")] CsFaqCategory cat)
         {
+            await ValidateCategoryAsync(cat, null);
             if (!ModelState.IsValid)
             {
                 ViewData["ParentCategoryId"] = new SelectList(_context.CsFaqCategories, "CategoryId", "CategoryName", cat.ParentCategoryId);
                 return View(cat);
             }
 
-            cat.CreatedDate = DateTime.UtcNow;
+            cat.CategoryId = 0;
+            cat.CategoryName = cat.CategoryName.Trim();
+            cat.CreatedDate = DateTime.Now;
             cat.RevisedDate = null;
 
             _context.Add(cat);
@@ -179,6 +174,7 @@ namespace tHerdBackend.CS.Rcl.Areas.CS.Controllers
         {
             if (id != input.CategoryId) return NotFound();
 
+            await ValidateCategoryAsync(input, id);
             if (!ModelState.IsValid)
             {
                 ViewData["ParentCategoryId"] = new SelectList(_context.CsFaqCategories, "CategoryId", "CategoryName", input.ParentCategoryId);
@@ -189,10 +185,10 @@ namespace tHerdBackend.CS.Rcl.Areas.CS.Controllers
             if (db == null) return NotFound();
 
             db.ParentCategoryId = input.ParentCategoryId;
-            db.CategoryName = input.CategoryName;
+            db.CategoryName = input.CategoryName.Trim();
             db.OrderSeq = input.OrderSeq;
             db.IsActive = input.IsActive;
-            db.RevisedDate = DateTime.UtcNow;
+            db.RevisedDate = DateTime.Now;
 
             await _context.SaveChangesAsync();
             return RedirectToAction(nameof(Index));
@@ -217,13 +213,65 @@ namespace tHerdBackend.CS.Rcl.Areas.CS.Controllers
             var cat = await _context.CsFaqCategories.FindAsync(id);
             if (cat != null)
             {
-                _context.CsFaqCategories.Remove(cat);
-                await _context.SaveChangesAsync();
+                try
+                {
+                    _context.CsFaqCategories.Remove(cat);
+                    await _context.SaveChangesAsync();
+                }
+                catch (DbUpdateException)
+                {
+                    TempData["Error"] = "分類被引用或有子分類，無法刪除";
+                }
             }
             return RedirectToAction(nameof(Index));
         }
 
-        private bool CsFaqCategoryExists(int id)
-            => _context.CsFaqCategories.Any(e => e.CategoryId == id);
+        /// <summary>
+        /// 名稱必填且最多 100 字；排序不可為負；上層分類必須存在，
+        /// 不可是自己，也不可是自己的子孫（避免形成循環）。
+        /// </summary>
+        private async Task ValidateCategoryAsync(CsFaqCategory cat, int? selfId)
+        {
+            var name = cat.CategoryName?.Trim() ?? "";
+            if (name.Length == 0)
+                ModelState.AddModelError(nameof(cat.CategoryName), "請輸入分類名稱");
+            else if (name.Length > 100)
+                ModelState.AddModelError(nameof(cat.CategoryName), "分類名稱最長 100 字");
+            cat.CategoryName = name;
+
+            if (cat.OrderSeq < 0)
+                ModelState.AddModelError(nameof(cat.OrderSeq), "排序需為 0 以上整數");
+
+            if (cat.ParentCategoryId is not int parentId) return;
+
+            if (selfId.HasValue && parentId == selfId.Value)
+            {
+                ModelState.AddModelError(nameof(cat.ParentCategoryId), "上層分類不可是自己");
+                return;
+            }
+
+            // 一次讀出全部分類的上層關係，沿著上層往上走，最多走分類數那麼多步
+            var parents = await _context.CsFaqCategories.AsNoTracking()
+                .Select(c => new { c.CategoryId, c.ParentCategoryId })
+                .ToDictionaryAsync(c => c.CategoryId, c => c.ParentCategoryId);
+
+            if (!parents.ContainsKey(parentId))
+            {
+                ModelState.AddModelError(nameof(cat.ParentCategoryId), "上層分類不存在");
+                return;
+            }
+
+            if (!selfId.HasValue) return;
+            int? cursor = parentId;
+            for (var steps = 0; cursor.HasValue && steps <= parents.Count; steps++)
+            {
+                if (cursor.Value == selfId.Value)
+                {
+                    ModelState.AddModelError(nameof(cat.ParentCategoryId), "上層分類不可是自己的子分類");
+                    return;
+                }
+                cursor = parents.TryGetValue(cursor.Value, out var next) ? next : null;
+            }
+        }
     }
 }

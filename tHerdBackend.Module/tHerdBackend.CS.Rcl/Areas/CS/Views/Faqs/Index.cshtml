@@ -134,7 +134,7 @@
                 <!-- 1 標題：顯示原文，DataTables 會再 1 行省略 -->
                 <td>@item.Title</td>
 
-                <!-- 2 答案：先丟原 HTML；DataTables 會轉純文字 + 2 行省略 -->
+                <!-- 2 答案：後端已過濾的 HTML；DataTables 用 DOMParser 轉純文字（不執行、不載入）+ 省略 -->
                 <td class="answer-cell">@Html.Raw(item.AnswerHtml)</td>
 
                 <!-- 3 分類：只丟純文字；DataTables render 時包 badge -->
@@ -228,7 +228,7 @@
                 {
                     targets: 1, className: 'cell-truncate',
                     render: function (data, type) {
-                        const text = $('<div>').html(data || '').text().trim();
+                        const text = new DOMParser().parseFromString(data || '', 'text/html').body.textContent.trim();
                         if (type !== 'display') return text;
                         return $('<div>').text(text).html();
                     }
@@ -238,7 +238,7 @@
                 {
                     targets: 2, className: 'cell-truncate',
                     render: function (data, type) {
-                        const text = $('<div>').html(data || '').text().trim();
+                        const text = new DOMParser().parseFromString(data || '', 'text/html').body.textContent.trim();
                         if (type !== 'display') return text;
                         return $('<div>').text(text).html();
                     }
@@ -249,7 +249,7 @@
                     targets: 3,
                     render: function (data, type) {
                         if (type !== 'display') return data || '';
-                        const name = ($('<div>').html(data || '').text() || '').trim();
+                        const name = (new DOMParser().parseFromString(data || '', 'text/html').body.textContent || '').trim();
                         if (!name) return '<span class="badge bg-secondary">未分類</span>';
                         const safe = $('<div>').text(name).html();
                         return `<span class="badge badge-tag" title="${safe}">${safe}</span>`;

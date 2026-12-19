@@ -101,6 +101,8 @@ namespace tHerdBackend.CS.Rcl.Areas.CS.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(FaqKeywordEditVM vm)
         {
+            if (!await _context.CsFaqs.AnyAsync(f => f.FaqId == vm.FaqId))
+                ModelState.AddModelError(nameof(vm.FaqId), "請選擇 FAQ");
             if (!ModelState.IsValid)
             {
                 ViewBag.FaqId = new SelectList(_context.CsFaqs.AsNoTracking().OrderBy(f => f.Title), "FaqId", "Title", vm.FaqId);
@@ -157,6 +159,8 @@ namespace tHerdBackend.CS.Rcl.Areas.CS.Controllers
         public async Task<IActionResult> Edit(int id, FaqKeywordEditVM vm)
         {
             if (id != vm.KeywordId) return NotFound();
+            if (!await _context.CsFaqs.AnyAsync(f => f.FaqId == vm.FaqId))
+                ModelState.AddModelError(nameof(vm.FaqId), "請選擇 FAQ");
 
             if (!ModelState.IsValid)
             {
@@ -267,6 +271,8 @@ namespace tHerdBackend.CS.Rcl.Areas.CS.Controllers
         {
             if (ids == null || ids.Length == 0)
                 return Json(new { ok = false, message = "沒有要刪除的項目" });
+            if (ids.Length > 100)
+                return Json(new { ok = false, message = "一次最多刪除 100 筆" });
 
             var list = await _context.CsFaqKeywords
                 .Where(k => ids.Contains(k.KeywordId))
