@@ -178,7 +178,7 @@
 
                     <!-- 重設密碼 -->
                     <div class="d-flex align-items-center gap-2">
-                        <button type="button" id="btnResetPwd" class="btn btn-outline-warning">重設密碼（產生隨機密碼）</button>
+                        <button type="button" id="btnResetPwd" class="btn btn-outline-danger">重設密碼（產生隨機密碼）</button>
                         <span class="text-muted">系統會產生一組隨機密碼，只顯示一次，並登出該會員所有裝置。</span>
                     </div>
 
@@ -195,7 +195,6 @@
 @section Scripts {
     <script>
         // 工具
-        function escapeHtml(s){ return (s??"").replace(/[&<>"']/g, m=>({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m])); }
         function getAntiForgeryToken(){ return document.querySelector('input[name="__RequestVerificationToken"]')?.value || ''; }
 
         // 黑名單面板顯示控制
@@ -208,10 +207,6 @@
         const dt = new DataTable('#tblUsers', {
             processing: true,
             serverSide: true,
-                language: {
-          url: '//cdn.datatables.net/plug-ins/2.3.3/i18n/zh-HANT.json',
-          processing: '<i class="fa-solid fa-dog fa-bounce fa-3x"></i>'
-        },
             searchDelay: 400,
             ajax: {
                 url: '/USER/Members/Users',
@@ -221,13 +216,13 @@
             columns: [
                 { data: 'number' }, // 0
                 { data: 'lastName',
-                  render: (d, t, row)=> `<span class="editable" data-id="${row.id}" data-field="lastName" contenteditable="false">${escapeHtml(d)}</span>` }, //1
+                  render: (d, t, row)=> `<span class="editable" data-id="${row.id}" data-field="lastName" contenteditable="false">${tHerd.escapeHtml(d)}</span>` }, //1
                 { data: 'firstName',
-                  render: (d, t, row)=> `<span class="editable" data-id="${row.id}" data-field="firstName" contenteditable="false">${escapeHtml(d)}</span>` }, //2
+                  render: (d, t, row)=> `<span class="editable" data-id="${row.id}" data-field="firstName" contenteditable="false">${tHerd.escapeHtml(d)}</span>` }, //2
                 { data: 'email',
-                  render: (d, t, row)=> `<span class="editable" data-id="${row.id}" data-field="email" contenteditable="false">${escapeHtml(d)}</span>` }, //3
+                  render: (d, t, row)=> `<span class="editable" data-id="${row.id}" data-field="email" contenteditable="false">${tHerd.escapeHtml(d)}</span>` }, //3
                 { data: 'phoneNumber',
-                  render: (d, t, row)=> `<span class="editable" data-id="${row.id}" data-field="phoneNumber" contenteditable="false">${escapeHtml(d)}</span>` }, //4
+                  render: (d, t, row)=> `<span class="editable" data-id="${row.id}" data-field="phoneNumber" contenteditable="false">${tHerd.escapeHtml(d)}</span>` }, //4
                 { data: 'isActive',
                   render: (d, t, row)=> `<div class="form-check form-switch table-switch"><input type="checkbox" role="switch" class="form-check-input is-active" data-id="${row.id}" ${d?'checked':''}></div>`,
                   className:'text-center' }, //5
@@ -263,7 +258,7 @@
                 credentials: 'same-origin'
             });
             const json = await res.json().catch(()=>({ ok:false }));
-            if(!(res.ok && json.ok)){ alert(json.message || '更新失敗'); dt.ajax.reload(null, false); }
+            if(!(res.ok && json.ok)){ tHerd.error(json.message || '更新失敗'); dt.ajax.reload(null, false); }
         }
         document.addEventListener('keydown', e=>{
             const el = e.target.closest('.editable'); if(!el) return;
@@ -287,7 +282,7 @@
                 credentials: 'same-origin'
             });
             const json = await res.json().catch(()=>({ ok:false }));
-            if(!(res.ok && json.ok)){ alert(json.message || '更新失敗'); dt.ajax.reload(null, false); }
+            if(!(res.ok && json.ok)){ tHerd.error(json.message || '更新失敗'); dt.ajax.reload(null, false); }
         });
 
         // 詳細：開啟並載入
@@ -295,7 +290,7 @@
             const btn = e.target.closest('.btn-detail'); if(!btn) return;
             const id = btn.dataset.id;
             const res = await fetch(`/USER/Members/Details?id=${encodeURIComponent(id)}`);
-            if(!res.ok){ alert('讀取詳細資料失敗'); return; }
+            if(!res.ok){ tHerd.error('讀取詳細資料失敗'); return; }
             const d = await res.json();
 
             // 基本
@@ -341,14 +336,14 @@
                 bootstrap.Modal.getInstance(document.getElementById('dlgDetails')).hide();
                 dt.ajax.reload(null, false);
             }else{
-                alert(json.message || '儲存失敗');
+                tHerd.error(json.message || '儲存失敗');
             }
         });
 
         // 重設密碼
         document.getElementById('btnResetPwd').addEventListener('click', async ()=>{
             const id = document.getElementById('det_id').value;
-            if(!confirm('確定要重設此會員的密碼？會產生新的隨機密碼，並登出該會員所有裝置。')) return;
+            if(!await tHerd.confirm({ text: '確定要重設此會員的密碼？會產生新的隨機密碼，並登出該會員所有裝置。', danger: true })) return;
             const fd = new FormData(); fd.append('userId', id);
             const res = await fetch('/USER/Members/ResetPassword', {
                 method:'POST', body: fd,
@@ -356,8 +351,8 @@
                 credentials: 'same-origin'
             });
             const json = await res.json().catch(()=>({ ok:false }));
-            if(res.ok && json.ok){ prompt('密碼已重設。新密碼只顯示這一次，請複製後轉交：', json.tempPassword || ''); }
-            else{ alert(json.message || '重設失敗'); }
+            if(res.ok && json.ok){ tHerd.showSecret('密碼已重設。新密碼只顯示這一次，請複製後轉交：', json.tempPassword || ''); }
+            else{ tHerd.error(json.message || '重設失敗'); }
         });
 
         // 新增會員
@@ -375,9 +370,9 @@
                 bootstrap.Modal.getInstance(document.getElementById('dlgCreate')).hide();
                 form.reset();
                 dt.ajax.reload(null, false);
-                prompt('會員已建立。初始密碼只顯示這一次，請複製後轉交：', json.tempPassword || '');
+                tHerd.showSecret('會員已建立。初始密碼只顯示這一次，請複製後轉交：', json.tempPassword || '');
             }else{
-                alert(json.message || '建立失敗');
+                tHerd.error(json.message || '建立失敗');
             }
         });
     </script>

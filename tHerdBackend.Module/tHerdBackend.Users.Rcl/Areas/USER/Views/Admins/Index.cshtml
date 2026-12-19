@@ -183,7 +183,6 @@
 
           let rolesCache = [];
 
-          function escapeHtml(s){ return (s??"").replace(/[&<>"']/g, m=>({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m])); }
           function getAntiForgeryToken(){ return document.querySelector('input[name="__RequestVerificationToken"]')?.value || ''; }
 
           // 載入角色下拉（篩選＋建立＋詳細）
@@ -194,7 +193,7 @@
             const createSel = document.getElementById('createRoleId');
             const detSel = document.getElementById('det_roleId');
             rolesCache.forEach(r=>{
-              const opt = `<option value="${r.id}">${escapeHtml(r.name)}</option>`;
+              const opt = `<option value="${r.id}">${tHerd.escapeHtml(r.name)}</option>`;
               filter.insertAdjacentHTML('beforeend', opt);
               createSel.insertAdjacentHTML('beforeend', opt);
               detSel.insertAdjacentHTML('beforeend', opt);
@@ -203,7 +202,7 @@
           loadRoles();
 
           function roleSelectHtml(userId, selectedId){
-            const opts = rolesCache.map(r=>`<option value="${r.id}" ${r.id===selectedId?'selected':''}>${escapeHtml(r.name)}</option>`).join('');
+            const opts = rolesCache.map(r=>`<option value="${r.id}" ${r.id===selectedId?'selected':''}>${tHerd.escapeHtml(r.name)}</option>`).join('');
             return `<select class="form-select form-select-sm role-select" data-id="${userId}">${opts}</select>`;
           }
           function activeSwitchHtml(userId, isActive){
@@ -214,10 +213,6 @@
           const dt = new DataTable('#tblUsers', {
             processing: true,
             serverSide: true,
-            language: {
-          url: '//cdn.datatables.net/plug-ins/2.3.3/i18n/zh-HANT.json',
-          processing: '<i class="fa-solid fa-dog fa-bounce fa-3x"></i>'
-        },
             searchDelay: 400,
             ajax: {
               url: '/USER/Admins/Users',
@@ -228,13 +223,13 @@
             columns: [
               { data: 'number' }, //0
               { data: 'lastName',
-                render: (d, t, row)=> `<span class="editable" data-id="${row.id}" data-field="lastName" contenteditable="false">${escapeHtml(d)}</span>` }, //1
+                render: (d, t, row)=> `<span class="editable" data-id="${row.id}" data-field="lastName" contenteditable="false">${tHerd.escapeHtml(d)}</span>` }, //1
               { data: 'firstName',
-                render: (d, t, row)=> `<span class="editable" data-id="${row.id}" data-field="firstName" contenteditable="false">${escapeHtml(d)}</span>` }, //2
+                render: (d, t, row)=> `<span class="editable" data-id="${row.id}" data-field="firstName" contenteditable="false">${tHerd.escapeHtml(d)}</span>` }, //2
               { data: 'email',
-                render: (d, t, row)=> `<span class="editable" data-id="${row.id}" data-field="email" contenteditable="false">${escapeHtml(d)}</span>` }, //3
+                render: (d, t, row)=> `<span class="editable" data-id="${row.id}" data-field="email" contenteditable="false">${tHerd.escapeHtml(d)}</span>` }, //3
               { data: 'phoneNumber',
-                render: (d, t, row)=> `<span class="editable" data-id="${row.id}" data-field="phoneNumber" contenteditable="false">${escapeHtml(d)}</span>` }, //4
+                render: (d, t, row)=> `<span class="editable" data-id="${row.id}" data-field="phoneNumber" contenteditable="false">${tHerd.escapeHtml(d)}</span>` }, //4
               { data: 'roleId', orderable:false,
                 render: (d, t, row)=> roleSelectHtml(row.id, d) }, //5
               { data: 'isActive',
@@ -275,7 +270,7 @@
               credentials: 'same-origin'
             });
             const json = await res.json().catch(()=>({ ok:false }));
-            if(!(res.ok && json.ok)){ alert(json.message || '更新失敗'); dt.ajax.reload(null, false); }
+            if(!(res.ok && json.ok)){ tHerd.error(json.message || '更新失敗'); dt.ajax.reload(null, false); }
           }
           document.addEventListener('keydown', e=>{
             const el = e.target.closest('.editable'); if(!el) return;
@@ -299,7 +294,7 @@
               credentials: 'same-origin'
             });
             const json = await res.json().catch(()=>({ ok:false }));
-            if(!(res.ok && json.ok)){ alert(json.message || '更新失敗'); dt.ajax.reload(null, false); }
+            if(!(res.ok && json.ok)){ tHerd.error(json.message || '更新失敗'); dt.ajax.reload(null, false); }
           });
 
           // 角色變更
@@ -314,7 +309,7 @@
               credentials: 'same-origin'
             });
             const json = await res.json().catch(()=>({ ok:false }));
-            if(!(res.ok && json.ok)){ alert(json.message || '變更角色失敗'); dt.ajax.reload(null, false); }
+            if(!(res.ok && json.ok)){ tHerd.error(json.message || '變更角色失敗'); dt.ajax.reload(null, false); }
           });
 
           // 詳細：開啟並載入
@@ -322,7 +317,7 @@
             const btn = e.target.closest('.btn-detail'); if(!btn) return;
             const id = btn.dataset.id;
             const res = await fetch(`/USER/Admins/Details?id=${encodeURIComponent(id)}`);
-            if(!res.ok){ alert('讀取詳細資料失敗'); return; }
+            if(!res.ok){ tHerd.error('讀取詳細資料失敗'); return; }
             const d = await res.json();
 
             document.getElementById('det_id').value = d.id;
@@ -355,7 +350,7 @@
               bootstrap.Modal.getInstance(document.getElementById('dlgDetails')).hide();
               dt.ajax.reload(null, false);
             }else{
-              alert(json.message || '儲存失敗');
+              tHerd.error(json.message || '儲存失敗');
             }
           });
 
@@ -365,9 +360,9 @@
             const userId = document.getElementById('det_id').value;
             const p1 = document.getElementById('pwd_new').value;
             const p2 = document.getElementById('pwd_new2').value;
-            if(!p1 || !p2){ alert('請輸入新密碼並再次確認'); return; }
-            if(p1 !== p2){ alert('兩次輸入的密碼不一致'); return; }
-            if(!isStrong(p1)){ alert('密碼需至少 8 碼，並同時包含英文大寫、英文小寫與數字。'); return; }
+            if(!p1 || !p2){ tHerd.warn('請輸入新密碼並再次確認'); return; }
+            if(p1 !== p2){ tHerd.warn('兩次輸入的密碼不一致'); return; }
+            if(!isStrong(p1)){ tHerd.warn('密碼需至少 8 碼，並同時包含英文大寫、英文小寫與數字。'); return; }
 
             const fd = new FormData(); fd.append('userId', userId); fd.append('newPassword', p1);
             const res = await fetch('/USER/Admins/ChangePassword', {
@@ -379,16 +374,16 @@
             if(res.ok && json.ok){
               document.getElementById('pwd_new').value = '';
               document.getElementById('pwd_new2').value = '';
-              alert('密碼已更新');
+              tHerd.success('密碼已更新');
             }else{
-              alert(json.message || '變更密碼失敗');
+              tHerd.error(json.message || '變更密碼失敗');
             }
           });
 
           // 刪除
           document.addEventListener('click', async (e)=>{
             const btn = e.target.closest('.btn-del'); if(!btn) return;
-            if(!confirm('確定要刪除此員工？')) return;
+            if(!await tHerd.confirm({ text: '確定要刪除此員工？', danger: true })) return;
             const id = btn.dataset.id;
             const fd = new FormData(); fd.append('userId', id);
             const res = await fetch('/USER/Admins/Delete', {
@@ -400,7 +395,7 @@
             if(res.ok && json.ok){
               dt.ajax.reload(null, false);
             }else{
-              alert(json.message || '刪除失敗');
+              tHerd.error(json.message || '刪除失敗');
             }
           });
 
@@ -420,9 +415,9 @@
               form.reset();
               dt.ajax.reload(null, false);
               // 系統產生的初始密碼只顯示這一次，請轉交給員工並請他登入後修改
-              prompt('員工已建立。初始密碼只顯示這一次，請複製後轉交：', json.tempPassword || '');
+              tHerd.showSecret('員工已建立。初始密碼只顯示這一次，請複製後轉交：', json.tempPassword || '');
             }else{
-              alert(json.message || '建立失敗');
+              tHerd.error(json.message || '建立失敗');
             }
           });
 
