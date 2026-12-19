@@ -6,6 +6,8 @@ using tHerdBackend.Infra.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using tHerdBackend.Core.Exceptions;
 using System;
 using System.Linq;
 using X.PagedList;
@@ -18,12 +20,58 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 	{
 		private readonly tHerdDBContext _db;
 		private readonly PageDeletionService _pageDeletionService;
+		private readonly ILogger<PagesController> _logger;
 		private const int HomePageTypeId = 1000;
+		private const string DeletedStatus = "9"; // 後台的軟刪除只改 Status，IsDeleted 欄位沒人設
+		private const int MaxTagsPerPage = 20;
+		private const int MaxKeywordLength = 100;
+		private const int MaxPageSize = 100;
+		private const int MaxPageNumber = 100_000;
 
-		public PagesController(tHerdDBContext db)
+		public PagesController(tHerdDBContext db, ILogger<PagesController> logger)
 		{
 			_db = db;
+			_logger = logger;
 			_pageDeletionService = new PageDeletionService(_db);
+		}
+
+		// ======================================
+		// 共用：新增、修改文章的伺服器端檢查（錯誤寫進 ModelState）
+		// existing = 修改時的原文章（新增時為 null）
+		// ======================================
+		private void ValidatePageModel(PageEditVM model, CntPage? existing)
+		{
+			// 標題長度由 PageEditVM 的 StringLength 擋；這裡只處理去空白後變空的情況
+			model.Title = (model.Title ?? "").Trim();
+			if (model.Title.Length == 0 && ModelState[nameof(model.Title)]?.Errors.Count is null or 0)
+				ModelState.AddModelError(nameof(model.Title), "標題必填");
+
+			// 狀態下拉不含「刪除」，直接送出的話要擋下（刪除要走刪除功能，才會一併清掉排程）
+			if (model.Status == PageStatus.Deleted)
+				ModelState.AddModelError(nameof(model.Status), "請使用「刪除」功能把文章移到回收桶");
+
+			if (!_db.CntPageTypes.Any(pt => pt.PageTypeId == model.PageTypeId))
+				ModelState.AddModelError(nameof(model.PageTypeId), "請選擇文章分類");
+			else if (existing != null && (existing.PageTypeId == HomePageTypeId) != (model.PageTypeId == HomePageTypeId))
+				ModelState.AddModelError(nameof(model.PageTypeId), "首頁與一般文章的分類不能互相轉換");
+
+			// 標籤：去重，必須存在而且啟用中（首頁可以不選）
+			var tagIds = (model.SelectedTagIds ?? new List<int>()).Distinct().ToList();
+			model.SelectedTagIds = tagIds;
+			if (tagIds.Count > MaxTagsPerPage)
+			{
+				ModelState.AddModelError(nameof(model.SelectedTagIds), $"標籤最多 {MaxTagsPerPage} 個");
+			}
+			else if (tagIds.Count > 0)
+			{
+				var valid = _db.CntTags.Count(t => tagIds.Contains(t.TagId) && t.IsActive);
+				if (valid != tagIds.Count)
+					ModelState.AddModelError(nameof(model.SelectedTagIds), "選到不存在或已停用的標籤");
+			}
+			else if (model.PageTypeId != HomePageTypeId)
+			{
+				ModelState.AddModelError(nameof(model.SelectedTagIds), "標籤必填");
+			}
 		}
 
 		// ======================================
@@ -98,8 +146,10 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 		public IActionResult Index(int? page, string keyword, string status, int pageSize = 10, int? pageTypeId = null,
 			string sortField = "CreatedDate", string sortOrder = "desc")
 		{
-			int pageNumber = Math.Max(page ?? 1, 1);
-			pageSize = (pageSize <= 0) ? 8 : pageSize;
+			int pageNumber = Math.Clamp(page ?? 1, 1, MaxPageNumber);
+			pageSize = pageSize is > 0 and <= MaxPageSize ? pageSize : 8;
+			keyword = (keyword ?? "").Trim();
+			if (keyword.Length > MaxKeywordLength) keyword = keyword[..MaxKeywordLength];
 
 			var query = _db.CntPages.Where(p => p.Status != ((int)PageStatus.Deleted).ToString());
 
@@ -208,6 +258,7 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 			{
 				ModelState.Remove(nameof(model.SelectedTagIds));
 			}
+			ValidatePageModel(model, null);
 
 			// 驗證排程
 			if (model.HasSchedule)
@@ -254,7 +305,7 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 						ScheduledDate = model.ScheduledDate
 					}, out var error))
 					{
-						throw new InvalidOperationException(error);
+						throw new UserFacingException(error);
 					}
 				}
 				else
@@ -284,10 +335,18 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 				// 新文章排在最前面 → 回列表第一頁並標示這一筆
 				return Redirect(ListReturnUrl.Build(HttpContext, Url, "Pages", pageEntity.PageId, firstPage: true));
 			}
-			catch (Exception ex)
+			catch (UserFacingException ex)
 			{
 				tx.Rollback();
 				ModelState.AddModelError("", $"建立失敗：{ex.Message}");
+				PreparePageEditVM(model);
+				return View(model);
+			}
+			catch (Exception ex)
+			{
+				tx.Rollback();
+				_logger.LogError(ex, "CNT 文章建立失敗");
+				ModelState.AddModelError("", "建立失敗，請稍後再試");
 				PreparePageEditVM(model);
 				return View(model);
 			}
@@ -359,6 +418,12 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 				ModelState.Remove(nameof(model.SelectedTagIds));
 			}
 
+			// 回收桶裡的文章不能編輯（要先還原）
+			var existing = _db.CntPages.AsNoTracking()
+				.FirstOrDefault(p => p.PageId == model.PageId && p.Status != DeletedStatus);
+			if (existing == null) return NotFound();
+			ValidatePageModel(model, existing);
+
 			if (model.HasSchedule)
 			{
 				if (!model.ActionType.HasValue)
@@ -377,12 +442,12 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 			using var tx = _db.Database.BeginTransaction();
 			try
 			{
-				var pageEntity = _db.CntPages.FirstOrDefault(p => p.PageId == model.PageId);
+				var pageEntity = _db.CntPages.FirstOrDefault(p => p.PageId == model.PageId && p.Status != DeletedStatus);
 				if (pageEntity == null) return NotFound();
 
 				pageEntity.Title = model.Title;
 				pageEntity.Status = ((int)model.Status).ToString();
-				pageEntity.PageTypeId = model.PageTypeId == HomePageTypeId ? HomePageTypeId : model.PageTypeId;
+				pageEntity.PageTypeId = model.PageTypeId; // 已檢查：分類存在，且不會在首頁與一般文章之間轉換
 				pageEntity.RevisedDate = DateTime.Now;
 
 				// ✅ 處理 PublishedDate
@@ -393,7 +458,7 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 				{
 					var scheduleService = new ScheduleService(_db);
 					if (!scheduleService.TryUpsert(model, out var error))
-						throw new InvalidOperationException(error);
+						throw new UserFacingException(error);
 				}
 				else
 				{
@@ -425,10 +490,18 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 				// 回到點進來的那一頁，並標示剛剛編輯的文章
 				return Redirect(ListReturnUrl.Build(HttpContext, Url, "Pages", model.PageId));
 			}
-			catch (Exception ex)
+			catch (UserFacingException ex)
 			{
 				tx.Rollback();
 				ModelState.AddModelError("", $"修改失敗：{ex.Message}");
+				PreparePageEditVM(model);
+				return View(model);
+			}
+			catch (Exception ex)
+			{
+				tx.Rollback();
+				_logger.LogError(ex, "CNT 文章修改失敗 PageId={PageId}", model.PageId);
+				ModelState.AddModelError("", "修改失敗，請稍後再試");
 				PreparePageEditVM(model);
 				return View(model);
 			}
@@ -584,8 +657,8 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 			string sortField = "DeletedDate",
 			string sortOrder = "desc")
 		{
-			int pageNumber = Math.Max(page ?? 1, 1);
-			pageSize = pageSize > 0 ? pageSize : 10;
+			int pageNumber = Math.Clamp(page ?? 1, 1, MaxPageNumber);
+			pageSize = pageSize is > 0 and <= MaxPageSize ? pageSize : 10;
 
 			var query = _db.CntPages
 				.Where(p => p.Status == ((int)PageStatus.Deleted).ToString());
@@ -593,6 +666,7 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 			if (!string.IsNullOrWhiteSpace(keyword))
 			{
 				keyword = keyword.Trim();
+				if (keyword.Length > MaxKeywordLength) keyword = keyword[..MaxKeywordLength];
 				if (int.TryParse(keyword, out int idValue))
 					query = query.Where(p => p.PageId == idValue || p.Title.Contains(keyword));
 				else
@@ -670,6 +744,13 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 		{
 			var pageEntity = _db.CntPages.Find(id);
 			if (pageEntity == null) return NotFound();
+
+			// 只有回收桶裡的文章能還原（直接送出請求會把已發佈的文章改回草稿）
+			if (pageEntity.Status != DeletedStatus)
+			{
+				TempData["Error"] = "這篇文章不在回收桶裡";
+				return BackToRecycleBin();
+			}
 
 			pageEntity.Status = ((int)PageStatus.Draft).ToString();
 			pageEntity.RevisedDate = DateTime.Now;

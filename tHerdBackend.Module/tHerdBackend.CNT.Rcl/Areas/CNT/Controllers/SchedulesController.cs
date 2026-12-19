@@ -14,6 +14,10 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 	[Area("CNT")]
 	public class SchedulesController : Controller
 	{
+		private const int MaxKeywordLength = 100;
+		private const int MaxPageSize = 100;
+		private const int MaxPageNumber = 100_000;
+
 		private readonly tHerdDBContext _db;
 
 		public SchedulesController(tHerdDBContext db)
@@ -35,8 +39,13 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 			string sortOrder = "asc"
 		)
 		{
-			int pageNumber = Math.Max(page ?? 1, 1);
-			pageSize = pageSize > 0 ? pageSize : 10;
+			int pageNumber = Math.Clamp(page ?? 1, 1, MaxPageNumber);
+			pageSize = pageSize is > 0 and <= MaxPageSize ? pageSize : 10;
+			if (keyword != null)
+			{
+				keyword = keyword.Trim();
+				if (keyword.Length > MaxKeywordLength) keyword = keyword[..MaxKeywordLength];
+			}
 
 			var query = _db.CntSchedules
 				.Include(s => s.Page)
@@ -240,29 +249,20 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 		[ValidateAntiForgeryToken]
 		public IActionResult UpdateTime([FromBody] UpdateTimeVM model)
 		{
+			if (model == null)
+				return Json(new { success = false, message = "沒有收到資料" });
+
 			var schedule = _db.CntSchedules.FirstOrDefault(s => s.ScheduleId == model.Id);
 			if (schedule == null)
 				return Json(new { success = false, message = "找不到排程" });
 
-			// 包裝成 PageEditVM (因為驗證器吃 PageEditVM)
-			var vm = new PageEditVM
-			{
-				PageId = schedule.PageId,
-				ActionType = int.TryParse(schedule.ActionType, out var atInt)
-								? (ActionType)atInt
-								: ActionType.PublishPage,
-				ScheduledDate = model.ScheduledDate
-			};
+			var action = int.TryParse(schedule.ActionType, out var atInt)
+							? (ActionType)atInt
+							: ActionType.PublishPage;
 
-			var validator = new ScheduleValidator(_db);
-			if (!validator.ValidateSchedule(vm, out var errorMsg))
-			{
+			// 驗證與更新都在服務裡（依排程編號更新這一筆，不會動到同文章的其他排程）
+			if (!new ScheduleService(_db).TryUpdate(schedule.ScheduleId, action, model.ScheduledDate, out var errorMsg))
 				return Json(new { success = false, message = errorMsg });
-			}
-
-			// 通過驗證 → 更新時間
-			schedule.ScheduledDate = model.ScheduledDate;
-			_db.SaveChanges();
 
 			return Json(new { success = true });
 		}
@@ -333,13 +333,9 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 				return View(model);
 			}
 
+			// 依排程編號更新這一筆（原本用文章加動作去找，改動作時會動到別筆、自己卻沒變）
 			var service = new ScheduleService(_db);
-			if (!service.TryUpsert(new PageEditVM
-			{
-				PageId = model.PageId,
-				ActionType = model.ActionType,
-				ScheduledDate = model.ScheduledDate
-			}, out var errorMsg))
+			if (!service.TryUpdate(model.ScheduleId, model.ActionType, model.ScheduledDate, out var errorMsg))
 			{
 				TempData["Error"] = errorMsg;
 				return RedirectToAction(nameof(Edit), new { id = model.ScheduleId });

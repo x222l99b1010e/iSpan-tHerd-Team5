@@ -10,9 +10,14 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Services
 		private readonly tHerdDBContext _db;
 		public ScheduleValidator(tHerdDBContext db) => _db = db;
 
-		public bool ValidateSchedule(PageEditVM model, out string errorMsg)
+		/// <summary>
+		/// 驗證排程。<paramref name="excludeScheduleId"/>：修改既有排程時帶入該筆的編號，
+		/// 比對其他排程時就不把它自己算進去（否則改動作、改時間會和舊值互相卡住）。
+		/// </summary>
+		public bool ValidateSchedule(PageEditVM model, out string errorMsg, int? excludeScheduleId = null)
 		{
 			errorMsg = string.Empty;
+			int exclude = excludeScheduleId ?? -1;
 
 			// 特例
 			if (model.ActionType == ActionType.ClearAllSchedules)
@@ -29,10 +34,21 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Services
 			var incomingAt = model.ScheduledDate!.Value;
 			var incoming = model.ActionType!.Value;
 
-			// 時間需大於現在(UTC，容許1分鐘誤差)
-			if (incomingAt <= DateTime.UtcNow.AddMinutes(-1))
+			if (!Enum.IsDefined(typeof(ActionType), incoming))
+			{
+				errorMsg = "排程動作不正確";
+				return false;
+			}
+
+			// 時間需大於現在（表單填的是本機時間，資料庫存的也是本機時間，所以和 DateTime.Now 比，容許 1 分鐘誤差）
+			if (incomingAt <= DateTime.Now.AddMinutes(-1))
 			{
 				errorMsg = "排程時間必須大於現在時間";
+				return false;
+			}
+			if (incomingAt > DateTime.Now.AddYears(5))
+			{
+				errorMsg = "排程時間不能超過五年後";
 				return false;
 			}
 
@@ -53,17 +69,12 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Services
 				errorMsg = "文章已刪除，不能設定排程";
 				return false;
 			}
-			if (pageStatus == 3)
-			{
-				errorMsg = "文章已封存，不能設定排程。請改回草稿後再操作";
-				return false;
-			}
-
 			// 允許下架狀態排「非上架」動作，但必須先有上架排程且上架時間在本次動作之前
 			if (pageStatus == 2 && incoming != ActionType.PublishPage)
 			{
 				DateTime? pub = _db.CntSchedules
 					.Where(s => s.PageId == pageId
+							 && s.ScheduleId != exclude
 							 && s.Status != ((int)ScheduleStatus.Failed).ToString()
 							 && s.ActionType == ((int)ActionType.PublishPage).ToString())
 					.Select(s => (DateTime?)s.ScheduledDate)   // ✅ cast 成 nullable
@@ -78,7 +89,7 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Services
 
 			// 取現有排程（排除 Failed）
 			var schedules = _db.CntSchedules
-				.Where(s => s.PageId == pageId && s.Status != ((int)ScheduleStatus.Failed).ToString())
+				.Where(s => s.PageId == pageId && s.ScheduleId != exclude && s.Status != ((int)ScheduleStatus.Failed).ToString())
 				.ToList();
 
 			// 同動作僅可一筆（允許已存在1筆，視為更新；>1才擋）
@@ -183,11 +194,7 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Services
 					break;
 
 				case ActionType.PublishCoupon:
-					if (pageStatus == 3 || pageStatus == 9)
-					{
-						errorMsg = "封存或刪除的文章不能發布優惠券";
-						return false;
-					}
+					// 優惠券排程目前沒有實際動作（見 ScheduleWorker），這裡不另外限制
 					break;
 			}
 

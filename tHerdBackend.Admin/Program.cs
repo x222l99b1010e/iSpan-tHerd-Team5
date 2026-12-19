@@ -115,6 +115,9 @@ namespace tHerdBackend.Admin
 
 			builder.Services.AddScoped<tHerdBackend.USER.Rcl.Services.UserService>();
 
+			// 內容排程：到期的發布、下架排程由背景服務執行
+			builder.Services.AddHostedService<tHerdBackend.CNT.Rcl.Areas.CNT.Services.ScheduleWorker>();
+
 			var connStr = builder.Configuration.GetConnectionString("THerdDB")!;
 
             // 註冊資料存取 (Infrastructure: Dapper + EF Core)

@@ -12,16 +12,24 @@
         <p><strong>標籤名稱：</strong> @Model.TagName</p>
         <p><strong>狀態：</strong> @(Model.IsActive ? "啟用" : "停用")</p>
 
-        @if (Model.BoundPages != null && Model.BoundPages.Any())
+        @if ((Model.BoundPages != null && Model.BoundPages.Any()) || Model.BoundProductCount > 0)
         {
             <div class="alert alert-warning">
-                <strong>注意：</strong> 此標籤仍被以下文章使用，無法刪除：
-                <ul>
-                    @foreach (var page in Model.BoundPages)
-                    {
-                        <li>@(page)</li>
-                    }
-                </ul>
+                <strong>注意：</strong> 此標籤仍被使用中，無法刪除：
+                @if (Model.BoundPages != null && Model.BoundPages.Any())
+                {
+                    <div class="mt-2">文章：</div>
+                    <ul>
+                        @foreach (var page in Model.BoundPages)
+                        {
+                            <li>@(page)</li>
+                        }
+                    </ul>
+                }
+                @if (Model.BoundProductCount > 0)
+                {
+                    <div class="mt-2">商品：已綁定 @Model.BoundProductCount 個商品（請先解除商品綁定）</div>
+                }
             </div>
             <a href="@ListReturnUrl.Build(Context, Url, "Tags", Model.TagId)" class="btn btn-outline-secondary"><i class="fa-solid fa-arrow-left me-1"></i>返回</a>
         }

@@ -12,6 +12,7 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.ViewModels
 		public int PageId { get; set; }           // 文章 ID
 
 		[Required(ErrorMessage = "標題必填")]
+		[StringLength(255, ErrorMessage = "標題最多 255 字")]
 		public string Title { get; set; }         // 標題
 
 		[Required(ErrorMessage = "狀態必填")]

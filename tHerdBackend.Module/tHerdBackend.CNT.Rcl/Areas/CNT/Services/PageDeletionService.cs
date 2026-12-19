@@ -12,7 +12,8 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Services
 	public class PageDeletionService
 	{
 		private readonly tHerdDBContext _db;
-		private readonly int HomePageTypeId = 1; // ⚠️ 請依你實際的首頁 TypeId
+		private const int HomePageTypeId = 1000; // CNT_PageType「首頁」
+		private const string DeletedStatus = "9"; // 後台軟刪除（回收桶）
 
 		public PageDeletionService(tHerdDBContext db)
 		{
@@ -41,6 +42,13 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Services
 			if (page.PageTypeId == HomePageTypeId)
 			{
 				error = "首頁不能刪除";
+				return false;
+			}
+
+			// 一定要先移到回收桶，才能永久刪除（直接送出請求不能跳過回收桶）
+			if (page.Status != DeletedStatus)
+			{
+				error = "文章要先移到回收桶，才能永久刪除";
 				return false;
 			}
 

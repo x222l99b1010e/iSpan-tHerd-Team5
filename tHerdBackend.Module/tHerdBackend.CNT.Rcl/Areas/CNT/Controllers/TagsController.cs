@@ -3,6 +3,7 @@ using tHerdBackend.CNT.Rcl.Helpers;
 using tHerdBackend.Infra; // 你的 DbContext
 using tHerdBackend.Infra.Models;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using X.PagedList;
 using X.PagedList.Extensions; // 分頁套件
 
@@ -11,10 +12,23 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 	[Area("CNT")]
 	public class TagsController : Controller
 	{
+		private const int MaxKeywordLength = 100;
+		private const int MaxPageSize = 100;
+		private const int MaxPageNumber = 100_000;
+		private const int MaxRevisorLength = 50; // CNT_Tag.Revisor nvarchar(50)
+
 		private readonly tHerdDBContext _db;
 		public TagsController(tHerdDBContext db)
 		{
 			_db = db;
+		}
+
+		// 異動者：登入的後台帳號（沒有名稱時才用 Admin），長度不超過欄位上限
+		private string CurrentRevisor()
+		{
+			var name = User.Identity?.Name;
+			if (string.IsNullOrWhiteSpace(name)) return "Admin";
+			return name.Length <= MaxRevisorLength ? name : name[..MaxRevisorLength];
 		}
 
 		// GET: CNT/Tags
@@ -23,8 +37,13 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 		{
 			var query = _db.CntTags.AsQueryable();
 
+			// 每頁筆數與頁碼設上限，關鍵字去空白並限長度
+			pageSize = pageSize is > 0 and <= MaxPageSize ? pageSize : 10;
+			keyword = (keyword ?? "").Trim();
+			if (keyword.Length > MaxKeywordLength) keyword = keyword[..MaxKeywordLength];
+
 			// 關鍵字搜尋
-			if (!string.IsNullOrEmpty(keyword))
+			if (keyword.Length > 0)
 			{
 				query = query.Where(t => t.TagName.Contains(keyword));
 			}
@@ -39,7 +58,7 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 			}
 
 			// 分頁處理
-			int pageNumber = Math.Max(page ?? 1, 1);
+			int pageNumber = Math.Clamp(page ?? 1, 1, MaxPageNumber);
 
 			// ↕ 排序（表頭點選；同值時再依 ID 新到舊）
 			var asc = sortOrder == "asc";
@@ -99,6 +118,9 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 		[ValidateAntiForgeryToken]
 		public IActionResult Create(TagEditVM model)
 		{
+			model.TagName = (model.TagName ?? "").Trim();
+			if (model.TagName.Length == 0)
+				ModelState.AddModelError(nameof(model.TagName), "請輸入標籤名稱");
 			if (!ModelState.IsValid) return View(model);
 
 			// 檢查是否已存在相同名稱（不區分大小寫）
@@ -114,12 +136,21 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 			{
 				TagName = model.TagName,
 				IsActive = model.IsActive,
-				Revisor = "Admin",
+				Revisor = CurrentRevisor(),
 				RevisedDate = DateTime.Now
 			};
 
 			_db.CntTags.Add(tag);
-			_db.SaveChanges();
+			try
+			{
+				_db.SaveChanges();
+			}
+			catch (DbUpdateException)
+			{
+				// 兩個人同時新增同名標籤時，資料庫的唯一索引會擋下後面那一筆
+				ModelState.AddModelError("TagName", "已存在相同名稱的標籤");
+				return View(model);
+			}
 
 			TempData["Msg"] = "標籤新增成功";
 			// 新標籤排在最前面 → 回列表第一頁並標示這一筆
@@ -149,6 +180,9 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 		[ValidateAntiForgeryToken]
 		public IActionResult Edit(TagEditVM model)
 		{
+			model.TagName = (model.TagName ?? "").Trim();
+			if (model.TagName.Length == 0)
+				ModelState.AddModelError(nameof(model.TagName), "請輸入標籤名稱");
 			if (!ModelState.IsValid) return View(model);
 
 			bool exists = _db.CntTags
@@ -164,10 +198,18 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 
 			tag.TagName = model.TagName;
 			tag.IsActive = model.IsActive;
-			tag.Revisor = "Admin";
+			tag.Revisor = CurrentRevisor();
 			tag.RevisedDate = DateTime.Now;
 
-			_db.SaveChanges();
+			try
+			{
+				_db.SaveChanges();
+			}
+			catch (DbUpdateException)
+			{
+				ModelState.AddModelError("TagName", "已存在相同名稱的標籤");
+				return View(model);
+			}
 
 			TempData["Msg"] = "標籤更新成功";
 			return Redirect(ListReturnUrl.Build(HttpContext, Url, "Tags", model.TagId));
@@ -231,7 +273,8 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 				BoundPages = _db.CntPageTags
 								.Where(pt => pt.TagId == id)
 								.Select(pt => pt.Page.Title)
-								.ToList()
+								.ToList(),
+				BoundProductCount = _db.CntProductTags.Count(pt => pt.TagId == id)
 			};
 
 			return View(vm);
@@ -245,7 +288,9 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 			var tag = _db.CntTags.Find(tagId);
 			if (tag == null) return NotFound();
 
-			bool hasBound = _db.CntPageTags.Any(pt => pt.TagId == tagId);
+			// 商品標籤（CNT_ProductTag）對標籤是「連動刪除」：標籤一刪，綁在上面的商品標籤全部跟著消失，所以也要擋
+			var productCount = _db.CntProductTags.Count(pt => pt.TagId == tagId);
+			bool hasBound = productCount > 0 || _db.CntPageTags.Any(pt => pt.TagId == tagId);
 			if (hasBound)
 			{
 				var vm = new TagDeleteVM
@@ -256,9 +301,10 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 					BoundPages = _db.CntPageTags
 									.Where(pt => pt.TagId == tagId)
 									.Select(pt => pt.Page.Title)
-									.ToList()
+									.ToList(),
+					BoundProductCount = productCount
 				};
-				ModelState.AddModelError("", "無法刪除：此標籤仍被文章使用");
+				ModelState.AddModelError("", "無法刪除：此標籤仍被文章或商品使用");
 				return View("Delete", vm);
 			}
 
