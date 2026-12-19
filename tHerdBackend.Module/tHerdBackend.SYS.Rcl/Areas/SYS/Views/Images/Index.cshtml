@@ -1,10 +1,13 @@
 ﻿@using tHerdBackend.Core.DTOs
 @using tHerdBackend.Core.DTOs.SYS
 @model IEnumerable<FolderItemDto>
+@{
+    ViewData["Title"] = "圖片／影片管理";
+}
 
 @section Styles {
     @* jsTree *@
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/jstree/3.3.12/themes/default/style.min.css" rel="stylesheet" />
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/jstree/3.3.12/themes/default/style.min.css" integrity="sha384-5BJyHQxjYGbDVZGcamhOsAONslKY8cIDK03gh3J/mgzCI10yZgJVPrr9pwXkzBAU" crossorigin="anonymous" rel="stylesheet" />
 
     <style>
         .file-browser {
@@ -120,13 +123,13 @@
 }
 
 <div class="container-fluid py-4 file-browser">
-    <div class="d-flex justify-content-between align-items-center mb-3 sticky-top bg-white pb-2" style="z-index:10;">
+    <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3 sticky-top bg-white pb-2" style="z-index:10;">
         <nav aria-label="breadcrumb">
-            <ol class="breadcrumb mb-3" id="breadcrumb">
+            <ol class="breadcrumb mb-0" id="breadcrumb">
                 <li class="breadcrumb-item"><a href="#" class="crumb" data-id="">根目錄</a></li>
             </ol>
         </nav>
-        <div class="btn-group rounded-pill shadow-sm overflow-hidden" role="group" aria-label="圖片操作">
+        <div class="btn-group rounded-pill shadow-sm overflow-hidden text-nowrap" role="group" aria-label="圖片操作">
             <button id="btnEnable" class="btn btn-outline-primary btn-sm fw-semibold">
                 <i class="bi bi-check2-circle me-1"></i> 啟用
             </button>
@@ -191,7 +194,7 @@
 
 @section Scripts {
     @* jsTree *@
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jstree/3.3.12/jstree.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jstree/3.3.12/jstree.min.js" integrity="sha384-rCrHshtE6GZUAsykqKBcqaLf4HE5eClDpD23L6y6S2qMwMeirMo1sp8YWDAMnBPT" crossorigin="anonymous"></script>
 
     <script type="module">
         import { openFolderTreeSelector } from '/_content/tHerdBackend.UIKit.Rcl/js/folder-tree.js';
@@ -200,9 +203,6 @@
         let breadcrumbStack = [{ id: null, name: "根目錄" }];
 
         // 檔名、資料夾名稱、AltText、Caption 都是使用者可輸入的文字，組進 HTML 前一定要先跳脫
-        function esc(v) {
-          return String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-        }
         // 網址只接受 http(s) 與站內路徑，其他（例如 javascript:）一律當成沒有
         function safeUrl(u) {
           const t = String(u ?? "").trim();
@@ -371,25 +371,17 @@
                         return `<span class="badge ${badgeClass}">${text}</span>`;
                     }
                 },
-                { data: "mimeType", title: "類型", width: "120px" },
-                { data: "altText", title: "AltText", className: "cell-truncate", render: (a, type) => type === "display" ? esc(a) : (a ?? "") },
-                { data: "caption", title: "Caption", className: "cell-truncate", render: (c, type) => type === "display" ? esc(c) : (c ?? "") }
+                { data: "mimeType", title: "類型", width: "120px", render: (m, type) => type === "display" ? tHerd.escapeHtml(m) : (m ?? "") },
+                { data: "altText", title: "AltText", className: "cell-truncate", render: (a, type) => type === "display" ? tHerd.escapeHtml(a) : (a ?? "") },
+                { data: "caption", title: "Caption", className: "cell-truncate", render: (c, type) => type === "display" ? tHerd.escapeHtml(c) : (c ?? "") }
             ],
             colResize: {
                 tableWidthFixed: false,  // 可自由拖曳
                 handleWidth: 8,          // 拖曳區域寬度
                 hoverClass: 'dt-colresizable-hover',
                 resizeCallback: function(column) {
-                    console.log('Resized:', column.idx, column.width);
                 }
             },
-            language: {
-                processing: "資料讀取中...",
-                emptyTable: "目前沒有任何資料",
-                info: "顯示第 _START_ 筆到第 _END_ 筆，共 _TOTAL_ 筆資料",
-                infoEmpty: "顯示第 0 筆到第 0 筆，共 0 筆",
-                paginate: { first: "第一頁", last: "最後一頁", next: "下一頁", previous: "上一頁" }
-            }
         });
 
         // === 雙擊 AltText / Caption 可直接編輯（排除資料夾） ===
@@ -519,7 +511,7 @@
         $('#btnGoto').on('click', function () {
           const pageInput = parseInt($('#gotoPage').val(), 10);
           if (isNaN(pageInput) || pageInput < 1) {
-            alert('請輸入有效的頁碼');
+            tHerd.warn('請輸入有效的頁碼');
             return;
           }
 
@@ -546,22 +538,22 @@
             const isFolder = row.isFolder || row.IsFolder;
             const url = safeUrl(row.url || row.fileUrl || row.FileUrl || null);
             const placeholder = "/images/No-Image.svg";
-            const name = esc(data);
+            const name = tHerd.escapeHtml(data);
 
             // 🟡 資料夾顯示
             if (isFolder) {
                 return `<i class="bi bi-folder-fill text-warning me-2"></i>
-                        <a href="#" class="folder-link text-decoration-none" data-id="${esc(row.id || row.folderId)}">${name}</a>`;
+                        <a href="#" class="folder-link text-decoration-none" data-id="${tHerd.escapeHtml(row.id || row.folderId)}">${name}</a>`;
             }
 
             // 🟢 本地圖片或 Cloudinary 圖片
             if (row.mimeType?.startsWith("image/")) {
                 const imgSrc = url || placeholder;
                 return `
-                    <img src="${esc(imgSrc)}"
+                    <img src="${tHerd.escapeHtml(imgSrc)}"
                          onerror="this.src='${placeholder}'"
                          class="thumb me-2 image-thumb"
-                         data-url="${esc(imgSrc)}" />
+                         data-url="${tHerd.escapeHtml(imgSrc)}" />
                     ${name}`;
             }
 
@@ -569,10 +561,10 @@
             if (row.mimeType?.startsWith("video/")) {
               const videoSrc = url || "";
               return `
-                  <video src="${esc(videoSrc)}"
+                  <video src="${tHerd.escapeHtml(videoSrc)}"
                          class="thumb me-2 video-thumb"
-                         data-url="${esc(videoSrc)}"
-                         data-mime="${esc(row.mimeType)}"
+                         data-url="${tHerd.escapeHtml(videoSrc)}"
+                         data-mime="${tHerd.escapeHtml(row.mimeType)}"
                          muted
                          playsinline></video>
                   ${name}`;
@@ -597,7 +589,7 @@
 
             const isLast = i === list.length - 1;
             $bc.append(`<li class="breadcrumb-item ${isLast ? 'active' : ''}">
-              ${isLast ? esc(name) : `<a href="#" class="crumb" data-id="${esc(id)}">${esc(name)}</a>`}
+              ${isLast ? tHerd.escapeHtml(name) : `<a href="#" class="crumb" data-id="${tHerd.escapeHtml(id)}">${tHerd.escapeHtml(name)}</a>`}
             </li>`);
           });
         }
@@ -900,7 +892,7 @@
 
             if (folderBlockMessages.length > 0) {
               htmlMsg += `<hr><div class="text-start text-danger" style="font-size:0.9rem;">`
-              + folderBlockMessages.map(m => `• ${esc(m)}`).join("<br>")
+              + folderBlockMessages.map(m => `• ${tHerd.escapeHtml(m)}`).join("<br>")
               + `</div>`;
             }
 
@@ -1056,7 +1048,7 @@
                         title: '移動完成',
                         html: `
                             <div class="text-start">
-                                目標資料夾：<b>${esc(result.data?.targetFolderName ?? '根目錄')}</b><br/>
+                                目標資料夾：<b>${tHerd.escapeHtml(result.data?.targetFolderName ?? '根目錄')}</b><br/>
                                 共移動：${checkedRows.length} 項
                             </div>`,
                         timer: 1500,

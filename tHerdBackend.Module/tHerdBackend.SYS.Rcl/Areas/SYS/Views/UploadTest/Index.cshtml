@@ -1,13 +1,15 @@
 ﻿@using tHerdBackend.Core.DTOs
 @using System.Linq
 @model List<SysAssetFileDto>
+@{
+    ViewData["Title"] = "上傳測試";
+}
 
 @{
     const string updateApiUrl = "/SYS/Images/UpdateFile";
     const string deleteApiUrl = "/SYS/Images/DeleteFile";
 }
 
-<h2>@ViewData["Title"]</h2>
 
 <button type="button"
         class="btn btn-outline-primary btn-sm"
