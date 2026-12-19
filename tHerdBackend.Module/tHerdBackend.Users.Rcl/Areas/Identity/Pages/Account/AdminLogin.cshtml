@@ -20,9 +20,16 @@
 
 @section Styles {
     <style>
+        /* 背景大字光暈用的淺色階（主題色的同色系） */
+        :root {
+            --login-glow-mid: 139, 110, 224;
+            --login-glow-light: 181, 162, 240;
+            --login-glow-pale: 221, 211, 251;
+        }
+
         body {
             background: radial-gradient(circle at top,
-                rgba(100, 0, 150, 0.25) 0%,  /* 紫色淡淡光暈 */
+                rgba(var(--admin-primary-rgb), 0.35) 0%,  /* 主題色淡淡光暈 */
                 #111 50%,
                 #000 100%);
             min-height: 100vh;
@@ -46,18 +53,18 @@
             text-transform: none; /* 保留大小寫 → tHerd */
             color: transparent;
 
-            /* 紫色主調的霓虹漸層 */
-            background: linear-gradient(270deg, #9d4edd, #7b2cbf, #c77dff, #9d4edd);
+            /* 主題色的霓虹漸層 */
+            background: linear-gradient(270deg, var(--admin-primary), var(--admin-sidebar-top), var(--admin-primary-soft-border), var(--admin-primary));
             background-size: 400% 400%;
             -webkit-background-clip: text;
             background-clip: text;
 
-            /* 強烈紫色光暈 */
+            /* 強烈光暈 */
             text-shadow: 
-                0 0 15px rgba(157, 78, 221, 0.9),
-                0 0 30px rgba(124, 44, 191, 0.8),
-                0 0 45px rgba(199, 125, 255, 0.9),
-                0 0 60px rgba(157, 78, 221, 1);
+                0 0 15px rgba(var(--admin-primary-rgb), 0.9),
+                0 0 30px rgba(72, 42, 143, 0.8),
+                0 0 45px rgba(var(--login-glow-light), 0.9),
+                0 0 60px rgba(var(--admin-primary-rgb), 1);
 
             opacity: 0.25; /* 比之前更亮 */
             animation: gradientMove 6s ease infinite, flicker 2s infinite, glowPulse 3s infinite;
@@ -77,16 +84,16 @@
             0%, 19%, 21%, 23%, 25%, 54%, 56%, 100% {
                 opacity: 0.25;
                 text-shadow: 
-                    0 0 15px rgba(157, 78, 221, 1),
-                    0 0 35px rgba(124, 44, 191, 1),
-                    0 0 55px rgba(199, 125, 255, 1);
+                    0 0 15px rgba(var(--admin-primary-rgb), 1),
+                    0 0 35px rgba(72, 42, 143, 1),
+                    0 0 55px rgba(var(--login-glow-light), 1);
             }
             20%, 24%, 55% {
                 opacity: 0.35; /* 閃一下爆亮 */
                 text-shadow: 
-                    0 0 25px rgba(210, 150, 255, 1),
-                    0 0 45px rgba(190, 80, 255, 1),
-                    0 0 70px rgba(255, 200, 255, 1);
+                    0 0 25px rgba(var(--login-glow-light), 1),
+                    0 0 45px rgba(var(--login-glow-mid), 1),
+                    0 0 70px rgba(var(--login-glow-pale), 1);
             }
         }
 
@@ -94,15 +101,15 @@
         @@keyframes glowPulse {
             0%, 100% {
                 text-shadow: 
-                    0 0 20px rgba(170, 100, 255, 1),
-                    0 0 40px rgba(140, 60, 255, 0.9),
-                    0 0 80px rgba(200, 140, 255, 0.9);
+                    0 0 20px rgba(var(--login-glow-mid), 1),
+                    0 0 40px rgba(var(--admin-primary-rgb), 0.9),
+                    0 0 80px rgba(var(--login-glow-light), 0.9);
             }
             50% {
                 text-shadow: 
-                    0 0 40px rgba(210, 150, 255, 1),
-                    0 0 70px rgba(180, 80, 255, 1),
-                    0 0 120px rgba(255, 200, 255, 1);
+                    0 0 40px rgba(var(--login-glow-light), 1),
+                    0 0 70px rgba(var(--login-glow-mid), 1),
+                    0 0 120px rgba(var(--login-glow-pale), 1);
             }
         }
 
@@ -132,7 +139,7 @@
         .bg-circle:nth-child(2) {
             width: 520px; height: 520px;
             bottom: 12%; right: 12%;
-            background: #7928ca;
+            background: var(--admin-primary);
             animation-delay: 3s;
         }
         .bg-circle:nth-child(3) {
