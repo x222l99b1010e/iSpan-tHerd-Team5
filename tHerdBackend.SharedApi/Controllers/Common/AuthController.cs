@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.IdentityModel.Tokens;
+using System.Net;
 using System.Net.Sockets;
 using System.Security.Claims;
 using System.Text;
@@ -235,6 +236,17 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 
 			return Redirect(target);
 		}
+
+		// 寄給使用者的驗證連結用設定好的公開網址（Auth:ApiPublicBaseUrl）。請求的 Host 可以被偽造，
+		// 直接拿來組連結，信裡的連結就會指到別人的網站，連同驗證 token 一起送出去。沒設定時才退回用請求的網址（本機開發）
+		private string BuildConfirmEmailLink(string userId, string encodedToken)
+		{
+			var baseUrl = _cfg["Auth:ApiPublicBaseUrl"];
+			if (!string.IsNullOrWhiteSpace(baseUrl))
+				return $"{baseUrl.TrimEnd('/')}/api/auth/confirm-email?userId={Uri.EscapeDataString(userId)}&token={Uri.EscapeDataString(encodedToken)}";
+			return Url.ActionLink(nameof(ConfirmEmail), "Auth", new { userId, token = encodedToken }, Request.Scheme, Request.Host.ToString())!;
+		}
+
 		// 只接受站內相對路徑（"/" 開頭，不能是 "//" 或 "/\"），避免被導到外站
 		private static string SafeLocalPath(string? raw)
 			=> !string.IsNullOrWhiteSpace(raw) && raw.StartsWith('/') && !raw.StartsWith("//") && !raw.StartsWith("/\\") ? raw : "/";
@@ -244,24 +256,36 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 		[AllowAnonymous]
 		[HttpPost("login")]
 		public async Task<IActionResult> Login([FromBody] LoginDto dto,
-	[FromServices] IHttpClientFactory httpClientFactory, IConfiguration cfg)
+	[FromServices] IHttpClientFactory httpClientFactory, IConfiguration cfg, [FromServices] ILogger<AuthController> logger)
 		{
 			if (string.IsNullOrWhiteSpace(dto?.Email) || string.IsNullOrWhiteSpace(dto?.Password))
 				return BadRequest(new { error_code = "missing_fields", message = "請輸入帳號與密碼" });
 
 			// ---- 先驗 reCAPTCHA，再查帳號：沒通過機器人驗證就不能試出 email 有沒有註冊 ----
+			if (string.IsNullOrWhiteSpace(dto.RecaptchaToken))
+				return BadRequest(new { error_code = "recaptcha_failed", message = "reCAPTCHA 驗證失敗" });
+
 			var secret = cfg["Recaptcha:Secret"];
-			using (var http = httpClientFactory.CreateClient())
+			try
 			{
+				// 對外呼叫設 10 秒逾時；Google 沒回應或回傳格式不對，不讓整個登入變成 500
+				using var http = httpClientFactory.CreateClient();
+				using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
 				var content = new FormUrlEncodedContent(new Dictionary<string, string>
 				{
-					["secret"] = secret,
+					["secret"] = secret ?? "",
 					["response"] = dto.RecaptchaToken
 				});
-				var resp = await http.PostAsync("https://www.google.com/recaptcha/api/siteverify", content);
-				var json = await resp.Content.ReadFromJsonAsync<RecaptchaVerifyResponse>();
+				var resp = await http.PostAsync("https://www.google.com/recaptcha/api/siteverify", content, cts.Token);
+				var json = await resp.Content.ReadFromJsonAsync<RecaptchaVerifyResponse>(cancellationToken: cts.Token);
 				if (json is null || !json.success)
 					return BadRequest(new { error_code = "recaptcha_failed", message = "reCAPTCHA 驗證失敗" });
+			}
+			catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or NotSupportedException)
+			{
+				logger.LogWarning(ex, "reCAPTCHA 驗證服務呼叫失敗");
+				return StatusCode(StatusCodes.Status503ServiceUnavailable,
+					new { error_code = "recaptcha_unavailable", message = "人機驗證服務暫時無法使用，請稍後再試" });
 			}
 
 			// 帳號不存在、已停用、密碼錯誤都回同一個訊息
@@ -429,11 +453,12 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 			await _refreshSvc.RevokeAllForUserAsync(user.Id, "password reset");
 
 			// 寄送臨時密碼
+			var loginUrl = WebUtility.HtmlEncode(_cfg["Auth:FrontLoginUrl"] ?? "http://localhost:5173/user/login");
 			var html = $@"
 <p>您的密碼已重設成功。</p>
 <p>臨時密碼如下（請妥善保管，並於登入後立刻修改）：</p>
 <pre style=""font-size:16px"">{tempPwd}</pre>
-<p>登入位置：<a href=""http://localhost:5173/user/login"">http://localhost:5173/user/login</a></p>";
+<p>登入位置：<a href=""{loginUrl}"">{loginUrl}</a></p>";
 			try { await _email.SendEmailAsync(email, "tHerd 臨時密碼", html); } catch { /* 可記 log */ }
 
 			return Ok(new { ok = true });
@@ -644,18 +669,12 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 			var tokenEncoded = WebEncoders.Base64UrlEncode(tokenBytes);
 
 			// 回到 SharedApi 的確認端點（下面會新增 ConfirmEmail）
-			var confirmUrl = Url.ActionLink(
-				action: nameof(ConfirmEmail),
-				controller: "Auth",
-				values: new { userId = user.Id, token = tokenEncoded },
-				protocol: Request.Scheme,
-				host: Request.Host.ToString()
-			);
+			var confirmUrl = BuildConfirmEmailLink(user.Id, tokenEncoded);
 
 			// 寄信
 			var subject = "請完成 tHerd 帳號的信箱驗證";
 			var html = $@"
-    <p>親愛的 {user.LastName}{user.FirstName} 您好：</p>
+    <p>親愛的 {WebUtility.HtmlEncode(user.LastName + user.FirstName)} 您好：</p>
     <p>請點擊以下連結完成信箱驗證：</p>
     <p><a href=""{confirmUrl}"">{confirmUrl}</a></p>
     <p>若不是您本人操作，請忽略本郵件。</p>";
@@ -795,7 +814,7 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 			var token = await _userMgr.GenerateEmailConfirmationTokenAsync(user);
 			var encoded = Microsoft.AspNetCore.WebUtilities.WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token));
 
-			var confirmUrl = Url.ActionLink(nameof(ConfirmEmail), "Auth", new { userId = user.Id, token = encoded }, Request.Scheme, Request.Host.ToString());
+			var confirmUrl = BuildConfirmEmailLink(user.Id, encoded);
 			await _email.SendEmailAsync(user.Email!, "請完成信箱驗證", $@"請點擊以下連結完成驗證：<a href=""{confirmUrl}"">{confirmUrl}</a>");
 
 			return Ok(new { ok = true });
