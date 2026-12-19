@@ -28,7 +28,6 @@ http.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   if (token) {
     ;(config.headers ??= {} as any)
     ;(config.headers as any).Authorization = `Bearer ${token}`
-    console.debug('[http] attach token', token.slice(0, 12) + '...')
   }
   return config
 })

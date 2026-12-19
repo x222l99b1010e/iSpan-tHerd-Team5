@@ -12,7 +12,8 @@ export default [
   {
   path: '/orders',
   name: 'orders',
-  component: () => import('@/pages/modules/ord/Orders.vue')
+  component: () => import('@/pages/modules/ord/Orders.vue'),
+  meta: { title: '我的訂單', requiresAuth: true }
   },
 //   {
 //     path: '/checkout',

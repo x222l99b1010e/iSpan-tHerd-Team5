@@ -10,6 +10,19 @@ export interface MeDto {
   roles: string[]
 }
 
+const TOKEN_KEYS = ['accessToken', 'accessExpiresAt', 'refreshToken']
+
+// 登入時取消「記住我」，token 放在 sessionStorage（關掉分頁就沒了）；其他情況放 localStorage。
+// 讀取兩邊都找，寫入（續期）時寫回原本放的那一邊，清除時兩邊都清。
+function readStored(key: string): string {
+  return localStorage.getItem(key) ?? sessionStorage.getItem(key) ?? ''
+}
+function currentTokenStorage(): Storage {
+  return !localStorage.getItem('accessToken') && sessionStorage.getItem('accessToken')
+    ? sessionStorage
+    : localStorage
+}
+
 export const useAuthStore = defineStore('auth', {
   state: () => ({
     accessToken: '' as string,
@@ -28,9 +41,9 @@ export const useAuthStore = defineStore('auth', {
   actions: {
     loadFromStorage() {
       if (this._loadedFromStorage) return
-      this.accessToken = localStorage.getItem('accessToken') ?? ''
-      this.accessExpiresAt = localStorage.getItem('accessExpiresAt') ?? ''
-      this.refreshToken = localStorage.getItem('refreshToken') ?? ''
+      this.accessToken = readStored('accessToken')
+      this.accessExpiresAt = readStored('accessExpiresAt')
+      this.refreshToken = readStored('refreshToken')
       this._loadedFromStorage = true
       // ★ 同步 axios 預設標頭（避免第一個請求來得比攔截器還早的邊緣狀況）
   if (this.accessToken) {
@@ -42,14 +55,16 @@ export const useAuthStore = defineStore('auth', {
 
     setTokenPair(accessToken: string, accessExpiresAt: string, refreshToken?: string) {
       if (!accessToken || !accessExpiresAt) return
+      const storage = currentTokenStorage()
       this.accessToken = accessToken
       this.accessExpiresAt = accessExpiresAt
       if (refreshToken) {
         this.refreshToken = refreshToken
-        localStorage.setItem('refreshToken', refreshToken)
+        storage.setItem('refreshToken', refreshToken)
       }
-      localStorage.setItem('accessToken', accessToken)
-      localStorage.setItem('accessExpiresAt', accessExpiresAt)
+      storage.setItem('accessToken', accessToken)
+      storage.setItem('accessExpiresAt', accessExpiresAt)
+      http.defaults.headers.common.Authorization = `Bearer ${accessToken}`
     },
 
     clear() {
@@ -57,9 +72,11 @@ export const useAuthStore = defineStore('auth', {
       this.accessExpiresAt = ''
       this.refreshToken = ''
       this.user = null
-      localStorage.removeItem('accessToken')
-      localStorage.removeItem('accessExpiresAt')
-      localStorage.removeItem('refreshToken')
+      for (const k of TOKEN_KEYS) {
+        localStorage.removeItem(k)
+        sessionStorage.removeItem(k)
+      }
+      delete http.defaults.headers.common.Authorization
     },
 
     async loginWithExternalToken(

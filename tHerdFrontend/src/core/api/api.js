@@ -5,6 +5,7 @@
  */
 
 import axios from 'axios'
+import { API_ORIGIN } from '@/utils/apiOrigin'
 
 /**
  * 建立 Axios 實例
@@ -12,7 +13,7 @@ import axios from 'axios'
  */
 const apiClient = axios.create({
   // API 基礎URL - 從環境變數取得，預設為本地開發位址
-  baseURL: import.meta.env.VITE_API_BASE_URL || 'https://localhost:7103/api',
+  baseURL: import.meta.env.VITE_API_BASE_URL || `${API_ORIGIN}/api`,
 
   // 請求逾時時間（毫秒）
   timeout: 10000,
@@ -32,7 +33,7 @@ apiClient.interceptors.request.use(
   (config) => {
     // 若 API 模組呼叫時指定 auth: true，才加上 Token
     if (config.auth === true) {
-      const token = localStorage.getItem('access_token')
+      const token = localStorage.getItem('accessToken') || sessionStorage.getItem('accessToken')
       if (token) config.headers.Authorization = `Bearer ${token}`
     }
     

@@ -29,7 +29,6 @@ import Notiwind from 'notiwind'
 const app = createApp(App);
 
 app.use(createPinia())
-app.use(router)
 
 // Google Maps
 app.use(VueGoogleMaps, {
@@ -56,27 +55,16 @@ const auth = useAuthStore()
 await auth.init() 
 // ★ 這裡註冊守門員（此時 Pinia 已就緒）
 router.beforeEach(async (to) => {
-  // 可選：避免對 login 頁自我攔截
-  if (to.name === 'login') {
-    // 若已登入，導回 redirect / 或首頁
-    if (auth.isAuthenticated) {
-      const back = (to.query.redirect && String(to.query.redirect)) || '/'
-      return { path: back }
-    }
-    return
-  }
-
   // 先等初始化完成（避免一進站就誤判未登入）
   if (!auth.isReady) {
     await auth.init()
   }
 
-
-  // 檢查整條 matched 以支援巢狀路由 ⬇⬇⬇
+  // 檢查整條 matched 以支援巢狀路由；登入頁的路由名稱是 userlogin
   const needAuth = to.matched.some(r => r.meta?.requiresAuth)
 
   if (needAuth && !auth.isAuthenticated) {
-    return { name: 'login', query: { redirect: to.fullPath } }
+    return { name: 'userlogin', query: { redirect: to.fullPath } }
   }
 })
 
@@ -93,5 +81,8 @@ if (import.meta.env.DEV && !auth.accessToken) {
 
 // Notiwind
 app.use(Notiwind)
+
+// 路由放到守門員註冊、初始化與開發登入都完成之後才啟用，第一次進站的頁面也會被守門員檢查
+app.use(router)
 
 app.mount('#app')

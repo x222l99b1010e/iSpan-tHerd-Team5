@@ -75,38 +75,23 @@
         </button>
       </div>
 
-      <!-- 快速輸入（只填資料、不觸發登入） -->
-<div class="mb-3 quickfill">
-  <label class="form-label d-block">快速輸入（測試帳號）</label>
-  <div class="d-flex flex-wrap gap-2">
-    <button
-      type="button"
-      class="btn btn-outline-primary btn-sm"
-      :disabled="busy"
-      @click="quickFill('ispan1029@ispan.com','iSpan0919~')"
-    >
-      一般登入 一鍵填入
-    </button>
-
-    <button
-      type="button"
-      class="btn btn-outline-secondary btn-sm"
-      :disabled="busy"
-      @click="quickFill('ispansilver@ispan.com','iSpan0919~')"
-    >
-      白銀會員 一鍵填入
-    </button>
-
-    <button
-      type="button"
-      class="btn btn-outline-warning btn-sm"
-      :disabled="busy"
-      @click="quickFill('ispangold@ispan.com','iSpan0919~')"
-    >
-      黃金會員 一鍵填入
-    </button>
-  </div>
-</div>
+      <!-- 快速輸入（只填資料、不觸發登入）：只在開發模式出現，正式版不含這些帳密 -->
+      <div v-if="quickAccounts.length" class="mb-3 quickfill">
+        <label class="form-label d-block">快速輸入（測試帳號）</label>
+        <div class="d-flex flex-wrap gap-2">
+          <button
+            v-for="a in quickAccounts"
+            :key="a.email"
+            type="button"
+            class="btn btn-sm"
+            :class="a.btnClass"
+            :disabled="busy"
+            @click="quickFill(a.email, a.password)"
+          >
+            {{ a.label }}
+          </button>
+        </div>
+      </div>
       <!-- reCAPTCHA v2 Checkbox -->
       <div class="mb-3">
         <label class="form-label d-block">人機驗證</label>
@@ -190,7 +175,7 @@
         <div class="col-12">
           <a
             class="btn w-100 btn-outline-secondary d-flex align-items-center justify-content-center"
-            :href="`https://localhost:7103/api/auth/ExternalLogin?provider=Google&rememberMe=${rememberMe}&redirect=/user/me`"
+            :href="googleLoginUrl"
           >
             <i class="bi bi-google me-2"></i> 用google帳號登入
           </a>
@@ -217,12 +202,12 @@ import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { http } from '@/api/http' 
+import { API_ORIGIN } from '@/utils/apiOrigin'
 
 const RECAPTCHA_SITE_KEY = document.querySelector('meta[name="recaptcha-site-key"]')?.getAttribute('content') ?? ''
 const RECAPTCHA_SRC = 'https://www.recaptcha.net/recaptcha/api.js?onload=onRecaptchaApiLoaded&render=explicit'
 const KEEP_SIGNED_IN_TIP = '保持登錄狀態以加快操作。若為共用裝置，請勿勾選此選項。'
 
-const FRONT_CALLBACK = '/user/login/callback'  // ★ 沿用你外登/信箱驗證成功時用的 callback
 const DEFAULT_REDIRECT = '/'                   // ★ 成功後預設轉回首頁（或從 query.redirect 來）
 
 const auth = useAuthStore()
@@ -233,6 +218,13 @@ const email = ref('')
 const password = ref('')
 const rememberMe = ref(true)
 const showPassword = ref(false)
+
+// Google 登入：登入完成後回到原本要去的頁面（只收站內路徑，後端也會再檢查一次）
+const googleLoginUrl = computed(() => {
+  const raw = route.query.redirect ? String(route.query.redirect) : '/user/me'
+  const back = raw.startsWith('/') && !raw.startsWith('//') && !raw.startsWith('/\\') ? raw : '/user/me'
+  return `${API_ORIGIN}/api/auth/ExternalLogin?provider=Google&rememberMe=${rememberMe.value}&redirect=${encodeURIComponent(back)}`
+})
 const busy = ref(false)
 
 const errMsg = ref('')
@@ -266,6 +258,15 @@ const canSubmit = computed(() => {
     !show2fa.value // ← 若已進入 2FA，就不允許再按第一階段「登入」
   )
 })
+
+// 測試帳號一鍵填入：只在 npm run dev 時有內容，build 出來的正式版是空陣列
+const quickAccounts = import.meta.env.DEV
+  ? [
+      { label: '一般登入 一鍵填入', email: 'ispan1029@ispan.com', password: 'iSpan0919~', btnClass: 'btn-outline-primary' },
+      { label: '白銀會員 一鍵填入', email: 'ispansilver@ispan.com', password: 'iSpan0919~', btnClass: 'btn-outline-secondary' },
+      { label: '黃金會員 一鍵填入', email: 'ispangold@ispan.com', password: 'iSpan0919~', btnClass: 'btn-outline-warning' },
+    ]
+  : []
 
 function quickFill(e, p) {
   // 只填入欄位，不觸發登入
@@ -338,11 +339,7 @@ async function resendConfirmEmail() {
   resendMsg.value = ''
   try {
     // 對應後端 /api/auth/resend-confirm
-    await fetch('/api/auth/resend-confirm', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: email.value })
-    })
+    await http.post('/auth/resend-confirm', { email: email.value })
     resendMsg.value = '已重新寄出驗證信，請稍候並再次查看收件匣／垃圾信件匣。'
   } catch (e) {
     resendMsg.value = '重寄失敗，請稍後再試'
@@ -390,16 +387,16 @@ function setFriendlyError(e) {
   }
 }
 
-function gotoCallbackAndFinish(tokenBundle) {
-  const back = (route.query.redirect && String(route.query.redirect)) || DEFAULT_REDIRECT
-  const url =
-    `${FRONT_CALLBACK}` +
-    `?token=${encodeURIComponent(tokenBundle.accessToken)}` +
-    `&refresh=${encodeURIComponent(tokenBundle.refreshToken)}` +
-    `&exp=${encodeURIComponent(tokenBundle.accessExpiresAt || tokenBundle.accessExpiresUtc || '')}` +
-    `&rememberMe=${rememberMe.value ? '1' : '0'}` +
-    `&redirect=${encodeURIComponent(back)}`
-  window.location.href = url
+// 登入成功：token 直接存進瀏覽器儲存區（不放在網址上，避免進到歷史紀錄與 log），再整頁重新載入到目的地
+async function gotoCallbackAndFinish(tokenBundle) {
+  const raw = route.query.redirect ? String(route.query.redirect) : DEFAULT_REDIRECT
+  const back = raw.startsWith('/') && !raw.startsWith('//') && !raw.startsWith('/\\') ? raw : DEFAULT_REDIRECT
+  await auth.loginWithExternalToken(tokenBundle.accessToken, {
+    rememberMe: rememberMe.value,
+    refreshToken: tokenBundle.refreshToken || null,
+    accessTokenExpiresAt: tokenBundle.accessExpiresAt || tokenBundle.accessExpiresUtc || null,
+  })
+  window.location.replace(back)
 }
 
 // ✅ 第一步：帳密登入 → 可能收到 requiresTwoFactor
@@ -438,7 +435,7 @@ async function doLogin() {
 
     // 分支二：直接回 token → 用既有 callback 寫 localStorage，保持一致
     if (data?.accessToken && data?.refreshToken) {
-      gotoCallbackAndFinish(data)
+      await gotoCallbackAndFinish(data)
       return
     }
 
@@ -463,7 +460,7 @@ async function doLogin2FA() {
       twoFactorSession
     })
     if (data?.accessToken && data?.refreshToken) {
-      gotoCallbackAndFinish(data)
+      await gotoCallbackAndFinish(data)
       return
     }
     errMsg.value = data?.error || '兩步驗證回應格式不正確'

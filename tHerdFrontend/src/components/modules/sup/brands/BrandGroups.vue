@@ -90,6 +90,7 @@
 import { ref, onMounted, nextTick, watch, computed } from 'vue'
 import { toBrandSlug } from '@/utils/supSlugify'
 import axios from 'axios'
+import { http } from '@/api/http' // 需要登入的呼叫走這個：自動帶 token、過期自動續期
 import { useAuthStore } from '@/stores/auth'
 // [新增] 2. 直接匯入 notify
 import { notify } from 'notiwind'
@@ -130,9 +131,7 @@ const isFav = (id) => favorites.value.has(id)
 async function loadFavorites() {
   if (!auth.isAuthenticated) return
   try {
-    const res = await axios.get('/api/sup/BrandFavorites/my', {
-      headers: { Authorization: `Bearer ${auth.accessToken}` },
-    })
+    const res = await http.get('/sup/BrandFavorites/my')
     if (res.data.success && Array.isArray(res.data.data)) {
       favorites.value = new Set(res.data.data.map((item) => item.brandId))
     }
@@ -165,9 +164,7 @@ async function toggleFav(b) {
   }
   try {
     if (isFav(b.brandId)) {
-      const res = await axios.delete(`/api/sup/BrandFavorites/${b.brandId}`, {
-        headers: { Authorization: `Bearer ${auth.accessToken}` },
-      })
+      const res = await http.delete(`/sup/BrandFavorites/${b.brandId}`)
       if (res.data.success) {
         favorites.value.delete(b.brandId)
         toast('已移除收藏', 'success')
@@ -175,13 +172,7 @@ async function toggleFav(b) {
         toast(res.data.message || '取消收藏失敗', 'error')
       }
     } else {
-      const res = await axios.post(
-        '/api/sup/BrandFavorites',
-        { brandId: b.brandId },
-        {
-          headers: { Authorization: `Bearer ${auth.accessToken}` },
-        },
-      )
+      const res = await http.post('/sup/BrandFavorites', { brandId: b.brandId })
       if (res.data.success) {
         favorites.value.add(b.brandId)
         toast('已加入收藏', 'success')
