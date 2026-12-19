@@ -1,6 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using tHerdBackend.Core.DTOs.MKT;
 using tHerdBackend.Core.Interfaces.Repositories.MKT;
+using tHerdBackend.Infra.Helpers;
 using tHerdBackend.Infra.Models;
 
 namespace tHerdBackend.Infrastructure.Repositories.MKT
@@ -40,10 +41,9 @@ namespace tHerdBackend.Infrastructure.Repositories.MKT
         public async Task<IEnumerable<MKTCampaignDto>> GetActiveAsync()
         {
             // 啟用中、而且今天在活動期間內（沒有結束日的視為長期活動）
-            var now = DateTime.Now;
             return await _context.MktCampaigns
                 .AsNoTracking()
-                .Where(c => c.IsActive == true && c.StartDate <= now && (c.EndDate == null || c.EndDate >= now))
+                .WhereLive(DateTime.Now)
                 .Select(c => new MKTCampaignDto
                 {
                     CampaignId = c.CampaignId,

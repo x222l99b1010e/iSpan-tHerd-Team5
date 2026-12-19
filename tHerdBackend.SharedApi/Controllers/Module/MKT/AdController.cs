@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using tHerdBackend.Infra.DBSetting;
+using tHerdBackend.Infra.Helpers;
 using tHerdBackend.Infra.Models;
 
 namespace tHerdBackend.SharedApi.Controllers.Module.MKT
@@ -22,15 +23,10 @@ namespace tHerdBackend.SharedApi.Controllers.Module.MKT
         [HttpGet("CarouselList")]
         public async Task<IActionResult> GetCarouselList()
         {
-            var today = DateTime.Now;
-
             var ads = await _db.MktAds
                 .Include(a => a.Img)
-                .Where(a => a.AdType == "Carousel"
-                            && a.IsActive == true
-                            && a.Status == "aActive"
-                            && a.StartDate <= today
-                            && (a.EndDate == null || a.EndDate >= today))
+                .WhereLive(DateTime.Now)
+                .Where(a => a.AdType == "Carousel")
                 .Select(a => new
                 {
                     id = a.AdId,
@@ -49,15 +45,10 @@ namespace tHerdBackend.SharedApi.Controllers.Module.MKT
         [HttpGet("PopupList")]
         public async Task<IActionResult> GetPopupList()
         {
-            var today = DateTime.Now;
-
             var ads = await _db.MktAds
                 .Include(a => a.Img)
-                .Where(a => a.AdType == "Popup"
-                            && a.IsActive == true
-                            && a.Status == "aActive"
-                            && a.StartDate <= today
-                            && (a.EndDate == null || a.EndDate >= today))
+                .WhereLive(DateTime.Now)
+                .Where(a => a.AdType == "Popup")
                 .Select(a => new
                 {
                     id = a.AdId,
@@ -73,14 +64,9 @@ namespace tHerdBackend.SharedApi.Controllers.Module.MKT
         [HttpGet("MarqueeList")]
         public async Task<IActionResult> GetMarqueeList()
         {
-            var today = DateTime.Now;
-
             var ads = await _db.MktAds
-                .Where(a => a.AdType == "Marquee"
-                            && a.IsActive == true
-                            && a.Status == "aActive"
-                            && a.StartDate <= today
-                            && (a.EndDate == null || a.EndDate >= today))
+                .WhereLive(DateTime.Now)
+                .Where(a => a.AdType == "Marquee")
                 .Select(a => new
                 {
                     id = a.AdId,

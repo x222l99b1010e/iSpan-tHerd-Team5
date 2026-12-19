@@ -96,8 +96,9 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
             {
                 id = c.CampaignId,
                 title = c.CampaignName,
-                start = c.StartDate,
-                end = c.EndDate.HasValue ? c.EndDate : null,
+                // 只填日期，用整天事件；月曆的結束日不含當天，所以加一天
+                start = c.StartDate.ToString("yyyy-MM-dd"),
+                end = c.EndDate?.AddDays(1).ToString("yyyy-MM-dd"),
                 color = c.IsActive ? ColorHelper.ColorFor(c.CampaignId) : "#9e9e9e"
             }).ToList();
 

@@ -42,7 +42,15 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.Utils
         public string? End => EndDate.HasValue ? Format(EndDate.Value) : null;
         public bool EndBeforeStart => EndDate < StartDate;
 
-        private static string Format(DateTime value) => value.ToString("yyyy/MM/dd HH:mm", CultureInfo.InvariantCulture);
+        protected virtual string DateFormat => "yyyy/MM/dd HH:mm";
+
+        private string Format(DateTime value) => value.ToString(DateFormat, CultureInfo.InvariantCulture);
+    }
+
+    // 起訖只填日期的清單（活動、廣告）：結束日當天整天有效（前台用 MktLiveFilter，同一個界線）
+    public abstract class MktDayRow : MktListRow
+    {
+        protected override string DateFormat => "yyyy/MM/dd";
     }
 
     public static class MktList
@@ -63,6 +71,8 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.Utils
             where TRow : MktListRow
         {
             var now = DateTime.Now;
+            // 結束時間早於這個界線才算已結束
+            var endCutoff = typeof(MktDayRow).IsAssignableFrom(typeof(TRow)) ? now.Date : now;
 
             // 各分類筆數一次查完（沒有任何資料時查不到群組，全部當 0）
             var sum = await query
@@ -71,8 +81,8 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.Utils
                 {
                     All = g.Count(),
                     Disabled = g.Count(r => !r.Enabled),
-                    Ended = g.Count(r => r.Enabled && r.EndDate < now),
-                    Upcoming = g.Count(r => r.Enabled && (r.EndDate == null || r.EndDate >= now) && r.StartDate > now)
+                    Ended = g.Count(r => r.Enabled && r.EndDate < endCutoff),
+                    Upcoming = g.Count(r => r.Enabled && (r.EndDate == null || r.EndDate >= endCutoff) && r.StartDate > now)
                 })
                 .FirstOrDefaultAsync();
             var all = sum?.All ?? 0;
@@ -93,15 +103,15 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.Utils
                     break;
                 case "ended":
                     total = ended;
-                    query = query.Where(r => r.Enabled && r.EndDate < now);
+                    query = query.Where(r => r.Enabled && r.EndDate < endCutoff);
                     break;
                 case "upcoming":
                     total = upcoming;
-                    query = query.Where(r => r.Enabled && (r.EndDate == null || r.EndDate >= now) && r.StartDate > now);
+                    query = query.Where(r => r.Enabled && (r.EndDate == null || r.EndDate >= endCutoff) && r.StartDate > now);
                     break;
                 default:
                     total = active;
-                    query = query.Where(r => r.Enabled && r.StartDate <= now && (r.EndDate == null || r.EndDate >= now));
+                    query = query.Where(r => r.Enabled && r.StartDate <= now && (r.EndDate == null || r.EndDate >= endCutoff));
                     break;
             }
 
@@ -120,7 +130,7 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.Utils
             foreach (var row in rows)
             {
                 row.State = !row.Enabled ? "disabled"
-                    : row.EndDate < now ? "ended"
+                    : row.EndDate < endCutoff ? "ended"
                     : row.StartDate > now ? "upcoming"
                     : "active";
             }

@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Identity.UI.Services;
+﻿using tHerdBackend.Infra.Helpers;
+using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Distributed;
@@ -60,8 +61,8 @@ namespace tHerdBackend.SharedApi.Controllers.Module.MKT
 
             // ✅ 撈出目前最新上架的廣告
             var ad = await _db.MktAds
-                .Where(a => a.IsActive && a.AdType == "Carousel" && a.Status == "aActive" && a.StartDate <= DateTime.Now &&
-                            (a.EndDate == null || a.EndDate >= DateTime.Now))
+                .WhereLive(DateTime.Now)
+                .Where(a => a.AdType == "Carousel")
                 .OrderByDescending(a => a.StartDate)
                 .FirstOrDefaultAsync();
 

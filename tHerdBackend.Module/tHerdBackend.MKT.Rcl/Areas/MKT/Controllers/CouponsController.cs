@@ -248,13 +248,15 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
                 return Json(new { success = false, message = "找不到對應的活動" });
 
             // ===== 時間驗證 =====
+            // 活動只填日期，結束日當天整天都算活動期間內
+            var campaignClosed = campaign.EndDate?.Date.AddDays(1);
             if (model.StartDate < campaign.StartDate)
                 return Json(new { success = false, message = "優惠券開始日期 不可以早於 活動開始日期" });
 
-            if (campaign.EndDate.HasValue && model.StartDate > campaign.EndDate.Value)
+            if (campaignClosed.HasValue && model.StartDate >= campaignClosed)
                 return Json(new { success = false, message = "優惠券開始日期 不可以晚於 活動結束日期" });
 
-            if (model.EndDate.HasValue && campaign.EndDate.HasValue && model.EndDate > campaign.EndDate.Value)
+            if (model.EndDate.HasValue && campaignClosed.HasValue && model.EndDate >= campaignClosed)
                 return Json(new { success = false, message = "優惠券結束日期 不可以晚於 活動結束日期" });
 
             if (model.EndDate.HasValue && model.StartDate > model.EndDate.Value)
@@ -300,16 +302,18 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
                 return Json(new { success = false, message = "找不到對應的活動" });
 
             // ===== 時間驗證 =====
+            // 活動只填日期，結束日當天整天都算活動期間內
+            var campaignClosed = campaign.EndDate?.Date.AddDays(1);
             if (model.StartDate < campaign.StartDate)
                 return Json(new { success = false, message = "優惠券開始日期 不可以早於 活動開始日期" });
 
-            if (campaign.EndDate.HasValue && model.StartDate > campaign.EndDate.Value)
+            if (campaignClosed.HasValue && model.StartDate >= campaignClosed)
                 return Json(new { success = false, message = "優惠券開始日期 不可以晚於 活動結束日期" });
 
             if (model.EndDate.HasValue && model.EndDate.Value < campaign.StartDate)
                 return Json(new { success = false, message = "優惠券結束日期 不可以早於 活動開始日期" });
 
-            if (model.EndDate.HasValue && campaign.EndDate.HasValue && model.EndDate > campaign.EndDate.Value)
+            if (model.EndDate.HasValue && campaignClosed.HasValue && model.EndDate >= campaignClosed)
                 return Json(new { success = false, message = "優惠券結束日期 不可以晚於 活動結束日期" });
 
             if (model.EndDate.HasValue && model.StartDate > model.EndDate.Value)

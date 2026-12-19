@@ -12,13 +12,13 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.ViewModels
         public int Total { get; set; }
     }
 
-    public class CampaignRow : MktListRow
+    public class CampaignRow : MktDayRow
     {
         public string? Description { get; set; }
         public int CouponCount { get; set; }
     }
 
-    public class AdRow : MktListRow
+    public class AdRow : MktDayRow
     {
         public string Type { get; set; } = string.Empty;
         public string? ImageUrl { get; set; }
