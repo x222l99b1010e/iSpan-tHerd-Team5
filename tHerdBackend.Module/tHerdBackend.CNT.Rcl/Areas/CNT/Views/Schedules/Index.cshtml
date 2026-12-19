@@ -1,10 +1,12 @@
 ﻿@model X.PagedList.IPagedList<tHerdBackend.CNT.Rcl.Areas.CNT.ViewModels.ScheduleListVM>
 @{
+    ViewData["Title"] = "排程管理";
+}
+@{
     string sortField = ViewBag.SortField ?? "ScheduledDate";
     string sortOrder = ViewBag.SortOrder ?? "asc";
 }
 @section Styles{       
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
     <link rel="stylesheet" href="~/_content/tHerdBackend.CNT.Rcl/css/backtotop.css" asp-append-version="true" />    
 }
 <partial name="_AlertMessage" />
@@ -112,8 +114,7 @@
                             <div class="table-actions">
                             <a asp-action="Edit" asp-route-id="@item.ScheduleId" class="btn btn-sm btn-outline-primary"><i class="fa-solid fa-pen-to-square me-1"></i>編輯</a>
                             <a asp-action="Details" asp-route-id="@item.ScheduleId" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-eye me-1"></i>詳情</a>
-                            <a asp-action="Delete" asp-route-id="@item.ScheduleId" class="btn btn-sm btn-outline-danger"
-                               onclick="return confirm('確定要刪除這筆排程嗎？此操作無法復原');"><i class="fa-solid fa-trash-can me-1"></i>刪除</a>
+                            <a asp-action="Delete" asp-route-id="@item.ScheduleId" class="btn btn-sm btn-outline-danger"><i class="fa-solid fa-trash-can me-1"></i>刪除</a>
                             </div>
                         </td>
                     </tr>
@@ -174,10 +175,10 @@
 
     <!--獨立index使用時間套件-->
     <!-- Index 專用時間套件 -->
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
-    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
-    <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/plugins/confirmDate/confirmDate.min.js"></script>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/plugins/confirmDate/confirmDate.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.css" integrity="sha384-RkASv+6KfBMW9eknReJIJ6b3UnjKOKC5bOUaNgIY778NFbQ8MtWq9Lr/khUgqtTt" crossorigin="anonymous">
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.js" integrity="sha384-5JqMv4L/Xa0hfvtF06qboNdhvuYXUku9ZrhZh3bSk8VXF0A/RuSLHpLsSV9Zqhl6" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/plugins/confirmDate/confirmDate.min.js" integrity="sha384-0zo/8vgkOjolwJN9HN1zSo9BCwCGTYJmc0LKdM5Rzm6eoHS3rrzlwWSAw9rA4g38" crossorigin="anonymous"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/plugins/confirmDate/confirmDate.css" integrity="sha384-3jTClu/3JqBwih+Ma7jF0YnLO572TuXNBiY3ZR1ML7E0dSTbxpUdlRSCHCXDV6i/" crossorigin="anonymous">
         <!--獨立index使用時間套件-->
         <script>
         $(function () {
@@ -206,15 +207,15 @@
                             },
                             success: function (res) {
                                 if (res.success) {
-                                    toastr.success("✅ 時間已更新！");
+                                    toastr.success("時間已更新！");
                                     instance.input.defaultValue = dateStr;
                                 } else {
-                                    toastr.error("⚠️ " + (res.message || "輸入不合法"));
+                                    toastr.error("" + (res.message || "輸入不合法"));
                                     instance.setDate(instance.input.defaultValue, true);
                                 }
                             },
                             error: function () {
-                                toastr.error("❌ 伺服器錯誤，請稍後再試");
+                                toastr.error("伺服器錯誤，請稍後再試");
                                 instance.setDate(instance.input.defaultValue, true);
                             }
                         });

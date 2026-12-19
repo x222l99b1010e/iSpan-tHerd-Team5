@@ -120,13 +120,13 @@
               });
 
               if (!resp.ok) {
-                alert('伺服器錯誤，狀態碼：' + resp.status);
+                tHerd.error('伺服器錯誤，狀態碼：' + resp.status);
                 return;
               }
 
               const json = await resp.json();
               if (!json?.location) {
-                alert(json?.message || 'Upload failed: 沒有回傳 location');
+                tHerd.error(json?.message || 'Upload failed: 沒有回傳 location');
                 return;
               }
 
@@ -142,7 +142,7 @@
               }
             } catch (err) {
               console.error('Upload failed', err);
-              alert('上傳失敗，可能是伺服器沒有回傳 JSON');
+              tHerd.error('上傳失敗，可能是伺服器沒有回傳 JSON');
             }
           };
 

@@ -1,11 +1,10 @@
 ﻿@model bool
 
-<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js" integrity="sha384-d3UHjPdzJkZuk5H3qKYMLRyWLAQBJbby2yr2Q58hXXtAGF8RSNO9jpLDlKKPv5v3" crossorigin="anonymous"></script>
 
 <script>
     $(function () {
       var isHomePage = @Html.Raw(Model.ToString().ToLowerInvariant());
-      console.log("isHomePage =", isHomePage);
 
       // 不要忽略 hidden，確保 Select2 綁定的 select 會被驗證
       $.validator.setDefaults({ ignore: [] });
@@ -23,15 +22,12 @@
         }, "請至少選擇一個標籤");
 
         var $tags = $("select[name='SelectedTagIds']");
-        console.log("before add:", $tags.rules());
 
         if (!isHomePage) {
           $tags.rules("add", { requireOne: true });
-          console.log("after add:", $tags.rules());
         } else {
           $tags.attr("data-val", "false");
           try { $tags.rules("remove"); } catch (e) { }
-          console.log("首頁 → 已移除規則");
         }
       }
     });

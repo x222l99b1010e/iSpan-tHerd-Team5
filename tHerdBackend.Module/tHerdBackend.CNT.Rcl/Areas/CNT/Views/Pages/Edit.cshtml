@@ -6,16 +6,15 @@
 
 @section Styles {
     <!-- Select2 CSS -->
-    <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" integrity="sha384-OXVF05DQEe311p6ohU11NwlnX08FzMCsyoXzGOaL+83dKAb3qS17yZJxESl8YrJQ" crossorigin="anonymous" rel="stylesheet" />
     <link rel="stylesheet" href="~/_content/tHerdBackend.CNT.Rcl/css/backtotop.css" asp-append-version="true" />@* 回頂部樣式 *@          
     <link rel="stylesheet" href="~/_content/tHerdBackend.CNT.Rcl/css/fab.css" asp-append-version="true" />@* 右下角樣式 *@          
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">@* Bootstrap Icons 的引入檔*@
 
 }
 
 <div class="card shadow-sm border-0">
     <div class="card-header bg-warning-subtle text-dark fw-bold">
-        ✏️ 編輯文章
+        編輯文章
     </div>
     <div class="card-body">
         <form asp-area="CNT" asp-controller="Pages" asp-action="Edit" method="post">
@@ -147,7 +146,7 @@
     </div>
     <!-- 浮動新增按鈕 -->
     <a asp-area="CNT" asp-controller="PageBlocks" asp-action="Add" asp-route-pageId="@Model.PageId"
-       class="btn btn-success rounded-circle shadow-lg fab-btn"
+       class="btn btn-primary rounded-circle shadow-lg fab-btn"
        data-bs-toggle="tooltip" data-bs-placement="left" title="新增內容區塊">
         <i class="bi bi-file-earmark-plus fab-icon"></i>
     </a>
@@ -160,7 +159,7 @@
          role="alert" aria-live="assertive" aria-atomic="true"
          data-bs-delay="2000">
         <div class="d-flex">
-            <div class="toast-body">✅ 排序已更新</div>
+            <div class="toast-body">排序已更新</div>
             <button type="button" class="btn-close btn-close-white me-2 m-auto"
                     data-bs-dismiss="toast" aria-label="Close"></button>
         </div>
@@ -171,7 +170,7 @@
          role="alert" aria-live="assertive" aria-atomic="true"
          data-bs-delay="3000">
         <div class="d-flex">
-            <div class="toast-body">❌ 排序更新失敗，請重試</div>
+            <div class="toast-body">排序更新失敗，請重試</div>
             <button type="button" class="btn-close btn-close-white me-2 m-auto"
                     data-bs-dismiss="toast" aria-label="Close"></button>
         </div>
@@ -179,11 +178,10 @@
 </div>
 
 @section Scripts {
-    <partial name="_ValidationScriptsPartial" />   @* 必須先載入 jQuery Validate *@
     <partial name="_Select2ValidationPartial" model="Model.IsHomePage" />  @* 再載入 Select2 驗證邏輯 *@
     <partial name="_BlockListScripts" />
     @await Html.PartialAsync("_FlatpickrScriptsPartial")
-    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js" integrity="sha384-d3UHjPdzJkZuk5H3qKYMLRyWLAQBJbby2yr2Q58hXXtAGF8RSNO9jpLDlKKPv5v3" crossorigin="anonymous"></script>
 
         <script>
             $(document).ready(function () {

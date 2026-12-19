@@ -2,7 +2,6 @@
 @using X.PagedList
 @using X.PagedList.Mvc.Core
 @section Styles{
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">@* Bootstrap Icons 的引入檔*@
     <link rel="stylesheet" href="~/_content/tHerdBackend.CNT.Rcl/css/backtotop.css" asp-append-version="true" />@* 回頂部樣式 *@          
     
 }
@@ -56,7 +55,7 @@
     || !string.IsNullOrEmpty(ViewBag.Keyword as string))
 {
     <div class="alert alert-info border rounded p-2 mb-2 d-flex align-items-center flex-wrap">
-        <span class="fw-bold me-2">🔎 篩選條件：</span>
+        <span class="fw-bold me-2">篩選條件：</span>
 
         @* 分類 Badge *@
         @if (ViewBag.PageTypeId != null && (int)ViewBag.PageTypeId > 0)
@@ -158,8 +157,8 @@
                                   class="d-inline">
                                 @Html.AntiForgeryToken()
                                 <button type="submit"
-                                        class="btn btn-sm btn-outline-success me-1"
-                                        onclick="return confirm('確定要還原這篇文章嗎？');">
+                                        class="btn btn-sm btn-outline-primary me-1"
+                                        data-confirm="確定要還原這篇文章嗎？" data-confirm-safe>
                                     <i class="fa-solid fa-rotate-left me-1"></i>還原
                                 </button>
                             </form>
@@ -171,7 +170,7 @@
                                 @Html.AntiForgeryToken()
                                 <button type="submit"
                                         class="btn btn-sm btn-outline-danger"
-                                        onclick="return confirm('⚠️ 確定要永久刪除這篇文章嗎？此動作無法還原！');">
+                                        data-confirm="確定要永久刪除這篇文章嗎？此動作無法還原！">
                                     <i class="fa-solid fa-trash-can me-1"></i>永久刪除
                                 </button>
                             </form>
