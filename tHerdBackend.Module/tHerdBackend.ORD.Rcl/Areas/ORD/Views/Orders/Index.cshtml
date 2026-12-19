@@ -350,12 +350,6 @@
             if (!options.crossDomain) xhr.setRequestHeader('RequestVerificationToken', $('input[name="__RequestVerificationToken"]').val());
         });
 
-        // 收件人、地址、商品名稱來自前台會員輸入，組 HTML 前一律編碼
-        function escapeHtml(value) {
-            return String(value ?? '').replace(/[&<>"']/g, function (c) {
-                return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-            });
-        }
     </script>
 
     <!-- 準備狀態選項的 JavaScript 變數 -->
@@ -377,7 +371,6 @@
 
     <script>
         $(document).ready(function() {
-            console.log('頁面載入完成，開始初始化...');
 
             // ===== DataTables 初始化 =====
             var table = $('#ordersTable').DataTable({
@@ -841,14 +834,14 @@
 
                     var html = '<div class="order-detail-card">' +
                         '<h6>收件資訊</h6>' +
-                        '<p><strong>收件人：</strong>' + escapeHtml(o.receiverName || '-') + '</p>' +
-                        '<p><strong>電話：</strong>' + escapeHtml(o.receiverPhone || '-') + '</p>' +
-                        '<p><strong>地址：</strong>' + escapeHtml(o.receiverAddress || '-') + '</p>' +
-                        '<p><strong>配送方式：</strong>' + escapeHtml(o.shippingMethod || '-') + '</p>' +
-                        '<p><strong>出貨單號：</strong>' + escapeHtml(trackingDisplay) + '</p>' +
+                        '<p><strong>收件人：</strong>' + tHerd.escapeHtml(o.receiverName || '-') + '</p>' +
+                        '<p><strong>電話：</strong>' + tHerd.escapeHtml(o.receiverPhone || '-') + '</p>' +
+                        '<p><strong>地址：</strong>' + tHerd.escapeHtml(o.receiverAddress || '-') + '</p>' +
+                        '<p><strong>配送方式：</strong>' + tHerd.escapeHtml(o.shippingMethod || '-') + '</p>' +
+                        '<p><strong>出貨單號：</strong>' + tHerd.escapeHtml(trackingDisplay) + '</p>' +
                         '</div>' +
                         '<h6>商品明細</h6>' +
-                        '<table class="table table-sm table-bordered">' +
+                        '<table class="table table-sm">' +
                         '<thead><tr><th>商品</th><th>規格</th><th>單價</th><th>數量</th><th>庫存</th><th>小計</th></tr></thead>' +
                         '<tbody>';
 
@@ -856,8 +849,8 @@
                         var item = items[i];
                         var stockClass = (item.qty > item.stockQty) ? "text-danger fw-bold" : "text-success";
                         html += '<tr>' +
-                            '<td>' + escapeHtml(item.productName) + '</td>' +
-                            '<td>' + escapeHtml(item.skuSpec) + '</td>' +
+                            '<td>' + tHerd.escapeHtml(item.productName) + '</td>' +
+                            '<td>' + tHerd.escapeHtml(item.skuSpec) + '</td>' +
                             '<td>' + 'NT$' + Number(item.unitPrice).toLocaleString() + '</td>' +
                             '<td>' + item.qty + '</td>' +
                             '<td class="' + stockClass + '">' + item.stockQty + '</td>' +
@@ -867,7 +860,7 @@
 
                     html += '</tbody></table>' +
                         '<div class="order-summary">' +
-                        '<p><strong>優惠券：</strong>' + escapeHtml(o.couponName || '-') + '</p>'+
+                        '<p><strong>優惠券：</strong>' + tHerd.escapeHtml(o.couponName || '-') + '</p>'+
                         '<p><strong>優惠折扣：</strong>' + 'NT$' + Number(o.discountTotal || 0).toLocaleString() + '</p>' +
                         '<p><strong>運費：</strong>' + 'NT$' + Number(o.shippingFee || 0).toLocaleString() + '</p>' +
                         '<p><strong>總金額：</strong>' + 'NT$' + Number(o.totalAmount || 0).toLocaleString() + '</p>' +
@@ -909,7 +902,6 @@
             window.location.href = url.toString();
         }
 
-            console.log('所有功能初始化完成');
 
 
         });

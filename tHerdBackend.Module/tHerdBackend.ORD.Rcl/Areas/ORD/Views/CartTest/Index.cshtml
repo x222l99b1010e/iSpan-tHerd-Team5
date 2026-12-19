@@ -77,8 +77,6 @@
 </div>
 
 @section Styles {
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" />
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" />
     <style>
         body {
             background-color: #f8f9fa;
@@ -216,8 +214,7 @@
 
 @section Scripts {
     @Html.AntiForgeryToken()
-    <script src="https://cdn.jsdelivr.net/npm/vue@3.3.4/dist/vue.global.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.jsdelivr.net/npm/vue@3.3.4/dist/vue.global.js" integrity="sha384-3QkgNmJ54e06hSufVW1cfVa+tPTYFCaFiat0JgSkZgIjasMRDQg7Bc0KWR3OgKt1" crossorigin="anonymous"></script>
     <script>
         const { createApp } = Vue;
 
@@ -249,7 +246,7 @@
             async removeItem(i){
               const removed = this.cartItems[i];
               this.cartItems.splice(i,1);
-              Swal.fire({toast:true,position:'top-end',icon:'success',title:`已移除：${removed.productName}`, showConfirmButton:false, timer:1800});
+              Swal.fire({toast:true,position:'top-end',icon:'success',titleText:`已移除：${removed.productName}`, showConfirmButton:false, timer:1800});
             },
             async checkout(){
               this.isProcessing = true;
@@ -271,10 +268,9 @@
                     icon:'success',
                     title:'訂單建立成功',
                     html:`<div style="text-align:left;font-size:15px;line-height:1.6;">
-                            <p><b style="color:#444;">訂單編號：</b>${result.orderNo}</p>
+                            <p><b style="color:#444;">訂單編號：</b>${tHerd.escapeHtml(result.orderNo)}</p>
                             <p><b style="color:#444;">金額：</b>NT$ ${result.totalAmount.toLocaleString()}</p>
                           </div>`,
-                    confirmButtonColor:'#667eea'
                   });
                 } else {
                   Swal.fire({
@@ -282,11 +278,10 @@
                     title:'結帳失敗',
                     html:this.formatError(result.message),
                     confirmButtonText:'OK',
-                    confirmButtonColor:'#667eea'
                   });
                 }
               } catch(err){
-                Swal.fire({icon:'error', title:'結帳失敗', text:err.message, confirmButtonColor:'#667eea'});
+                Swal.fire({icon:'error', title:'結帳失敗', text:err.message});
               } finally {
                 this.isProcessing=false;
               }
@@ -295,19 +290,19 @@
               if(!msg) return '<span>未知錯誤</span>';
               let html = `<div style="text-align:left;font-size:15px;">`;
               if(msg.includes("以下商品")){
-                html += `<p style="color:#444;">${msg.split('：')[0]}：</p>`;
-                const list = msg.split('：')[1].split('|||');
+                html += `<p style="color:#444;">${tHerd.escapeHtml(msg.split('：')[0])}：</p>`;
+                const list = (msg.split('：')[1] || '').split('|||');
                 html += list.map((entry,idx)=>{
                   const [product, option, status] = entry.split('||');
                   return `
                     <div style="margin-bottom:12px;padding-left:10px;border-left:3px solid #667eea;">
-                      <div style="font-weight:700;color:#2c3e50;">${idx+1}. ${product.trim()}</div>
-                      <div style="color:#6c757d;">規格：${option.trim()}</div>
-                      <div style="color:#c0392b;font-weight:600;">狀態：${status.trim()}</div>
+                      <div style="font-weight:700;color:#2c3e50;">${idx+1}. ${tHerd.escapeHtml((product || '').trim())}</div>
+                      <div style="color:#6c757d;">規格：${tHerd.escapeHtml((option || '').trim())}</div>
+                      <div style="color:#c0392b;font-weight:600;">狀態：${tHerd.escapeHtml((status || '').trim())}</div>
                     </div>`;
                 }).join('');
               } else {
-                html += `<div>${msg}</div>`;
+                html += `<div>${tHerd.escapeHtml(msg)}</div>`;
               }
               html += `</div>`;
               return html;

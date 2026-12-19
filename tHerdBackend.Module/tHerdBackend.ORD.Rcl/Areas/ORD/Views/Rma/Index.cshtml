@@ -382,7 +382,7 @@
 
 <div class="card my-3">
     <div class="card-header py-3">
-         <h6 class="m-0 text-purple2">售後申請審核</h6>
+         <h6 class="m-0 text-purple2">申請列表</h6>
     </div>
     <div class="card-body">
 
@@ -506,7 +506,7 @@
 
             <div class="modal-body">
                 <h6 class="fw-bold">商品明細</h6>
-                <table class="table table-bordered align-middle mb-2">
+                <table class="table align-middle mb-2">
                     <thead class="table-light">
                         <tr>
                             <th>商品</th>
@@ -533,7 +533,7 @@
                     原因：<span id="reasonText">-</span>
                 </div>
 
-                <table class="table table-bordered align-middle">
+                <table class="table align-middle">
                     <thead class="table-light">
                         <tr>
                             <th>商品</th>
@@ -551,10 +551,10 @@
             </div>
 
             <div class="modal-footer">
-                <button type="button" class="btn btn-success" id="btnApproveRefund">批准退款</button>
+                <button type="button" class="btn btn-primary" id="btnApproveRefund">批准退款</button>
                 <button type="button" class="btn btn-primary" id="btnApproveReship">批准補寄</button>
-                <button type="button" class="btn btn-danger" id="btnReject">駁回</button>
-                <button type="button" class="btn btn-secondary" id="btnComplete">結單</button>
+                <button type="button" class="btn btn-outline-danger" id="btnReject">駁回</button>
+                <button type="button" class="btn btn-outline-primary" id="btnComplete">結單</button>
                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">關閉</button>
             </div>
         </div>
@@ -577,9 +577,6 @@
         // DataTable 初始化
         $(document).ready(function() {
         $('#rmaTable').DataTable({
-            "language": {
-                "url": "https://cdn.datatables.net/plug-ins/1.11.5/i18n/zh-HANT.json"
-            },
             "order": [[ 5, "desc" ]], 
             "pageLength": @Model.PageSize,
             "lengthMenu": [[10, 25, 50, 100], [10, 25, 50, 100]],
@@ -666,9 +663,6 @@
                         $('#createdDate').text(rma.createdDate);
                         $('#reasonText').text(rma.reasonText);
 
-                        console.log('RMA 資料:', rma);
-                        console.log('狀態名稱:', rma.statusName);
-                        console.log('原始狀態:', rma.originalStatus);
 
                         // 填入訂單摘要
                         $('#coupon').text(rma.orderSummary.coupon);
@@ -681,8 +675,8 @@
                         rma.orderItems.forEach(function(item) {
                             orderItemsHtml += `
                                 <tr>
-                                    <td>${item.productName}</td>
-                                    <td>${item.skuSpec}</td>
+                                    <td>${tHerd.escapeHtml(item.productName)}</td>
+                                    <td>${tHerd.escapeHtml(item.skuSpec)}</td>
                                     <td>$${item.unitPrice}</td>
                                     <td>${item.qty}</td>
                                     <td>$${item.subTotal}</td>
@@ -696,8 +690,8 @@
                         rma.rmaItems.forEach(function(item) {
                             rmaItemsHtml += `
                                 <tr>
-                                    <td>${item.productName}</td>
-                                    <td>${item.skuSpec}</td>
+                                    <td>${tHerd.escapeHtml(item.productName)}</td>
+                                    <td>${tHerd.escapeHtml(item.skuSpec)}</td>
                                     <td>${item.originalQty}</td>
                                     <td>${item.qty}</td>
                                     <td>${item.approvedQty}</td>
@@ -715,7 +709,7 @@
                         // 顯示 Modal
                         $('#rmaDetailModal').modal('show');
                     } else {
-                        Swal.fire('錯誤', response.message, 'error');
+                        Swal.fire({ title: '錯誤', text: response.message, icon: 'error' });
                     }
                 },
                 error: function() {
@@ -739,7 +733,6 @@
         }
 
         function updateModalButtons(statusName) {
-            console.log('Modal 狀態:', statusName);
 
             // 先隱藏所有按鈕
             $('#btnApproveRefund').hide();
@@ -752,12 +745,9 @@
                 $('#btnApproveRefund').show();
                 $('#btnApproveReship').show();
                 $('#btnReject').show();
-                console.log('顯示審核按鈕');
             } else if (statusName === '退款中' || statusName === '補寄中' || statusName === 'refunding' || statusName === 'reshipping') {
                 $('#btnComplete').show();
-                console.log('顯示結單按鈕');
             } else if (statusName === '處理完成' || statusName === '駁回' || statusName === 'done' || statusName === 'rejected') {
-                console.log('無操作按鈕');
             }
         }
 
@@ -769,17 +759,16 @@
                 showCancelButton: true,
                 confirmButtonText: '確定',
                 cancelButtonText: '取消',
-                confirmButtonColor: '#652D77'
             }).then((result) => {
                 if (result.isConfirmed) {
                     $.post('/ORD/Rma/Approve', { id: id, nextStatus: 'refunding' }, function(response) {
                         if (response.ok) {
-                            Swal.fire('成功', response.message, 'success').then(() => {
+                            Swal.fire({ title: '成功', text: response.message, icon: 'success' }).then(() => {
                                 $('#rmaDetailModal').modal('hide');
                                 location.reload();
                             });
                         } else {
-                            Swal.fire('錯誤', response.message, 'error');
+                            Swal.fire({ title: '錯誤', text: response.message, icon: 'error' });
                         }
                     });
                 }
@@ -794,17 +783,16 @@
                 showCancelButton: true,
                 confirmButtonText: '確定',
                 cancelButtonText: '取消',
-                confirmButtonColor: '#652D77'
             }).then((result) => {
                 if (result.isConfirmed) {
                     $.post('/ORD/Rma/Approve', { id: id, nextStatus: 'reshipping' }, function(response) {
                         if (response.ok) {
-                            Swal.fire('成功', response.message, 'success').then(() => {
+                            Swal.fire({ title: '成功', text: response.message, icon: 'success' }).then(() => {
                                 $('#rmaDetailModal').modal('hide');
                                 location.reload();
                             });
                         } else {
-                            Swal.fire('錯誤', response.message, 'error');
+                            Swal.fire({ title: '錯誤', text: response.message, icon: 'error' });
                         }
                     });
                 }
@@ -821,7 +809,7 @@
             showCancelButton: true,
             confirmButtonText: '確定駁回',
             cancelButtonText: '取消',
-            confirmButtonColor: '#dc3545',
+            customClass: { confirmButton: 'swal-danger' },
             didOpen: () => {                         // 保證聚焦可輸入
               const ta = Swal.getInput();
               if (ta) {
@@ -835,12 +823,12 @@
               const reason = (result.value || '').trim();
               $.post('/ORD/Rma/Reject', { id: id, reason: reason || null }, function (response) {
                 if (response.ok) {
-                  Swal.fire('成功', response.message, 'success').then(() => {
+                  Swal.fire({ title: '成功', text: response.message, icon: 'success' }).then(() => {
                     $('#rmaDetailModal').modal('hide');
                     location.reload();
                   });
                 } else {
-                  Swal.fire('錯誤', response.message, 'error');
+                  Swal.fire({ title: '錯誤', text: response.message, icon: 'error' });
                 }
               });
             }
@@ -857,17 +845,16 @@
                 showCancelButton: true,
                 confirmButtonText: '確定結單',
                 cancelButtonText: '取消',
-                confirmButtonColor: '#652D77'
             }).then((result) => {
                 if (result.isConfirmed) {
                     $.post('/ORD/Rma/Complete', { id: id }, function(response) {
                         if (response.ok) {
-                            Swal.fire('成功', response.message, 'success').then(() => {
+                            Swal.fire({ title: '成功', text: response.message, icon: 'success' }).then(() => {
                                 $('#rmaDetailModal').modal('hide');
                                 location.reload();
                             });
                         } else {
-                            Swal.fire('錯誤', response.message, 'error');
+                            Swal.fire({ title: '錯誤', text: response.message, icon: 'error' });
                         }
                     });
                 }
