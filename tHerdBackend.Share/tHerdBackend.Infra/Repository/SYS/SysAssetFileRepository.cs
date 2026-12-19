@@ -761,11 +761,11 @@ namespace tHerdBackend.Infra.Repository.SYS
             // === 3️ 取得該資料夾底下的檔案 ===
             var files = await _db.SysAssetFiles
                 .Where(f => f.FolderId == progFolder.FolderId && !f.IsDeleted)
-                .OrderByDescending(f => f.CreatedDate)
                 .Select(ToDto)
                 .ToListAsync(ct);
 
-            return files;
+            // 排序放在取回之後做：欄位宣告得很寬，資料庫排序要先等一大塊記憶體（實測 6,889 筆要 25 秒，不排序只要 0.3 秒）
+            return files.OrderByDescending(f => f.CreatedDate).ToList();
         }
 
         /// <summary>
