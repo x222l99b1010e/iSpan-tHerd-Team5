@@ -178,6 +178,9 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
             ad.ButtonLink = model.ButtonLink;
             ad.StartDate = model.StartDate;
             ad.EndDate = model.EndDate == default ? null : model.EndDate;
+            ad.IsActive = model.IsActive;
+            // 前台要啟用且上架才顯示，開關打開時兩個一起設
+            if (model.IsActive) ad.Status = "aActive";
             ad.Reviser = _me.UserNumberId;
             ad.RevisedDate = DateTime.Now;
 

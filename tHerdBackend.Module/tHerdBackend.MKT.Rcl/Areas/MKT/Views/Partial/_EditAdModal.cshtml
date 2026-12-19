@@ -48,6 +48,17 @@
                                value="@(Model.EndDate?.ToString("yyyy-MM-dd"))" />
                     </div>
 
+                    <!-- 啟用：要啟用且上架前台才顯示，開關反映實際結果 -->
+                    <div class="mb-3">
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" role="switch" id="editAdActive" name="IsActive" value="true"
+                                   checked="@(Model.IsActive && Model.Status == "aActive")" />
+                            <!-- 沒勾選時瀏覽器不送出勾選框，靠這個欄位送出 false -->
+                            <input type="hidden" name="IsActive" value="false" />
+                            <label class="form-check-label" for="editAdActive">啟用（關閉後前台不顯示）</label>
+                        </div>
+                    </div>
+
                     <!-- 按鈕 -->
                     <div class="mb-3" id="editButtonTextField">
                         <label class="form-label fw-bold">按鈕文字</label>
