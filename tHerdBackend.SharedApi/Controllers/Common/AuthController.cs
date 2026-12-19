@@ -131,7 +131,7 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 			redirect = SafeLocalPath(redirect);
 			var info = await _signInMgr.GetExternalLoginInfoAsync();
 			if (info == null)
-				return Redirect($"{(redirect ?? "/")}?login=failed");
+				return Redirect(LoginFailureUrl("failed", redirect));
 
 			// 取外部提供者 claims
 			var email = info.Principal.FindFirstValue(ClaimTypes.Email);
@@ -140,7 +140,7 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 			var displayName = info.Principal.FindFirstValue(ClaimTypes.Name) ?? (email ?? "");
 
 			if (string.IsNullOrWhiteSpace(email))
-				return Redirect($"{(redirect ?? "/")}?login=failed");
+				return Redirect(LoginFailureUrl("failed", redirect));
 
 			var signInResult = await _signInMgr.ExternalLoginSignInAsync(info.LoginProvider, info.ProviderKey, isPersistent: rememberMe);
 			ApplicationUser user;
@@ -150,7 +150,7 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 				// Google 沒確認過這個 email，就不能用它建立或綁定帳號
 				var emailVerified = string.Equals(info.Principal.FindFirstValue("email_verified"), "true", StringComparison.OrdinalIgnoreCase);
 				if (!emailVerified)
-					return Redirect($"{(redirect ?? "/")}?login=failed");
+					return Redirect(LoginFailureUrl("failed", redirect));
 
 				// 沒綁定過 → 用 email 找；沒有就新建（對齊 register：IsActive / MemberRankId / ReferralCode）
 				user = await _userMgr.FindByEmailAsync(email);
@@ -173,7 +173,7 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 					};
 					var createRes = await _userMgr.CreateAsync(user);
 					if (!createRes.Succeeded)
-						return Redirect($"{(redirect ?? "/")}?login=failed");
+						return Redirect(LoginFailureUrl("failed", redirect));
 
 					// 與 register 對齊：預設加入 Member 角色
 					try { await _userMgr.AddToRoleAsync(user, "Member"); } catch { /* 忽略失敗，不影響登入 */ }
@@ -183,7 +183,7 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 					// 員工帳號不自動綁定 Google，避免同 email 的 Google 帳號接管員工帳號
 					var existingRoles = await _userMgr.GetRolesAsync(user);
 					if (existingRoles.Any(r => r != "Member"))
-						return Redirect($"{(redirect ?? "/")}?login=failed");
+						return Redirect(LoginFailureUrl("failed", redirect));
 
 					// 帳號已存在但未有推薦碼 → 回填一次（與 register 規則一致）
 					if (string.IsNullOrEmpty(user.ReferralCode))
@@ -193,13 +193,13 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 					}
 					// 若帳號被停用
 					if (!user.IsActive)
-						return Redirect($"{(redirect ?? "/")}?login=disabled");
+						return Redirect(LoginFailureUrl("disabled", redirect));
 				}
 
 				// 綁定外部登入
 				var bindRes = await _userMgr.AddLoginAsync(user, info);
 				if (!bindRes.Succeeded)
-					return Redirect($"{(redirect ?? "/")}?login=failed");
+					return Redirect(LoginFailureUrl("failed", redirect));
 			}
 			else
 			{
@@ -207,7 +207,7 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 				user = await _userMgr.FindByLoginAsync(info.LoginProvider, info.ProviderKey)
 					   ?? await _userMgr.FindByEmailAsync(email);
 				if (user == null)
-					return Redirect($"{(redirect ?? "/")}?login=failed");
+					return Redirect(LoginFailureUrl("failed", redirect));
 
 				// 若已存在但沒推薦碼 → 也補上
 				if (string.IsNullOrEmpty(user.ReferralCode))
@@ -216,7 +216,7 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 					await _userMgr.UpdateAsync(user);
 				}
 				if (!user.IsActive)
-					return Redirect($"{(redirect ?? "/")}?login=disabled");
+					return Redirect(LoginFailureUrl("disabled", redirect));
 			}
 
 			// 發 JWT + Refresh（沿用既有）
@@ -235,6 +235,13 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 				$"&redirect={Uri.EscapeDataString(redirect ?? "/")}";
 
 			return Redirect(target);
+		}
+
+		// Google 登入失敗時導回前台登入頁（原本導向相對路徑，會落在 API 主機上變成 404），帶原因讓前台顯示訊息
+		private string LoginFailureUrl(string reason, string? redirect)
+		{
+			var loginUrl = _cfg["Auth:FrontLoginUrl"] ?? "http://localhost:5173/user/login";
+			return $"{loginUrl}?login={reason}&redirect={Uri.EscapeDataString(SafeLocalPath(redirect))}";
 		}
 
 		// 寄給使用者的驗證連結用設定好的公開網址（Auth:ApiPublicBaseUrl）。請求的 Host 可以被偽造，
