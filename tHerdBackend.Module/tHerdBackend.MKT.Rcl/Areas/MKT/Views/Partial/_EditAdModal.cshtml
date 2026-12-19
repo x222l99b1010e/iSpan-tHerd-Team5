@@ -181,12 +181,7 @@
             if (result.success) {
                 Swal.fire({ icon: 'success', title: '更新成功', timer: 1200, showConfirmButton: false });
                 $('#editAdModal').modal('hide');
-                if (window.calendar && typeof window.calendar.refetchEvents === 'function') {
-                    window.calendar.refetchEvents();
-                }
-                if (typeof updateAdCount === 'function') {
-                    updateAdCount();
-                }
+                window.dispatchEvent(new Event('mkt:changed'));
             } else {
                 Swal.fire({ title: '錯誤', text: result.message, icon: 'error' });
             }
@@ -223,12 +218,7 @@
             if (result.success) {
                 Swal.fire({ icon: 'success', titleText: result.message || '已永久刪除', timer: 1500, showConfirmButton: false });
                 $('#editAdModal').modal('hide');
-                if (window.calendar && typeof window.calendar.refetchEvents === 'function') {
-                    window.calendar.refetchEvents();
-                }
-                if (typeof updateAdCount === 'function') {
-                    updateAdCount();
-                }
+                window.dispatchEvent(new Event('mkt:changed'));
             } else {
                 Swal.fire({ title: '錯誤', text: result.message, icon: 'error' });
             }

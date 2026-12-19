@@ -1,4 +1,6 @@
 ﻿@using tHerdBackend.Infra.Models
+@using tHerdBackend.MKT.Rcl.Areas.MKT.ViewModels
+@addTagHelper Microsoft.AspNetCore.Mvc.TagHelpers.ScriptTagHelper, Microsoft.AspNetCore.Mvc.TagHelpers
 @{
     ViewData["Title"] = "優惠券管理";
 }
@@ -13,14 +15,7 @@
 
 <div class="container-fluid px-0">
     <div class="page-actions">
-        <div class="btn-group segmented" role="group" aria-label="呈現方式">
-            <button type="button" class="btn btn-outline-secondary" data-view="list" aria-pressed="false"><i class="fa-solid fa-list me-1"></i>清單</button>
-            <button type="button" class="btn btn-outline-secondary" data-view="calendar" aria-pressed="false"><i class="fa-solid fa-calendar-days me-1"></i>月曆</button>
-        </div>
-        <div class="input-group calendar-jump d-none" id="jumpBox">
-            <label class="input-group-text" for="jumpToDate">跳至日期</label>
-            <input type="date" id="jumpToDate" class="form-control" />
-        </div>
+        @await Html.PartialAsync("~/Areas/MKT/Views/Partial/_ViewSwitch.cshtml")
         <div class="ms-auto d-flex flex-wrap gap-2">
             <button id="btnAddRule" type="button" class="btn btn-outline-secondary"><i class="fa-solid fa-plus me-1"></i>新增優惠規則</button>
             <button id="btnEditRule" type="button" class="btn btn-outline-secondary"><i class="fa-solid fa-pen-to-square me-1"></i>修改優惠規則</button>
@@ -28,34 +23,8 @@
         </div>
     </div>
 
-    <div class="card d-none" id="listView">
-        <div class="card-header d-flex flex-wrap align-items-center gap-3">
-            <h6 class="m-0">優惠券清單</h6>
-            <div class="btn-group btn-group-sm segmented ms-auto" role="group" aria-label="優惠券狀態">
-                <button type="button" class="btn btn-outline-secondary active" data-tab="active" aria-pressed="true">進行中 <span data-count="active"></span></button>
-                <button type="button" class="btn btn-outline-secondary" data-tab="upcoming" aria-pressed="false">即將開始 <span data-count="upcoming"></span></button>
-                <button type="button" class="btn btn-outline-secondary" data-tab="ended" aria-pressed="false">已結束 <span data-count="ended"></span></button>
-                <button type="button" class="btn btn-outline-secondary" data-tab="disabled" aria-pressed="false">停用 <span data-count="disabled"></span></button>
-                <button type="button" class="btn btn-outline-secondary" data-tab="all" aria-pressed="false">全部 <span data-count="all"></span></button>
-            </div>
-        </div>
-        <div class="card-body">
-            <table id="couponTable" class="table w-100">
-                <thead>
-                    <tr>
-                        <th>優惠券</th>
-                        <th>折抵</th>
-                        <th>發放期間</th>
-                        <th>剩餘數量</th>
-                        <th>狀態</th>
-                        <th>操作</th>
-                    </tr>
-                </thead>
-            </table>
-        </div>
-    </div>
-
-    <div id="calendar" class="d-none"></div>
+    @await Html.PartialAsync("~/Areas/MKT/Views/Partial/_ListCard.cshtml",
+        new MktListCard("優惠券清單", new[] { "優惠券", "折抵", "發放期間", "剩餘數量", "狀態", "操作" }))
 </div>
 
 <!-- Modal 區塊 -->
@@ -76,6 +45,7 @@
 @section Scripts {
     <script src="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.js" integrity="sha384-5/vsv56401Wf+RP3yE5/aIKW4wutk4nLY3HjueTXN0rA+DmweMtrYaN6RSjdv31b" crossorigin="anonymous"></script>
     <script src="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/locales/zh-tw.js" integrity="sha384-bjklIZcU0I9JZkUpuuVEnm4Tk03+Bv9FftQ/0DaxslEmoQAZu09FTfGi/yOSO+wu" crossorigin="anonymous"></script>
+    <script src="~/_content/tHerdBackend.MKT.Rcl/js/mkt-list.js" asp-append-version="true"></script>
 
     <script>
         // 這頁的 POST 都帶防偽 token（後端 AutoValidateAntiforgeryToken）
@@ -124,32 +94,6 @@
         }
 
         $(function () {
-            let calendar = null;
-
-            function createCalendar() {
-                return new FullCalendar.Calendar(document.getElementById("calendar"), {
-                    initialView: "dayGridMonth",
-                    timeZone: 'Asia/Taipei',
-                    themeSystem: 'bootstrap5',
-                    displayEventTime: false,
-                    height: 700,
-                    locale: 'zh-tw',
-                    headerToolbar: {
-                        left: 'prev,next today',
-                        center: 'title',
-                        right: 'dayGridMonth,timeGridWeek,timeGridDay'
-                    },
-                    buttonText: {
-                        today: '今天',
-                        month: '月',
-                        week: '週',
-                        day: '日'
-                    },
-                    events: '@Url.Action("GetEvents", "Coupons", new { area = "MKT" })',
-                    eventClick: info => openEditCoupon(info.event.id)
-                });
-            }
-
             function openEditCoupon(id) {
                 $.ajax({ url: '/MKT/Coupons/GetCouponById/' + encodeURIComponent(id), dataType: 'json', timeout: 10000 })
                     .done(function (d) {
@@ -191,30 +135,15 @@
                     });
             }
 
-            // ===== 清單 =====
+            // ===== 清單 / 月曆 =====
             const esc = tHerd.escapeHtml;
-            const STATES = {
-                active: ['bg-success', '進行中'],
-                upcoming: ['bg-warning', '即將開始'],
-                ended: ['bg-secondary', '已結束'],
-                disabled: ['bg-secondary', '停用']
-            };
-            const warn = text => `<div class="small text-danger"><i class="fa-solid fa-triangle-exclamation me-1"></i>${text}</div>`;
-            let currentTab = 'active';
 
             function discountText(row) {
                 const amount = Number(row.amount) || 0;
                 const percent = Number(row.percent) || 0;
                 if (amount > 0) return `折 $${amount.toLocaleString('zh-TW')}`;
                 if (percent > 0 && percent <= 100) return `折 ${percent}%`;
-                return warn('折扣設定有誤');
-            }
-
-            function periodText(row) {
-                const from = esc(row.start.slice(0, 10));
-                if (!row.end) return `${from} 起<div class="small text-muted">永久有效</div>`;
-                const range = `<span title="${esc(row.start)} ～ ${esc(row.end)}">${from} ～ ${esc(row.end.slice(0, 10))}</span>`;
-                return range + (row.endBeforeStart ? warn('結束早於開始') : '');
+                return mktList.warn('折扣設定有誤');
             }
 
             function stockText(row) {
@@ -222,8 +151,8 @@
                 const total = Number(row.total) || 0;
                 const percent = total > 0 ? Math.min(Math.max(left / total, 0), 1) * 100 : 0;
                 let note = '';
-                if (left < 0 || total < 0) note = warn('數量是負數');
-                else if (left > total) note = warn('剩餘大於總量');
+                if (left < 0 || total < 0) note = mktList.warn('數量是負數');
+                else if (left > total) note = mktList.warn('剩餘大於總量');
                 else if (left === 0) note = '<div class="small text-muted">已領完</div>';
                 return `${left.toLocaleString('zh-TW')} / ${total.toLocaleString('zh-TW')}
                         <div class="progress coupon-stock" role="progressbar" aria-label="剩餘比例" aria-valuenow="${Math.round(percent)}" aria-valuemin="0" aria-valuemax="100">
@@ -231,43 +160,15 @@
                         </div>${note}`;
             }
 
-            // 逾時或伺服器錯誤時自動重試一次（查詢是唯讀的，重送沒有副作用）
-            function loadList(data, callback) {
-                const order = data.order[0];
-                const params = {
-                    draw: data.draw,
-                    start: data.start,
-                    length: data.length,
-                    tab: currentTab,
-                    keyword: data.search.value,
-                    sort: order ? data.columns[order.column].name : '',
-                    dir: order ? order.dir : ''
-                };
-                const request = retries => $.ajax({ url: '@Url.Action("GetList", "Coupons", new { area = "MKT" })', data: params, dataType: 'json', timeout: 10000 })
-                    .done(json => {
-                        if (!json || !json.data) return failed();
-                        $.each(json.counts, (name, count) => $(`[data-count="${name}"]`).text(count));
-                        callback(json);
-                    })
-                    .fail(xhr => {
-                        if (retries > 0 && xhr.status !== 400) return request(retries - 1);
-                        failed();
-                    });
-                const failed = () => {
-                    tHerd.error('優惠券清單載入失敗，請稍後再試');
-                    callback({ draw: data.draw, data: [], recordsTotal: 0, recordsFiltered: 0 });
-                };
-                request(1);
-            }
-
-            const table = $('#couponTable').DataTable({
-                serverSide: true,
-                processing: true,
-                searchDelay: 400,
-                pageLength: 10,
-                lengthMenu: [10, 25, 50, 100],
-                ajax: loadList,
-                order: [[2, 'desc']],
+            mktList.init({
+                label: '優惠券',
+                listUrl: '@Url.Action("GetList", "Coupons", new { area = "MKT" })',
+                viewKey: 'mktCouponView',
+                onEdit: openEditCoupon,
+                calendar: {
+                    timeZone: 'Asia/Taipei',
+                    events: '@Url.Action("GetEvents", "Coupons", new { area = "MKT" })'
+                },
                 columns: [
                     {
                         data: null,
@@ -275,72 +176,11 @@
                         render: (data, type, row) => `${esc(row.name)}<div class="small text-muted">${esc(row.code)} · ${esc(row.campaign)}</div>`
                     },
                     { data: null, orderable: false, render: (data, type, row) => discountText(row) },
-                    { data: null, name: 'start', render: (data, type, row) => periodText(row) },
+                    mktList.columns.period,
                     { data: null, name: 'left', render: (data, type, row) => stockText(row) },
-                    {
-                        data: 'state',
-                        orderable: false,
-                        render: state => {
-                            const [color, text] = STATES[state] ?? ['bg-secondary', '—'];
-                            return `<span class="badge ${color}">${text}</span>`;
-                        }
-                    },
-                    {
-                        data: 'id',
-                        orderable: false,
-                        render: id => `<div class="table-actions"><button type="button" class="btn btn-sm btn-outline-primary js-edit" data-id="${Number(id)}"><i class="fa-solid fa-pen-to-square me-1"></i>編輯</button></div>`
-                    }
+                    mktList.columns.state,
+                    mktList.columns.edit
                 ]
-            });
-
-            // 刪掉某頁最後一筆後，停在最後一頁而不是空白頁
-            table.on('draw', function () {
-                const info = table.page.info();
-                if (info.page > 0 && info.start >= info.recordsDisplay) table.page('last').draw('page');
-            });
-
-            $('#couponTable').on('click', '.js-edit', function () {
-                openEditCoupon($(this).data('id'));
-            });
-
-            function press($buttons, $current) {
-                $buttons.removeClass('active').attr('aria-pressed', 'false');
-                $current.addClass('active').attr('aria-pressed', 'true');
-            }
-
-            $('[data-tab]').on('click', function () {
-                currentTab = $(this).data('tab');
-                press($('[data-tab]'), $(this));
-                table.page('first').draw('page');
-            });
-
-            // ===== 清單 / 月曆切換（記住上次的選擇） =====
-            const VIEW_KEY = 'mktCouponView';
-
-            function showView(view) {
-                const isCalendar = view === 'calendar';
-                press($('[data-view]'), $(`[data-view="${view}"]`));
-                $('#listView').toggleClass('d-none', isCalendar);
-                $('#calendar, #jumpBox').toggleClass('d-none', !isCalendar);
-                if (!isCalendar) {
-                    table.columns.adjust();
-                } else if (calendar) {
-                    calendar.updateSize();
-                } else {
-                    calendar = createCalendar();
-                    calendar.render();
-                }
-                try { localStorage.setItem(VIEW_KEY, view); } catch (e) { /* 無痕模式等情況不記也沒關係 */ }
-            }
-
-            $('[data-view]').on('click', function () { showView($(this).data('view')); });
-
-            let savedView = null;
-            try { savedView = localStorage.getItem(VIEW_KEY); } catch (e) { /* 讀不到就用清單 */ }
-            showView(savedView === 'calendar' ? 'calendar' : 'list');
-
-            $("#jumpToDate").on("change", function () {
-                if (this.value && calendar) calendar.gotoDate(this.value);
             });
 
             $("#CreateCoupon").on("click", function () {
@@ -438,7 +278,7 @@
                         if (res.success) {
                             Swal.fire("成功", "優惠券已新增！", "success").then(() => {
                                 $("#createCouponModal").modal("hide");
-                                window.dispatchEvent(new Event('coupon:changed'));
+                                window.dispatchEvent(new Event('mkt:changed'));
                             });
                         } else {
                             Swal.fire({ title: '錯誤', text: '新增失敗：' + res.message, icon: 'error' });
@@ -482,7 +322,7 @@
                         if(res.success){
                             Swal.fire("成功","優惠券已更新！","success").then(()=> {
                                 $("#editCouponModal").modal("hide");
-                                window.dispatchEvent(new Event('coupon:changed'));
+                                window.dispatchEvent(new Event('mkt:changed'));
                             });
                         } else {
                             let cleanMsg = translateErrorMessage(res.message);
@@ -516,7 +356,7 @@
                                 if(res.success){
                                     Swal.fire({ title: '完成', text: res.message || '優惠券已刪除', icon: 'success' }).then(()=> {
                                         $("#editCouponModal").modal("hide");
-                                        window.dispatchEvent(new Event('coupon:changed'));
+                                        window.dispatchEvent(new Event('mkt:changed'));
                                     });
                                 } else {
                                     let cleanMsg = translateErrorMessage(res.message);
@@ -576,11 +416,6 @@
 
 
         // 修改規則的儲存寫在 _EditCouponRule 部分頁（按鈕是 #updateRuleBtn，跟著部分頁用 AJAX 載入）
-
-            window.addEventListener('coupon:changed', function () {
-                table.ajax.reload(null, false);
-                calendar?.refetchEvents();
-            });
         });
     </script>
 }

@@ -1,4 +1,6 @@
-﻿@{
+﻿@using tHerdBackend.MKT.Rcl.Areas.MKT.ViewModels
+@addTagHelper Microsoft.AspNetCore.Mvc.TagHelpers.ScriptTagHelper, Microsoft.AspNetCore.Mvc.TagHelpers
+@{
     ViewData["Title"] = "活動管理";
 }
 @section Styles {
@@ -8,14 +10,11 @@
 
 <div class="container-fluid px-0">
     <div class="page-actions">
-        <div class="calendar-summary">共 <strong id="campaignCount">0</strong> 個活動</div>
-        <div class="input-group calendar-jump">
-            <label class="input-group-text" for="jumpToDate">跳至日期</label>
-            <input type="date" id="jumpToDate" class="form-control" />
-        </div>
+        @await Html.PartialAsync("~/Areas/MKT/Views/Partial/_ViewSwitch.cshtml")
         <button id="openCreateCampaign" type="button" class="btn btn-primary ms-auto"><i class="fa-solid fa-plus me-1"></i>新增活動</button>
     </div>
-    <div id="calendar"></div>
+    @await Html.PartialAsync("~/Areas/MKT/Views/Partial/_ListCard.cshtml",
+        new MktListCard("活動清單", new[] { "活動", "活動期間", "優惠券", "狀態", "操作" }))
 </div>
 
 <!-- Modals -->
@@ -28,6 +27,7 @@
 @section Scripts {
 <script src="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.js" integrity="sha384-5/vsv56401Wf+RP3yE5/aIKW4wutk4nLY3HjueTXN0rA+DmweMtrYaN6RSjdv31b" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/locales/zh-tw.js" integrity="sha384-bjklIZcU0I9JZkUpuuVEnm4Tk03+Bv9FftQ/0DaxslEmoQAZu09FTfGi/yOSO+wu" crossorigin="anonymous"></script>
+<script src="~/_content/tHerdBackend.MKT.Rcl/js/mkt-list.js" asp-append-version="true"></script>
 
 <script>
     // 這頁的 POST 都帶防偽 token（後端 AutoValidateAntiforgeryToken）
@@ -37,91 +37,62 @@
         }
     });
 
-    document.addEventListener('DOMContentLoaded', function () {
-        var calendarEl = document.getElementById('calendar');
+    $(function () {
+        const esc = tHerd.escapeHtml;
 
-        var calendar = new FullCalendar.Calendar(calendarEl, {
-            initialView: 'dayGridMonth',
-            themeSystem: 'bootstrap5',
-            events: '/MKT/Campaigns/GetEvents', // 後端回傳需包含 color 屬性
-            displayEventTime: false,
-            height: 700,
-            locale: 'zh-tw',
-            aspectRatio: 1.5,
-            headerToolbar: {
-                left: 'prev,next today',
-                center: 'title',
-                right: 'dayGridMonth,timeGridWeek,timeGridDay'
-            },
-            buttonText: {
-                today: '今天',
-                month: '月',
-                week: '週',
-                day: '日'
-            },
-            eventDisplay: 'block',
-            eventMouseEnter: function (info) {
-                $(info.el).tooltip({
-                    title: info.event.title,
-                    placement: 'top',
-                    trigger: 'hover',
-                    container: 'body'
-                }).tooltip('show');
-            },
-            eventMouseLeave: function (info) {
-                $(info.el).tooltip('dispose');
-            },
-            eventClick: function (info) {
-                var eventId = info.event.id;
-                fetch(`/MKT/Campaigns/GetEventById/${eventId}`)
-                    .then(response => response.json())
-                    .then(data => {
-                        $("#editId").val(data.id);
-                        $("#editTitle").val(data.title);
-                        $("#editTypeDisplay").val(data.type === "cmd" ? "滿額折扣" : "全館折扣");
-                        $("#editType").val(data.type);
-                        $("#editDescription").val(data.description);
-                        $("#editStart").val(data.startDate?.split('T')[0] || '');
-                        $("#editEnd").val(data.endDate?.split('T')[0] || '');
-                        $("#editStatus").val(data.status);
-                        $("#editCreator").val(data.creator);
-                        $("#editImgId").val(data.imgId || '');
-                        $(".editProductType").prop("checked", false);
-                        if (data.productType) {
-                            data.productType.split(',').forEach(pt => {
-                                $(".editProductType[value='" + pt + "']").prop("checked", true);
-                            });
-                        }
-                        $("#editIsActive").prop("checked", data.isActive);
-                        $("#editModal").modal("show");
-                    })
-                    .catch(err => console.error(err));
-            }
-        });
-
-        calendar.render();
-
-        // 更新活動總數
-        function updateCampaignCount() {
-            $.get('/MKT/Campaigns/GetTotalCount', function (res) {
-                $("#campaignCount").fadeOut(150, function () {
-                    $(this).text(res.count || 0).fadeIn(150);
+        function openEditCampaign(id) {
+            $.ajax({ url: '/MKT/Campaigns/GetEventById/' + encodeURIComponent(id), dataType: 'json', timeout: 10000 })
+                .done(function (data) {
+                    $("#editId").val(data.id);
+                    $("#editTitle").val(data.title);
+                    $("#editType").val(data.type);
+                    $("#editDescription").val(data.description);
+                    $("#editStart").val(data.startDate?.split('T')[0] || '');
+                    $("#editEnd").val(data.endDate?.split('T')[0] || '');
+                    $("#editStatus").val(data.status);
+                    $("#editCreator").val(data.creator);
+                    $("#editImgId").val(data.imgId || '');
+                    $(".editProductType").prop("checked", false);
+                    if (data.productType) {
+                        data.productType.split(',').forEach(pt => {
+                            $(".editProductType").filter(function () { return this.value === pt; }).prop("checked", true);
+                        });
+                    }
+                    $("#editIsActive").prop("checked", data.isActive);
+                    bootstrap.Modal.getOrCreateInstance(document.getElementById('editModal')).show();
+                })
+                .fail(function () {
+                    Swal.fire("錯誤", "取得活動資料失敗", "error");
                 });
-            }).fail(function () { $("#campaignCount").text(0); });
         }
-        updateCampaignCount();
+
+        mktList.init({
+            label: '活動',
+            listUrl: '@Url.Action("GetList", "Campaigns", new { area = "MKT" })',
+            viewKey: 'mktCampaignView',
+            onEdit: openEditCampaign,
+            calendar: {
+                events: '@Url.Action("GetEvents", "Campaigns", new { area = "MKT" })', // 後端回傳需包含 color 屬性
+                eventDisplay: 'block',
+                eventDidMount: info => { info.el.title = info.event.title; }
+            },
+            columns: [
+                {
+                    data: null,
+                    name: 'name',
+                    className: 'cell-wrap',
+                    render: (data, type, row) => `${esc(row.name)}<div class="small text-muted">${esc(row.description)}</div>`
+                },
+                mktList.columns.period,
+                { data: 'couponCount', name: 'coupons', render: count => `${Number(count)} 張` },
+                mktList.columns.state,
+                mktList.columns.edit
+            ]
+        });
 
         // 開啟新增 Modal
         $("#openCreateCampaign").on("click", function () {
             $("#createCampaignModal").modal("show");
-        });
-
-        // 🔹 日期選擇器跳轉
-        $("#jumpToDate").on("change", function () {
-            var selectedDate = this.value;
-            if (selectedDate) {
-                calendar.gotoDate(selectedDate);
-            }
         });
 
         // 🔹 CRUD (保持原邏輯不變)
@@ -162,7 +133,8 @@
                     if (res.success) {
                         Swal.fire("成功", "活動已新增！", "success").then(() => {
                             $("#createCampaignModal").modal("hide");
-                            location.reload();
+                            $("#createCampaignForm")[0].reset();
+                            window.dispatchEvent(new Event('mkt:changed'));
                         });
                     } else {
                         Swal.fire({ title: '錯誤', text: '操作失敗：' + res.message, icon: 'error' });
@@ -200,8 +172,8 @@
                 success: function (res) {
                     if (res.success) {
                         Swal.fire("成功", "活動已更新！", "success").then(() => {
-                            calendar.refetchEvents();
                             $("#editModal").modal("hide");
+                            window.dispatchEvent(new Event('mkt:changed'));
                         });
                     } else {
                         Swal.fire({ title: '錯誤', text: '操作失敗：' + res.message, icon: 'error' });
@@ -232,8 +204,7 @@
                             if (res.success) {
                                 Swal.fire({ title: '完成', text: res.message || '活動已刪除', icon: 'success' }).then(() => {
                                     $("#editModal").modal("hide");
-                                    calendar.refetchEvents();
-                                    updateCampaignCount();
+                                    window.dispatchEvent(new Event('mkt:changed'));
                                 });
                             } else {
                                 Swal.fire({ title: '錯誤', text: '刪除失敗：' + res.message, icon: 'error' });

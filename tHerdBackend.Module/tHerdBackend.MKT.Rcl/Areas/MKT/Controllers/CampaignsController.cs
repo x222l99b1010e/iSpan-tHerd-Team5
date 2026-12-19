@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using tHerdBackend.MKT.Rcl.Areas.MKT.Utils;
+using tHerdBackend.MKT.Rcl.Areas.MKT.ViewModels;
 
 namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
 {
@@ -103,6 +104,31 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
             return Ok(events);
         }
 
+        // GET: 活動清單（DataTables 伺服器分頁）。前台只看啟用與期間，清單分類用同一套條件
+        [HttpGet]
+        public async Task<IActionResult> GetList([FromQuery] MktListRequest request)
+        {
+            var query = _context.MktCampaigns.AsNoTracking();
+            var keyword = request.CleanKeyword();
+            if (keyword != null)
+            {
+                query = query.Where(c => c.CampaignName.Contains(keyword) || c.CampaignDescription.Contains(keyword));
+            }
+
+            return Json(await query
+                .Select(c => new CampaignRow
+                {
+                    Id = c.CampaignId,
+                    Name = c.CampaignName,
+                    Enabled = c.IsActive,
+                    StartDate = c.StartDate,
+                    EndDate = c.EndDate,
+                    Description = c.CampaignDescription,
+                    CouponCount = c.MktCoupons.Count()
+                })
+                .ToMktListAsync(request, (rows, sort, asc) => sort == "coupons" ? rows.OrderByDirection(r => r.CouponCount, asc) : null));
+        }
+
         // GET: 取得單筆活動
         [HttpGet]
         public async Task<IActionResult> GetEventById(int id)
@@ -156,14 +182,6 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
             _context.MktCampaigns.Remove(campaign);
             _context.SaveChanges();
             return Json(new { success = true, message = "活動已刪除" });
-        }
-
-        // GET: 取得活動總數
-        [HttpGet]
-        public IActionResult GetTotalCount()
-        {
-            var count = _context.MktCampaigns.Count();
-            return Json(new { count });
         }
 
         [HttpPost]

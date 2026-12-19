@@ -1,6 +1,6 @@
-﻿using System.Globalization;
-using tHerdBackend.Infra.Models;
+﻿using tHerdBackend.Infra.Models;
 using tHerdBackend.MKT.Rcl.Areas.MKT.Utils;
+using tHerdBackend.MKT.Rcl.Areas.MKT.ViewModels;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -63,120 +63,35 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
             return Json(events);
         }
 
-        // 清單每頁筆數只接受這幾個值
-        private static readonly int[] PageSizes = { 10, 25, 50, 100 };
-
-        // 優惠券清單（DataTables 伺服器分頁）。
-        // 分類看實際能不能使用：停用 > 已結束 > 尚未開始 > 進行中，每張券只會落在一類
+        // 優惠券清單（DataTables 伺服器分頁）
         [HttpGet]
-        public async Task<IActionResult> GetList(int draw, int start, int length, string? tab, string? keyword, string? sort, string? dir)
+        public async Task<IActionResult> GetList([FromQuery] MktListRequest request)
         {
-            var now = DateTime.Now;
             var query = _context.MktCoupons.AsNoTracking();
-
-            keyword = keyword?.Trim();
-            if (!string.IsNullOrEmpty(keyword))
+            var keyword = request.CleanKeyword();
+            if (keyword != null)
             {
-                if (keyword.Length > 50) keyword = keyword[..50];
                 query = query.Where(c => c.CouponName.Contains(keyword)
                     || c.CouponCode.Contains(keyword)
                     || c.Campaign.CampaignName.Contains(keyword));
             }
 
-            // 各分類筆數一次查完（沒有任何資料時查不到群組，全部當 0）
-            var sum = await query
-                .GroupBy(_ => 1)
-                .Select(g => new
+            return Json(await query
+                .Select(c => new CouponRow
                 {
-                    All = g.Count(),
-                    Disabled = g.Count(c => !c.IsActive),
-                    Ended = g.Count(c => c.IsActive && c.EndDate < now),
-                    Upcoming = g.Count(c => c.IsActive && (c.EndDate == null || c.EndDate >= now) && c.StartDate > now)
+                    Id = c.CouponId,
+                    Name = c.CouponName,
+                    Enabled = c.IsActive,
+                    StartDate = c.StartDate,
+                    EndDate = c.EndDate,
+                    Code = c.CouponCode,
+                    Campaign = c.Campaign.CampaignName,
+                    Amount = c.DiscountAmount,
+                    Percent = c.DiscountPercent,
+                    Left = c.LeftQty,
+                    Total = c.TotQty
                 })
-                .FirstOrDefaultAsync();
-            var all = sum?.All ?? 0;
-            var disabled = sum?.Disabled ?? 0;
-            var ended = sum?.Ended ?? 0;
-            var upcoming = sum?.Upcoming ?? 0;
-            var active = all - disabled - ended - upcoming;
-
-            int total;
-            switch (tab)
-            {
-                case "all":
-                    total = all;
-                    break;
-                case "disabled":
-                    total = disabled;
-                    query = query.Where(c => !c.IsActive);
-                    break;
-                case "ended":
-                    total = ended;
-                    query = query.Where(c => c.IsActive && c.EndDate < now);
-                    break;
-                case "upcoming":
-                    total = upcoming;
-                    query = query.Where(c => c.IsActive && (c.EndDate == null || c.EndDate >= now) && c.StartDate > now);
-                    break;
-                default:
-                    total = active;
-                    query = query.Where(c => c.IsActive && c.StartDate <= now && (c.EndDate == null || c.EndDate >= now));
-                    break;
-            }
-
-            var asc = dir == "asc";
-            var ordered = sort switch
-            {
-                "name" => asc ? query.OrderBy(c => c.CouponName) : query.OrderByDescending(c => c.CouponName),
-                "left" => asc ? query.OrderBy(c => c.LeftQty) : query.OrderByDescending(c => c.LeftQty),
-                _ => asc ? query.OrderBy(c => c.StartDate) : query.OrderByDescending(c => c.StartDate)
-            };
-
-            var rows = await ordered
-                .ThenByDescending(c => c.CouponId) // 同值時順序固定，換頁不會重複或漏掉
-                .Skip(Math.Max(start, 0))
-                .Take(PageSizes.Contains(length) ? length : PageSizes[0])
-                .Select(c => new
-                {
-                    c.CouponId,
-                    c.CouponName,
-                    c.CouponCode,
-                    c.Campaign.CampaignName,
-                    c.DiscountAmount,
-                    c.DiscountPercent,
-                    c.StartDate,
-                    c.EndDate,
-                    c.LeftQty,
-                    c.TotQty,
-                    c.IsActive
-                })
-                .ToListAsync();
-
-            static string Format(DateTime value) => value.ToString("yyyy/MM/dd HH:mm", CultureInfo.InvariantCulture);
-            var data = rows.Select(c => new
-            {
-                id = c.CouponId,
-                name = c.CouponName,
-                code = c.CouponCode,
-                campaign = c.CampaignName,
-                amount = c.DiscountAmount,
-                percent = c.DiscountPercent,
-                start = Format(c.StartDate),
-                end = c.EndDate.HasValue ? Format(c.EndDate.Value) : null,
-                endBeforeStart = c.EndDate < c.StartDate,
-                left = c.LeftQty,
-                total = c.TotQty,
-                state = !c.IsActive ? "disabled" : c.EndDate < now ? "ended" : c.StartDate > now ? "upcoming" : "active"
-            });
-
-            return Json(new
-            {
-                draw,
-                recordsTotal = total,
-                recordsFiltered = total,
-                data,
-                counts = new { active, upcoming, ended, disabled, all }
-            });
+                .ToMktListAsync(request, (rows, sort, asc) => sort == "left" ? rows.OrderByDirection(r => r.Left, asc) : null));
         }
 
         // 依 ID 取得優惠券

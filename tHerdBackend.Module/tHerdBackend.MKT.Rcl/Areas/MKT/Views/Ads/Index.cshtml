@@ -1,17 +1,23 @@
-﻿@{
+﻿@using tHerdBackend.MKT.Rcl.Areas.MKT.ViewModels
+@addTagHelper Microsoft.AspNetCore.Mvc.TagHelpers.ScriptTagHelper, Microsoft.AspNetCore.Mvc.TagHelpers
+@{
     ViewData["Title"] = "廣告管理";
 }
 @section Styles {
     <link href="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.css" integrity="sha384-39yVKLsD9lMelmY+ij49KZgE+Mfk6hjdUPNE8yKHqdMPceLXzhlCJAK81xlD5jDj" crossorigin="anonymous" rel="stylesheet" />
     <link rel="stylesheet" href="~/_content/tHerdBackend.UIKit.Rcl/css/admin-calendar.css" />
+    <style>
+        .ad-thumb { width: 6rem; height: 3.25rem; object-fit: cover; border-radius: .5rem; flex: 0 0 auto; }
+    </style>
 }
 
 <div class="container-fluid px-0">
     <div class="page-actions">
-        <div class="calendar-summary">共 <strong id="adCount">0</strong> 則廣告</div>
+        @await Html.PartialAsync("~/Areas/MKT/Views/Partial/_ViewSwitch.cshtml")
         <button id="btnCreateAd" type="button" class="btn btn-primary ms-auto"><i class="fa-solid fa-plus me-1"></i>新增廣告</button>
     </div>
-    <div id="calendar"></div>
+    @await Html.PartialAsync("~/Areas/MKT/Views/Partial/_ListCard.cshtml",
+        new MktListCard("廣告清單", new[] { "廣告", "版位", "上架期間", "狀態", "操作" }))
 </div>
 
 <div id="adModalContainer"></div>
@@ -21,55 +27,62 @@
 @section Scripts {
 <script src="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.js" integrity="sha384-5/vsv56401Wf+RP3yE5/aIKW4wutk4nLY3HjueTXN0rA+DmweMtrYaN6RSjdv31b" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/locales/zh-tw.js" integrity="sha384-bjklIZcU0I9JZkUpuuVEnm4Tk03+Bv9FftQ/0DaxslEmoQAZu09FTfGi/yOSO+wu" crossorigin="anonymous"></script>
+<script src="~/_content/tHerdBackend.MKT.Rcl/js/mkt-list.js" asp-append-version="true"></script>
 
 <script>
-    $(document).ready(function () {
-
-        // ✅ 更新廣告總數
-        window.updateAdCount = function () {
-            $.get('/MKT/Ads/GetTotalCount?t=' + new Date().getTime(), function (res) {
-                const $count = $("#adCount");
-                const oldCount = parseInt($count.text()) || 0;
-                const newCount = res.count || 0;
-                if (newCount !== oldCount) {
-                    $count.fadeOut(150, function () {
-                        $(this).text(newCount).fadeIn(150);
-                    });
-                }
-            }).fail(() => $("#adCount").text(0));
+    $(function () {
+        const esc = tHerd.escapeHtml;
+        const AD_TYPES = {
+            Carousel: ['badge-cat-indigo', '輪播'],
+            Popup: ['badge-cat-orange', '彈窗'],
+            Marquee: ['badge-cat-teal', '跑馬燈']
         };
 
-        // ✅ 初始化 FullCalendar 為全域變數
-        const calendarEl = document.getElementById('calendar');
-        window.calendar = new FullCalendar.Calendar(calendarEl, {
-            initialView: 'dayGridMonth',
-            locale: 'zh-tw',
-            themeSystem: 'bootstrap5',
-            height: 700,
-            displayEventTime: false,
-            events: '/MKT/Ads/GetEvents',
-            headerToolbar: {
-                left: 'prev,next today',
-                center: 'title',
-                right: 'dayGridMonth,timeGridWeek,timeGridDay'
-            },
-            buttonText: { month: '月', week: '週', day: '日', today: '今天' },
-
-            // 🟣 點擊事件顯示編輯視窗
-            eventClick: function (info) {
-                const adId = info.event.id;
-                $.get(`/MKT/Ads/Edit/${adId}`, function (html) {
+        // 🟣 編輯視窗是伺服器組好的部分頁；拿到的不是編輯視窗（例如找不到資料的錯誤頁）就不要塞進畫面
+        function openEditAd(id) {
+            const failed = () => Swal.fire('錯誤', '無法載入廣告資料，請稍後再試。', 'error');
+            $.ajax({ url: '/MKT/Ads/Edit/' + encodeURIComponent(id), dataType: 'html', timeout: 10000 })
+                .done(function (html) {
+                    if (!html.includes('id="editAdModal"')) return failed();
                     $('#adModalContainer').html(html);
-                    const $modal = $('#editAdModal');
-                    $modal.modal('show');
-                }).fail(function () {
-                    Swal.fire('錯誤', '無法載入廣告資料，請稍後再試。', 'error');
-                });
-            },
-        });
+                    $('#editAdModal').modal('show');
+                })
+                .fail(failed);
+        }
 
-        window.calendar.render();
-        updateAdCount();
+        // 圖片網址只接受 http(s) 或站內路徑
+        function adTitle(row) {
+            const url = /^(https?:\/\/|\/(?![\/\\]))/i.test(row.imageUrl || '') ? row.imageUrl : '';
+            const thumb = url
+                ? `<img class="ad-thumb border" src="${esc(url)}" alt="" loading="lazy">`
+                : '<span class="ad-thumb border d-inline-flex align-items-center justify-content-center text-muted"><i class="fa-solid fa-image"></i></span>';
+            const link = row.link ? `<div class="small text-muted text-break">連結：${esc(row.link)}</div>` : '';
+            return `<div class="d-flex align-items-center gap-3">${thumb}<div>${esc(row.name)}${link}</div></div>`;
+        }
+
+        mktList.init({
+            label: '廣告',
+            listUrl: '@Url.Action("GetList", "Ads", new { area = "MKT" })',
+            viewKey: 'mktAdView',
+            onEdit: openEditAd,
+            calendar: {
+                events: '/MKT/Ads/GetEvents'
+            },
+            columns: [
+                { data: null, name: 'name', className: 'cell-wrap', render: (data, type, row) => adTitle(row) },
+                {
+                    data: 'type',
+                    name: 'type',
+                    render: kind => {
+                        const [color, text] = AD_TYPES[kind] ?? ['bg-secondary', kind];
+                        return `<span class="badge ${color}">${esc(text)}</span>`;
+                    }
+                },
+                mktList.columns.period,
+                mktList.columns.state,
+                mktList.columns.edit
+            ]
+        });
 
         // ✅ 新增廣告按鈕
         $('#btnCreateAd').on('click', async () => {

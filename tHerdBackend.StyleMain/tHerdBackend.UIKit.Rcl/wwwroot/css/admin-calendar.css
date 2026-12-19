@@ -1,15 +1,5 @@
 /* 行銷月曆（優惠券、活動、廣告三頁共用）。主題色沿用 admin-common.css 的變數 */
 
-.calendar-summary {
-    color: var(--admin-neutral);
-}
-
-.calendar-summary strong {
-    color: var(--admin-primary);
-    font-size: 1.15rem;
-    margin: 0 .15rem;
-}
-
 .calendar-jump {
     width: auto;
     flex-wrap: nowrap;

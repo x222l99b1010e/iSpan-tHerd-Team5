@@ -230,13 +230,8 @@
                 Swal.fire({ icon: 'success', title: '廣告已新增', timer: 1200, showConfirmButton: false });
                 $('#createAdModal').modal('hide');
 
-                // ✅ 刷新日曆與廣告總數
-                if (window.calendar && typeof window.calendar.refetchEvents === 'function') {
-                    window.calendar.refetchEvents();
-                }
-                if (typeof window.updateAdCount === 'function') {
-                    window.updateAdCount();
-                }
+                // ✅ 清單和月曆重新整理
+                window.dispatchEvent(new Event('mkt:changed'));
             } else {
                 Swal.fire({ icon: 'error', title: '錯誤', text: result.message });
             }

@@ -10,6 +10,7 @@ using tHerdBackend.Core.DTOs.SYS;
 using tHerdBackend.Core.Interfaces.SYS;
 using tHerdBackend.Infra.Models;
 using tHerdBackend.MKT.Rcl.Areas.MKT.Utils;
+using tHerdBackend.MKT.Rcl.Areas.MKT.ViewModels;
 
 namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
 {
@@ -218,6 +219,32 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
             });
         }
 
+        // ✅ 廣告清單（DataTables 伺服器分頁）。要啟用且上架前台才會顯示，清單分類用同一套條件
+        [HttpGet]
+        public async Task<IActionResult> GetList([FromQuery] MktListRequest request)
+        {
+            var query = _context.MktAds.AsNoTracking();
+            var keyword = request.CleanKeyword();
+            if (keyword != null)
+            {
+                query = query.Where(a => a.Title.Contains(keyword) || a.Content.Contains(keyword));
+            }
+
+            return Json(await query
+                .Select(a => new AdRow
+                {
+                    Id = a.AdId,
+                    Name = a.Title,
+                    Enabled = a.IsActive && a.Status == "aActive",
+                    StartDate = a.StartDate,
+                    EndDate = a.EndDate,
+                    Type = a.AdType,
+                    ImageUrl = a.Img != null ? a.Img.FileUrl : null,
+                    Link = a.ButtonLink
+                })
+                .ToMktListAsync(request, (rows, sort, asc) => sort == "type" ? rows.OrderByDirection(r => r.Type, asc) : null));
+        }
+
         // ✅ FullCalendar 事件資料
         [HttpGet]
         public async Task<IActionResult> GetEvents(string? start, string? end)
@@ -302,14 +329,6 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
             if (link.StartsWith("/")) return !link.StartsWith("//") && !link.StartsWith("/\\");
             return Uri.TryCreate(link, UriKind.Absolute, out var uri)
                 && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
-        }
-
-        // ✅ 總數查詢（給畫面顯示用）
-        [HttpGet]
-        public async Task<IActionResult> GetTotalCount()
-        {
-            var count = await _context.MktAds.CountAsync(a => a.IsActive && a.Status == "aActive");
-            return Json(new { count });
         }
     }
 }
