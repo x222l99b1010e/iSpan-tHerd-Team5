@@ -6,20 +6,31 @@ namespace tHerdBackend.Core.Interfaces.CS
 	/// <summary>客服工單服務層介面</summary>
 	public interface ICsTicketService
 	{
-		/// <summary>取得全部工單清單</summary>
+		/// <summary>取得全部工單清單（後台）</summary>
 		Task<IEnumerable<TicketsDto>> GetAllAsync();
 
-		/// <summary>建立新工單</summary>
-		Task<int> CreateAsync(TicketIn input, IFormFile? image = null);
+		/// <summary>
+		/// 建立新工單。會員編號與優先順序由伺服器決定，不採用表單的值；
+		/// 欄位不合法時丟 UserFacingException。附件上傳失敗只記 log，工單照樣建立。
+		/// </summary>
+		Task<int> CreateAsync(TicketIn input, IFormFile? image, int? userNumberId, string? accountEmail);
 
-		/// <summary>查單筆工單（用於回傳建立結果）</summary>
+		/// <summary>查單筆工單（後台）</summary>
 		Task<TicketOut?> GetTicketByIdAsync(int ticketId);
 
-        /// <summary>取得某會員工單清單</summary>
-        Task<IEnumerable<TicketsDto>> GetByUserIdAsync(int userNumberId);
-        Task AddReplyAsync(int ticketId, string messageText);
-    }
+		/// <summary>查單筆工單，只回傳屬於該會員的工單</summary>
+		Task<TicketOut?> GetTicketForUserAsync(int ticketId, int userNumberId);
 
+		/// <summary>工單對話紀錄，只回傳屬於該會員的工單；不是自己的回 null</summary>
+		Task<IEnumerable<TicketMessageDto>?> GetMessagesForUserAsync(int ticketId, int userNumberId);
+
+		/// <summary>取得某會員工單清單</summary>
+		Task<IEnumerable<TicketsDto>> GetByUserIdAsync(int userNumberId);
+
+		/// <summary>
+		/// 客服回覆：過濾 HTML 後存檔、狀態改成已回覆，再寄信通知。
+		/// 工單不存在或內容不合法時丟 UserFacingException；回傳是否寄信成功。
+		/// </summary>
+		Task<bool> AddReplyAsync(int ticketId, string replyHtml);
+	}
 }
-
-

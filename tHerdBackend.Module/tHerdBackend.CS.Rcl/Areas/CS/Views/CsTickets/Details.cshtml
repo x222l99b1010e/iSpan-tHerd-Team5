@@ -27,9 +27,7 @@
         <p><b>狀態：</b>@Model.StatusText</p>
         <p><b>建立時間：</b>@Model.CreatedDate.ToString("yyyy/MM/dd HH:mm")</p>
         <h6>📩 問題內容：</h6>
-        <div class="p-3 bg-light rounded border">
-            @Html.Raw(Model.UserMessage ?? "<i>（使用者未輸入04內容）</i>")
-        </div>
+        <div class="p-3 bg-light rounded border" style="white-space:pre-wrap;">@* 客戶輸入的是純文字，一律跳脫顯示 *@@if (string.IsNullOrWhiteSpace(Model.UserMessage)) {<i>（使用者未輸入內容）</i>} else {@Model.UserMessage}</div>
     </div>
 </div>
 
@@ -151,7 +149,7 @@
                 const data = await resp.json().catch(() => ({}));
 
                 if (resp.ok && data.ok) {
-                    alert('✅ 回覆信件已寄出！');
+                    alert(data.message || '✅ 回覆信件已寄出！');
                     location.href = data.redirectUrl;
                 } else {
                     alert(data.message || '寄信失敗，請稍後再試。');
