@@ -81,6 +81,22 @@
     --grid-line: #eceff3;
 }
 
+/* ---------- 版型 ---------- */
+.sidebar-brand .text-none { text-transform: none; }
+.sidebar-brand-sub { font-weight: 300; font-size: .9rem; }
+
+/* ---------- 彈窗（SweetAlert2）按鈕配色與頁面按鈕一致 ---------- */
+.swal2-popup .swal-pre { white-space: pre-line; }
+.swal2-popup .swal2-styled.swal2-confirm { background-color: var(--admin-primary); }
+.swal2-popup .swal2-styled.swal2-confirm.swal-danger,
+.swal2-popup .swal2-styled.swal2-deny { background-color: var(--admin-danger); }
+.swal2-popup .swal2-styled.swal2-confirm:focus-visible { box-shadow: 0 0 0 3px rgba(var(--admin-primary-rgb), .35); }
+.swal2-popup .swal2-styled.swal2-cancel {
+    background-color: #fff;
+    color: var(--admin-neutral-text);
+    border: 1px solid var(--admin-neutral-border);
+}
+
 /* ---------- 按鈕 ---------- */
 .btn {
     --bs-btn-font-weight: 500;

@@ -1,6 +1,152 @@
 // 後台共用腳本（由 _AdminLayout 載入）
+// window.tHerd：各頁共用的小工具（編碼、通知、確認），不要在頁面裡各寫一份
 (function () {
     'use strict';
+
+    var tHerd = window.tHerd = window.tHerd || {};
+
+    // ---------- HTML 編碼 ----------
+    // 用字串組 HTML 時，資料欄位一律先經過這裡（開發規範 3.3）
+    var htmlMap = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '`': '&#96;' };
+    tHerd.escapeHtml = function (value) {
+        return String(value === null || value === undefined ? '' : value)
+            .replace(/[&<>"'`]/g, function (c) { return htmlMap[c]; });
+    };
+
+    // ---------- 通知與確認（SweetAlert2） ----------
+    // 訊息一律當文字顯示，不當 HTML
+    function notify(icon, title, text) {
+        return Swal.fire({ icon: icon, titleText: title, text: text || '', confirmButtonText: '確定', customClass: { htmlContainer: 'swal-pre' } });
+    }
+    tHerd.success = function (text, title) { return notify('success', title || '操作成功', text); };
+    tHerd.error = function (text, title) { return notify('error', title || '操作失敗', text); };
+    tHerd.warn = function (text, title) { return notify('warning', title || '請注意', text); };
+
+    // tHerd.confirm({ title, text, confirmText, danger }) → Promise<boolean>
+    tHerd.confirm = function (options) {
+        var o = typeof options === 'string' ? { text: options } : (options || {});
+        return Swal.fire({
+            icon: 'warning',
+            titleText: o.title || '請確認',
+            text: o.text || '',
+            showCancelButton: true,
+            confirmButtonText: o.confirmText || '確定',
+            cancelButtonText: '取消',
+            focusCancel: !!o.danger,
+            customClass: o.danger ? { confirmButton: 'swal-danger' } : {}
+        }).then(function (result) { return result.isConfirmed; });
+    };
+
+    // 只顯示一次的密碼之類：放在唯讀欄位裡，按「複製」帶到剪貼簿
+    tHerd.showSecret = function (title, value) {
+        return Swal.fire({
+            icon: 'success',
+            titleText: title,
+            input: 'text',
+            inputValue: value || '',
+            inputAttributes: { readonly: 'readonly' },
+            confirmButtonText: '複製並關閉',
+            showCancelButton: true,
+            cancelButtonText: '關閉',
+            allowOutsideClick: false,
+            allowEscapeKey: false
+        }).then(function (result) {
+            if (result.isConfirmed && navigator.clipboard) return navigator.clipboard.writeText(value || '');
+        });
+    };
+
+    // <form data-confirm="訊息"> 或 <button type="submit" data-confirm="訊息">：按下送出先確認
+    // 不是刪除類的動作加 data-confirm-safe，確認鈕用主色而不是紅色
+    document.addEventListener('submit', function (e) {
+        var form = e.target;
+        var submitter = e.submitter;
+        var message = (submitter && submitter.getAttribute('data-confirm')) || form.getAttribute('data-confirm');
+        if (!message || form.dataset.confirmed === '1') return;
+
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        tHerd.confirm({ text: message, danger: !(submitter && submitter.hasAttribute('data-confirm-safe')) }).then(function (ok) {
+            if (!ok) return;
+            form.dataset.confirmed = '1';
+            if (form.requestSubmit) form.requestSubmit(submitter || undefined);
+            else form.submit();
+            delete form.dataset.confirmed;
+        });
+    }, true);
+
+    // ---------- 寫入請求自動帶防偽 token ----------
+    // 後台全站驗防偽（Program.cs），同網域的非讀取請求在這裡統一補標頭；頁面自己帶了就不重複加
+    var tokenMeta = document.querySelector('meta[name="csrf-token"]');
+    var csrfToken = tokenMeta ? tokenMeta.getAttribute('content') : '';
+    var TOKEN_HEADER = 'RequestVerificationToken';
+
+    function needsToken(method, url) {
+        if (!csrfToken || /^(GET|HEAD|OPTIONS|TRACE)$/i.test(method || 'GET')) return false;
+        try {
+            return new URL(url, location.href).origin === location.origin;
+        } catch (err) {
+            return false;
+        }
+    }
+
+    var originalFetch = window.fetch;
+    if (originalFetch) {
+        window.fetch = function (input, init) {
+            var isRequest = typeof Request !== 'undefined' && input instanceof Request;
+            var method = (init && init.method) || (isRequest ? input.method : 'GET');
+            var url = isRequest ? input.url : String(input);
+            if (needsToken(method, url)) {
+                var headers = new Headers((init && init.headers) || (isRequest ? input.headers : undefined));
+                if (!headers.has(TOKEN_HEADER)) headers.set(TOKEN_HEADER, csrfToken);
+                init = Object.assign({}, init, { headers: headers });
+            }
+            return originalFetch.call(this, input, init);
+        };
+    }
+
+    // jQuery.ajax 與自己用 XMLHttpRequest 的上傳元件
+    var xhr = window.XMLHttpRequest && window.XMLHttpRequest.prototype;
+    if (xhr) {
+        var originalOpen = xhr.open;
+        var originalSetHeader = xhr.setRequestHeader;
+        var originalSend = xhr.send;
+        xhr.open = function (method, url) {
+            this.tHerdRequest = { method: method, url: url, hasToken: false };
+            return originalOpen.apply(this, arguments);
+        };
+        xhr.setRequestHeader = function (name, value) {
+            if (this.tHerdRequest && String(name).toLowerCase() === TOKEN_HEADER.toLowerCase()) {
+                this.tHerdRequest.hasToken = true;
+            }
+            return originalSetHeader.apply(this, arguments);
+        };
+        xhr.send = function () {
+            var req = this.tHerdRequest;
+            if (req && !req.hasToken && needsToken(req.method, req.url)) {
+                originalSetHeader.call(this, TOKEN_HEADER, csrfToken);
+            }
+            return originalSend.apply(this, arguments);
+        };
+    }
+
+    // ---------- DataTables 中文語系（全站一份，頁面不要再指定 language.url） ----------
+    if (window.DataTable && window.DataTable.defaults && window.jQuery) {
+        window.jQuery.extend(true, window.DataTable.defaults, {
+            language: {
+                processing: '<i class="fa-solid fa-dog fa-bounce fa-3x"></i>',
+                lengthMenu: '顯示 _MENU_ 筆',
+                search: '搜尋：',
+                info: '顯示第 _START_ 至 _END_ 筆，共 _TOTAL_ 筆',
+                infoEmpty: '共 0 筆',
+                infoFiltered: '（從 _MAX_ 筆中篩選）',
+                emptyTable: '目前沒有資料',
+                zeroRecords: '找不到符合的資料',
+                loadingRecords: '載入中…',
+                paginate: { first: '«', previous: '‹', next: '›', last: '»' },
+                aria: { paginate: { first: '第一頁', previous: '上一頁', next: '下一頁', last: '最後一頁' } }
+            }
+        });
+    }
 
     // ---------- DataTables 共用設定 ----------
     // 1. 欄寬交給瀏覽器依內容計算：自動計算的欄寬會被當成最小寬度，

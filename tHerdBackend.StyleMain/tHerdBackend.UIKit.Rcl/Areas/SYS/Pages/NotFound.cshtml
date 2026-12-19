@@ -1,34 +1,12 @@
 ﻿@page "/404"
 @{
     Layout = "/Views/_AdminLayout.cshtml";
-    ViewData["Title"] = "Page Not Found";
+    ViewData["Title"] = "找不到網頁";
 }
-    <!-- Page Wrapper -->
-    <div id="wrapper">
-        <!-- Content Wrapper -->
-        <div id="content-wrapper" class="d-flex flex-column">
 
-            <!-- Main Content -->
-            <div id="content">
-                <!-- Begin Page Content -->
-                <div class="container-fluid">
-
-                    <!-- 404 Error Text -->
-                    <div class="text-center">
-                        <div class="error mx-auto" data-text="404">404</div>
-                        <p class="lead text-gray-800 mb-5">Page Not Found</p>
-                        <p class="text-gray-500 mb-0">找不到網頁，請聯絡資訊人員 ! </p>
-                         <a href="~/Home/Index">&larr; Back to Dashboard</a>
-                    </div>
-
-                </div>
-                <!-- /.container-fluid -->
-
-            </div>
-            <!-- End of Main Content -->
-
-        </div>
-        <!-- End of Content Wrapper -->
-
-    </div>
-    <!-- End of Page Wrapper -->
+<div class="text-center py-5">
+    <div class="error mx-auto" data-text="404">404</div>
+    <p class="lead text-gray-800 mb-3">找不到網頁</p>
+    <p class="text-gray-500 mb-4">網址可能打錯，或這個頁面已經移除。</p>
+    <a href="~/" class="btn btn-outline-secondary"><i class="fa-solid fa-arrow-left me-1"></i>回儀表板</a>
+</div>

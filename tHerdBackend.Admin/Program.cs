@@ -210,6 +210,8 @@ namespace tHerdBackend.Admin
 					.RequireAssertion(ctx => ctx.User.FindAll(ClaimTypes.Role).Any(r => r.Value != "Member"))
 					.Build();
 				options.Filters.Add(new AuthorizeFilter(policy));
+				// 全站寫入動作驗防偽 token（開發規範 3.1）。表單由 tag helper 帶欄位，AJAX／fetch 由 admin-common.js 帶標頭
+				options.Filters.Add(new Microsoft.AspNetCore.Mvc.AutoValidateAntiforgeryTokenAttribute());
 			}).AddApplicationPart(typeof(UiKitRclMarker).Assembly)
 			  .AddApplicationPart(typeof(DashboardController).Assembly);
 			//----------------------------------------
