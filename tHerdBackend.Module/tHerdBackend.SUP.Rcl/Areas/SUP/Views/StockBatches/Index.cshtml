@@ -197,7 +197,7 @@
         <div class="modal-content bg-white container p-3" style="background-color: #fff; border-radius: 12px; box-shadow: 0 4px 12px #40558c;">
             <div class="card-body">
                 <div class="table-responsive">
-                    <table id="batchMovementTable" border="1" class="table table-bordered text-center" style="width:100%; margin: 0 auto; border-collapse: separate; border-spacing: 0 4px;table-layout:auto;">
+                    <table id="batchMovementTable" class="table" style="width:100%; margin: 0 auto; border-collapse: separate; border-spacing: 0 4px;table-layout:auto;">
                         <thead>
                             <tr>
                                 <th>SKUCode</th>
@@ -287,7 +287,6 @@
 
             // ---------- 取得品牌列表 ----------
             $.get('/SUP/StockBatches/GetBrands', function(brands) {
-                // console.log('回傳brands:', brands);
                 brandSelect.empty().append('<option value="">請選品牌</option>');
 
                 brands.forEach(b => {
@@ -295,13 +294,13 @@
                     if(b.isSupplierActive) {
                         brandSelect.append(
                             `<option value="${b.brandId}" ${b.brandId == selectedBrandId ? 'selected' : ''}>
-                                ${b.brandName}
+                                ${tHerd.escapeHtml(b.brandName)}
                             </option>`
                         );
                     } else {
                         brandSelect.append(
                             `<option value="${b.brandId}" disabled style="color:gray;">
-                                ${b.brandName} (其供應商未啟用)
+                                ${tHerd.escapeHtml(b.brandName)} (其供應商未啟用)
                             </option>`
                         );
                     }
@@ -313,7 +312,6 @@
             brandSelect.off('change').on('change', function() {
                 resetStockInfo();
                 var brandId = $(this).val();
-                console.log('已選擇品牌Id:', brandId);
 
                 if(!brandId) {
                     productSelect.empty().append('<option value="">請選商品</option>').prop('disabled', true);
@@ -321,10 +319,9 @@
                     return;
                 }
                 $.get('/SUP/StockBatches/GetProductsByBrand', { brandId: brandId }, function(products) {
-                    // console.log('回傳products:', products);
                     productSelect.empty().append('<option value="">請選商品</option>');
                     products.forEach(p => {
-                        productSelect.append(`<option value="${p.productId}" ${p.productId == selectedProductId ? 'selected' : ''}>${p.productName}</option>`);
+                        productSelect.append(`<option value="${p.productId}" ${p.productId == selectedProductId ? 'selected' : ''}>${tHerd.escapeHtml(p.productName)}</option>`);
                     });
                     productSelect.prop('disabled', false);
                     if(selectedProductId) productSelect.trigger('change');
@@ -335,19 +332,17 @@
             productSelect.off('change').on('change', function() {
                 resetStockInfo();
                 var productId = $(this).val();
-                console.log('已選擇商品Id:', productId);
 
                 skuSelect.empty().append('<option value="">請選 SKU</option>').prop('disabled', true);
                 if (!productId) return;
 
                 $.get('/SUP/StockBatches/GetSkusByProduct', { productId: productId }, function(skus) {
-                    console.log('回傳skus:', skus);
                     if(!skus || skus.length === 0) {
                         skuSelect.empty().append('<option value="">沒有 SKU</option>');
                         return;
                     }
                     skus.forEach(sku => {
-                        skuSelect.append(`<option value="${sku.skuId}" ${sku.skuId == selectedSkuId ? 'selected' : ''}>${sku.skuCode}</option>`);
+                        skuSelect.append(`<option value="${sku.skuId}" ${sku.skuId == selectedSkuId ? 'selected' : ''}>${tHerd.escapeHtml(sku.skuCode)}</option>`);
                     });
                     skuSelect.prop('disabled', false);
                     if(selectedSkuId) setTimeout(() => skuSelect.trigger('change'), 50);
@@ -357,12 +352,10 @@
             // ---------- SKU change → 載入 SKU 資訊 ----------
             skuSelect.off('change').on('change', function() {
                 var skuId = $(this).val();
-                console.log('已選擇skuId:', skuId);
 
                 if(!skuId) return resetStockInfo();
 
                 $.get('/SUP/StockBatches/GetSkuInfo', { skuId: skuId }, function(info) {
-                    console.log('回傳info:', info);
                     $('#CurrentQty').text(info.currentStock || 0);
                     $('#MaxStockQty').text(info.maxStockQty || 0);
                     $('#PredictedQty').text(info.expectedStock || 0);
@@ -377,7 +370,7 @@
             // ---------- 取得異動類型 ----------
             $.get('/SUP/StockBatches/GetMovementTypes', function(types) {
                 movementTypeSelect.empty().append('<option value="">請選異動類型</option>');
-                types.forEach(t => movementTypeSelect.append(`<option value="${t.value}">${t.text}</option>`));
+                types.forEach(t => movementTypeSelect.append(`<option value="${tHerd.escapeHtml(t.value)}">${tHerd.escapeHtml(t.text)}</option>`));
                 // 加入其他庫存操作
                 // [{ value: 'Sale', text: '銷售出庫(模擬測試)' }, { value: 'Return', text: '退貨入庫(模擬測試)' }, { value: 'Expire', text: '到期報廢(模擬測試)' }]
                 //     .forEach(t => movementTypeSelect.append(`<option value="${t.value}">${t.text}</option>`));
@@ -470,8 +463,8 @@
         $(document).ready(function () {
 
             // ======= 初始化所有 SKU 批號 =======
-            $('#btnInitBatches').click(function() {
-                if(!confirm('確定要初始化所有 SKU 批號嗎？')) return;
+            $('#btnInitBatches').click(async function() {
+                if(!await tHerd.confirm({ text: '確定要初始化所有 SKU 批號嗎？', danger: true })) return;
 
                 $.ajax({
                     type: "POST",
@@ -512,13 +505,10 @@
                         d.endDate = $('#endDate').val();
                     },
                     dataSrc: function(json) {
-                        //console.log(json);      // 印出整個 JSON
-                        //console.log(json.data); // 印出每筆 row
                         return json.data;
                     },
                     error: function(xhr, error, thrown) {
-                        console.log(xhr.responseText); // 印出後端錯誤訊息
-                        alert("資料載入失敗，請檢查後端或 console");
+                        tHerd.error("資料載入失敗，請檢查後端或 console");
                     }
                 },
                 columns: [
@@ -534,29 +524,27 @@
                         data: 'skuCode',
                         title: 'SkuCode',
                         render: function(data, type, row) {
-                            //console.log(data);
-                            //console.log(row.skuId);
                             if (!data) return '';
                             return `<span data-bs-toggle="tooltip"
                                             data-bs-placement="top"
                                             title="SkuId: ${row.skuId}">
-                                        ${data}
+                                        ${tHerd.escapeHtml(data)}
                                     </span>`;
                         }
                     },
-                    { data: 'batchNumber', title: '批號' },
+                    { data: 'batchNumber', title: '批號', render: DataTable.render.text() },
                     {
                         data: 'brandName',
                         title: '品牌', 
                         render: function(data) {
                             return `
-                                ${data} <button class="btn btn-sm brand-btn" data-id="${data}" title="前往品牌頁" data-bs-toggle="tooltip">
+                                ${tHerd.escapeHtml(data)} <button class="btn btn-sm brand-btn" data-id="${tHerd.escapeHtml(data)}" title="前往品牌頁" data-bs-toggle="tooltip">
                                     <i class="fa-regular fa-copyright" style="color: #96b8f3;"></i>
                                 </button>
                             `;
                         }
                     },
-                    { data: 'productName', title: '商品名稱', className: 'cell-truncate cell-wide' },
+                    { data: 'productName', title: '商品名稱', className: 'cell-truncate cell-wide', render: DataTable.render.text() },
                     {
                         data: 'expireDate',
                         title: '到期日',
@@ -622,10 +610,9 @@
                         title: '操作',
                         orderable: false,
                         render: function(data, type, row) {
-                            // console.log(row.brandName);
                             return `
                                 <div class="table-actions"><button class="btn btn-sm btn-outline-primary edit-stock-btn" data-id="${data}" title="該筆批次異動"><i class="fa-solid fa-right-from-bracket me-1"></i>異動</button>
-                                <button class="btn btn-sm btn-outline-secondary stock-history-btn" data-brandname="${row.brandName}" title="品牌異動紀錄"><i class="fa-solid fa-clock-rotate-left me-1"></i>紀錄</button></div>
+                                <button class="btn btn-sm btn-outline-secondary stock-history-btn" data-brandname="${tHerd.escapeHtml(row.brandName)}" title="品牌異動紀錄"><i class="fa-solid fa-clock-rotate-left me-1"></i>紀錄</button></div>
                             `;
                         }
                     }
@@ -637,10 +624,6 @@
                 columnDefs: [
                     { targets: '_all', type: 'string' }
                 ],
-                language: {
-                    url: '//cdn.datatables.net/plug-ins/2.3.3/i18n/zh-HANT.json',
-                    processing: '<i class="fa-solid fa-dog fa-bounce fa-3x"></i>'
-                },
                 initComplete: function(settings, json) {
                     // ===== 自動填入搜尋品牌名稱 =====
                     if (initialBrandName) {
@@ -677,18 +660,15 @@
                         d.endDate = $('#historyEndDate').val();
                     },
                     dataSrc: function(json) {
-                        //console.log(json);      // 印出整個 JSON
-                        //console.log(json.data); // 印出每筆 row
                         return json.data;
                     },
                     error: function(xhr, error, thrown) {
-                        console.log(xhr.responseText); // 印出後端錯誤訊息
-                        alert("資料載入失敗，請檢查後端或 console");
+                        tHerd.error("資料載入失敗，請檢查後端或 console");
                     }
                 },
                 columns: [
-                    { data: 'skuCode', title: 'SKU' },
-                    { data: 'batchNumber', title: '批號' },
+                    { data: 'skuCode', title: 'SKU', render: DataTable.render.text() },
+                    { data: 'batchNumber', title: '批號', render: DataTable.render.text() },
                     {
                         data: 'expireDate',
                         title: '到期日',
@@ -719,7 +699,7 @@
                         title: '異動時間',
                         render: d => d ? new Date(d).toLocaleString() : ''
                     },
-                    { data: 'reviser', title: '異動人員' },
+                    { data: 'reviser', title: '異動人員', render: DataTable.render.text() },
                     {
                         data: 'stockBatchId',
                         title: '更改備註',
@@ -728,7 +708,7 @@
                             return `
                                 <div class="table-actions"><button class="btn btn-sm btn-outline-primary stock-text-btn"
                                         data-batchid="${row.stockBatchId}"
-                                        data-brandname="${row.brandName}"><i class="fa-solid fa-pen-to-square me-1"></i>備註</button></div>
+                                        data-brandname="${tHerd.escapeHtml(row.brandName)}"><i class="fa-solid fa-pen-to-square me-1"></i>備註</button></div>
                             `;
                         }
                     }
@@ -739,10 +719,6 @@
                 columnDefs: [
                     { targets: '_all', type: 'string' }
                 ],
-                language: {
-                    url: '//cdn.datatables.net/plug-ins/2.3.3/i18n/zh-HANT.json',
-                    processing: '<i class="fa-solid fa-dog fa-bounce fa-3x"></i>'
-                },
                 order: [[7, 'desc']], // 預設依異動時間新到舊
             });
 
@@ -880,7 +856,7 @@
                                 $modal.modal('hide');
                                 stockBatchTable.ajax.reload(null, true);
                             } else {
-                                alert(res.message);
+                                tHerd.error(res.message);
                             }
                         });
                     });
@@ -890,10 +866,8 @@
             // ===== 點擊品牌異動紀錄按鈕 =====
             $('#stockBatchTable').on('click', '.stock-history-btn', function()
             {
-                console.log('clicked button:', this);
                 // 取得該列 brandName
                 var brandname = $(this).data('brandname');
-                console.log('brandName from button data:', brandname);
 
                 if (!brandname) return console.warn('brandname is undefined!');
 
@@ -901,7 +875,6 @@
                 $('#stockTableWrapper').hide();
                 $('#historyTableWrapper').show();
 
-                console.log('historyTable before search:', historyTable);
 
                 // DataTable 搜尋並刷新
                 historyTable.search(brandname).draw();
@@ -922,20 +895,17 @@
             // ===== 點擊修改備註按鈕 =====
             $('#historyTable').on('click', '.stock-text-btn', function()
             {
-                console.log('[Remark] button clicked');
 
                 var batchId = $(this).data('batchid');
-                console.log('[Remark] batchId:', batchId);
 
                 // 用 GET 取得 JSON
                 $.get(`/SUP/StockBatches/Remark/${batchId}`, function(res) {
                     if (!res.success) {
-                        alert(res.message);
+                        tHerd.error(res.message);
                         return;
                     }
 
                     var data = res.data;
-                    console.log('[Remark] data:', data);
 
                     $('#remarkBrandName').text(data.brandName || '');
                     $('#remarkProductName').text(data.productName || '');
@@ -945,11 +915,9 @@
                     $('#remarkInput').val(data.remark || '');
 
                     $('#stockRemarkModal').modal('show');
-                    console.log('[Remark] modal shown');
 
                     // 儲存備註
                     $('#saveRemarkBtn').off('click').on('click', function() {
-                        console.log('[Remark] save button clicked');
                         var newRemark = $('#remarkInput').val();
 
                         $.post(`/SUP/StockBatches/UpdateHistoryRemark`, {
@@ -957,7 +925,6 @@
                             // StockBatchId: batchId,
                             Remark: newRemark
                         }, function(res) {
-                            console.log('[Remark] POST result:', res);
                             if (res.success) {
                                 $('#stockRemarkModal').modal('hide');
                                 stockBatchTable.ajax.reload(null, false); // 刷新表格
@@ -965,13 +932,13 @@
                                 // SweetAlert 提示
                                 Swal.fire({
                                     icon: 'success',
-                                    html: `已更改異動紀錄ID: ${res.stockHistoryId}<br>批號: ${data.batchNumber} 的備註`,
+                                    html: `已更改異動紀錄ID: ${res.stockHistoryId}<br>批號: ${tHerd.escapeHtml(data.batchNumber)} 的備註`,
                                     timer: 1500,
                                     showConfirmButton: false
                                 });
 
                             } else {
-                                alert(res.message);
+                                tHerd.error(res.message);
                             }
                         });
                     });
@@ -1006,7 +973,6 @@
 
                 formData.set('MovementType', movementType || 'Adjust');
                 formData.set('IsAdd', isAdd);
-                console.log("異動類型:", movementType, "加減選擇:", isAdd ? "增加" : "減少");
 
                 // 採購入庫與手動調整共用同一個端點
                 let url = form.attr('action');
@@ -1021,15 +987,14 @@
                         'RequestVerificationToken': $('input[name="__RequestVerificationToken"]', form).val()
                     },
                     success: function (res) {
-                        console.log("後端回傳完整資料:", res);
 
                         if (res.success) {
                             $('#stockBatchModal').modal('hide');
-                            Swal.fire({ position: 'center', icon: 'success', title: res.message || '操作成功', showConfirmButton: false, timer: 1200 });
+                            Swal.fire({ position: 'center', icon: 'success', titleText: res.message || '操作成功', showConfirmButton: false, timer: 1200 });
                             stockBatchTable.ajax.reload(null, true);
                             if (res.batchMovements?.length > 0) showbatchMovements(res.batchMovements);
                         } else {
-                            Swal.fire('操作失敗', res.message || '資料格式錯誤', 'error');
+                            Swal.fire({ title: '操作失敗', text: res.message || '資料格式錯誤', icon: 'error' });
                         }
                     },
                     error: function (xhr, status, error) {
@@ -1092,8 +1057,8 @@
                 const afterQtyDisplay = m.isAdd ? m.currentQty + m.changeQty : m.currentQty - m.changeQty;
 
                 const row = `<tr>
-                    <td>${m.skuCode}</td>
-                    <td>${m.batchNumber || '-'}</td>
+                    <td>${tHerd.escapeHtml(m.skuCode)}</td>
+                    <td>${tHerd.escapeHtml(m.batchNumber || '-')}</td>
                     <td>${getMovementTypeText(m.movementType)}</td>
                     <td>${beforeQtyDisplay}</td>
                     <td>${changeDisplay}</td>
@@ -1112,7 +1077,7 @@
                 case 'Sale': return '出貨';
                 case 'Return': return '退貨';
                 case 'Expire': return '報廢';
-                default: return type;
+                default: return tHerd.escapeHtml(type); // 會直接組進表格 HTML
             }
         }
 
@@ -1153,7 +1118,7 @@
         // Excel 選完檔案後上傳
         $('#fileInputExcel').change(async function () {
             const file = this.files[0];
-            if (!file) return alert('請選擇檔案');
+            if (!file) return tHerd.warn('請選擇檔案');
 
             const formData = new FormData();
             formData.append('file', file);
@@ -1166,13 +1131,13 @@
                 });
                 const data = await res.json();
                 if (data.success) {
-                    alert('匯入完成！\n' + data.messages.join('\n'));
+                    await tHerd.success('匯入完成！\n' + data.messages.join('\n'));
                     location.reload();
                 } else {
-                    alert('匯入失敗：' + (data.message || '未知錯誤'));
+                    tHerd.error('匯入失敗：' + (data.message || '未知錯誤'));
                 }
             } catch (err) {
-                alert('上傳發生錯誤，請再試一次\n' + err);
+                tHerd.error('上傳發生錯誤，請再試一次\n' + err);
             }
 
             // 清空 input 避免重複選擇同一檔案不觸發 change
@@ -1182,7 +1147,7 @@
         // Csv 選擇檔案後上傳
         $('#fileInputCsv').change(async function () {
             const file = this.files[0];
-            if (!file) return alert('請選擇檔案');
+            if (!file) return tHerd.warn('請選擇檔案');
 
             const formData = new FormData();
             formData.append('file', file);
@@ -1195,13 +1160,13 @@
                 });
                 const data = await res.json();
                 if (data.success) {
-                    alert('匯入完成！\n' + data.messages.join('\n'));
+                    await tHerd.success('匯入完成！\n' + data.messages.join('\n'));
                     location.reload();
                 } else {
-                    alert('匯入失敗：' + (data.message || '未知錯誤'));
+                    tHerd.error('匯入失敗：' + (data.message || '未知錯誤'));
                 }
             } catch (err) {
-                alert('上傳發生錯誤，請再試一次\n' + err);
+                tHerd.error('上傳發生錯誤，請再試一次\n' + err);
             }
 
             this.value = '';
@@ -1261,7 +1226,6 @@
         $('#stockBatchTable').on('click', '.brand-btn', function () {
             var $thisBtn = $(this);
             var brandName = $(this).data('id'); // 這裡存放 brandName
-            console.log('點擊品牌按鈕，brandName:', brandName);
 
             if (!brandName) {
                 console.error('❌ brandName 為空，無法跳轉');
@@ -1269,7 +1233,7 @@
             }
 
             Swal.fire({
-                title: `確認要前往品牌頁面：<br>"${brandName}"？`,
+                title: `確認要前往品牌頁面：<br>"${tHerd.escapeHtml(brandName)}"？`,
                 icon: 'question',
                 showCancelButton: true,
                 confirmButtonText: '前往',
@@ -1286,7 +1250,6 @@
                 if (result.isConfirmed) {
                     // 存入 sessionStorage
                     sessionStorage.setItem('selectedBrandName', brandName);
-                    console.log('✅ 存入 sessionStorage: selectedBrandName =', sessionStorage.getItem('selectedBrandName'));
 
                     // 跳轉到供應商頁面
                     window.location.href = '/SUP/Brands/Index';

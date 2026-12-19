@@ -3,7 +3,6 @@ using tHerdBackend.Core.DTOs.SUP;
 using tHerdBackend.Core.DTOs.USER;
 using tHerdBackend.Infra.Models;
 using tHerdBackend.SUP.Rcl.Areas.SUP.ViewModels;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -16,7 +15,6 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 	{
 		private readonly tHerdDBContext _context;
 		private readonly ICurrentUser _me;
-		private readonly UserManager<ApplicationUser> _userMgr;
 		private readonly ILogger<LogisticsController> _logger;
 
 		private const int MaxPageSize = 100;
@@ -26,23 +24,15 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 		public LogisticsController(
 			tHerdDBContext context,
 			ICurrentUser me,
-			UserManager<ApplicationUser> userMgr,
 			ILogger<LogisticsController> logger)
 		{
 			_context = context;
 			_me = me;
-			_userMgr = userMgr;
 			_logger = logger;
 		}
 
-		// 目前登入者的人員編號；找不到時回 null（呼叫端拒絕操作）
-		private async Task<int?> GetCurrentUserNumberIdAsync()
-		{
-			var userId = _me.Id;
-			if (string.IsNullOrEmpty(userId)) return null;
-			var user = await _userMgr.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId);
-			return user?.UserNumberId;
-		}
+		// 員工編號在登入時就寫進 claim（AppClaimsPrincipalFactory），不用每次查資料庫
+		private int? CurrentUserNumberId => _me.UserNumberId;
 
 		#region index
 		// GET: /SUP/Logistics/Index
@@ -236,7 +226,7 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 				if (!await _context.SupLogistics.AnyAsync(l => l.LogisticsId == logisticsId))
 					return Json(new { success = false, message = "找不到物流商" });
 
-				var reviserId = await GetCurrentUserNumberIdAsync();
+				var reviserId = CurrentUserNumberId;
 				if (reviserId == null)
 					return Json(new { success = false, message = "找不到使用者資料" });
 
@@ -298,7 +288,7 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 		{
 			try
 			{
-				var reviserId = await GetCurrentUserNumberIdAsync();
+				var reviserId = CurrentUserNumberId;
 				if (reviserId == null)
 					return Json(new { success = false, message = "找不到使用者資料" });
 
@@ -364,15 +354,7 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 				if (rate == null)
 					return Json(new { success = false, message = "找不到該運費區間" });
 
-				var userId = _me.Id;
-				var user = await _userMgr.Users
-					.AsNoTracking()
-					.FirstOrDefaultAsync(u => u.Id == userId);
-
-				if (user == null)
-					return Json(new { success = false, message = "找不到使用者資料" });
-
-				int currentUserId = user.UserNumberId;
+				int currentUserId = _me.UserNumberId;
 
 				rate.IsActive = isActive;
 				rate.Reviser = currentUserId;
@@ -411,7 +393,7 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 
 			try
 			{
-				var reviserId = await GetCurrentUserNumberIdAsync();
+				var reviserId = CurrentUserNumberId;
 				if (reviserId == null) return Json(new { success = false, message = "找不到使用者資料" });
 
 				// 只取表單允許的欄位，不直接繫結資料表實體
@@ -478,12 +460,7 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 				if (logEntity == null)
 					return Json(new { success = false, message = "找不到該物流商" });
 
-				var userId = _me.Id;
-				var user = await _userMgr.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId);
-				if (user == null)
-					return Json(new { success = false, message = "找不到使用者資料" });
-
-				int currentUserId = user.UserNumberId;
+				int currentUserId = _me.UserNumberId;
 
 				// 更新欄位
 				logEntity.LogisticsName = vm.LogisticsName;
@@ -595,13 +572,8 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 				if (logEntity == null)
 					return Json(new { success = false, message = "找不到該物流商" });
 
-				var userId = _me.Id;
-				var user = await _userMgr.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId);
-				if (user == null)
-					return Json(new { success = false, message = "找不到使用者資料" });
-
 				logEntity.IsActive = isActive;
-				logEntity.Reviser = user.UserNumberId;
+				logEntity.Reviser = _me.UserNumberId;
 				logEntity.RevisedDate = DateTime.Now;
 
 				await _context.SaveChangesAsync();

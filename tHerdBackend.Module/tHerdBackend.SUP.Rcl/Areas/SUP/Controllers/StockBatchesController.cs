@@ -5,7 +5,6 @@ using iText.Kernel.Pdf;
 using iText.Layout;
 using iText.Layout.Element;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -29,7 +28,6 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 		private readonly tHerdDBContext _context;
 		private readonly IStockService _stockService;
 		private readonly ICurrentUser _me;
-		private readonly UserManager<ApplicationUser> _userMgr;
 		private readonly ILogger<StockBatchesController> _logger;
 
 		// 列表每頁上限、匯出筆數上限、匯入檔案大小與列數上限
@@ -42,24 +40,16 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 			tHerdDBContext context,
 			IStockService stockService,
 			ICurrentUser me,
-			UserManager<ApplicationUser> userMgr,
 			ILogger<StockBatchesController> logger)
 		{
 			_context = context;
 			_stockService = stockService;
 			_me = me;
-			_userMgr = userMgr;
 			_logger = logger;
 		}
 
-		// 目前登入者的人員編號；找不到時回 null（呼叫端拒絕操作，不用預設值）
-		private async Task<int?> GetCurrentUserNumberIdAsync()
-		{
-			var userId = _me.Id;
-			if (string.IsNullOrEmpty(userId)) return null;
-			var user = await _userMgr.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId);
-			return user?.UserNumberId;
-		}
+		// 員工編號在登入時就寫進 claim（AppClaimsPrincipalFactory），不用每次查資料庫
+		private int? CurrentUserNumberId => _me.UserNumberId;
 
 		// DataTables 分頁參數：非數字或超出範圍時用預設值，每頁最多 MaxPageSize 筆
 		private (int Start, int Length, int SortColumn, string SortDir, string Draw, string Search) ReadDataTablesParams()
@@ -321,7 +311,7 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 				// 採購入庫一律是增加；手動調整依畫面選擇
 				bool isAdd = movementType == "Purchase" || vm.IsAdd;
 
-				var currentUserId = await GetCurrentUserNumberIdAsync();
+				var currentUserId = CurrentUserNumberId;
 				if (currentUserId == null)
 					return Json(new { success = false, message = "找不到使用者資料" });
 
@@ -665,7 +655,7 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 				if (dto == null || dto.ChangeQty <= 0)
 					return Json(new { success = false, message = "異動數量必須大於 0" });
 
-				var currentUserId = await GetCurrentUserNumberIdAsync();
+				var currentUserId = CurrentUserNumberId;
 				if (currentUserId == null)
 					return Json(new { success = false, message = "找不到使用者資料" });
 
@@ -782,7 +772,7 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 			if (list.Count == 0)
 				return (successResults, failResults);
 
-			var currentUserId = await GetCurrentUserNumberIdAsync();
+			var currentUserId = CurrentUserNumberId;
 			if (currentUserId == null)
 			{
 				failResults.Add((0, "找不到使用者資料，全部未匯入"));
@@ -1506,7 +1496,7 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 		{
 			try
 			{
-				var currentUserId = await GetCurrentUserNumberIdAsync();
+				var currentUserId = CurrentUserNumberId;
 				if (currentUserId == null)
 					return Json(new { success = false, message = "找不到使用者資料" });
 
@@ -1595,7 +1585,7 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 				if (expireQty <= 0)
 					return Json(new { success = false, message = "異動數量必須大於 0" });
 
-				var currentUserId = await GetCurrentUserNumberIdAsync();
+				var currentUserId = CurrentUserNumberId;
 				if (currentUserId == null)
 					return Json(new { success = false, message = "找不到使用者資料" });
 

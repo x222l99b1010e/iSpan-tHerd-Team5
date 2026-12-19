@@ -1,5 +1,4 @@
 ﻿using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
@@ -23,7 +22,6 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 	{
 		private readonly tHerdDBContext _context;
 		private readonly ICurrentUser _me;
-		private readonly UserManager<ApplicationUser> _userMgr;
 		private readonly ISupplierService _supplierService;
 		private readonly IBrandService _brandService;
 		private readonly IBrandLayoutService _layoutService;
@@ -35,7 +33,6 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 		public BrandsController(
 			tHerdDBContext context,
 			ICurrentUser me,
-			UserManager<ApplicationUser> userMgr,
 			ISupplierService supplierService,
 			IBrandService brandService,
 			IBrandLayoutService layoutService,
@@ -44,7 +41,6 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 		{
 			_context = context;
 			_me = me;
-			_userMgr = userMgr;
 			_supplierService = supplierService;
 			_brandService = brandService;
 			_layoutService = layoutService;
@@ -52,14 +48,8 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 			_logger = logger;
 		}
 
-		// 目前登入者的人員編號；找不到時回 null（呼叫端拒絕操作，不用預設值）
-		private async Task<int?> GetCurrentUserNumberIdAsync()
-		{
-			var userId = _me.Id;
-			if (string.IsNullOrEmpty(userId)) return null;
-			var user = await _userMgr.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId);
-			return user?.UserNumberId;
-		}
+		// 員工編號在登入時就寫進 claim（AppClaimsPrincipalFactory），不用每次查資料庫
+		private int? CurrentUserNumberId => _me.UserNumberId;
 
 		// 品牌基本資料檢查：名稱必填 100 字內、簡碼必填 10 字內（英數）、供應商要存在
 		private async Task<List<string>> ValidateBrandAsync(BrandDto dto)
@@ -223,7 +213,7 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 		{
 			try
 			{
-				var currentUserId = await GetCurrentUserNumberIdAsync();
+				var currentUserId = CurrentUserNumberId;
 				if (currentUserId == null)
 					return Json(new { success = false, message = "找不到使用者資料" });
 
@@ -347,7 +337,7 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 						return Json(new { success = false, message = "未變更" });
 					}
 
-					var currentUserId = await GetCurrentUserNumberIdAsync();
+					var currentUserId = CurrentUserNumberId;
 					if (currentUserId == null)
 						return Json(new { success = false, message = "找不到使用者資料" });
 
@@ -401,7 +391,7 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 				if (entity == null)
 					return Json(new { success = false, message = "找不到該品牌" });
 
-				var currentUserId = await GetCurrentUserNumberIdAsync();
+				var currentUserId = CurrentUserNumberId;
 				if (currentUserId == null)
 					return Json(new { success = false, message = "找不到使用者資料" });
 
@@ -557,7 +547,7 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 
 			try
 			{
-				var currentUserId = await GetCurrentUserNumberIdAsync();
+				var currentUserId = CurrentUserNumberId;
 				if (currentUserId == null)
 					return Json(new { success = false, message = "找不到使用者資料" });
 
@@ -672,7 +662,7 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 					return Json(new { success = false, message = "折扣資料未變更" });
 				}
 
-				var currentUserId = await GetCurrentUserNumberIdAsync();
+				var currentUserId = CurrentUserNumberId;
 				if (currentUserId == null)
 					return Json(new { success = false, message = "找不到使用者資料" });
 
@@ -1117,7 +1107,7 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 				}
 
 				// 2. 取得異動人員；找不到就不存（不用預設人員）
-				var currentUserId = await GetCurrentUserNumberIdAsync();
+				var currentUserId = CurrentUserNumberId;
 				if (currentUserId == null)
 					return BadRequest(new { success = false, message = "找不到使用者資料" });
 				int reviserId = currentUserId.Value;
@@ -1221,7 +1211,7 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 		[ValidateAntiForgeryToken]
 		public async Task<IActionResult> ActivateBrandLayout(int layoutId)
 		{
-			var reviser = await GetCurrentUserNumberIdAsync();
+			var reviser = CurrentUserNumberId;
 			if (reviser == null)
 				return Json(new { success = false, message = "找不到使用者資料" });
 			int currentUserId = reviser.Value;
@@ -1250,7 +1240,7 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 		[ValidateAntiForgeryToken]
 		public async Task<IActionResult> DeleteBrandLayout(int layoutId)
 		{
-			var reviser = await GetCurrentUserNumberIdAsync();
+			var reviser = CurrentUserNumberId;
 			if (reviser == null)
 				return Json(new { success = false, message = "找不到使用者資料" });
 			int currentUserId = reviser.Value;

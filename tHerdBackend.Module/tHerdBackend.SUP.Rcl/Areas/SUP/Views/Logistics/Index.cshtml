@@ -91,7 +91,6 @@
                     url: indexJsonUrl,
                     type: 'POST',
                     dataSrc: function(json) {
-                    // console.log("整個 JSON 回傳：", json);
 
                     // if (!json || !json.data) {
                     //     console.warn("JSON 或 JSON.data 是空的！");
@@ -116,7 +115,7 @@
                 },
                     error: function(xhr, error, thrown) {
                         console.error("AJAX 失敗：", xhr.responseText, error, thrown); // 印出後端錯誤訊息
-                        alert("資料載入失敗，請檢查後端或 console");
+                        tHerd.error("資料載入失敗，請檢查後端或 console");
                     }
                 },
                 columns: [
@@ -124,11 +123,11 @@
                         className: 'dt-control',
                         orderable: false,
                         data: null,
-                        defaultContent: '<i class="fa-solid fa-plus" style="color: #6688b7;cursor:pointer"></i>'
+                        defaultContent: ''   // 展開箭頭用 DataTables 的 dt-control 樣式
                     },
                     { data: 'logisticsId', title: '物流Id', defaultContent: '' },
-                    { data: 'logisticsName', title: '物流商名稱' },
-                    { data: 'shippingMethod', title: '配送方式' },
+                    { data: 'logisticsName', title: '物流商名稱', render: DataTable.render.text() },
+                    { data: 'shippingMethod', title: '配送方式', render: DataTable.render.text() },
                     {
                         data: 'isActive',
                         title: '啟用狀態',
@@ -162,10 +161,6 @@
                 columnDefs: [
                     { targets: '_all', type: 'string' } // 所有欄位都設成文字
                 ],
-                language: {
-                    url: '//cdn.datatables.net/plug-ins/2.3.3/i18n/zh-HANT.json',   // i18n
-                    processing: '<i class="fa-solid fa-dog fa-bounce fa-3x"></i>'   // 自訂載入圖示，大小fa-3x
-                }
             });
 
             // 初始化 tooltip
@@ -192,14 +187,11 @@
                 if (row.child.isShown()) {
                     // 關閉
                     row.child.hide();
-                    tr.find('i.fa-plus').removeClass('fa-minus').addClass('fa-plus');
                 } else {
                     // SupLogistics.LogisticsId
                     var logisticsId = row.data().logisticsId;
-                    console.log('該列logisticsId:', logisticsId);
 
                     $.get(`${getByLogisticsIdUrl}?id=${logisticsId}`, function (data) {
-                        console.log('收到資料:', data);
 
                         // 預設顯示「新增運費區間」按鈕
                         var childHtml = `<div class="mb-2">
@@ -242,14 +234,12 @@
 
                         // 顯示 child row
                         row.child(childHtml).show();
-                        tr.find('i.fa-plus').removeClass('fa-plus').addClass('fa-minus');
             
                         // ====== 綁定 Switch 事件 ======
                         row.child().find('.toggle-rate-active').off('change').on('change', function () {
                             var rateId = $(this).data('id');
                             var isActive = $(this).prop('checked');
                             var $switch = $(this);
-                            console.log("Switch 被切換:", { rateId, isActive });
 
                             $.ajax({
                                 url: toggleRateActiveUrl,
@@ -257,7 +247,7 @@
                                 data: { id: rateId, isActive: isActive },
                                 success: function (res) {
                                     if (!res.success) {
-                                        Swal.fire("錯誤", res.message, "error");
+                                        Swal.fire({ title: "錯誤", text: res.message, icon: "error" });
                                         // 還原狀態
                                         $switch.prop('checked', !isActive);
                                     } else {
@@ -266,7 +256,6 @@
                                             title: "更新成功",
                                             text: `運費區間已${res.newStatus ? "啟用" : "停用"}`
                                         });
-                                        console.log("切換成功，狀態已更新:", res.newStatus);
                                     }
                                 },
                                 error: function (xhr, status, err) {
@@ -353,7 +342,7 @@
                                 table.row(tr).child.hide();
                                 tr.find('td.dt-control').click();
                             } else {
-                                Swal.fire('新增失敗', res.message || '', 'error');
+                                Swal.fire({ title: '新增失敗', text: res.message || '', icon: 'error' });
                             }
                         }).fail(function(){
                             Swal.fire('操作失敗','','error');
@@ -430,7 +419,7 @@
                                 });
 
                             } else {
-                                Swal.fire('錯誤', res.message || '刪除失敗', 'error');
+                                Swal.fire({ title: '錯誤', text: res.message || '刪除失敗', icon: 'error' });
                             }
                         }).fail(function(){
                             Swal.fire('錯誤','伺服器錯誤','error');
@@ -460,8 +449,6 @@
                 var id = $(this).data('id');
                 // 用 AJAX 把 Partial View 載入到 Modal 裡
                 $.get(`${editUrl}/${id}`, function (html) {
-                    console.log(`${editUrl}/${id}`);
-                    // console.log("PartialView html:", html);
                     $("#logisticsModalTitle").text("修改物流商"); // 動態設定 Modal 標題
                     $('#logisticsModalContent').html(html);  // 把表單塞進去
                     $.validator.unobtrusive.parse('#logisticsModalContent');
@@ -477,13 +464,13 @@
 
                 Swal.fire({
                     title: newStatus ?
-                        `確定要啟用物流商：<br>"${logisticsName}" 嗎？` :
-                        `確定要停用物流商：<br>"${logisticsName}" 嗎？`,
+                        `確定要啟用物流商：<br>"${tHerd.escapeHtml(logisticsName)}" 嗎？` :
+                        `確定要停用物流商：<br>"${tHerd.escapeHtml(logisticsName)}" 嗎？`,
                     icon: newStatus ? 'question' : 'warning',
                     showCancelButton: true,
                     confirmButtonText: newStatus ? '啟用' : '停用',
                     cancelButtonText: '取消',
-                    confirmButtonColor: newStatus ? '#3085d6' : '#d33',
+                    customClass: { confirmButton: newStatus ? '' : 'swal-danger' },
                     didClose: () => {
                         // Swal 關閉後才清除焦點（更穩定）
                         checkbox.blur();
@@ -516,13 +503,13 @@
 
                 Swal.fire({
                     title: newStatus ?
-                        `確定要啟用物流商：<br>"${logisticsName}" 嗎？` :
-                        `確定要停用物流商：<br>"${logisticsName}" 嗎？`,
+                        `確定要啟用物流商：<br>"${tHerd.escapeHtml(logisticsName)}" 嗎？` :
+                        `確定要停用物流商：<br>"${tHerd.escapeHtml(logisticsName)}" 嗎？`,
                     icon: newStatus ? 'question' : 'warning',
                     showCancelButton: true,
                     confirmButtonText: newStatus ? '啟用' : '停用',
                     cancelButtonText: '取消',
-                    confirmButtonColor: newStatus ? '#3085d6' : '#d33',
+                    customClass: { confirmButton: newStatus ? '' : 'swal-danger' },
                     didClose: () => {
                         // Swal 關閉後才清除焦點（更穩定）
                         checkbox.blur();
@@ -546,7 +533,7 @@
                                 });
                                 table.ajax.reload(null, false);
                             } else {
-                                Swal.fire('操作失敗', res.message || '', 'error');
+                                Swal.fire({ title: '操作失敗', text: res.message || '', icon: 'error' });
                             }
                         })
                         .fail(function(){ Swal.fire('操作失敗', '', 'error'); });
@@ -589,7 +576,7 @@
                                 });
                                 row.remove().draw(false);
                             } else {
-                                Swal.fire('錯誤', res.message || '刪除失敗', 'error');
+                                Swal.fire({ title: '錯誤', text: res.message || '刪除失敗', icon: 'error' });
                             }
                         }).fail(function(){ Swal.fire('錯誤', '伺服器錯誤', 'error'); });
                     }

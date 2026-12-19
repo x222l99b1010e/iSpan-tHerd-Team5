@@ -1,4 +1,7 @@
-﻿@* Suppliers Index *@
+﻿@{
+    ViewData["Title"] = "供應商管理";
+}
+@* Suppliers Index *@
 @* 可搜 供應商名/聯絡人名/電話/Email *@
 
 @section Styles {  
@@ -108,12 +111,13 @@
                         data: 'supplierName',
                         title: '供應商名稱',
                         render: function(data, type, row) {
-                            return `${data} <button class="btn btn-link btn-sm details-btn" data-id="${row.supplierId}" title="詳細資料" data-bs-toggle="tooltip"><i class="fa-solid fa-circle-info" style="color: #15b49f;"></i></button>`;
+                            if (type !== 'display') return data;
+                            return `${tHerd.escapeHtml(data)} <button class="btn btn-link btn-sm details-btn" data-id="${row.supplierId}" title="詳細資料" data-bs-toggle="tooltip"><i class="fa-solid fa-circle-info" style="color: #15b49f;"></i></button>`;
                         }
                     },
-                    { data: 'contactName', title: '聯絡人' },
-                    { data: 'phone', title: '聯絡電話' },
-                    { data: 'email', title: 'Email'},
+                    { data: 'contactName', title: '聯絡人', render: DataTable.render.text() },
+                    { data: 'phone', title: '聯絡電話', render: DataTable.render.text() },
+                    { data: 'email', title: 'Email', render: DataTable.render.text() },
                     {
                         data: 'isActive',
                         title: '啟用狀態',
@@ -147,10 +151,6 @@
                 columnDefs: [
                     { targets: '_all', type: 'string' } // 所有欄位都設成文字
                 ],
-                language: {
-                    url: '//cdn.datatables.net/plug-ins/2.3.3/i18n/zh-HANT.json',   // i18n
-                    processing: '<i class="fa-solid fa-dog fa-bounce fa-3x"></i>'   // 自訂載入圖示，大小fa-3x
-                },
                 initComplete: function (settings, json) {
                     var api = this.api(); // 取得 DataTable 實例
 
@@ -235,13 +235,13 @@
 
                 Swal.fire({
                     title: newStatus ?
-                        `確定要啟用供應商：<br>"${supplierName}" 嗎？` :
-                        `確定要停用供應商：<br>"${supplierName}" 嗎？`,
+                        `確定要啟用供應商：<br>"${tHerd.escapeHtml(supplierName)}" 嗎？` :
+                        `確定要停用供應商：<br>"${tHerd.escapeHtml(supplierName)}" 嗎？`,
                     icon: newStatus ? 'question' : 'warning',
                     showCancelButton: true,
                     confirmButtonText: newStatus ? '啟用' : '停用',
                     cancelButtonText: '取消',
-                    confirmButtonColor: newStatus ? '#3085d6' : '#d33',
+                    customClass: { confirmButton: newStatus ? '' : 'swal-danger' },
                     didClose: () => {
                         // Swal 關閉後才清除焦點（更穩定）
                         checkbox.blur();
@@ -349,13 +349,13 @@
 
                 Swal.fire({
                     title: newStatus ?
-                        `確定要啟用供應商：<br>"${supplierName}" 嗎？<br>其進貨權限將一同啟用` :
-                        `確定要停用供應商：<br>"${supplierName}" 嗎？<br>其進貨權限將一同停用`,
+                        `確定要啟用供應商：<br>"${tHerd.escapeHtml(supplierName)}" 嗎？<br>其進貨權限將一同啟用` :
+                        `確定要停用供應商：<br>"${tHerd.escapeHtml(supplierName)}" 嗎？<br>其進貨權限將一同停用`,
                         icon: newStatus ? 'question' : 'warning',
                     showCancelButton: true,
                     confirmButtonText: newStatus ? '啟用' : '停用',
                     cancelButtonText: '取消',
-                    confirmButtonColor: newStatus ? '#3085d6' : '#d33',
+                    customClass: { confirmButton: newStatus ? '' : 'swal-danger' },
                     didClose: () => {
                         // Swal 關閉後才清除焦點（更穩定）
                         checkbox.blur();
@@ -379,7 +379,7 @@
                                 });
                                 table.ajax.reload(null, false);
                             } else {
-                                Swal.fire('操作失敗', res.message || '', 'error');
+                                Swal.fire({ title: '操作失敗', text: res.message || '', icon: 'error' });
                             }
                         })
                         .fail(function(){ Swal.fire('操作失敗', '', 'error'); });
@@ -408,11 +408,10 @@
                 var supplierName = rowData.supplierName;
 
                 Swal.fire({
-                    title: `確定要刪除供應商："${supplierName}" 嗎？`,
+                    title: `確定要刪除供應商："${tHerd.escapeHtml(supplierName)}" 嗎？`,
                     icon: 'warning',
                     showCancelButton: true,
-                    confirmButtonColor: '#d33',   // 確認 → 紅色
-                    cancelButtonColor: '#3085d6', // 取消 → 藍色
+                    customClass: { confirmButton: 'swal-danger' },
                     confirmButtonText: '刪除',
                     cancelButtonText: '取消',
                     didClose: () => {
@@ -433,12 +432,12 @@
                                     Swal.fire('刪除成功', '', 'success');
                                     table.ajax.reload(null, false);
                                 } else {
-                                    Swal.fire('刪除失敗', res.message || '', 'error');
+                                    Swal.fire({ title: '刪除失敗', text: res.message || '', icon: 'error' });
                                 }
                             },
                             error: function(xhr) {
                                 var msg = xhr.responseJSON?.message || '刪除失敗';
-                                Swal.fire('刪除失敗', msg, 'error');
+                                Swal.fire({ title: '刪除失敗', text: msg, icon: 'error' });
                             }
                         });
                     }
@@ -448,7 +447,6 @@
             // ======= 點[庫存]跳轉 =======
             $('#supplierTable').on('click', '.inventory-btn', function () {
                 var supplierId = $(this).data('id');
-                console.log('點擊[庫存]，取得 supplierId:', supplierId);
 
                 if (!supplierId) {
                     console.error('❌ supplierId 為空，無法繼續跳轉');
@@ -465,7 +463,6 @@
                     type: 'GET',
                     data: { supplierId: supplierId },
                     success: function (brands) {
-                        console.log('AJAX 成功，取得 brands:', brands);
 
                         $('#brandListContainer').empty(); // 清空 modal
 
@@ -477,7 +474,6 @@
                                 var color = colors[Math.floor(Math.random() * colors.length)];
 
                                 var brandText = b.brandName + (!b.isActive ? " (未啟用)" : "");
-                                console.log(brandText);
 
                                 var btn = $('<button>')
                                     .addClass(`btn btn-${color} m-1 px-3 py-2 rounded-pill fw-semibold shadow-sm`)
@@ -540,7 +536,6 @@
             // ======= 點[品牌]跳轉 =======
             $('#supplierTable').on('click', '.brand-btn', function () {
                 var supplierId = $(this).data('id');
-                console.log('📌 點擊[品牌]，取得 supplierId:', supplierId);
 
                 if (!supplierId) {
                     console.error('❌ supplierId 為空，無法繼續');
@@ -552,7 +547,6 @@
                     type: 'GET',
                     data: { supplierId: supplierId },
                     success: function (brands) {
-                        console.log('✅ AJAX 成功，取得 brands:', brands);
 
                         var container = $('#brandListContainer');
                         container.empty();
@@ -572,12 +566,10 @@
                                     .text(brandText)
                                     .css('opacity', '0.7')
                                     .on('click', function () {
-                                        console.log('👉 選擇品牌:', brandText);
 
                                         // 存入 sessionStorage
                                         sessionStorage.setItem('selectedBrandName', b.brandName);
                                         sessionStorage.setItem('selectedBrandId', b.brandId);
-                                        console.log('✅ 存入 sessionStorage:', sessionStorage.getItem('selectedBrandName'));
 
                                         // 關閉 modal
                                         $('#brandModal').modal('hide');

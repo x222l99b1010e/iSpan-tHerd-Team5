@@ -2,7 +2,6 @@
 using tHerdBackend.Core.DTOs.USER;
 using tHerdBackend.Infra.Models;
 using tHerdBackend.SUP.Rcl.Areas.SUP.ViewModels;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -15,7 +14,6 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 	{
 		private readonly tHerdDBContext _context;
 		private readonly ICurrentUser _me;
-		private readonly UserManager<ApplicationUser> _userMgr;
 		private readonly ILogger<SuppliersController> _logger;
 
 		private const int MaxPageSize = 100;
@@ -23,12 +21,10 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 		public SuppliersController(
 			tHerdDBContext context, 
 			ICurrentUser me,
-			UserManager<ApplicationUser> userMgr,
 			ILogger<SuppliersController> logger)
 		{
 			_context = context;
 			_me = me;
-			_userMgr = userMgr;
 			_logger = logger;
 		}
 
@@ -134,15 +130,7 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 		public async Task<IActionResult> Create([Bind("SupplierName,ContactName,Phone,Email,IsActive")] SupplierContactViewModel supplierVm)
 		{
 
-			var userId = _me.Id; // Claims 裡的 Id
-			var user = await _userMgr.Users
-				.AsNoTracking()
-				.FirstOrDefaultAsync(u => u.Id == userId);
-
-			if (user == null)
-				return Json(new { success = false, message = "找不到使用者資料" });
-
-			int currentUserId = user.UserNumberId;
+			int currentUserId = _me.UserNumberId;
 
 			if (ModelState.IsValid)
 			{
@@ -239,15 +227,7 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 						return Json(new { success = false, message = "未變更" });
 					}
 
-					var userId = _me.Id; // Claims 裡的 Id
-					var user = await _userMgr.Users
-						.AsNoTracking()
-						.FirstOrDefaultAsync(u => u.Id == userId);
-
-					if (user == null)
-						return Json(new { success = false, message = "找不到使用者資料" });
-
-					int currentUserId = user.UserNumberId;
+					int currentUserId = _me.UserNumberId;
 
 					// 有變更 → 更新欄位
 					supEntity.SupplierName = model.SupplierName;
@@ -307,15 +287,7 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 				if (supEntity == null)
 					return Json(new { success = false, message = "找不到該供應商" });
 
-				var userId = _me.Id; // Claims 裡的 Id
-				var user = await _userMgr.Users
-					.AsNoTracking()
-					.FirstOrDefaultAsync(u => u.Id == userId);
-
-				if (user == null)
-					return Json(new { success = false, message = "找不到使用者資料" });
-
-				int currentUserId = user.UserNumberId;
+				int currentUserId = _me.UserNumberId;
 
 				supEntity.IsActive = isActive;
 				supEntity.Reviser = currentUserId; // 取登入ID

@@ -45,7 +45,7 @@
                     @foreach (var layout in Model.Layouts)
                     {
                         var statusClass = layout.IsActive ? "text-success fw-bold" : "text-muted";
-                        var statusText = layout.IsActive ? "✅ 啟用中" : "❌ 停用";
+                        var statusText = layout.IsActive ? "啟用中" : "停用";
                         var isCurrent = layout.IsActive ? "table-success" : "";
 
                         <tr class="@isCurrent" data-layout-id="@layout.LayoutId">
@@ -62,7 +62,7 @@
 
                             <td>
                                 @* 編輯按鈕：依靠 Index.cshtml 的事件委派 *@
-                                <button class="btn btn-sm btn-outline-info edit-layout-btn me-2"  
+                                <button class="btn btn-sm btn-outline-primary edit-layout-btn me-2"  
                                         data-layout-id="@layout.LayoutId"  
                                         title="編輯此版本">
                                     <i class="fa-regular fa-pen-to-square"></i> 編輯
@@ -72,7 +72,7 @@
                                 @if (layout.IsActive)
                                 {
                                     @* 如果已啟用，則顯示「停用」按鈕 *@
-                                    <button class="btn btn-sm btn-outline-warning delete-btn me-2"
+                                    <button class="btn btn-sm btn-outline-danger delete-btn me-2"
                                             data-layout-id="@layout.LayoutId"
                                             title="停用此版本，前台將不顯示">
                                         <i class="fa-solid fa-power-off"></i> 停用
@@ -81,7 +81,7 @@
                                 else
                                 {
                                     @* 如果未啟用，則顯示「啟用」和「刪除」按鈕 *@
-                                    <button class="btn btn-sm btn-outline-success activate-btn me-2"
+                                    <button class="btn btn-sm btn-outline-primary activate-btn me-2"
                                             data-layout-id="@layout.LayoutId"
                                             title="設為啟用版本">
                                         <i class="fa-solid fa-check"></i> 啟用

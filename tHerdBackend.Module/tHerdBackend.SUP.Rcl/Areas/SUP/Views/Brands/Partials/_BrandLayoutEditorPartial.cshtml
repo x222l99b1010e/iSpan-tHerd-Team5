@@ -31,8 +31,8 @@
                 :disabled="blocks.some(b => b.type === 'Banner')">
             新增 Banner
         </button>
-        <button @@click="addBlock('Accordion', $event)" class="btn btn-sm btn-outline-info me-2">新增 Accordion</button>
-        <button @@click="addBlock('Article', $event)" class="btn btn-sm btn-outline-warning me-2">新增 Article</button>
+        <button @@click="addBlock('Accordion', $event)" class="btn btn-sm btn-outline-primary me-2">新增 Accordion</button>
+        <button @@click="addBlock('Article', $event)" class="btn btn-sm btn-outline-primary me-2">新增 Article</button>
         @* TODO: 加入 FeaturedProducts 和 Video 區塊按鈕 *@
     </div>
 
@@ -210,13 +210,13 @@
                         @* 確認上傳按鈕區 *@
                         <div class="mt-3 text-center">
                             @* 本地上傳的確認按鈕 *@
-                            <button v-if="pendingUpload" class="btn btn-success" type="button" @@click="handleUpload(block, 'file')">
+                            <button v-if="pendingUpload" class="btn btn-primary" type="button" @@click="handleUpload(block, 'file')">
                                 <i class="fa-solid fa-cloud-arrow-up"></i>
                                 {{ block.props.fileUrl ? '確認上傳並替換' : '確認上傳已選檔案' }}
                             </button>
 
                             @* URL 上傳的確認按鈕 *@
-                            <button v-if="isUrlReadyForUpload" class="btn btn-success" type="button" @@click="handleUpload(block, 'url')">
+                            <button v-if="isUrlReadyForUpload" class="btn btn-primary" type="button" @@click="handleUpload(block, 'url')">
                                 <i class="fa-solid fa-cloud-arrow-up"></i> 確認上傳此 URL
                             </button>
                         </div>
@@ -549,11 +549,9 @@
                             // 後端帶回的 isActive 對應圖片開關狀態
                             block.props.imageIsActive = true;
                             // block.props.imageIsActive = block.props.isActive;
-                            // console.log(`🧩 載入 Banner FileId=${block.props.fileId}, imageIsActive=${block.props.imageIsActive}`);
                         } else {
                             // 沒有值時預設開啟（避免 null 狀況）
                             block.props.imageIsActive = true;
-                            console.log(`🧩 載入 Banner FileId=${block.props.fileId}, 預設 imageIsActive=true`);
                         }
                     }
                 });
@@ -737,8 +735,7 @@
                             text: "確定要放棄編輯嗎？",
                             icon: 'warning',
                             showCancelButton: true,
-                            confirmButtonColor: '#d33',
-                            cancelButtonColor: '#3085d6',
+                            customClass: { confirmButton: 'swal-danger' },
                             confirmButtonText: '放棄變更',
                             cancelButtonText: '繼續編輯'
                         }).then((result) => {
@@ -777,11 +774,10 @@
                 tinymce.triggerSave(); // 此時 cleanBlocks 應該已含最新 props.content
                 // 儲存版面配置
                 const saveLayout = async () => {
-                    // console.log("🧩 即將送出:", JSON.stringify(blocks.value, null, 2));
 
                     if (!layoutVersion.value) { Swal.fire('錯誤', '請輸入版型版本號。', 'warning'); return; }
                     const validationError = validateBlocks(blocks.value);
-                    if (validationError) { Swal.fire('驗證失敗', validationError, 'warning'); return; }
+                    if (validationError) { Swal.fire({ title: '驗證失敗', text: validationError, icon: 'warning' }); return; }
 
                     // ==========================================================
                     // 【修正】在前端進行版本號唯一性驗證
@@ -794,14 +790,14 @@
                         if (currentVersion !== initialVersion) {
                             const otherVersions = existingVersions.filter(v => v !== initialVersion);
                             if (otherVersions.includes(currentVersion)) {
-                                Swal.fire('儲存失敗', `版本號 '${currentVersion}' 已被其他版本使用，請更換。`, 'error');
+                                Swal.fire({ title: '儲存失敗', text: `版本號 '${currentVersion}' 已被其他版本使用，請更換。`, icon: 'error' });
                                 return;
                             }
                         }
                     } else {
                         // 新增模式：檢查版本號是否已存在
                         if (existingVersions.includes(currentVersion)) {
-                            Swal.fire('儲存失敗', `版本號 '${currentVersion}' 已存在，請使用不同的版本號。`, 'error');
+                            Swal.fire({ title: '儲存失敗', text: `版本號 '${currentVersion}' 已存在，請使用不同的版本號。`, icon: 'error' });
                             return;
                         }
                     }
@@ -865,7 +861,7 @@
                         reloadVersionIndex(brandId);
 
                     } catch (error) {
-                        const errorHtml = error.message || (error.errors ? `<ul>${Object.values(error.errors).flat().map(e => `<li>${e}</li>`).join('')}</ul>` : '儲存時發生未預期錯誤。');
+                        const errorHtml = error.message ? tHerd.escapeHtml(error.message) : (error.errors ? `<ul>${Object.values(error.errors).flat().map(e => `<li>${tHerd.escapeHtml(e)}</li>`).join('')}</ul>` : '儲存時發生未預期錯誤。');
                         Swal.fire({ title: '儲存失敗', html: errorHtml, icon: 'error' });
                     } finally {
                         isSaving.value = false;
@@ -901,7 +897,7 @@
 
                     // 1. 執行檔案類型驗證
                     if (!ALLOWED_IMAGE_MIMES.includes(file.type)) {
-                        Swal.fire('錯誤', `不支援的檔案類型：${file.type}。請選擇圖片檔案。`, 'error');
+                        Swal.fire({ title: '錯誤', text: `不支援的檔案類型：${file.type}。請選擇圖片檔案。`, icon: 'error' });
                         event.target.value = ''; // 清空 input file 的值
                         return;
                     }
@@ -922,7 +918,7 @@
                 // --- 統一的確認上傳函式 (本地檔案或URL) ---
                 const handleUpload = async (block, uploadType) => {
                     const validationError = validateImageMeta(block);
-                    if (validationError) { Swal.fire('驗證失敗', validationError, 'warning'); return; }
+                    if (validationError) { Swal.fire({ title: '驗證失敗', text: validationError, icon: 'warning' }); return; }
 
                     Swal.fire({ title: '處理中...', text: '正在上傳圖片...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
 
@@ -955,8 +951,6 @@
                         }
 
                         // 🧩 上傳成功後 Log
-                        console.log("🧩 upload result:", res);
-                        console.log("🧩 寫入前 block.props.fileId=", block.props.fileId);
 
                         if (!res || !res.location || !res.fileId) throw new Error('後端未返回有效的圖片資訊。');
 
@@ -975,7 +969,6 @@
                             };
                         }
 
-                        console.log(`🧩 Banner 區塊已更新 FileId=${res.fileId}`);
 
                         // 2. 清理所有暫存狀態
                         pendingUpload.value = null;
@@ -992,7 +985,7 @@
 
                     } catch (error) {
                         const errorMessage = error.message || '上傳失敗，請稍後再試。';
-                        Swal.fire('上傳失敗', errorMessage, 'error'|| '請稍後再試。', 'error');
+                        Swal.fire({ title: '上傳失敗', text: errorMessage || '請稍後再試。', icon: 'error' });
                     }
                 };
 
@@ -1005,7 +998,7 @@
                     const editor = tinymce.get('editor-' + block.id);
                     if (editor && block.props.fileUrl) {
                         const altText = block.type === 'Banner' ? block.props.altText : block.props.imageAltText;
-                        const imgHtml = `<img src="${block.props.fileUrl}" alt="${altText}" width="600" style="max-width: 100%; height: auto;" />`;
+                        const imgHtml = `<img src="${tHerd.escapeHtml(block.props.fileUrl)}" alt="${tHerd.escapeHtml(altText)}" width="600" style="max-width: 100%; height: auto;" />`;
                         editor.execCommand('mceInsertContent', false, imgHtml);
                     }
                 };
@@ -1042,7 +1035,6 @@
                         // 【語法修正】將 '_' 改為 '+'
                         const editorToDestroy = tinymce.get('editor-' + oldInfo.id);
                         if (editorToDestroy) {
-                            // console.log(`銷毀 TinyMCE: #editor-${oldInfo.id}`);                            
                             const html = editorToDestroy.getContent();
                             const idx = blocks.value.findIndex(b => b.id === oldInfo.id);
                             if (idx !== -1) blocks.value[idx].props.content = html;  // 保存離開前的內容
@@ -1057,7 +1049,6 @@
                         nextTick(() => {
                             // 【語法修正】將 '_' 改為 '+'
                             const editorId = 'editor-' + newInfo.id;
-                            // console.log(`初始化 TinyMCE: #${editorId}`);
                             tinymce.init({
                                 selector: '#' + editorId,
                                 plugins: 'lists link image table code help wordcount template',
@@ -1313,7 +1304,6 @@
                             });
                         });
                     }
-                    // console.log('已掛載 plugins:', tinymce.PluginManager);
                 });
 
                 // =====================================================================
@@ -1341,13 +1331,12 @@
                         const errorText = await response.text();
                         console.error(`媒體庫 API 錯誤: ${response.status} - ${response.statusText}`);
                         console.error(`錯誤內容: ${errorText}`);
-                        Swal.fire('錯誤', `無法載入媒體庫資料，狀態碼：${response.status}`, 'error');
+                        Swal.fire({ title: '錯誤', text: `無法載入媒體庫資料，狀態碼：${response.status}`, icon: 'error' });
                         return;
                     }
 
                     const result = await response.json();
 
-                    console.log('媒體庫 API 回傳:', result);
 
                     // 多一層 data，改這裡
                     mediaFiles.value = result.data?.data?.items?.filter(item => !item.isFolder) || [];
@@ -1374,7 +1363,6 @@
                     // 【修正】從 FOLDER_ID_MAP 中查找對應的 folderId
                     const folderId = FOLDER_ID_MAP[block.type] || null; // 如果找不到對應，就載入根目錄 (null)
                     
-                    console.log(`開啟媒體庫，區塊類型: ${block.type}, Folder ID: ${folderId}`);
 
                     // 呼叫更新後的 loadMediaFiles，並傳入 folderId
                     await loadMediaFiles(folderId, block.type); // 傳入區塊類型
@@ -1503,7 +1491,6 @@
             const app = createApp(App);
             window.currentLayoutVueApp = app; // 保存 app 物件（而非 mount 回傳值）
             app.mount('#brand-layout-editor-app');
-            // console.log("新的 Vue 實例已建立並掛載。");
 
         } else {
             console.error("Vue 掛載失敗：找不到 DOM 元素 #brand-layout-editor-app");
