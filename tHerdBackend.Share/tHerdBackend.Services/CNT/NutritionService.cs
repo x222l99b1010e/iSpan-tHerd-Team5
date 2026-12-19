@@ -16,6 +16,9 @@ namespace tHerdBackend.Services.CNT
 	/// </summary>
 	public class NutritionService : INutritionService
 	{
+		/// <summary>營養素比較一次最多選幾個營養素</summary>
+		private const int MaxCompareAnalytes = 50;
+
 		private readonly INutritionRepository _repo;
 
 		public NutritionService(INutritionRepository repo)
@@ -125,15 +128,23 @@ namespace tHerdBackend.Services.CNT
 			if (string.IsNullOrWhiteSpace(sampleIds) || string.IsNullOrWhiteSpace(analyteIds))
 				throw new ArgumentException("必須提供 sampleIds 與 analyteIds");
 
+			// 去掉重複與非正數的編號（同一個食材選兩次不算兩個）
 			var sIds = sampleIds.Split(',', StringSplitOptions.RemoveEmptyEntries)
 								.Select(id => int.TryParse(id, out var i) ? i : 0)
 								.Where(i => i > 0)
+								.Distinct()
 								.ToList();
 
 			var aIds = analyteIds.Split(',', StringSplitOptions.RemoveEmptyEntries)
 								 .Select(id => int.TryParse(id, out var i) ? i : 0)
 								 .Where(i => i > 0)
+								 .Distinct()
 								 .ToList();
+
+			if (aIds.Count == 0)
+				throw new ArgumentException("請至少選擇一個營養素。");
+			if (aIds.Count > MaxCompareAnalytes)
+				throw new ArgumentException($"營養素最多選 {MaxCompareAnalytes} 個。");
 
 			// -------------------------------
 			// 2️⃣ 食材數量限制檢查

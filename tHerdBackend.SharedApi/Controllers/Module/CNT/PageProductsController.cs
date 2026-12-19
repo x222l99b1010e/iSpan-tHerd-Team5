@@ -22,6 +22,9 @@ namespace tHerdBackend.SharedApi.Controllers.Module.CNT
 			[FromRoute] int pageId,
 			[FromQuery] int take = 24)
 		{
+			// 最多 60 筆（原本不設上限）
+			take = take is < 1 or > 60 ? 24 : take;
+
 			var data = await _svc.GetRelatedProductsForPageAsync(pageId, take);
 			return Ok(data);
 		}

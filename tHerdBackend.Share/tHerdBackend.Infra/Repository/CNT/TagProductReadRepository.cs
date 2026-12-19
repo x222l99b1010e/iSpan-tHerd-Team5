@@ -21,7 +21,8 @@ namespace tHerdBackend.Infra.Repository.CNT
 			GetTagProductsPageAsync(int tagId, int page, int pageSize)
 		{
 			if (page < 1) page = 1;
-			if (pageSize < 1) pageSize = 24;
+			if (page > 10_000) page = 10_000;
+			if (pageSize < 1 || pageSize > 60) pageSize = 24;
 
 			var baseQuery =
 				from pt in _db.CntProductTags

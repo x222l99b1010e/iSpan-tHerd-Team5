@@ -10,6 +10,9 @@ namespace tHerdBackend.Infra.Repository.CNT
 {
 	public class ProductBriefRepository : IProductTagRepository
 	{
+		/// <summary>一次最多回傳的商品數</summary>
+		private const int MaxTake = 60;
+
 		private readonly tHerdDBContext _db;
 
 		public ProductBriefRepository(tHerdDBContext db)
@@ -29,29 +32,51 @@ namespace tHerdBackend.Infra.Repository.CNT
 			if (!tagIdList.Any())
 				return new List<ProductBriefDto>();
 
-			// 2. 從 CntProductTags 直接走導覽屬性 Product
-			var query =
+			if (take < 1 || take > MaxTake) take = 24;
+
+			// 2. 同一個商品掛了好幾個標籤時只算一次：
+			//    依商品分組，主要標籤優先、後台手動排序小的優先、最近修改的優先
+			var picked = await (
 				from pt in _db.CntProductTags
 				where tagIdList.Contains(pt.TagId)
 					  && pt.IsVisible == true
 					  && pt.IsDeleted == false
 					  && pt.Product.IsPublished == true
-				orderby
-					pt.IsPrimary descending,                          // 主要標籤排前面
-					pt.DisplayOrder ascending,                        // 後台手動排序
-					(pt.Product.RevisedDate ?? pt.Product.CreatedDate) descending
-				select new ProductBriefDto
+				group pt by pt.ProductId into g
+				select new
 				{
-					ProductId = pt.Product.ProductId,
-					ProductName = pt.Product.ProductName,
-					ShortDesc = pt.Product.ShortDesc,
-					Badge = pt.Product.Badge,
-					MainSkuId = pt.Product.MainSkuId
-				};
-
-			return await query
+					ProductId = g.Key,
+					Primary = g.Max(x => x.IsPrimary ? 1 : 0),
+					Order = g.Min(x => x.DisplayOrder),
+					Latest = g.Max(x => x.Product.RevisedDate ?? x.Product.CreatedDate)
+				})
+				.OrderByDescending(x => x.Primary)
+				.ThenBy(x => x.Order)
+				.ThenByDescending(x => x.Latest)
+				.ThenBy(x => x.ProductId)
 				.Take(take)
 				.ToListAsync();
+
+			if (picked.Count == 0)
+				return new List<ProductBriefDto>();
+
+			// 3. 取商品基本資料，再照上面排好的順序回傳
+			var ids = picked.Select(x => x.ProductId).ToList();
+			var products = await _db.ProdProducts
+				.AsNoTracking()
+				.Where(p => ids.Contains(p.ProductId))
+				.Select(p => new ProductBriefDto
+				{
+					ProductId = p.ProductId,
+					ProductName = p.ProductName,
+					ShortDesc = p.ShortDesc,
+					Badge = p.Badge,
+					MainSkuId = p.MainSkuId
+				})
+				.ToListAsync();
+
+			var byId = products.ToDictionary(p => p.ProductId);
+			return ids.Where(byId.ContainsKey).Select(id => byId[id]).ToList();
 		}
 	}
 }

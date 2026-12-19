@@ -29,6 +29,22 @@ namespace tHerdBackend.Infra.Repository.CNT
 		private static readonly Regex NutrientSortRegex =
 			new Regex(@"^nutrient:(?<aid>\d+)$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
+		/// <summary>關鍵字最多取幾個字</summary>
+		private const int MaxKeywordLength = 100;
+
+		/// <summary>「全部食材」（給下拉選單用）最多回傳幾筆</summary>
+		private const int MaxAllSamples = 5000;
+
+		private static string CleanKeyword(string keyword)
+		{
+			var k = keyword.Trim();
+			return k.Length > MaxKeywordLength ? k[..MaxKeywordLength] : k;
+		}
+
+		/// <summary>LIKE 的萬用字元當成一般文字</summary>
+		private static string EscapeLike(string s) =>
+			s.Replace("[", "[[]").Replace("%", "[%]").Replace("_", "[_]");
+
 		public NutritionRepository(ISqlConnectionFactory factory, tHerdDBContext db)
 		{
 			_factory = factory ?? throw new ArgumentNullException(nameof(factory));
@@ -129,7 +145,7 @@ WHERE 1=1
 
 			if (!string.IsNullOrWhiteSpace(keyword))
 			{
-				param.Add("Keyword", keyword.Trim());
+				param.Add("Keyword", EscapeLike(CleanKeyword(keyword)));
 				sb.Append(@"
   AND (
         s.SampleName      LIKE CONCAT('%', @Keyword, '%') OR
@@ -371,7 +387,7 @@ WHERE 1=1
 
 			if (!string.IsNullOrWhiteSpace(keyword))
 			{
-				param.Add("Keyword", keyword.Trim());
+				param.Add("Keyword", EscapeLike(CleanKeyword(keyword)));
 				sb.Append(@"
   AND (
         s.SampleName      LIKE CONCAT('%', @Keyword, '%') OR
@@ -395,8 +411,9 @@ GROUP BY
     s.SampleId, s.SampleName, s.SampleNameEn, s.AliasName, s.CategoryId, c.CategoryName, s.ContentDesc
 ");
 
-			// ⬅️ 不加 OFFSET/FETCH（不分頁）
+			// 不分頁，但設一個保護上限
 			AppendOrderBy(sb, sort, nutrientAnalyteId.HasValue);
+			sb.Append($"OFFSET 0 ROWS FETCH NEXT {MaxAllSamples} ROWS ONLY;");
 
 			var (conn, tx, needDispose) = await DbConnectionHelper.GetConnectionAsync(_db, _factory, ct);
 			try
