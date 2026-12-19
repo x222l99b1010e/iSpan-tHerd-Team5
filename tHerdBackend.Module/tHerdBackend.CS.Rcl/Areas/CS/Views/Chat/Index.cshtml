@@ -6,85 +6,127 @@
     <h3 class="mb-3 text-primary"><i class="fa-solid fa-comments"></i> 即時客服聊天室</h3>
     <div id="connectionStatus" class="mb-3 text-muted">連線中...</div>
 
+    <!-- 要回覆的聊天室（收到會員或訪客的訊息時自動加入清單） -->
+    <div class="input-group mb-3" style="max-width:420px;">
+        <label class="input-group-text" for="roomSelect">回覆對象</label>
+        <select id="roomSelect" class="form-select">
+            <option value="">（尚無聊天室）</option>
+        </select>
+    </div>
+
     <!-- 聊天框 -->
     <div id="chatArea" class="border rounded p-3 bg-white" style="height:400px; overflow-y:auto;">
     </div>
 
     <!-- 輸入框 -->
     <div class="input-group mt-3">
-        <input id="msg" class="form-control" placeholder="輸入訊息..." />
+        <input id="msg" class="form-control" maxlength="1000" placeholder="輸入訊息..." />
         <button id="sendBtn" class="btn btn-primary">送出</button>
     </div>
+    @Html.AntiForgeryToken()
 </div>
 
 @section Scripts {
     <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/7.0.5/signalr.min.js"></script>
     <script>
-        const chatId = "chat-demo-001";
+        const hubBase = "https://localhost:7103";
+        const tokenUrl = "@Url.Action("HubToken", "Chat", new { area = "CS" })";
         const chatArea = document.getElementById("chatArea");
         const status = document.getElementById("connectionStatus");
-              const msgInput = document.getElementById("msg");
-        const sendBtn  = document.getElementById("sendBtn");
+        const msgInput = document.getElementById("msg");
+        const roomSelect = document.getElementById("roomSelect");
+        const knownRooms = new Set();
 
-                const hubBase = "https://localhost:7103";
-        const connection = new signalR.HubConnectionBuilder()
-          .withUrl(`${hubBase}/chatHub?from=admin`, {
-            // 後台不帶 token，改用 from=admin 讓 Hub 寫死名稱
-            withCredentials: false
-          })
-          .withAutomaticReconnect()
-          .build();
-
-        connection.on("ReceiveMessage", (sender, message) => {
-          const div = document.createElement("div");
-          div.innerHTML = `<b>${sender}：</b> ${message}`;
-          chatArea.appendChild(div);
-          chatArea.scrollTop = chatArea.scrollHeight;
-        });
-
-        async function startConnection() {
-          try {
-            await connection.start();
-            status.textContent = "✅ 已連線";
-            await connection.invoke("JoinChat", chatId);
-          } catch (err) {
-            console.error("❌ 連線失敗：", err);
-            status.textContent = "❌ 連線失敗";
-            setTimeout(startConnection, 2000);
-          }
+        // 向後台取一張以目前登入員工身分簽的 token（Hub 依角色判斷是客服）
+        async function getHubToken() {
+            const af = document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
+            const resp = await fetch(tokenUrl, { method: 'POST', headers: { 'RequestVerificationToken': af } });
+            const data = await resp.json().catch(() => ({}));
+            if (!resp.ok || !data.token) throw new Error(data.message || '無法取得連線憑證');
+            return data.token;
         }
 
-        document.getElementById("sendBtn").addEventListener("click", async () => {
-          const msg = document.getElementById("msg").value.trim();
-          if (!msg) return;
-          if (connection.state !== signalR.HubConnectionState.Connected) {
-            alert("尚未連線，請稍候再試");
-            return;
-          }
-          // ★ 只傳兩個參數：chatId, message
-          await connection.invoke("SendMessage", chatId, msg);
-          document.getElementById("msg").value = "";
-        });
+        function addRoom(room) {
+            if (!room || knownRooms.has(room)) return;
+            knownRooms.add(room);
+            const opt = document.createElement("option");
+            opt.value = room;
+            opt.textContent = room;
+            roomSelect.appendChild(opt);
+            if (!roomSelect.value) roomSelect.value = room;
+        }
 
-               document.getElementById("msg").addEventListener("keydown", async (e) => {
-          if (e.isComposing) return;        // 輸入法組字中不送
-          if (e.key !== "Enter") return;    // 只在 Enter 才送
-          e.preventDefault();
+        // 訊息一律用 textContent 顯示，不當 HTML
+        function appendMessage(sender, message, room) {
+            const div = document.createElement("div");
+            if (room) {
+                const tag = document.createElement("span");
+                tag.className = "badge bg-light text-dark border me-1";
+                tag.textContent = room;
+                div.appendChild(tag);
+            }
+            const who = document.createElement("b");
+            who.textContent = `${sender}：`;
+            div.appendChild(who);
+            div.appendChild(document.createTextNode(" " + message));
+            chatArea.appendChild(div);
+            chatArea.scrollTop = chatArea.scrollHeight;
+        }
 
-          const msg = e.target.value.trim();
-          if (!msg) return;
+        let connection = null;
 
-          if (connection.state !== signalR.HubConnectionState.Connected) {
-            alert("尚未連線，請稍候再試");
-            return;
-          }
+        async function startConnection() {
+            try {
+                await getHubToken(); // 先確認後台設定，取不到時直接顯示原因
+            } catch (err) {
+                status.textContent = "❌ " + err.message;
+                return;
+            }
 
-          // ★ 只傳兩個參數：chatId, message
-          await connection.invoke("SendMessage", chatId, msg);
-          e.target.value = "";
+            connection = new signalR.HubConnectionBuilder()
+                .withUrl(`${hubBase}/chatHub`, { accessTokenFactory: getHubToken }) // 每次（含自動重連）都取新的 token
+                .withAutomaticReconnect()
+                .build();
+
+            connection.on("ReceiveMessage", (sender, message, room) => {
+                addRoom(room);
+                appendMessage(sender, message, room);
+            });
+
+            try {
+                await connection.start();
+                status.textContent = "✅ 已連線";
+                await connection.invoke("JoinChat", null);
+            } catch (err) {
+                console.error("❌ 連線失敗：", err);
+                status.textContent = "❌ 連線失敗";
+                setTimeout(startConnection, 5000);
+            }
+        }
+
+        async function send() {
+            const msg = msgInput.value.trim();
+            if (!msg) return;
+            if (!roomSelect.value) {
+                alert("請先選擇回覆對象");
+                return;
+            }
+            if (!connection || connection.state !== signalR.HubConnectionState.Connected) {
+                alert("尚未連線，請稍候再試");
+                return;
+            }
+            await connection.invoke("SendMessage", roomSelect.value, msg);
+            msgInput.value = "";
+        }
+
+        document.getElementById("sendBtn").addEventListener("click", send);
+        msgInput.addEventListener("keydown", async (e) => {
+            if (e.isComposing) return;        // 輸入法組字中不送
+            if (e.key !== "Enter") return;
+            e.preventDefault();
+            await send();
         });
 
         startConnection();
     </script>
 }
-

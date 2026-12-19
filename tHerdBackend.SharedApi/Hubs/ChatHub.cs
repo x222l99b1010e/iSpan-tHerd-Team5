@@ -1,250 +1,136 @@
-﻿using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Identity;
-using Microsoft.AspNetCore.SignalR;
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.AspNetCore.SignalR;
 using System.Collections.Concurrent;
-using System.Security.Claims;
-using tHerdBackend.Core.DTOs.USER;
-using tHerdBackend.Infra.Models;
-using tHerdBackend.Services.Common;
-
-//namespace tHerdBackend.SharedApi.Hubs
-//{
-//	//[Authorize] // ✅ 僅允許登入會員或管理員使用
-//	public class ChatHub : Hub
-//	{
-//		private static readonly ConcurrentDictionary<string, ChatUserInfo> _connections = new();
-//		private readonly UserManager<ApplicationUser> _userMgr;
-//		private readonly ApplicationDbContext _appDb;
-
-//		public ChatHub(UserManager<ApplicationUser> userMgr, ApplicationDbContext appDb)
-//		{
-//			_userMgr = userMgr;
-//			_appDb = appDb;
-//		}
-
-//		// ✅ 儲存使用者連線資訊（前台會員 / 後台客服皆可）
-//		public class ChatUserInfo
-//		{
-//			public string ConnectionId { get; set; } = "";
-//			public string UserId { get; set; } = "";
-//			public int UserNumberId { get; set; }
-//			public string UserName { get; set; } = "";
-//			public string Email { get; set; } = "";
-//			public string FullName { get; set; } = "";
-//			public bool IsAdmin { get; set; } = false;
-//		}
-
-//		public override async Task OnConnectedAsync()
-//		{
-//			try
-//			{
-//				// 嘗試從 Claims 抓出各種來源的使用者資訊
-//				var userName =
-//	Context.User?.FindFirst("name")?.Value ??
-//	Context.User?.FindFirst("email")?.Value ??
-//	Context.User?.FindFirst("sub")?.Value ??
-//	"未登入使用者";
-
-//				var isAdmin = Context.User?.IsInRole("SuperAdmin") ?? false;
-
-//				// 若完全取不到 → 表示這次連線沒有帶 token / cookie
-//				if (string.IsNullOrEmpty(userName))
-//				{
-//					await Clients.Caller.SendAsync("ReceiveMessage", "系統", "⚠️ 尚未登入，因此不會顯示使用者名稱");
-//					userName = "未登入使用者";
-//				}
-
-//				var roleLabel = isAdmin ? "(後台客服)" : "(前台會員)";
-//				Console.WriteLine($"👤 {userName} {roleLabel} connected ({Context.ConnectionId})");
-
-//				await Clients.Caller.SendAsync("ReceiveMessage", "系統", $"{userName} {roleLabel} 已連線");
-//				await base.OnConnectedAsync();
-//			}
-//			catch (Exception ex)
-//			{
-//				Console.WriteLine($"❌ OnConnected Error: {ex.Message}");
-//				await Clients.Caller.SendAsync("ReceiveMessage", "系統", "連線時發生錯誤。");
-//			}
-//		}
-
-//		public override async Task OnDisconnectedAsync(Exception? exception)
-//		{
-//			if (_connections.TryRemove(Context.ConnectionId, out var user))
-//			{
-//				var roleLabel = user.IsAdmin ? "(後台客服)" : "(前台會員)";
-//				await Clients.All.SendAsync("ReceiveMessage", "系統", $"{user.FullName} {roleLabel} 已離線");
-//				Console.WriteLine($"⚠️ {user.FullName} disconnected ({Context.ConnectionId})");
-//			}
-
-//			await base.OnDisconnectedAsync(exception);
-//		}
-
-//		public async Task JoinChat(string chatId)
-//		{
-//			await Groups.AddToGroupAsync(Context.ConnectionId, chatId);
-//			if (_connections.TryGetValue(Context.ConnectionId, out var user))
-//			{
-//				var roleLabel = user.IsAdmin ? "(後台客服)" : "(前台會員)";
-//				await Clients.Group(chatId).SendAsync("ReceiveMessage", "系統", $"{user.FullName} {roleLabel} 已加入聊天室");
-//			}
-//		}
-
-//		public async Task SendMessage(string chatId, string message)
-//		{
-//			try
-//			{
-//				if (!_connections.TryGetValue(Context.ConnectionId, out var user))
-//				{
-//					var userName = Context.User?.Identity?.Name ?? "匿名";
-//					await Clients.Group(chatId).SendAsync("ReceiveMessage", userName, message);
-//					return;
-//				}
-
-//				var roleLabel = user.IsAdmin ? "(後台客服)" : "";
-//				await Clients.Group(chatId).SendAsync("ReceiveMessage", $"{user.FullName}{roleLabel}", message);
-
-//				Console.WriteLine($"💬 [{chatId}] {user.FullName}{roleLabel}: {message}");
-//			}
-//			catch (Exception ex)
-//			{
-//				Console.WriteLine($"❌ SendMessage Error: {ex.Message}");
-//				throw; // 給前端捕捉 "server error"
-//			}
-//		}
-//	}
-//}
+using System.Text.RegularExpressions;
 
 namespace tHerdBackend.SharedApi.Hubs
 {
+	/// <summary>
+	/// 即時客服聊天室。
+	/// - 身分只看 JWT：帶 Member 以外角色的是客服（後台聊天頁向後台取 token），其他登入者是會員，沒帶 token 是訪客。
+	/// - 房間由伺服器決定：會員固定在「member-會員編號」、訪客固定在「guest-連線編號」，前端傳的房間只對客服有效。
+	/// - 客服加入「cs-staff」群組，收得到所有房間的訊息；客服回覆時指定房間。
+	/// - 訊息以純文字傳送，前端一律用文字顯示。
+	/// </summary>
 	public class ChatHub : Hub
 	{
+		public const int MaxMessageLength = 1000;
+		private const string StaffGroup = "cs-staff";
+		private const string MemberRole = "Member";
+
+		private static readonly Regex RoomPattern = new(@"^(member-\d{1,10}|guest-[A-Za-z0-9_-]{1,64})$",
+			RegexOptions.Compiled | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+
+		/// <summary>連線編號 → 身分（斷線時移除）</summary>
 		private static readonly ConcurrentDictionary<string, ChatUserInfo> _connections = new();
 
-		public class ChatUserInfo
+		public sealed class ChatUserInfo
 		{
-			public string ConnectionId { get; set; } = "";
-			public string UserName { get; set; } = "";
-			public bool IsAdmin { get; set; } = false;
+			public string DisplayName { get; init; } = "";
+			public bool IsStaff { get; init; }
+			public string? Room { get; init; } // 客服為 null
 		}
 
-		// ✅ 統一的取名方法（from=admin → 直接寫死「超級管理員」）
-		private (string userName, bool isAdmin) ResolveUserInfo(HubCallerContext ctx)
+		private ChatUserInfo Resolve()
 		{
-			var http = ctx.GetHttpContext();
-			var from = http?.Request.Query["from"].ToString();
+			if (_connections.TryGetValue(Context.ConnectionId, out var cached))
+				return cached;
 
-			// 後台：明確宣告 from=admin，就固定當作超級管理員
-			if (!string.IsNullOrEmpty(from) && from.Equals("admin", StringComparison.OrdinalIgnoreCase))
+			var user = Context.User;
+			var info = new ChatUserInfo();
+			if (user?.Identity?.IsAuthenticated == true)
 			{
-				return ("超級管理員", true);
+				var name = user.FindFirst("name")?.Value?.Trim();
+				var roles = user.FindAll("role").Select(r => r.Value).ToList();
+				var isStaff = roles.Any(r => !string.Equals(r, MemberRole, StringComparison.OrdinalIgnoreCase));
+				var numberId = int.TryParse(user.FindFirst("user_number_id")?.Value, out var n) && n > 0 ? n : (int?)null;
+
+				if (isStaff)
+				{
+					info = new ChatUserInfo { DisplayName = $"{(string.IsNullOrEmpty(name) ? "客服人員" : name)}(客服)", IsStaff = true };
+				}
+				else if (numberId.HasValue)
+				{
+					info = new ChatUserInfo
+					{
+						DisplayName = string.IsNullOrEmpty(name) ? $"會員{numberId}" : name,
+						Room = $"member-{numberId}"
+					};
+				}
 			}
 
-			// 前台：從 JWT claims 拿 name/email/sub
-			var userName =
-				ctx.User?.FindFirst("name")?.Value ??
-				ctx.User?.FindFirst("UserName")?.Value ??
-				ctx.User?.FindFirst("email")?.Value ??
-				ctx.User?.FindFirst("sub")?.Value ??
-				"未登入使用者";
+			if (!info.IsStaff && info.Room == null)
+				info = new ChatUserInfo { DisplayName = "訪客", Room = $"guest-{Context.ConnectionId}" };
 
-			// 不再做角色判斷（固定視為前台）
-			var isAdmin = false;
-
-			return (userName, isAdmin);
-		}
-
-		private static MeProfileVm GetProfileFromClaims(HubCallerContext ctx)
-		{
-			var claims = ctx.User;
-			return new MeProfileVm
-			{
-				Id = claims?.FindFirst("sub")?.Value ?? "",
-				UserNumberId = int.TryParse(claims?.FindFirst("user_number_id")?.Value, out var n) ? n : 0,
-				FirstName = claims?.FindFirst("name")?.Value ?? "",
-				Email = claims?.FindFirst("email")?.Value ?? "",
-				IsActive = true
-			};
+			_connections[Context.ConnectionId] = info;
+			return info;
 		}
 
 		public override async Task OnConnectedAsync()
 		{
-			try
-			{
-				var (userName, isAdmin) = ResolveUserInfo(Context);
+			var me = Resolve();
+			if (me.IsStaff)
+				await Groups.AddToGroupAsync(Context.ConnectionId, StaffGroup);
+			else
+				await Groups.AddToGroupAsync(Context.ConnectionId, me.Room!);
 
-				_connections[Context.ConnectionId] = new ChatUserInfo
-				{
-					ConnectionId = Context.ConnectionId,
-					UserName = userName,
-					IsAdmin = isAdmin
-				};
-
-				var roleLabel = isAdmin ? "(後台客服)" : "(前台會員)";
-				Console.WriteLine($"👤 {userName} {roleLabel} connected ({Context.ConnectionId})");
-
-				await Clients.Caller.SendAsync("ReceiveMessage", "系統", $"{userName} {roleLabel} 已連線");
-				await base.OnConnectedAsync();
-			}
-			catch (Exception ex)
-			{
-				Console.WriteLine($"❌ OnConnected Error: {ex.Message}");
-				await Clients.Caller.SendAsync("ReceiveMessage", "系統", "連線時發生錯誤。");
-			}
+			await Clients.Caller.SendAsync("ReceiveMessage", "系統", $"{me.DisplayName} 已連線", me.Room);
+			await base.OnConnectedAsync();
 		}
 
 		public override async Task OnDisconnectedAsync(Exception? exception)
 		{
-			try
+			if (_connections.TryRemove(Context.ConnectionId, out var me) && !me.IsStaff)
 			{
-				if (_connections.TryRemove(Context.ConnectionId, out var user))
-				{
-					var roleLabel = user.IsAdmin ? "(後台客服)" : "(前台會員)";
-					await Clients.All.SendAsync("ReceiveMessage", "系統", $"{user.UserName} {roleLabel} 已離線");
-					Console.WriteLine($"⚠️ {user.UserName} disconnected ({Context.ConnectionId})");
-				}
-				else
-				{
-					// 沒有暫存就即時解析（避免漏刪）
-					var (userName, isAdmin) = ResolveUserInfo(Context);
-					var roleLabel = isAdmin ? "(後台客服)" : "(前台會員)";
-					await Clients.All.SendAsync("ReceiveMessage", "系統", $"{userName} {roleLabel} 已離線");
-				}
+				// 只通知客服，不廣播給其他會員
+				await Clients.Group(StaffGroup).SendAsync("ReceiveMessage", "系統", $"{me.DisplayName} 已離線", me.Room);
 			}
-			catch (Exception ex)
-			{
-				Console.WriteLine($"❌ OnDisconnected Error: {ex.Message}");
-			}
-
 			await base.OnDisconnectedAsync(exception);
 		}
 
-		public async Task JoinChat(string chatId)
+		/// <summary>會員、訪客：房間固定，參數忽略。客服已在客服群組收全部房間的訊息，不另外加入房間（避免重複收到）。</summary>
+		public async Task JoinChat(string? chatId)
 		{
-			await Groups.AddToGroupAsync(Context.ConnectionId, chatId);
+			var me = Resolve();
+			if (!me.IsStaff)
+			{
+				await Clients.Group(StaffGroup).SendAsync("ReceiveMessage", "系統", $"{me.DisplayName} 已加入聊天室", me.Room);
+				await Clients.Caller.SendAsync("ReceiveMessage", "系統", "已加入聊天室，請輸入您的問題", me.Room);
+				return;
+			}
 
-			var (userName, isAdmin) = ResolveUserInfo(Context);
-			var roleLabel = isAdmin ? "(後台客服)" : "(前台會員)";
-
-			await Clients.Group(chatId).SendAsync("ReceiveMessage", "系統", $"{userName} {roleLabel} 已加入聊天室");
-			Console.WriteLine($"👥 [{chatId}] {userName} {roleLabel} joined");
+			await Clients.Caller.SendAsync("ReceiveMessage", "系統", "已進入客服模式，會收到所有聊天室的訊息", null);
 		}
 
-		public async Task SendMessage(string chatId, string message)
+		/// <summary>會員、訪客：送到自己的房間與客服。客服：送到指定房間（必填）與其他客服。</summary>
+		public async Task SendMessage(string? chatId, string? message)
 		{
-			try
+			var text = message?.Trim() ?? "";
+			if (text.Length == 0)
+				return;
+			if (text.Length > MaxMessageLength)
 			{
-				var (userName, isAdmin) = ResolveUserInfo(Context);
-				var roleLabel = isAdmin ? "(後台客服)" : "";
+				await Clients.Caller.SendAsync("ReceiveMessage", "系統", $"訊息最多 {MaxMessageLength} 字", null);
+				return;
+			}
 
-				await Clients.Group(chatId).SendAsync("ReceiveMessage", $"{userName}{roleLabel}", message);
-				Console.WriteLine($"💬 [{chatId}] {userName}{roleLabel}: {message}");
-			}
-			catch (Exception ex)
+			var me = Resolve();
+			string room;
+			if (me.IsStaff)
 			{
-				Console.WriteLine($"❌ SendMessage Error: {ex.Message}");
-				await Clients.Caller.SendAsync("ReceiveMessage", "系統", "訊息傳送失敗。");
+				if (chatId == null || !RoomPattern.IsMatch(chatId))
+				{
+					await Clients.Caller.SendAsync("ReceiveMessage", "系統", "請先選擇要回覆的聊天室", null);
+					return;
+				}
+				room = chatId;
 			}
+			else
+			{
+				room = me.Room!;
+			}
+
+			// 房間內的會員與全部客服都收到（客服只在客服群組，不會重複收到）
+			await Clients.Groups(room, StaffGroup).SendAsync("ReceiveMessage", me.DisplayName, text, room);
 		}
 	}
 }

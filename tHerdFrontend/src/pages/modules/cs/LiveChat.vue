@@ -56,15 +56,10 @@ const auth = useAuthStore()
 let connection = null
 
 onMounted(async () => {
-  // ✅ 從登入後的 auth store 取 Token
-  const token = auth.accessToken
-  console.log('目前 Token:', token)
-
-
-  // ✅ 用 accessTokenFactory 傳給 Hub
+  // 有登入就帶會員 token（伺服器依身分決定聊天室；沒登入以訪客身分連線）
   connection = new signalR.HubConnectionBuilder()
     .withUrl('https://localhost:7103/chatHub', {
-      accessTokenFactory: () => token,
+      accessTokenFactory: () => auth.accessToken || '',
     })
     .withAutomaticReconnect()
     .build()

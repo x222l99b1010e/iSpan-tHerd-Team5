@@ -161,6 +161,8 @@ namespace tHerdBackend.Admin
 			builder.Services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.FromMinutes(1));
 			// 停用帳號或改密碼時撤銷該帳號在前台的 refresh token（員工與會員共用帳號）
 			builder.Services.AddScoped<tHerdBackend.Core.Abstractions.Security.IRefreshTokenService, tHerdBackend.Services.Common.Auth.RefreshTokenService>();
+			// 後台即時客服頁向前台 API 的聊天室 Hub 連線時，用登入員工身分簽 JWT（需設定與前台 API 相同的 Jwt）
+			builder.Services.AddScoped<tHerdBackend.Core.Abstractions.Security.IJwtTokenService, tHerdBackend.Services.Common.Auth.JwtTokenService>();
 
 			// 使用自訂的 ClaimsPrincipalFactory 來加入額外的 Claims
 			builder.Services.AddScoped<IUserClaimsPrincipalFactory<ApplicationUser>, AppClaimsPrincipalFactory>();
