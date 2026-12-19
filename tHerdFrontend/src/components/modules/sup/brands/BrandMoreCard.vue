@@ -14,7 +14,7 @@
                 <svg class="li-dot" viewBox="0 0 16 16" aria-hidden="true">
                   <circle cx="8" cy="8" r="6" :fill="accentColor" />
                 </svg>
-                <span class="li-text" v-html="item.body"></span>
+                <span class="li-text" v-html="safeHtml(item.body)"></span>
               </li>
             </ul>
           </section>
@@ -40,6 +40,7 @@
 
 <script setup>
 import { computed } from 'vue'
+import { safeHtml } from '@/utils/safeHtml'
 
 const props = defineProps({
   groups: { type: Array, default: () => [] }, // [{ contentKey, items:[{ title, body, order }] }]

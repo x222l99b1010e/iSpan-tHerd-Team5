@@ -34,7 +34,7 @@
             ]"
           >
             <!-- 客服回覆是後端過濾過的 HTML；客戶留言是純文字 -->
-            <div v-if="m.senderType === 2" v-html="m.messageText"></div>
+            <div v-if="m.senderType === 2" v-html="safeHtml(m.messageText)"></div>
             <div v-else style="white-space: pre-wrap">{{ m.messageText }}</div>
           </div>
           <div class="text-muted small mt-1">{{ formatDate(m.createdDate) }}</div>
@@ -52,6 +52,7 @@
 import { ref, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import http from '@/api/http'
+import { safeHtml } from '@/utils/safeHtml'
 
 const route = useRoute()
 const ticket = ref(null)

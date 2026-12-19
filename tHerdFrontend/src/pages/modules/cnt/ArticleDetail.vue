@@ -222,6 +222,8 @@
 import { ref, onMounted, watch, nextTick, computed, onBeforeUnmount } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useAuthStore } from '@/stores/auth';
+import { API_ORIGIN } from '@/utils/apiOrigin';
+import { safeHtml as sanitizeHtml } from '@/utils/safeHtml';
 import { getArticleDetail, getArticleList } from "@/pages/modules/cnt/api/cntService";
 
 // 建立購買流程增加
@@ -595,16 +597,17 @@ function shareLine() {
 
 function safeHtml(html) {
   if (!html) return "";
-  let fixed = html.replace(/src=["']..\/..\/file\?id=/g, 'src="https://localhost:7103/file?id=');
-  fixed = fixed.replace(/src=["']\/uploads\//g, 'src="https://localhost:7103/uploads/');
-  return fixed;
+  let fixed = html.replace(/src=["']..\/..\/file\?id=/g, `src="${API_ORIGIN}/file?id=`);
+  fixed = fixed.replace(/src=["']\/uploads\//g, `src="${API_ORIGIN}/uploads/`);
+  // 後端已過濾過一次，這裡再過濾一次（舊資料、繞過後端寫進資料庫的內容也擋得到）
+  return sanitizeHtml(fixed, { rich: true });
 }
 
 function absoluteImageUrl(path) {
   if (!path) return "";
   if (/^https?:\/\//i.test(path)) return path;
-  if (path.startsWith("/uploads/")) return `https://localhost:7103${path}`;
-  if (path.startsWith("../../file?id=")) return path.replace("../../file?id=", "https://localhost:7103/file?id=");
+  if (path.startsWith("/uploads/")) return `${API_ORIGIN}${path}`;
+  if (path.startsWith("../../file?id=")) return path.replace("../../file?id=", `${API_ORIGIN}/file?id=`);
   return path;
 }
 
@@ -775,7 +778,7 @@ function ctaPayload(block) {
 function ctaType(url) {
   if (!url) return "internal";
   if (/instagram\.com/i.test(url)) return "ig";
-  if (/^https?:\/\//i.test(url) && !/localhost:7103/i.test(url)) return "external";
+  if (/^https?:\/\//i.test(url) && !url.startsWith(API_ORIGIN)) return "external";
   return "internal";
 }
 
@@ -890,7 +893,7 @@ async function onPurchase() {
     console.error("購買失敗", err?.response?.status, err);
     if (err?.response?.status === 401) {
       alert("登入逾時，請重新登入後再購買");
-      router.push({ name: "login", query: { returnUrl: route.fullPath } });
+      router.push({ name: "userlogin", query: { redirect: route.fullPath } });
     } else {
       alert("購買失敗，請稍後再試");
     }

@@ -9,13 +9,13 @@
         </div>
 
         <div v-else class="text-start">
-          <div class="bg-white rounded p-2 shadow-sm" v-html="m.content"></div>
+          <div class="bg-white rounded p-2 shadow-sm" v-html="safeHtml(m.content)"></div>
         </div>
       </div>
     </div>
 
     <div class="input-group">
-      <input v-model="input" type="text" class="form-control"
+      <input v-model="input" type="text" class="form-control" maxlength="200"
              placeholder="請輸入問題..." @keyup.enter="send" />
       <button @click="send" class="btn btn-success">送出</button>
     </div>
@@ -24,19 +24,29 @@
 
 <script setup>
 import { ref } from 'vue'
-import axios from 'axios'
+import http from '@/api/http'
+import { safeHtml } from '@/utils/safeHtml'
 
 const input = ref('')
 const messages = ref([])
+const sending = ref(false)
 
 const send = async () => {
-  if (!input.value) return
-  const msg = input.value
+  const msg = input.value.trim()
+  if (!msg || sending.value) return
   messages.value.push({ role: 'user', text: msg })
   input.value = ''
 
-  const { data } = await axios.post('/api/cs/chat/ask', { message: msg })
-  messages.value.push({ role: 'bot', content: data.content })
+  sending.value = true
+  try {
+    const { data } = await http.post('/cs/chat/ask', { message: msg })
+    messages.value.push({ role: 'bot', content: data.content })
+  } catch (e) {
+    console.error('智能客服回覆失敗', e)
+    messages.value.push({ role: 'bot', content: '客服暫時無法回應，請稍後再試，或直接聯絡客服人員。' })
+  } finally {
+    sending.value = false
+  }
 }
 </script>
 

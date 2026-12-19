@@ -3,13 +3,15 @@
   <div class="card bg-soft">
     <div class="card-body">
       <h4 class="mb-3 ms-2">{{ content?.contentTitle || '(未命名 Accordion)' }}</h4>
-      <div v-if="content?.content" class="accordion-html" v-html="content.content"></div>
+      <div v-if="content?.content" class="accordion-html" v-html="safeHtml(content.content)"></div>
       <div v-else class="text-muted small">(無內容)</div>
     </div>
   </div>
 </template>
 
 <script setup>
+import { safeHtml } from '@/utils/safeHtml'
+
 defineProps({
   content: { type: Object, default: () => ({}) },
   accentRgb: { type: Object, default: () => ({ r: 0, g: 147, b: 171 }) },
