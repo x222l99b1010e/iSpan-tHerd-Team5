@@ -392,6 +392,22 @@
         0 0 10px rgba(255, 255, 255, 0.4); /* 白色柔光 */
     margin: 0;
 }
+
+/* 窄畫面或很矮的畫面：卡片改為置中、寬度跟著畫面縮，高度放不下時在卡片裡捲動 */
+@@media (max-width: 767.98px), (max-height: 520px) {
+    .login-card {
+        position: relative;
+        top: auto;
+        left: auto;
+        transform: none;
+        width: 100%;
+        max-width: 400px;
+        max-height: calc(100vh - 2rem);
+        overflow-y: auto;
+        margin: 0 auto;
+        padding: 16px;
+    }
+}
     </style>
 }
 
