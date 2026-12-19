@@ -1,6 +1,8 @@
-﻿<!-- ✅ CSS 套件 -->
-<link href="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.css" rel="stylesheet" />
-<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet" />
+﻿@{
+    ViewData["Title"] = "廣告管理";
+}
+<!-- ✅ CSS 套件 -->
+<link href="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.css" integrity="sha384-39yVKLsD9lMelmY+ij49KZgE+Mfk6hjdUPNE8yKHqdMPceLXzhlCJAK81xlD5jDj" crossorigin="anonymous" rel="stylesheet" />
 
 <style>
     #calendar {
@@ -95,7 +97,6 @@
 </style>
 
 <div class="container my-4">
-    <h2>@ViewData["Title"]</h2>
 
     <button id="btnCreateAd" class="btn btn-primary mb-3"><i class="fa-solid fa-plus me-1"></i>新增廣告</button>
     <span class="ms-2">廣告總數 :</span>
@@ -113,8 +114,8 @@
 
 @* 用後台版型已載入的 jQuery／Bootstrap，腳本放在 Scripts 區段才會在它們之後執行 *@
 @section Scripts {
-<script src="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/locales/zh-tw.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.js" integrity="sha384-5/vsv56401Wf+RP3yE5/aIKW4wutk4nLY3HjueTXN0rA+DmweMtrYaN6RSjdv31b" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/locales/zh-tw.js" integrity="sha384-bjklIZcU0I9JZkUpuuVEnm4Tk03+Bv9FftQ/0DaxslEmoQAZu09FTfGi/yOSO+wu" crossorigin="anonymous"></script>
 
 <script>
     $(document).ready(function () {

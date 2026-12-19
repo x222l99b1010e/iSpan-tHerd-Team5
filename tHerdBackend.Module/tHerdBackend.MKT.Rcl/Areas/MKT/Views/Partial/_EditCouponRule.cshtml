@@ -70,7 +70,7 @@
 
                 $.get('/MKT/Coupons/GetRuleById?id=' + ruleId, function (res) {
                 if (!res || res.success === false) {
-                    Swal.fire("錯誤", res.message || "無法取得規則資料", "error");
+                    Swal.fire({ title: "錯誤", text: res.message || "無法取得規則資料", icon: "error" });
                     return;
                 }
 
@@ -103,7 +103,7 @@
                             $("#couponRuleModal").modal("hide");
                             if (typeof loadRules === "function") loadRules("#editRuleId");
                         });
-                    } else Swal.fire("錯誤", res.message, "error");
+                    } else Swal.fire({ title: "錯誤", text: res.message, icon: "error" });
                 },
                 error: function () {
                     Swal.fire("錯誤", "更新失敗", "error");

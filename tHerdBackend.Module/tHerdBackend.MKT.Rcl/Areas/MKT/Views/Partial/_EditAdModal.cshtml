@@ -188,10 +188,10 @@
                     updateAdCount();
                 }
             } else {
-                Swal.fire('錯誤', result.message, 'error');
+                Swal.fire({ title: '錯誤', text: result.message, icon: 'error' });
             }
         } catch (err) {
-            Swal.fire('伺服器錯誤', err.message, 'error');
+            Swal.fire({ title: '伺服器錯誤', text: err.message, icon: 'error' });
         }
     });
 
@@ -207,7 +207,7 @@
             showCancelButton: true,
             confirmButtonText: '是，永久刪除',
             cancelButtonText: '取消',
-            confirmButtonColor: '#d33'
+            customClass: { confirmButton: 'swal-danger' },
         });
 
         if (!confirm.isConfirmed) return;
@@ -221,7 +221,7 @@
             const result = await res.json();
 
             if (result.success) {
-                Swal.fire({ icon: 'success', title: result.message || '已永久刪除', timer: 1500, showConfirmButton: false });
+                Swal.fire({ icon: 'success', titleText: result.message || '已永久刪除', timer: 1500, showConfirmButton: false });
                 $('#editAdModal').modal('hide');
                 if (window.calendar && typeof window.calendar.refetchEvents === 'function') {
                     window.calendar.refetchEvents();
@@ -230,10 +230,10 @@
                     updateAdCount();
                 }
             } else {
-                Swal.fire('錯誤', result.message, 'error');
+                Swal.fire({ title: '錯誤', text: result.message, icon: 'error' });
             }
         } catch (err) {
-            Swal.fire('伺服器錯誤', err.message, 'error');
+            Swal.fire({ title: '伺服器錯誤', text: err.message, icon: 'error' });
         }
     });
 </script>
