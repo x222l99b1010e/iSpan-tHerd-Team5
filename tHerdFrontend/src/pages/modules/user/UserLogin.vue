@@ -489,6 +489,9 @@ function cancel2fa() {
 onMounted(async () => {
   const preset = route.query.email && String(route.query.email)
   if (preset) email.value = preset
+  // Google 登入失敗時後端會導回這一頁並帶原因
+  if (route.query.login === 'failed') errMsg.value = 'Google 登入失敗，請再試一次，或改用信箱與密碼登入。'
+  else if (route.query.login === 'disabled') errMsg.value = '這個帳號已被停用，請聯絡客服。'
   try {
     await loadRecaptchaV2()
     renderRecaptcha()
