@@ -9,7 +9,8 @@
 @foreach (var module in Model)
 {
     var menuId = $"menu-{module.ModuleId}";
-    var isOpen = false && module.Items.Any(i =>
+    // 目前所在頁面的模組保持展開（窄螢幕由 admin-common.js 收起，避免子選單蓋住內容）
+    var isOpen = module.Items.Any(i =>
         string.Equals(i.Area ?? string.Empty, curArea, StringComparison.OrdinalIgnoreCase)
         && string.Equals(i.Controller ?? string.Empty, curController, StringComparison.OrdinalIgnoreCase));
 

@@ -5,6 +5,30 @@
 
     var tHerd = window.tHerd = window.tHerd || {};
 
+    // ---------- 側欄 ----------
+    // 目前模組由伺服器端展開；窄螢幕的側欄是小圖示，展開的子選單會蓋住內容，所以收起。
+    // 目前項目在畫面外時，把側欄捲到看得到的位置
+    (function () {
+        var sidebar = document.getElementById('accordionSidebar');
+        if (!sidebar) return;
+        if (window.innerWidth < 768) {
+            sidebar.querySelectorAll('.collapse.show').forEach(function (panel) {
+                panel.classList.remove('show');
+                var link = sidebar.querySelector('[href="#' + panel.id + '"]');
+                if (link) {
+                    link.classList.add('collapsed');
+                    link.setAttribute('aria-expanded', 'false');
+                }
+            });
+            return;
+        }
+        var active = sidebar.querySelector('.collapse.show .collapse-item.active');
+        if (active) {
+            var overflow = active.getBoundingClientRect().bottom - sidebar.getBoundingClientRect().bottom;
+            if (overflow > 0) sidebar.scrollTop += overflow + 16;
+        }
+    })();
+
     // ---------- HTML 編碼 ----------
     // 用字串組 HTML 時，資料欄位一律先經過這裡（開發規範 3.3）
     var htmlMap = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '`': '&#96;' };

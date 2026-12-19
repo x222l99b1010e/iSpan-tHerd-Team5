@@ -45,6 +45,23 @@
             position: sticky;
             top: 0;            /* 從視窗頂端開始固定 */
             height: 100vh;     /* 占滿整個視窗高度 */
+            flex-shrink: 0;    /* 內容很寬時不把側欄壓窄 */
+        }
+
+        /* 模組展開後選單可能比畫面高，讓側欄自己捲動。
+           收合成小圖示時子選單浮在側欄外面，不能裁切，所以只在完整寬度時套用 */
+        @@media (min-width: 768px) {
+            .sidebar:not(.toggled) {
+                overflow-x: hidden;
+                overflow-y: auto;
+                scrollbar-width: thin;
+                scrollbar-color: rgba(255, 255, 255, .3) transparent;
+            }
+
+            /* sb-admin-2 把選單項寫死 14rem，出現直向捲軸時會多出橫向捲動 */
+            .sidebar:not(.toggled) .nav-item .nav-link {
+                width: 100%;
+            }
         }
 
 
