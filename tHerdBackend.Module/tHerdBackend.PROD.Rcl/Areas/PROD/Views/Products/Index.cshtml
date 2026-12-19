@@ -79,13 +79,7 @@
 <script>
 $(function () {
     // 名稱類欄位是管理者輸入的資料，DataTables 預設以 HTML 顯示，先編碼
-    const escapeHtml = (value) => String(value ?? "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#39;");
-    const textCell = (data, type) => type === "display" && data != null ? escapeHtml(data) : data;
+    const textCell = (data, type) => type === "display" && data != null ? tHerd.escapeHtml(data) : data;
 
     const apiUrl = '@Url.Action("GetProducts", "Products", new { area = "PROD" })';
     const upsertBase = '@Url.Action("Upsert", "Products", new { area = "PROD" })';
@@ -118,7 +112,6 @@ $(function () {
                 }
             },
             dataSrc: function (json) {
-                console.log("✅ DataTable Response:", json);
                 return json.data || [];
             }
         },
@@ -166,26 +159,10 @@ $(function () {
         paging: true,
         searching: false,
         ordering: true,
-        language: {
-            processing: "處理中...",
-            loadingRecords: "載入中...",
-            lengthMenu: "每頁顯示 _MENU_ 筆",
-            zeroRecords: "沒有符合的資料",
-            info: "第 _START_ ~ _END_ 筆，共 _TOTAL_ 筆",
-            infoEmpty: "第 0 ~ 0 筆，共 0 筆",
-            infoFiltered: "(從 _MAX_ 筆資料中篩選)",
-            paginate: {
-                first: "第一頁",
-                last: "最後一頁",
-                next: "下一頁",
-                previous: "上一頁"
-            }
-        }
     });
 
     // ✅ 查詢按鈕重新載入表格
     $('#btnSearch').on('click', function () {
-        console.log('🔍 Reloading table...');
         table.ajax.reload(); // 換條件後回到第 1 頁，避免停在已經沒有資料的頁數
     });
 

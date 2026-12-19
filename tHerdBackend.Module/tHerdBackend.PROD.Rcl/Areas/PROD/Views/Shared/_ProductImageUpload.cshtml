@@ -79,7 +79,7 @@
                     }
                 } catch (err) {
                     console.error("❌ 開啟圖片選擇器錯誤：", err);
-                    Swal.fire("錯誤", err.message || "載入圖片選擇器時發生錯誤", "error");
+                    Swal.fire({ title: "錯誤", text: err.message || "載入圖片選擇器時發生錯誤", icon: "error" });
                 } finally {
                     if (typeof hideGlobalLoading === "function") {
                         hideGlobalLoading();

@@ -2,7 +2,9 @@
 @using tHerdBackend.Core.DTOs.PROD
 @using System.Text.Json
 @using tHerdBackend.Core.Models
+@using Microsoft.Extensions.Hosting
 @model tHerdBackend.Core.DTOs.PROD.ProdProductDetailDto
+@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment HostEnvironment
 
 @{
     var isEdit = Model != null && Model.ProductId > 0;   // 這行用來判斷模式
@@ -15,11 +17,11 @@
 }
 
 @section Styles {
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" integrity="sha384-OXVF05DQEe311p6ohU11NwlnX08FzMCsyoXzGOaL+83dKAb3qS17yZJxESl8YrJQ" crossorigin="anonymous" />
     <style>
         /* === 全站一致：紫色主題 === */
         .card-header {
-            background-color: #652D77;
+            background-color: var(--admin-primary);
             color: #fff;
         }
 
@@ -33,14 +35,19 @@
                     color: #fff;
                 }
 
+        /* 區塊內的次標題列：同一個主色調淡 */
+        .card-header.sub-header {
+            background-color: color-mix(in srgb, var(--admin-primary) 72%, #fff);
+        }
+
         .text-purple2 {
-            color: #652D77 !important;
+            color: var(--admin-primary) !important;
         }
 
         /* 表單聚焦同色系 */
         .form-control:focus, .form-select:focus {
-            border-color: #652D77;
-            box-shadow: 0 0 0 .2rem rgba(101,45,119,.15);
+            border-color: var(--admin-primary);
+            box-shadow: 0 0 0 .2rem rgba(var(--admin-primary-rgb),.15);
         }
 
         label.form-label.fw-bold {
@@ -118,14 +125,14 @@
         /* 滑鼠/鍵盤「反白」中的項目（hover/arrow 移動到的項目） */
         .select2-container--default
         .select2-results__option--highlighted[aria-selected] {
-            background: #7a3e8f !important; /* 亮一點的紫 */
+            background: var(--admin-primary) !important; /* 亮一點的紫 */
             color: #fff !important;
         }
 
         /* 已經「被選取」的項目（Select2 會把它變灰，這裡改成紫底白字） */
         .select2-container--default
         .select2-results__option[aria-selected="true"] {
-            background: #652D77 !important; /* 主紫 */
+            background: var(--admin-primary) !important; /* 主紫 */
             color: #fff !important;
             font-weight: 600;
         }
@@ -146,7 +153,7 @@
         }
 
         .group-box {
-            border: 2px solid #652D77;
+            border: 2px solid var(--admin-primary);
             border-radius: 0.5rem;
             padding: 1.5rem 1rem 1rem 1rem;
             margin-top: 2rem;
@@ -155,7 +162,7 @@
 
             .group-box legend {
                 font-weight: bold;
-                color: #652D77;
+                color: var(--admin-primary);
                 font-size: 1rem;
                 padding: 0 8px;
                 position: absolute;
@@ -221,9 +228,9 @@
 
         /*分類清單樣式*/
         .select2-selection__choice.main-category {
-            background-color: #652D77 !important;
+            background-color: var(--admin-primary) !important;
             color: #fff !important;
-            border: 1px solid #652D77 !important;
+            border: 1px solid var(--admin-primary) !important;
         }
 
         .btn-no-frame:hover {
@@ -282,7 +289,7 @@
         }
 
         .carousel-thumbnails img.active {
-            border-color: #652D77; /* 主題紫 */
+            border-color: var(--admin-primary); /* 主題紫 */
             opacity: 1;
         }
 
@@ -299,7 +306,7 @@
             width: 20px;              /* 放大點擊範圍 */
             height: 20px;
             border-radius: 50%;
-            background-color: #652D77;
+            background-color: var(--admin-primary);
             margin: 0 6px;
             cursor: pointer;
             z-index: 21;              /* 確保每個點也浮上去 */
@@ -415,10 +422,13 @@
 
                                 <div class="row">
                                     <div class="d-flex justify-content-end">
-                                          <!-- 測試用自動帶入 -->
-                                        <button type="button" class="btn btn-warning btn-sm me-5" id="btnAutoFill">
-                                            <i class="fas fa-vial me-1"></i> 測試帶入
-                                        </button>
+                                          @* 測試用自動帶入：只在開發環境出現 *@
+                                        @if (HostEnvironment.IsDevelopment())
+                                        {
+                                            <button type="button" class="btn btn-outline-secondary btn-sm me-5" id="btnAutoFill">
+                                                <i class="fas fa-vial me-1"></i> 測試帶入
+                                            </button>
+                                        }
                                         <button type="submit" class="btn btn-primary me-2">
                                     <i class="fa-solid fa-floppy-disk me-1"></i>@(isEdit ? "更新" : "儲存")
                                         </button>
@@ -553,7 +563,7 @@
                             <!-- SKU -->
                             <div id="cardContainer" class="p-6 p-md-6">
                                 <div class="card shadow mb-3">
-                                    <div class="card-header d-flex justify-content-between align-items-center" style="background:#9873B9">
+                                    <div class="card-header sub-header d-flex justify-content-between align-items-center">
                                         <h6 class="m-0 fw-bold">SKU 設定</h6>
                                         <button class="btn btn-sm btn-outline-light" type="button"
                                                 data-bs-toggle="collapse" data-bs-target="#collapseSku"
@@ -599,7 +609,7 @@
                                                 </div>
                                                 <!-- 左邊跨 3 欄 & 4 列 -->
                                                 <div class="col-md-12 mb-3 d-flex flex-column">
-                                                    <button type="button" class="btn btn-sm btn-success mt-3" onclick="addCard()">
+                                                    <button type="button" class="btn btn-sm btn-outline-primary mt-3" onclick="addCard()">
                                                         <i class="fas fa-plus"></i> 新增規格
                                                     </button>
                                                 </div>
@@ -610,7 +620,7 @@
 
                                 <!-- SEO 設定：暫時隱藏 -->
                                     <div class="card shadow mb-3 d-none">
-                                    <div class="card-header d-flex justify-content-between align-items-center" style="background:#69779B">
+                                    <div class="card-header sub-header d-flex justify-content-between align-items-center">
                                         <h6 class="m-0 fw-bold">SEO 設定</h6>
                                         <button class="btn btn-sm btn-outline-light" type="button"
                                                 data-bs-toggle="collapse" data-bs-target="#collapseSEO"
@@ -627,7 +637,7 @@
 
                                 <!-- 圖片 設定：初始收起 -->
                                 <div class="card shadow mb-3">
-                                    <div class="card-header d-flex justify-content-between align-items-center" style="background:#69779B">
+                                    <div class="card-header sub-header d-flex justify-content-between align-items-center">
                                         <h6 class="m-0 fw-bold">圖片 設定</h6>
                                         <button class="btn btn-sm btn-outline-light" type="button"
                                                 data-bs-toggle="collapse" data-bs-target="#collapseImg"
@@ -649,7 +659,7 @@
 
                                 <!-- 屬性設定：初始收起 -->
                                     <div class="card shadow mb-3 d-none">
-                                    <div class="card-header d-flex justify-content-between align-items-center" style="background:#9692AF">
+                                    <div class="card-header sub-header d-flex justify-content-between align-items-center">
                                         <h6 class="m-0 fw-bold">屬性 設定</h6>
                                         <button class="btn btn-sm btn-outline-light" type="button"
                                                 data-bs-toggle="collapse" data-bs-target="#collapseAttribute"
@@ -666,7 +676,7 @@
 
                                 <!-- 分類設定：初始收起 -->
                                 <div class="card shadow mb-3 d-none">
-                                    <div class="card-header d-flex justify-content-between align-items-center" style="background:#9692AF">
+                                    <div class="card-header sub-header d-flex justify-content-between align-items-center">
                                         <h6 class="m-0 fw-bold">分類 設定</h6>
                                         <button class="btn btn-sm btn-outline-light" type="button"
                                                 data-bs-toggle="collapse" data-bs-target="#collapseType"
@@ -683,7 +693,7 @@
 
                                 <!-- 成分設定：初始收起 -->
                                 <div class="card shadow mb-3 d-none">
-                                    <div class="card-header d-flex justify-content-between align-items-center" style="background:#9692AF">
+                                    <div class="card-header sub-header d-flex justify-content-between align-items-center">
                                         <h6 class="m-0 fw-bold">成分 設定</h6>
                                         <button class="btn btn-sm btn-outline-light" type="button"
                                                 data-bs-toggle="collapse" data-bs-target="#collapseIngredient"
@@ -743,25 +753,11 @@
 </div>
 
 @section Scripts {
-    @{
-        await Html.RenderPartialAsync("_ValidationScriptsPartial");
-    }
-
-    <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js" integrity="sha384-eeLEhtwdMwD3X9y+8P3Cn7Idl/M+w8H4uZqkgD/2eJVkWIN1yKzEj6XegJ9dL3q0" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js" integrity="sha384-d3UHjPdzJkZuk5H3qKYMLRyWLAQBJbby2yr2Q58hXXtAGF8RSNO9jpLDlKKPv5v3" crossorigin="anonymous"></script>
 
     <script>
          // 分類名稱、規格群組與規格值是管理者輸入並存進資料庫的，插入 HTML 前先編碼
-         function escapeHtml(value) {
-             return String(value ?? "")
-                 .replace(/&/g, "&amp;")
-                 .replace(/</g, "&lt;")
-                 .replace(/>/g, "&gt;")
-                 .replace(/"/g, "&quot;")
-                 .replace(/'/g, "&#39;");
-         }
-
          // 刪除圖片（改為用 hidden input）
          function removeExistingImage(btn) {
              const imgId = btn.dataset.imgId;
@@ -874,7 +870,7 @@
             Model.Types.forEach((t, i) => {
                 inputContainer.insertAdjacentHTML("beforeend", `
                     <input type="hidden" name="Types[${i}].ProductTypeId" value="${t.ProductTypeId}" />
-                    <input type="hidden" name="Types[${i}].TypeName" value="${escapeHtml(t.TypeName)}" />
+                    <input type="hidden" name="Types[${i}].TypeName" value="${tHerd.escapeHtml(t.TypeName)}" />
                     <input type="hidden" name="Types[${i}].IsPrimary" value="${t.IsPrimary}" />
                 `);
             });
@@ -894,7 +890,7 @@
             // 動態新增顯示列
             const tbody = document.querySelector("#categoryTable tbody");
             const row = document.createElement("tr");
-            row.innerHTML = `<td>${escapeHtml(name)}</td>`;
+            row.innerHTML = `<td>${tHerd.escapeHtml(name)}</td>`;
             tbody.appendChild(row);
 
             // 動態新增隱藏 input
@@ -943,14 +939,14 @@
             const row = document.createElement("tr");
             row.setAttribute("data-index", index);
             row.classList.toggle("table-warning", isPrimary);
-            row.innerHTML = `<td>${escapeHtml(selectedName)}</td>`;
+            row.innerHTML = `<td>${tHerd.escapeHtml(selectedName)}</td>`;
             document.querySelector("#categoryTable tbody").appendChild(row);
 
             // 同步 hidden input
             const inputContainer = document.getElementById("categoryInputs");
             inputContainer.insertAdjacentHTML("beforeend", `
                 <input type="hidden" name="Types[${index}].ProductTypeId" value="${id}" />
-                <input type="hidden" name="Types[${index}].TypeName" value="${escapeHtml(selectedName)}" />
+                <input type="hidden" name="Types[${index}].TypeName" value="${tHerd.escapeHtml(selectedName)}" />
                 <input type="hidden" name="Types[${index}].IsPrimary" value="${isPrimary}" />
             `);
 
@@ -999,7 +995,6 @@
                 icon: "success",
                 title: "測試資料已填入！",
                 text: "你可以直接按儲存進行測試。",
-                confirmButtonColor: "#28a745"
             });
         });
 
@@ -1023,7 +1018,7 @@
 
           // 重名檢查：注意大小寫一致
           if (specConfigs.some(c => c.GroupName === name)) {
-            alert("已有相同名稱的分類，請勿重複新增！");
+            tHerd.warn("已有相同名稱的分類，請勿重複新增！");
             return;
           }
 
@@ -1038,9 +1033,9 @@
           const span = document.createElement("span");
           span.className = "badge bg-purple2 draggable-tag";
             span.innerHTML = `
-              ${escapeHtml(cfg.GroupName)}
+              ${tHerd.escapeHtml(cfg.GroupName)}
               <button type="button" class="btn-close btn-close-white ms-1" onclick="removeTag(this)"></button>
-              <input type="hidden" name="SpecConfigs[${i}].GroupName" value="${escapeHtml(cfg.GroupName)}" />
+              <input type="hidden" name="SpecConfigs[${i}].GroupName" value="${tHerd.escapeHtml(cfg.GroupName)}" />
               <input type="hidden" name="SpecConfigs[${i}].OrderSeq" value="${i}" />
               <input type="hidden" name="SpecConfigs[${i}].SpecificationConfigId" value="${cfg.SpecificationConfigId || cfg._tempId}" />
             `;
@@ -1062,9 +1057,9 @@
             const span = document.createElement("span");
             span.className = "badge bg-purple2 draggable-tag";
             span.innerHTML = `
-              ${escapeHtml(cfg.GroupName)}
+              ${tHerd.escapeHtml(cfg.GroupName)}
               <button type="button" class="btn-close btn-close-white ms-1" onclick="removeTag(this)"></button>
-              <input type="hidden" name="SpecConfigs[${i}].GroupName" value="${escapeHtml(cfg.GroupName)}" />
+              <input type="hidden" name="SpecConfigs[${i}].GroupName" value="${tHerd.escapeHtml(cfg.GroupName)}" />
               <input type="hidden" name="SpecConfigs[${i}].OrderSeq" value="${i}" />
               <input type="hidden" name="SpecConfigs[${i}].SpecificationConfigId" value="${cfg.SpecificationConfigId || cfg._tempId}" />
             `;
@@ -1148,7 +1143,7 @@
                   return `
                     <div class="card p-2 flex-fill bg-warning bg-opacity-25 spec-values" 
                          style="min-width:120px; max-width:200px;">
-                      <label class="form-label fw-bold small mb-1">${escapeHtml(cfg.GroupName)}</label>
+                      <label class="form-label fw-bold small mb-1">${tHerd.escapeHtml(cfg.GroupName)}</label>
 
                       <input type="hidden"
                              name="SpecConfigs[${j}].SpecOptions[${skuIndex}].SpecificationConfigId"
@@ -1156,15 +1151,15 @@
 
                       <input type="hidden"
                              name="SpecConfigs[${j}].SpecOptions[${skuIndex}].SpecificationOptionId"
-                             value="${escapeHtml(val.SpecificationOptionId || 0)}" />
+                             value="${tHerd.escapeHtml(val.SpecificationOptionId || 0)}" />
 
                       <input type="hidden"
                              name="SpecConfigs[${j}].SpecOptions[${skuIndex}].SkuId"
-                             value="${escapeHtml(skuId)}" />
+                             value="${tHerd.escapeHtml(skuId)}" />
 
                       <input type="text" class="form-control form-control-sm"
                              name="SpecConfigs[${j}].SpecOptions[${skuIndex}].OptionName"
-                             value="${escapeHtml(val.OptionName || existingVal)}" />
+                             value="${tHerd.escapeHtml(val.OptionName || existingVal)}" />
                     </div>
                   `;
                 })
@@ -1328,26 +1323,7 @@
           // 變更時觸發驗證（若有用 jQuery Validate）
           .on('change', function(){ $(this).valid && $(this).valid(); });
 
-          // 偵錯：console 確認 Select2 是否掛上
-          console.debug('select2 ready?', typeof $.fn.select2 === 'function');
         });
-
-                $(function () {
-          $('#BrandId').select2({
-            placeholder: '輸入品牌名稱或代碼…',
-            allowClear: true,
-            width: '100%',
-            minimumInputLength: 0 // 一點就能看清單，同時可打字搜尋
-            // 若在 modal 裡面，解除遮擋請加：dropdownParent: $('#yourModalId')
-          })
-          .on('change', function(){ $(this).valid && $(this).valid(); });
-        });
-
-        // 頂部工具列「儲存」直接提交表單（與清單工具列互動一致）
-        document.getElementById('btnHeaderSubmit')
-            ?.addEventListener('click', function () {
-                document.getElementById('productCreateForm').submit();
-            });
 
         // 顯示 MVC 驗證摘要（若有錯）
         (function () {
@@ -1363,7 +1339,6 @@
             handle: '.card-header',  // 只能抓 header 拖動
             ghostClass: 'dragging',  // 拖曳時的 CSS class
             onEnd: function (evt) {
-                console.log(`從 ${evt.oldIndex} 拖到 ${evt.newIndex}`);
                 // 這裡你可以用 AJAX 把新排序傳回後端
             }
         });
