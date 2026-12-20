@@ -24,11 +24,11 @@
             <div class="list-toolbar list-filter">
                 <div class="list-fields">
                     <div class="list-field">
-                        <label for="keyword">關鍵字</label>
+                        <label for="keyword" data-help="比對營養素名稱。">關鍵字</label>
                         <input type="search" id="keyword" name="keyword" value="@Model.Keyword" maxlength="100" class="form-control" placeholder="營養素名稱" />
                     </div>
                     <div class="list-field">
-                        <label for="categoryId">營養素分類</label>
+                        <label for="categoryId" data-help="營養素屬於哪一類（例如礦物質、維生素A）。分類在「分類管理」維護。">營養素分類</label>
                         <select id="categoryId" name="categoryId" class="form-select" onchange="this.form.submit()">
                             <option value="">全部</option>
                             @foreach (var option in Model.Categories)
@@ -38,7 +38,7 @@
                         </select>
                     </div>
                     <div class="list-field">
-                        <label for="popular">常用營養素</label>
+                        <label for="popular" data-help="在營養素的編輯頁勾選「常用」的項目。前台目前還沒有使用這個標記。">常用營養素</label>
                         <select id="popular" name="popular" class="form-select" onchange="this.form.submit()">
                             <option value="">全部</option>
                             <option value="yes" selected="@(Model.Popular == "yes")">常用</option>
@@ -61,7 +61,7 @@
                     <th>@ListQuery.SortHeader(Context, "分類", "Category", Model.SortField, Model.SortOrder)</th>
                     <th>預設單位</th>
                     <th>@ListQuery.SortHeader(Context, "常用", "IsPopular", Model.SortField, Model.SortOrder)</th>
-                    <th>使用筆數</th>
+                    <th data-help="有幾個食材的營養數值用到這個營養素；大於 0 就不能刪除。">使用筆數</th>
                     <th>操作</th>
                 </tr>
             </thead>

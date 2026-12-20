@@ -8,46 +8,46 @@
 
 <div class="row g-3">
     <div class="col-md-4">
-        <label asp-for="Input.IntegrationCode" class="form-label"></label>
+        <label asp-for="Input.IntegrationCode" class="form-label" data-help="食材的識別碼，來自原始資料庫，每筆不能重複，例如 A0100101。只能用英文、數字和「-」，最多 20 字；建立後不能修改。"></label>
         <input asp-for="Input.IntegrationCode" class="form-control" maxlength="20" readonly="@(!isNew)" />
         <span asp-validation-for="Input.IntegrationCode" class="text-danger"></span>
     </div>
     <div class="col-md-4">
-        <label asp-for="Input.CategoryId" class="form-label"></label>
+        <label asp-for="Input.CategoryId" class="form-label" data-help="食材屬於哪一類，前台可以用它篩選。沒有適合的分類時，到「分類管理」新增。"></label>
         <select asp-for="Input.CategoryId" asp-items="Model.Categories" class="form-select">
             <option value="">請選擇</option>
         </select>
         <span asp-validation-for="Input.CategoryId" class="text-danger"></span>
     </div>
     <div class="col-md-4">
-        <label asp-for="Input.DataTypeId" class="form-label"></label>
+        <label asp-for="Input.DataTypeId" class="form-label" data-help="樣品基本資料：一般的食材資料。樣品平均值：同一類的多個樣品平均起來的代表值（名稱帶「平均值」，例如「秈米平均值」）。"></label>
         <select asp-for="Input.DataTypeId" asp-items="Model.DataTypes" class="form-select">
             <option value="">請選擇</option>
         </select>
         <span asp-validation-for="Input.DataTypeId" class="text-danger"></span>
     </div>
     <div class="col-md-4">
-        <label asp-for="Input.SampleName" class="form-label"></label>
+        <label asp-for="Input.SampleName" class="form-label" data-help="食材的中文名稱，前台清單和明細頁的標題用它。最多 100 字。"></label>
         <input asp-for="Input.SampleName" class="form-control" maxlength="100" />
         <span asp-validation-for="Input.SampleName" class="text-danger"></span>
     </div>
     <div class="col-md-4">
-        <label asp-for="Input.AliasName" class="form-label"></label>
+        <label asp-for="Input.AliasName" class="form-label" data-help="這個食材的其他叫法，多個用逗號分隔，前台搜尋時也找得到。可以不填。"></label>
         <input asp-for="Input.AliasName" class="form-control" maxlength="100" placeholder="多個俗名用逗號分隔" />
         <span asp-validation-for="Input.AliasName" class="text-danger"></span>
     </div>
     <div class="col-md-4">
-        <label asp-for="Input.SampleNameEn" class="form-label"></label>
+        <label asp-for="Input.SampleNameEn" class="form-label" data-help="前台清單會接在中文名稱後面用括號顯示，也能用它搜尋。可以不填。"></label>
         <input asp-for="Input.SampleNameEn" class="form-control" maxlength="255" />
         <span asp-validation-for="Input.SampleNameEn" class="text-danger"></span>
     </div>
     <div class="col-md-8">
-        <label asp-for="Input.ContentDesc" class="form-label"></label>
+        <label asp-for="Input.ContentDesc" class="form-label" data-help="樣品的狀態和前處理方式，例如「樣品狀態:生,已去殼; 前處理描述:混合均勻磨碎」。前台明細頁會顯示。"></label>
         <textarea asp-for="Input.ContentDesc" class="form-control" maxlength="500" rows="2"></textarea>
         <span asp-validation-for="Input.ContentDesc" class="text-danger"></span>
     </div>
     <div class="col-md-4">
-        <label asp-for="Input.WasteRate" class="form-label"></label>
+        <label asp-for="Input.WasteRate" class="form-label" data-help="整個食材中不能吃的部分（皮、籽、骨頭等）占重量的百分比，0 到 100。不知道就留白。"></label>
         <input asp-for="Input.WasteRate" class="form-control" type="number" min="0" max="100" step="0.01" />
         <span asp-validation-for="Input.WasteRate" class="text-danger"></span>
     </div>

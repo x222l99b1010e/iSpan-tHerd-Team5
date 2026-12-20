@@ -27,11 +27,11 @@
             <div class="list-toolbar list-filter">
                 <div class="list-fields">
                     <div class="list-field">
-                        <label for="keyword">關鍵字</label>
+                        <label for="keyword" data-help="比對樣品名稱、俗名、英文名稱和整合編號，任一個包含輸入的字就會列出。">關鍵字</label>
                         <input type="search" id="keyword" name="keyword" value="@Model.Keyword" maxlength="100" class="form-control" placeholder="名稱、俗名、英文名或整合編號" />
                     </div>
                     <div class="list-field">
-                        <label for="categoryId">食品分類</label>
+                        <label for="categoryId" data-help="食材屬於哪一類（例如穀物類、肉類）。分類清單在右上角的「分類管理」維護。">食品分類</label>
                         <select id="categoryId" name="categoryId" class="form-select" onchange="this.form.submit()">
                             <option value="">全部</option>
                             @foreach (var option in Model.Categories)
@@ -41,7 +41,7 @@
                         </select>
                     </div>
                     <div class="list-field">
-                        <label for="dataTypeId">資料類別</label>
+                        <label for="dataTypeId" data-help="樣品基本資料：一般的食材資料。樣品平均值：同一類的多個樣品平均起來的代表值（名稱帶「平均值」，例如「秈米平均值」）。">資料類別</label>
                         <select id="dataTypeId" name="dataTypeId" class="form-select" onchange="this.form.submit()">
                             <option value="">全部</option>
                             @foreach (var option in Model.DataTypes)
@@ -66,7 +66,7 @@
                     <th>@ListQuery.SortHeader(Context, "樣品名稱／俗名", "SampleName", Model.SortField, Model.SortOrder)</th>
                     <th>@ListQuery.SortHeader(Context, "食品分類", "Category", Model.SortField, Model.SortOrder)</th>
                     <th>資料類別</th>
-                    <th title="有數值的項目數／全部項目數">有值項目</th>
+                    <th data-help="左邊是有填數值的營養項目數，右邊是這個食材列出的全部項目數。沒填的代表沒有資料，不是 0。">有值項目</th>
                     <th>@ListQuery.SortHeader(Context, "更新時間", "Updated", Model.SortField, Model.SortOrder)</th>
                     <th>操作</th>
                 </tr>

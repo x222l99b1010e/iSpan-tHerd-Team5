@@ -13,19 +13,19 @@
             <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
             <div class="row g-3">
                 <div class="col-md-4">
-                    <label asp-for="AnalyteName" class="form-label"></label>
+                    <label asp-for="AnalyteName" class="form-label" data-help="營養素的名稱，例如熱量、鈣、維生素C。同一分類、同一單位不能重複。"></label>
                     <input asp-for="AnalyteName" class="form-control" maxlength="100" />
                     <span asp-validation-for="AnalyteName" class="text-danger"></span>
                 </div>
                 <div class="col-md-4">
-                    <label asp-for="AnalyteCategoryId" class="form-label"></label>
+                    <label asp-for="AnalyteCategoryId" class="form-label" data-help="營養素屬於哪一類，食材的營養數值會按這個分類分組顯示。"></label>
                     <select asp-for="AnalyteCategoryId" asp-items="Model.Categories" class="form-select">
                         <option value="">請選擇</option>
                     </select>
                     <span asp-validation-for="AnalyteCategoryId" class="text-danger"></span>
                 </div>
                 <div class="col-md-4">
-                    <label asp-for="DefaultUnit" class="form-label"></label>
+                    <label asp-for="DefaultUnit" class="form-label" data-help="替食材新增這個營養素時自動帶入的單位。常用：g、mg、ug（微克）、kcal、I.U.（國際單位）。"></label>
                     <input asp-for="DefaultUnit" class="form-control" maxlength="50" list="unitList" />
                     <datalist id="unitList">
                         @foreach (var unit in Model.Units)
@@ -42,7 +42,7 @@
                 <div class="col-12">
                     <div class="form-check">
                         <input asp-for="IsPopular" class="form-check-input" />
-                        <label asp-for="IsPopular" class="form-check-label"></label>
+                        <label asp-for="IsPopular" class="form-check-label" data-help="勾選後清單會標示「常用」，可以用它篩選。"></label>
                     </div>
                     <div class="form-text">前台的常用營養素清單目前還沒有讀這個欄位，而是依名稱比對；改名可能讓它從前台清單消失。</div>
                 </div>

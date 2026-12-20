@@ -6,6 +6,12 @@
     var total = Model.Groups.Sum(g => g.Rows.Count);
     // 輸入框的值不能有千分位；沒有資料就留白
     string Number(decimal? value) => value?.ToString("0.######", CultureInfo.InvariantCulture) ?? "";
+
+    // 新增列和下方表格的欄位相同，說明文字共用
+    const string Value100Help = "每 100 公克食材含有多少，單位看該營養素的單位。沒有檢驗資料就留白；確定是零才填 0。";
+    const string CountHelp = "這個數值是分析幾個樣本得到的，填 0 以上的整數。不知道就留白。";
+    const string StdDevHelp = "多個樣本之間數值的分散程度，越大代表樣本之間差異越大。不知道就留白。";
+    const string ServingHelp = "原意是「每一份食材」的含量。注意：目前匯入的資料這一欄和「每 100 克含量」相同，不是實際每份的量。";
 }
 
 <div class="card mb-4">
@@ -38,7 +44,7 @@
         {
             <div class="row g-2 align-items-end" id="addRow">
                 <div class="col-lg-4">
-                    <label class="form-label" for="addAnalyte">營養素</label>
+                    <label class="form-label" for="addAnalyte" data-help="只列出這個食材還沒有的營養素。清單裡沒有時，到「營養素管理」新增。">營養素</label>
                     <select id="addAnalyte" class="form-select">
                         <option value="">請選擇</option>
                         @foreach (var analyte in Model.MissingAnalytes)
@@ -48,19 +54,19 @@
                     </select>
                 </div>
                 <div class="col-sm-6 col-lg">
-                    <label class="form-label" for="addValue">每 100 克含量</label>
+                    <label class="form-label" for="addValue" data-help="@Value100Help">每 100 克含量</label>
                     <input id="addValue" type="number" min="0" step="any" class="form-control" data-field="valuePer100g" />
                 </div>
                 <div class="col-sm-6 col-lg">
-                    <label class="form-label" for="addCount">樣本數</label>
+                    <label class="form-label" for="addCount" data-help="@CountHelp">樣本數</label>
                     <input id="addCount" type="number" min="0" step="1" class="form-control" data-field="sampleCount" />
                 </div>
                 <div class="col-sm-6 col-lg">
-                    <label class="form-label" for="addStdDev">標準差</label>
+                    <label class="form-label" for="addStdDev" data-help="@StdDevHelp">標準差</label>
                     <input id="addStdDev" type="number" min="0" step="any" class="form-control" data-field="stdDev" />
                 </div>
                 <div class="col-sm-6 col-lg">
-                    <label class="form-label" for="addServing">每單位含量</label>
+                    <label class="form-label" for="addServing" data-help="@ServingHelp">每單位含量</label>
                     <input id="addServing" type="number" min="0" step="any" class="form-control" data-field="valuePerServing" />
                 </div>
                 <div class="col-lg-auto">
@@ -84,11 +90,11 @@
             <thead>
                 <tr>
                     <th>營養素</th>
-                    <th>單位</th>
-                    <th>每 100 克含量</th>
-                    <th>樣本數</th>
-                    <th>標準差</th>
-                    <th>每單位含量</th>
+                    <th data-help="g 公克、mg 毫克、ug 微克、kcal 大卡、I.U. 國際單位。新增數值時帶入營養素的預設單位。">單位</th>
+                    <th data-help="@Value100Help">每 100 克含量</th>
+                    <th data-help="@CountHelp">樣本數</th>
+                    <th data-help="@StdDevHelp">標準差</th>
+                    <th data-help="@ServingHelp">每單位含量</th>
                     <th>操作</th>
                 </tr>
             </thead>

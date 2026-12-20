@@ -3,75 +3,89 @@
     ViewData["Title"] = "分類管理";
     var blocks = new[]
     {
-        (Type: "food", Title: "食品分類", UsedLabel: "食材數", MaxLength: 100, Rows: Model.FoodCategories),
-        (Type: "analyte", Title: "營養素分類", UsedLabel: "營養素數", MaxLength: 50, Rows: Model.AnalyteCategories)
+        (Type: "food", Title: "食品分類", UsedLabel: "食材數", MaxLength: 100, Rows: Model.FoodCategories,
+            Note: "幫「食材」分類（例如穀物類、肉類）。食材清單和食材表單的「食品分類」用的是這一份。"),
+        (Type: "analyte", Title: "營養素分類", UsedLabel: "營養素數", MaxLength: 50, Rows: Model.AnalyteCategories,
+            Note: "幫「營養素」分類（例如礦物質、維生素A）。營養素管理，以及食材營養數值的分組，用的是這一份。")
     };
+}
+
+@section Styles {
+    <style>
+        /* 兩份清單上下排列、整張展開，只捲整個頁面 */
+        body .card-body.category-list:has(> table.table-list) {
+            max-height: none;
+            overflow: visible;
+        }
+    </style>
 }
 
 <div class="mb-3">
     <a asp-controller="Nutritions" asp-action="Index" class="btn btn-outline-secondary"><i class="fa-solid fa-arrow-left me-1"></i>返回食材列表</a>
 </div>
 
-<div class="row g-4">
-    @foreach (var block in blocks)
-    {
-        <div class="col-xl-6">
-            <div class="card">
-                <div class="card-header">
-                    <h6 class="m-0">@block.Title</h6>
-                </div>
-                <div class="card-body">
-                    <form asp-action="Save" method="post" class="input-group mb-3">
-                        <input type="hidden" name="type" value="@block.Type" />
-                        <input type="hidden" name="id" value="0" />
-                        <input type="text" name="name" class="form-control" maxlength="@block.MaxLength" required placeholder="新的@(block.Title)名稱" aria-label="新的@(block.Title)名稱" />
-                        <button type="submit" class="btn btn-primary"><i class="fa-solid fa-plus me-1"></i>新增</button>
-                    </form>
-
-                    <table class="table table-list align-middle mb-0">
-                        <thead>
-                            <tr>
-                                <th>名稱</th>
-                                <th>@block.UsedLabel</th>
-                                <th>操作</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var row in block.Rows)
-                            {
-                                var formId = $"{block.Type}-{row.Id}";
-                                <tr>
-                                    <td>
-                                        <input type="text" name="name" value="@row.Name" form="@formId" class="form-control form-control-sm" maxlength="@block.MaxLength" required aria-label="分類名稱" />
-                                    </td>
-                                    <td>@row.UsedCount.ToString("N0")</td>
-                                    <td>
-                                        <div class="table-actions">
-                                            <form asp-action="Save" method="post" id="@formId" class="d-inline">
-                                                <input type="hidden" name="type" value="@block.Type" />
-                                                <input type="hidden" name="id" value="@row.Id" />
-                                                <button type="submit" class="btn btn-sm btn-outline-primary"><i class="fa-solid fa-floppy-disk me-1"></i>儲存</button>
-                                            </form>
-                                            @if (row.UsedCount == 0)
-                                            {
-                                                <form asp-action="Delete" method="post" class="d-inline" data-confirm="確定要刪除「@row.Name」？">
-                                                    <input type="hidden" name="type" value="@block.Type" />
-                                                    <input type="hidden" name="id" value="@row.Id" />
-                                                    <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fa-solid fa-trash-can me-1"></i>刪除</button>
-                                                </form>
-                                            }
-                                            else
-                                            {
-                                                <button type="button" class="btn btn-sm btn-outline-danger" disabled title="使用中，不能刪除"><i class="fa-solid fa-trash-can me-1"></i>刪除</button>
-                                            }
-                                        </div>
-                                    </td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-    }
+<div class="alert alert-info">
+    <i class="fa-solid fa-circle-info me-1"></i>
+    這一頁是<strong>兩份各自獨立</strong>的分類清單，只是放在同一頁管理，彼此沒有對應關係。
 </div>
+
+@foreach (var (block, index) in blocks.Select((block, index) => (block, index)))
+{
+    <div class="card mb-5">
+        <div class="card-header">
+            <h6 class="m-0">@(index + 1). @block.Title</h6>
+            <div class="small text-muted mt-1">@block.Note</div>
+        </div>
+        <div class="card-body category-list">
+            <form asp-action="Save" method="post" class="input-group mb-3">
+                <input type="hidden" name="type" value="@block.Type" />
+                <input type="hidden" name="id" value="0" />
+                <input type="text" name="name" class="form-control" maxlength="@block.MaxLength" required placeholder="新的@(block.Title)名稱" aria-label="新的@(block.Title)名稱" />
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-plus me-1"></i>新增</button>
+            </form>
+
+            <table class="table table-list align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th data-help="改名後按該列的「儲存」，使用這個分類的資料會一起顯示新名稱。">名稱</th>
+                        <th data-help="目前有幾筆資料使用這個分類；大於 0 就不能刪除。">@block.UsedLabel</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in block.Rows)
+                    {
+                        var formId = $"{block.Type}-{row.Id}";
+                        <tr>
+                            <td>
+                                <input type="text" name="name" value="@row.Name" form="@formId" class="form-control form-control-sm" maxlength="@block.MaxLength" required aria-label="分類名稱" />
+                            </td>
+                            <td>@row.UsedCount.ToString("N0")</td>
+                            <td>
+                                <div class="table-actions">
+                                    <form asp-action="Save" method="post" id="@formId" class="d-inline">
+                                        <input type="hidden" name="type" value="@block.Type" />
+                                        <input type="hidden" name="id" value="@row.Id" />
+                                        <button type="submit" class="btn btn-sm btn-outline-primary"><i class="fa-solid fa-floppy-disk me-1"></i>儲存</button>
+                                    </form>
+                                    @if (row.UsedCount == 0)
+                                    {
+                                        <form asp-action="Delete" method="post" class="d-inline" data-confirm="確定要刪除「@row.Name」？">
+                                            <input type="hidden" name="type" value="@block.Type" />
+                                            <input type="hidden" name="id" value="@row.Id" />
+                                            <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fa-solid fa-trash-can me-1"></i>刪除</button>
+                                        </form>
+                                    }
+                                    else
+                                    {
+                                        <button type="button" class="btn btn-sm btn-outline-danger" disabled title="使用中，不能刪除"><i class="fa-solid fa-trash-can me-1"></i>刪除</button>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
