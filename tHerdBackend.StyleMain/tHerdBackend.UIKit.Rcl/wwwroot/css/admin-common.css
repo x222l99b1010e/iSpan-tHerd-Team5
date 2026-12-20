@@ -53,6 +53,8 @@
      .list-toolbar            查詢列。只有搜尋框或一個條件時就是一列（input-group＋欄位）。
      .list-toolbar.list-filter  兩個以上條件：淡底色區塊，.list-fields 是等寬格子，
                               每格 .list-field（欄名在上、欄位在下）；起訖日期用 .list-field-range 佔兩格。
+                              提示文字放不下的搜尋框加 .list-field-wide，查詢區改用彈性排版，下拉照最長選項取寬
+                              （不要和 .list-field-range、.list-field-period 用在同一個查詢區）。
                               起訖日期另有快速區間時，用 .list-field-period 自成一排：自訂起訖「或」快速選擇。
                               查詢、清除放在 .list-buttons，固定在右下角。
      清除篩選                  有查詢或篩選的查詢列一律要有。表格頁由 admin-common.js 自動補上；
@@ -771,6 +773,20 @@ body .card > .card-body.list-controls {
 .list-filter .list-field > :is(.form-control, .form-select) {
     width: 100%;
     margin: 0;
+}
+
+/* 有寬欄位時改用彈性排版：格線的「佔兩格」在中等寬度會把後面的欄位擠到第二排 */
+.list-fields:has(> .list-field-wide) {
+    display: flex;
+    flex-wrap: wrap;
+}
+
+.list-fields:has(> .list-field-wide) > .list-field {
+    flex: 1 1 auto;
+}
+
+.list-fields > .list-field.list-field-wide {
+    flex: 1 1 16rem;
 }
 
 .list-field-range {
