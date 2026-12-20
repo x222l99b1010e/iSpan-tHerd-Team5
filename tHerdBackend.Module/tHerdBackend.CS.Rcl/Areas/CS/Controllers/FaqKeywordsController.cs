@@ -1,4 +1,5 @@
-﻿using tHerdBackend.CS.Rcl.Areas.CS.ViewModels;
+﻿using tHerdBackend.CS.Rcl.Areas.CS.Utils;
+using tHerdBackend.CS.Rcl.Areas.CS.ViewModels;
 using tHerdBackend.Infra.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
@@ -16,41 +17,56 @@ namespace tHerdBackend.CS.Rcl.Areas.CS.Controllers
             _context = context;
         }
 
-        // =============== Index ===============
-        // 視圖建議：@model IEnumerable<FaqKeywordListVM>
-        public async Task<IActionResult> Index()
-        {
-            var list = await _context.CsFaqKeywords
-                .AsNoTracking()
-                .Select(k => new
-                {
-                    k.KeywordId,
-                    k.Keyword,
-                    k.CreatedDate,
-                    k.FaqId,
-                    FaqTitle = k.Faq.Title
-                })
-                .GroupBy(x => x.Keyword)
-                .Select(g => new FaqKeywordListVM
-                {
-                    // 代表用，哪一個都行
-                    KeywordId = g.Max(x => x.KeywordId),
-                    Keyword = g.Key,
-                    CreatedDate = g.Min(x => x.CreatedDate),
-                    Faqs = g.OrderBy(x => x.FaqTitle)
-                            .Select(x => new FaqRefVM { FaqId = x.FaqId, Title = x.FaqTitle })
-                            .ToList()
-                })
-                .OrderBy(x => x.Keyword)
-                .ToListAsync();
+        public IActionResult Index() => View();
 
-            return View(list);
+        // 清單資料（DataTables 伺服器分頁）。同名關鍵字合併成一列
+        [HttpGet]
+        public async Task<IActionResult> GetList([FromQuery] CsListRequest request)
+        {
+            var query = _context.CsFaqKeywords.AsNoTracking();
+            var keyword = request.CleanKeyword();
+            if (keyword != null)
+            {
+                // 先找出符合的關鍵字，再取整組，才不會漏掉同名關鍵字的其他 FAQ
+                var matched = query
+                    .Where(k => k.Keyword.Contains(keyword) || k.Faq.Title.Contains(keyword))
+                    .Select(k => k.Keyword);
+                query = query.Where(k => matched.Contains(k.Keyword));
+            }
+
+            var groups = query
+                .GroupBy(k => k.Keyword)
+                .Select(g => new { Keyword = g.Key, Id = g.Max(k => k.KeywordId), Created = g.Min(k => k.CreatedDate) });
+
+            var total = await groups.CountAsync();
+
+            var asc = request.Ascending;
+            var ordered = request.Sort == "created"
+                ? groups.OrderByDirection(g => g.Created, asc).ThenBy(g => g.Keyword)
+                : groups.OrderByDirection(g => g.Keyword, request.Sort != "keyword" || asc);
+
+            var page = await ordered.Skip(request.Skip).Take(request.Take).ToListAsync();
+
+            // 本頁關鍵字對應的 FAQ 一次查回
+            var names = page.Select(g => g.Keyword).ToList();
+            var faqs = (await _context.CsFaqKeywords.AsNoTracking()
+                    .Where(k => names.Contains(k.Keyword))
+                    .Select(k => new { k.Keyword, k.FaqId, k.Faq.Title })
+                    .ToListAsync())
+                .ToLookup(x => x.Keyword, StringComparer.OrdinalIgnoreCase);
+
+            return Json(request.Result(total, page.Select(g => new
+            {
+                id = g.Id,
+                keyword = g.Keyword,
+                created = CsListRequest.Format(g.Created),
+                faqs = faqs[g.Keyword].OrderBy(f => f.Title).Select(f => new { id = f.FaqId, title = f.Title })
+            })));
         }
 
 
 
         // =============== Details ===============
-        // 視圖建議：@model FaqKeywordListVM
         public async Task<IActionResult> Details(int? id)
         {
             if (id == null) return NotFound();
@@ -90,7 +106,6 @@ namespace tHerdBackend.CS.Rcl.Areas.CS.Controllers
 
 
         // =============== Create ===============
-        // 視圖建議：@model FaqKeywordEditVM
         public IActionResult Create()
         {
             ViewBag.FaqId = new SelectList(_context.CsFaqs.AsNoTracking().OrderBy(f => f.Title), "FaqId", "Title");
@@ -135,7 +150,6 @@ namespace tHerdBackend.CS.Rcl.Areas.CS.Controllers
         }
 
         // =============== Edit ===============
-        // 視圖建議：@model FaqKeywordEditVM
         public async Task<IActionResult> Edit(int? id)
         {
             if (id == null) return NotFound();
@@ -193,7 +207,6 @@ namespace tHerdBackend.CS.Rcl.Areas.CS.Controllers
         }
 
         // =============== Delete（傳統頁面版） ===============
-        // 視圖建議：@model FaqKeywordListVM
         public async Task<IActionResult> Delete(int? id)
         {
             if (id == null) return NotFound();

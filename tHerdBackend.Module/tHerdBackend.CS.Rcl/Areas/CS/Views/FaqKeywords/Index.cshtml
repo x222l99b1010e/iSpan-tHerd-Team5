@@ -1,120 +1,10 @@
-﻿@* ====== 正確的型別：用 VM，而不是實體 ====== *@
-@model IEnumerable<FaqKeywordListVM>
-
-@{
+﻿@{
     ViewData["Title"] = "FAQ 關鍵字設定";
-    var backUrl = Context.Request.Path + Context.Request.QueryString; // 回跳用
 }
-
 
 @section Styles {
-    <!-- DataTables × Bootstrap 5 -->
-    <link rel="stylesheet" href="https://cdn.datatables.net/v/bs5/dt-2.3.3/fh-4.0.3/datatables.min.css" integrity="sha384-6KtZkDSdO44EMU961VLI0/0Oco+A3GTelgqMn4+yBwSTpccYmoKlhNf3qcqRsUhJ" crossorigin="anonymous" />
-
-
-    <style>
-        /* 表頭 / 表格微調 */
-        .table thead th {
-            background: #f8f9fa;
-            font-weight: 600;
-            vertical-align: middle;
-        }
-
-        .table-sm > :not(caption) > * > * {
-            padding: .55rem .6rem;
-        }
-
-        .table-clean > :not(caption) > * > * {
-            border-bottom-color: #eee;
-        }
-
-        /* 小圖示按鈕 */
-        .btn-icon {
-            width: 2rem;
-            height: 2rem;
-            padding: 0;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            border-radius: .5rem;
-        }
-
-        /* ===== 載入 Overlay ===== */
-        #kwWrap {
-            position: relative;
-        }
-
-        .kw-loading {
-            position: absolute;
-            inset: 0;
-            display: none;
-            place-content: center;
-            background: rgba(255,255,255,.65);
-            backdrop-filter: blur(2px);
-            z-index: 1050;
-        }
-
-        .kw-card {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: .6rem;
-            padding: 1rem 1.25rem;
-            background: #fff;
-            border: 1px solid #e9d5ff;
-            border-radius: .8rem;
-            box-shadow: 0 6px 18px rgba(109,40,217,.08);
-        }
-
-        .kw-ring {
-            width: 48px;
-            height: 48px;
-            border-radius: 50%;
-            border: 4px solid #e9d5ff;
-            border-top-color: #6d28d9;
-            animation: kw-spin .9s linear infinite;
-        }
-
-        .kw-q {
-            display: flex;
-            gap: .25rem;
-            margin-top: .2rem;
-        }
-
-            .kw-q span {
-                font: 700 28px/1 "Segoe UI",system-ui,-apple-system,"PingFang TC","Noto Sans TC",Arial,sans-serif;
-                color: #6d28d9;
-                filter: drop-shadow(0 2px 0 rgba(109,40,217,.1));
-                animation: kw-bounce 1s ease-in-out infinite;
-            }
-
-                .kw-q span:nth-child(2) {
-                    animation-delay: .12s;
-                }
-
-                .kw-q span:nth-child(3) {
-                    animation-delay: .24s;
-                }
-       
-
-        .kw-msg {
-            font-size: .9rem;
-            color: #6d28d9;
-            font-weight: 600;
-            letter-spacing: .02em;
-        }
-
-        .dataTables_wrapper .dt-paging {
-            display: flex !important;
-        }
-
-    </style>
+    <link href="https://cdn.datatables.net/2.3.3/css/dataTables.bootstrap5.min.css" integrity="sha384-zmMNeKbOwzvUmxN8Z/VoYM+i+cwyC14+U9lq4+ZL0Ro7p1GMoh8uq8/HvIBgnh9+" crossorigin="anonymous" rel="stylesheet" />
 }
-
-<!-- 取防偽權杖 -->
-<form id="antiForgeryForm" method="post">
-    @Html.AntiForgeryToken()
-</form>
 
 <div class="card mb-4">
     <div class="card-header list-head">
@@ -130,235 +20,49 @@
     </div>
     <div class="card-body list-wait">
         <div class="list-toolbar"></div>
-<div id="kwWrap">
-    <!-- 載入動畫 -->
-    <div id="kwLoader" class="kw-loading" aria-hidden="true">
-        <div class="kw-card">
-            <div class="kw-ring"></div>
-            <div class="kw-q"><span>?</span><span>?</span><span>?</span></div>
-            <div class="kw-msg">處理中…</div>
-        </div>
-    </div>
-
-    <table id="kwTable" class="dt-loading table table-sm align-middle">
-        <thead>
-            <tr>
-                <th style="width:36px" class="text-center"><input type="checkbox" id="chkAll" /></th>
-                <th>關鍵字</th>
-                <th>建立時間</th>
-                <th>所屬 FAQ</th>
-                <th>操作</th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach (var item in Model)
-            {
+        <table id="kwTable" class="dt-loading table table-sm align-middle w-100">
+            <thead>
                 <tr>
-                    <td class="text-center">
-                        <input type="checkbox" class="js-row-check" value="@item.KeywordId" />
-                    </td>
-                    <td>@item.Keyword</td>
-                    <td>@item.CreatedDate.ToString("yyyy/MM/dd HH:mm")</td>
-
-                    <td class="cell-wrap">
-                        @if (item.Faqs == null || item.Faqs.Count == 0)
-                        {
-                            <span class="text-muted">（未對應 FAQ）</span>
-                        }
-                        else
-                        {
-                            <div class="d-flex flex-wrap gap-1">
-                                @foreach (var f in item.Faqs)
-                                {
-                                    <a class="badge badge-tag"
-                                       asp-area="CS" asp-controller="Faqs" asp-action="Details"
-                                       asp-route-id="@f.FaqId"
-                                       asp-route-returnUrl="@backUrl"
-                                       title="@f.Title">@f.Title</a>
-                                }
-                            </div>
-                        }
-                    </td>
-
-                    <td class="text-nowrap">
-                        <div class="table-actions">
-                            <a asp-area="CS" asp-controller="FaqKeywords" asp-action="Edit" asp-route-id="@item.KeywordId"
-                               class="btn btn-sm btn-outline-primary">
-                                <i class="fa-solid fa-pen-to-square me-1"></i>編輯
-                            </a>
-                            <a asp-area="CS" asp-controller="FaqKeywords" asp-action="Details" asp-route-id="@item.KeywordId"
-                               class="btn btn-sm btn-outline-secondary">
-                                <i class="fa-solid fa-eye me-1"></i>檢視
-                            </a>
-                            <button type="button"
-                                    class="btn btn-sm btn-outline-danger js-delete"
-                                    data-id="@item.KeywordId" data-title="@item.Keyword">
-                                <i class="fa-solid fa-trash-can me-1"></i>刪除
-                            </button>
-                        </div>
-                    </td>
+                    <th class="text-center"><input type="checkbox" id="chkAll" aria-label="全選本頁" /></th>
+                    <th>關鍵字</th>
+                    <th>建立時間</th>
+                    <th>所屬 FAQ</th>
+                    <th>操作</th>
                 </tr>
-            }
-        </tbody>
-
-    </table>
-</div>
+            </thead>
+        </table>
     </div>
 </div>
-
-@{
-    var deleteUrl = Url.Action("DeleteAjax", "FaqKeywords", new { area = "CS" });
-    var deleteManyUrl = Url.Action("DeleteManyAjax", "FaqKeywords", new { area = "CS" });
-}
 
 @section Scripts {
-
     <script src="https://cdn.datatables.net/2.3.3/js/dataTables.bootstrap5.min.js" integrity="sha384-G85lmdZCo2WkHaZ8U1ZceHekzKcg37sFrs4St2+u/r2UtfvSDQmQrkMsEx4Cgv/W" crossorigin="anonymous"></script>
-
-
+    <script src="~/_content/tHerdBackend.CS.Rcl/js/cs-list.js" asp-append-version="true"></script>
     <script>
-        // Overlay 控制
-        function showLoading(){ $('#kwLoader').stop(true,true).fadeIn(120); }
-        function hideLoading(){ $('#kwLoader').stop(true,true).fadeOut(150); }
+        $(function () {
+            const esc = csList.esc;
+            const base = '@Url.Content("~/CS/FaqKeywords")';
+            // 從 FAQ 檢視頁按返回時回到這一頁
+            const back = encodeURIComponent(base);
 
-        $(function(){
-            const antiToken = $('#antiForgeryForm input[name="__RequestVerificationToken"]').val();
-
-            // 全域 AJAX：開始/結束時顯示/隱藏載入動畫
-            $(document).on('ajaxStart', showLoading)
-                       .on('ajaxStop',  hideLoading);
-
-            // DataTables
-            const table = new DataTable('#kwTable', {
-           paging: true,
-           pageLength: 10,
-           lengthMenu: [5,10,25,50,100],
-           layout: {
-             topStart: { pageLength: { menu: [5,10,25,50,100] } },
-             topEnd: 'search',
-             bottomStart: 'info',
-             bottomEnd: { paging: { firstLast: true, numbers: 5 } }
-           },
-                columnDefs: [
-                    { targets: 0, orderable:false, searchable:false, className:"text-center", width:36 },
-                      { targets: 3,  orderable:false },
-                    { targets: -1, orderable:false, searchable:false, className:"text-nowrap" }
-                ],
-                order: [[1, 'asc']]
-            });
-
-            // DataTables 處理中也顯示 loading
-            $('#kwTable').on('processing.dt', function (e, settings, processing) {
-                processing ? showLoading() : hideLoading();
-            });
-
-            // Tooltip
-            const initTips = () => {
-                document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el=>{
-                    const t = bootstrap.Tooltip.getInstance(el); if (t) t.dispose();
-                    new bootstrap.Tooltip(el);
-                });
-            };
-            initTips(); table.on('draw', initTips);
-
-            // 全選/行選/按鈕狀態
-            const $chkAll = $('#chkAll');
-            const $btnDeleteSelected = $('#btnDeleteSelected');
-
-            const refreshBulkUI = () => {
-                const total = $('#kwTable .js-row-check').length;
-                const checked = $('#kwTable .js-row-check:checked').length;
-                $chkAll.prop('checked', total>0 && checked===total)
-                       .prop('indeterminate', checked>0 && checked<total);
-                $btnDeleteSelected.prop('disabled', checked===0);
-            };
-            $('#kwTable thead').on('change', '#chkAll', function(){
-                const checked = $(this).is(':checked');
-                $('#kwTable .js-row-check').prop('checked', checked);
-                refreshBulkUI();
-            });
-            $('#kwTable').on('change', '.js-row-check', refreshBulkUI);
-            table.on('draw', refreshBulkUI);
-
-            // 單筆刪除
-            $('#kwTable').on('click', '.js-delete', function(){
-                const $btn = $(this);
-                const id = $btn.data('id');
-                const title = $btn.data('title');
-                const safeTitle = $('<div>').text(title||('#'+id)).html();
-
-                Swal.fire({
-                    title: '確定要刪除嗎？',
-                    html: `你將刪除關鍵字 <b>${safeTitle}</b>。此動作無法復原！`,
-                    icon: 'warning',
-                    showCancelButton: true,
-                    confirmButtonText: '是的，刪除',
-                    cancelButtonText: '取消',
-                    reverseButtons: true,
-                    focusCancel: true
-                }).then(r=>{
-                    if(!r.isConfirmed) return;
-                    $btn.prop('disabled', true);
-
-                    $.ajax({
-                        url: '@deleteUrl',
-                        type: 'POST',
-                        headers: { 'RequestVerificationToken': antiToken },
-                        data: { id },
-                        success: function(res){
-                            if(res && res.ok===true){
-                                const $tr = $btn.closest('tr').addClass('table-danger');
-                                $tr.fadeOut(160, function(){
-                                    table.row($tr).remove().draw(false);
-                                    Swal.fire({ title:'已刪除', icon:'success', timer:1200, showConfirmButton:false });
-                                });
-                            }else{
-                                Swal.fire({ title:'刪除失敗', text: res?.message ?? '請稍後再試', icon:'error' });
-                            }
-                        },
-                        error: function(){ Swal.fire({ title:'連線失敗', icon:'error' }); },
-                        complete: function(){ $btn.prop('disabled', false); }
-                    });
-                });
-            });
-
-            // 批次刪除
-            $btnDeleteSelected.on('click', function(){
-                const ids = $('#kwTable .js-row-check:checked').map(function(){ return $(this).val(); }).get();
-                if(ids.length===0) return;
-
-                Swal.fire({
-                    title: '批次刪除',
-                    html: `將刪除 <b>${ids.length}</b> 筆關鍵字，確定？`,
-                    icon: 'warning',
-                    showCancelButton: true,
-                    confirmButtonText: '是的，刪除',
-                    cancelButtonText: '取消',
-                    reverseButtons: true
-                }).then(r=>{
-                    if(!r.isConfirmed) return;
-
-                    $.ajax({
-                        url: '@deleteManyUrl',
-                        type: 'POST',
-                        headers: { 'RequestVerificationToken': antiToken },
-                        traditional: true,        // ids=1&ids=2…
-                        data: { ids: ids },
-                        success: function(res){
-                            if(res && res.ok===true){
-                                $('#kwTable .js-row-check:checked').each(function(){
-                                    const $tr = $(this).closest('tr').addClass('table-danger');
-                                    $tr.fadeOut(140, function(){ table.row($tr).remove().draw(false); });
-                                });
-                                Swal.fire({ title:'已刪除', icon:'success', timer:1200, showConfirmButton:false });
-                            }else{
-                                Swal.fire({ title:'刪除失敗', text: res?.message ?? '請稍後再試', icon:'error' });
-                            }
-                        },
-                        error: function(){ Swal.fire({ title:'連線失敗', icon:'error' }); },
-                        complete: function(){ refreshBulkUI(); }
-                    });
-                });
+            csList.init({
+                table: '#kwTable',
+                base: base,
+                label: '關鍵字',
+                order: [[1, 'asc']],
+                columns: [
+                    csList.columns.check,
+                    { data: 'keyword', name: 'keyword', render: value => esc(value) },
+                    { data: 'created', name: 'created', render: value => esc(value) },
+                    {
+                        data: 'faqs', orderable: false, className: 'cell-wrap',
+                        render: faqs => faqs.length === 0
+                            ? '<span class="text-muted">（未對應 FAQ）</span>'
+                            : '<div class="d-flex flex-wrap gap-1">' + faqs.map(f =>
+                                `<a class="badge badge-tag" href="@Url.Content("~/CS/Faqs/Details")/${Number(f.id)}?returnUrl=${back}" title="${esc(f.title)}">${esc(f.title)}</a>`
+                            ).join('') + '</div>'
+                    },
+                    csList.actions(base, 'keyword')
+                ]
             });
         });
     </script>

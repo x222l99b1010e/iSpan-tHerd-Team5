@@ -1,4 +1,5 @@
-﻿using tHerdBackend.CS.Rcl.Areas.CS.ViewModels;
+﻿using tHerdBackend.CS.Rcl.Areas.CS.Utils;
+using tHerdBackend.CS.Rcl.Areas.CS.ViewModels;
 using tHerdBackend.Infra.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
@@ -19,6 +20,7 @@ namespace tHerdBackend.CS.Rcl.Areas.CS.Controllers
     public class FaqsController : Controller
     {
         private const int MaxKeywords = 50;
+        private const int MaxPreviewLength = 500;
         private const int MaxKeywordLength = 100;
         private static readonly Regex TagRegex = new("<[^>]*>", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
 
@@ -31,31 +33,73 @@ namespace tHerdBackend.CS.Rcl.Areas.CS.Controllers
             _logger = logger;
         }
 
-        public async Task<IActionResult> Index()
+        public IActionResult Index() => View();
+
+        // 清單資料（DataTables 伺服器分頁）
+        [HttpGet]
+        public async Task<IActionResult> GetList([FromQuery] CsListRequest request)
         {
-            var list = await _context.CsFaqs
-                .AsNoTracking()
-                .OrderByDescending(f => f.CreatedDate)
-                .Select(f => new FaqListItemVM
+            var query = _context.CsFaqs.AsNoTracking();
+            var keyword = request.CleanKeyword();
+            if (keyword != null)
+            {
+                query = query.Where(f => f.Title.Contains(keyword)
+                    || f.AnswerHtml.Contains(keyword)
+                    || f.Category.CategoryName.Contains(keyword));
+            }
+
+            var total = await query.CountAsync();
+
+            var asc = request.Ascending;
+            var ordered = request.Sort switch
+            {
+                "title" => query.OrderByDirection(f => f.Title, asc),
+                "category" => query.OrderByDirection(f => f.Category.CategoryName, asc),
+                "published" => query.OrderByDirection(f => f.LastPublishedTime, asc),
+                "created" => query.OrderByDirection(f => f.CreatedDate, asc),
+                "revised" => query.OrderByDirection(f => f.RevisedDate, asc),
+                // 預設：排序值小的在前，同值時最近發布的在前
+                "order" => query.OrderByDirection(f => f.OrderSeq, asc).ThenByDescending(f => f.LastPublishedTime),
+                _ => query.OrderBy(f => f.OrderSeq).ThenByDescending(f => f.LastPublishedTime)
+            };
+
+            var page = await ordered
+                .ThenByDescending(f => f.FaqId)
+                .Skip(request.Skip)
+                .Take(request.Take)
+                .Select(f => new
                 {
-                    FaqId = f.FaqId,
-                    Title = f.Title,
-                    AnswerHtml = f.AnswerHtml,
-                    OrderSeq = f.OrderSeq,
-                    LastPublishedTime = f.LastPublishedTime,
-                    IsActive = f.IsActive,
-                    CreatedDate = f.CreatedDate,
-                    RevisedDate = f.RevisedDate,
-                    CategoryId = f.CategoryId,
-                    CategoryName = f.Category.CategoryName
+                    f.FaqId,
+                    f.Title,
+                    f.AnswerHtml,
+                    f.OrderSeq,
+                    f.LastPublishedTime,
+                    f.IsActive,
+                    f.CreatedDate,
+                    f.RevisedDate,
+                    f.Category.CategoryName
                 })
                 .ToListAsync();
 
-            // 舊資料存檔時沒過濾，顯示前再過濾一次
-            foreach (var item in list)
-                item.AnswerHtml = SafeHtml(item.AnswerHtml);
+            return Json(request.Result(total, page.Select(f => new
+            {
+                id = f.FaqId,
+                title = f.Title,
+                answer = PlainText(f.AnswerHtml),
+                category = f.CategoryName,
+                order = f.OrderSeq,
+                published = CsListRequest.Format(f.LastPublishedTime),
+                active = f.IsActive,
+                created = CsListRequest.Format(f.CreatedDate),
+                revised = CsListRequest.Format(f.RevisedDate)
+            })));
+        }
 
-            return View(list);
+        // 清單只顯示答案的文字預覽：去掉標籤、還原 HTML 實體、限制長度
+        private static string PlainText(string? html)
+        {
+            var text = WebUtility.HtmlDecode(TagRegex.Replace(html ?? "", " ")).Trim();
+            return text.Length > MaxPreviewLength ? text[..MaxPreviewLength] + "…" : text;
         }
 
         // GET: CS/Faqs/Details/1001

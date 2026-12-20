@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
+using tHerdBackend.CS.Rcl.Areas.CS.Utils;
 using tHerdBackend.CS.Rcl.Areas.CS.ViewModels;
 
 namespace tHerdBackend.CS.Rcl.Areas.CS.Controllers
@@ -16,27 +17,64 @@ namespace tHerdBackend.CS.Rcl.Areas.CS.Controllers
             _context = context;
         }
 
-        // ========= Index：用 VM 投影（帶上層名稱、FAQ 數量、排序、時間等）=========
-        public async Task<IActionResult> Index()
+        public IActionResult Index() => View();
+
+        // 清單資料（DataTables 伺服器分頁）
+        [HttpGet]
+        public async Task<IActionResult> GetList([FromQuery] CsListRequest request)
         {
-            var list = await _context.CsFaqCategories
-                .Select(c => new FaqCategoryListVM
+            var query = _context.CsFaqCategories.AsNoTracking();
+            var keyword = request.CleanKeyword();
+            if (keyword != null)
+            {
+                query = query.Where(c => c.CategoryName.Contains(keyword)
+                    || (c.ParentCategory != null && c.ParentCategory.CategoryName.Contains(keyword)));
+            }
+
+            var total = await query.CountAsync();
+
+            var asc = request.Ascending;
+            var ordered = request.Sort switch
+            {
+                "name" => query.OrderByDirection(c => c.CategoryName, asc),
+                "parent" => query.OrderByDirection(c => c.ParentCategory!.CategoryName, asc),
+                "faqs" => query.OrderByDirection(c => _context.CsFaqs.Count(f => f.CategoryId == c.CategoryId), asc),
+                "order" => query.OrderByDirection(c => c.OrderSeq, asc).ThenBy(c => c.CategoryName),
+                "created" => query.OrderByDirection(c => c.CreatedDate, asc),
+                "revised" => query.OrderByDirection(c => c.RevisedDate, asc),
+                _ => query.OrderBy(c => c.OrderSeq).ThenBy(c => c.CategoryName)
+            };
+
+            var page = await ordered
+                .ThenByDescending(c => c.CategoryId)
+                .Skip(request.Skip)
+                .Take(request.Take)
+                .Select(c => new
                 {
-                    CategoryId = c.CategoryId,
-                    CategoryName = c.CategoryName,
-                    ParentCategoryName = c.ParentCategory != null ? c.ParentCategory.CategoryName : null,
-                    OrderSeq = c.OrderSeq,
-                    IsActive = c.IsActive,
-                    CreatedDate = c.CreatedDate,
-                    RevisedDate = c.RevisedDate,
-                    ActiveFaqCount = _context.CsFaqs.Count(f => f.CategoryId == c.CategoryId && f.IsActive),
-                    TotalFaqCount = _context.CsFaqs.Count(f => f.CategoryId == c.CategoryId)
+                    c.CategoryId,
+                    c.CategoryName,
+                    Parent = c.ParentCategory != null ? c.ParentCategory.CategoryName : null,
+                    c.OrderSeq,
+                    c.IsActive,
+                    c.CreatedDate,
+                    c.RevisedDate,
+                    ActiveFaqs = _context.CsFaqs.Count(f => f.CategoryId == c.CategoryId && f.IsActive),
+                    TotalFaqs = _context.CsFaqs.Count(f => f.CategoryId == c.CategoryId)
                 })
-                .OrderBy(x => x.OrderSeq).ThenBy(x => x.CategoryName)
-                .AsNoTracking()
                 .ToListAsync();
 
-            return View(list);
+            return Json(request.Result(total, page.Select(c => new
+            {
+                id = c.CategoryId,
+                name = c.CategoryName,
+                parent = c.Parent,
+                order = c.OrderSeq,
+                active = c.IsActive,
+                activeFaqs = c.ActiveFaqs,
+                totalFaqs = c.TotalFaqs,
+                created = CsListRequest.Format(c.CreatedDate),
+                revised = CsListRequest.Format(c.RevisedDate)
+            })));
         }
 
         // ===== AJAX：切換啟用/停用 =====
