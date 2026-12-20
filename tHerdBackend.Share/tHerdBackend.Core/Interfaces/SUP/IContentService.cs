@@ -6,7 +6,7 @@
 		/// <summary>
 		/// 【泛型化】依據 ContentId 取得任何類型的內容 DTO。
 		/// </summary>
-		Task<TDto?> GetContentByIdAsync<TDto>(int contentId) where TDto : class;
+		Task<Dictionary<int, TDto>> GetContentsByIdsAsync<TDto>(IReadOnlyCollection<int> contentIds) where TDto : class;
 
 		/// <summary>
 		/// 【泛型化】以交易方式 Upsert (更新或新增) 任何類型的內容。

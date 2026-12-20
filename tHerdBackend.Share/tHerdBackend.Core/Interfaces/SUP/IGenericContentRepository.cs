@@ -1,14 +1,13 @@
 ﻿namespace tHerdBackend.Core.Interfaces.SUP
 {
-	// TEntity 為 EF Core Entity，TDto 為對應的 DTO
-	// 泛型介面 通用內容倉儲
+	// 品牌版面各類內容區塊的通用倉儲
 	public interface IGenericContentRepository<TDto>
 		where TDto : class // 限制 TDto 必須是類別
 	{
 		/// <summary>
-		/// 依 ID 取得單一 DTO。
+		/// 依多個 ID 一次查回，以 ID 為鍵；不存在的 ID 不會出現在結果裡。
 		/// </summary>
-		Task<TDto?> GetByIdAsync(int contentId);
+		Task<Dictionary<int, TDto>> GetByIdsAsync(IReadOnlyCollection<int> contentIds);
 
 		/// <summary>
 		/// 建立新的內容 DTO。

@@ -14,10 +14,10 @@ namespace tHerdBackend.Infra.Repository.SUP
 			_context = context;
 		}
 
-		public async Task<BannerDto?> GetByIdAsync(int fileId)
+		public async Task<Dictionary<int, BannerDto>> GetByIdsAsync(IReadOnlyCollection<int> contentIds)
 		{
 			return await _context.SysAssetFiles
-				.Where(f => f.FileId == fileId)
+				.Where(f => contentIds.Contains(f.FileId))
 				.Select(f => new BannerDto
 				{
 					FileId = f.FileId,
@@ -28,7 +28,7 @@ namespace tHerdBackend.Infra.Repository.SUP
 					Caption = f.Caption,
 					IsActive = f.IsActive
 				})
-				.FirstOrDefaultAsync();
+				.ToDictionaryAsync(x => x.FileId);
 		}
 
 		public async Task<int> CreateAsync(BannerDto dto)

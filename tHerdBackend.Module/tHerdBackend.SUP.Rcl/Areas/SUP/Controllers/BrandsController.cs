@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Authorization;
+﻿using tHerdBackend.Core.Utilities;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
@@ -123,7 +124,7 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 
 			var totalRecords = await _context.SupBrands.CountAsync();
 			var filteredRecords = await query.CountAsync();
-			var today = DateOnly.FromDateTime(DateTime.Today);
+			var today = DateOnly.FromDateTime(TaiwanTime.Today);
 
 			// 排序（0=#, 1=品牌名稱, 2=供應商名稱 ...需對應前端DataTable的欄位索引）
 			// 3:「依折扣狀態」先分『0進行中→1尚未開始→2已結束→3其他非折扣→4尚未設定』再依折扣率排序
@@ -208,7 +209,6 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 
 		[HttpPost]
 		[ValidateAntiForgeryToken]
-		//public async Task<IActionResult> Create([Bind("BrandName,BrandCode,SupplierId,SeoId,IsActive,IsFeatured")] BrandDto dto)
 		public async Task<IActionResult> Create([Bind("BrandName,BrandCode,SupplierId,IsActive,IsFeatured")] BrandDto dto)
 		{
 			try
@@ -495,9 +495,6 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 				})
 				.ToListAsync();
 
-			//if (brandNames == null || !brandNames.Any())
-			//	return NotFound("找不到對應的品牌");
-
 			return Ok(brandNames);
 		}
 
@@ -557,7 +554,7 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 					return Json(new { success = false, message = "找不到品牌" });
 
 				// 驗證日期
-				var today = DateOnly.FromDateTime(DateTime.Today);
+				var today = DateOnly.FromDateTime(TaiwanTime.Today);
 				if (dto.StartDate < today)
 					ModelState.AddModelError("StartDate", "折扣開始日不可早於今天");
 				if (!dto.EndDate.HasValue || !dto.StartDate.HasValue || dto.EndDate < dto.StartDate)
@@ -623,8 +620,6 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 				// ...其他必要欄位
 			};
 
-			//ViewBag.FormAction = "Edit";
-			// 回傳 PartialView
 			return PartialView("~/Areas/SUP/Views/Brands/Partials/_BrandDiscountEditPartial.cshtml", dto);
 
 		}
@@ -667,7 +662,7 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 					return Json(new { success = false, message = "找不到使用者資料" });
 
 				// ===== 驗證邏輯與活動啟用判斷 =====
-				var today = DateOnly.FromDateTime(DateTime.Today);
+				var today = DateOnly.FromDateTime(TaiwanTime.Today);
 
 				if (dto.StartDate < today)
 					ModelState.AddModelError("StartDate", "折扣開始日不可早於今天");
@@ -734,7 +729,7 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 		[NonAction]
 		public static string GetBrandDiscountStatus(DateOnly? startDate, DateOnly? endDate, decimal? discountRate, bool isActive)
 		{
-			var today = DateOnly.FromDateTime(DateTime.Today);
+			var today = DateOnly.FromDateTime(TaiwanTime.Today);
 
 			if (!startDate.HasValue || !endDate.HasValue || !discountRate.HasValue || discountRate.Value <= 0)
 				return "尚未設定折扣";
@@ -751,7 +746,7 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 		[ValidateAntiForgeryToken]
 		public async Task<IActionResult> RefreshAllBrandDiscountStatus()
 		{
-			var today = DateOnly.FromDateTime(DateTime.Today);
+			var today = DateOnly.FromDateTime(TaiwanTime.Today);
 			var brands = await _context.SupBrands.ToListAsync();
 
 			foreach (var b in brands)
@@ -827,7 +822,7 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 			// 1. 取得 Service 層的 DTO 集合 (List<BrandLayoutDto>)
 			var allLayoutDtos = await _layoutService.GetLayoutsByBrandIdAsync(brandId);
 
-			// 【修正點】使用 LINQ 投影將 BrandLayoutDto 轉換為 BrandLayoutVersionDto
+			// 使用 LINQ 投影將 BrandLayoutDto 轉換為 BrandLayoutVersionDto
 			var versionViewModels = allLayoutDtos
 				.Select(dto => new BrandLayoutVersionDto
 				{
@@ -868,7 +863,7 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 			int id,
 			int? layoutId,
 			[FromQuery] bool fromScratch = false,
-			[FromQuery] int? copyFromLayoutId = null) // 【新增】接收 copyFromLayoutId 參數
+			[FromQuery] int? copyFromLayoutId = null) // 接收 copyFromLayoutId 參數
 		{
 			int brandId = id;
 			var brand = await _brandService.GetByIdAsync(brandId);
@@ -878,7 +873,7 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 			BrandLayoutDto? layoutAsTemplate = null;
 
 			// =================================================================
-			// 【核心修正點】重構整個條件判斷邏輯，確保流程互斥
+			// 重構整個條件判斷邏輯，確保流程互斥
 			// =================================================================
 			if (layoutId.HasValue)
 			{
@@ -941,24 +936,31 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 			return PartialView("~/Areas/SUP/Views/Brands/Partials/_BrandLayoutEditorPartial.cshtml", layoutModel);
 		}
 
-		// 【修正版】HydrateBlocksFromJson
-		// 說明：從 LayoutJson 反序列化後，針對 Banner 區塊自動回填圖片的啟用狀態 (IsActive)
-		// 讓前端編輯器能正確顯示「開關狀態」。
+		// 版面骨架（LayoutJson）補回各區塊的內容；找不到內容的區塊略過
 		private async Task<List<BaseLayoutBlockDto>> HydrateBlocksFromJson(string layoutJson)
 		{
 			var hydratedBlocks = new List<BaseLayoutBlockDto>();
 			if (string.IsNullOrWhiteSpace(layoutJson))
 				return hydratedBlocks;
 
-			// 使用 camelCase 規則進行反序列化
 			var jsonOptions = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 			var skeletonBlocks = JsonSerializer.Deserialize<List<BrandLayoutSkeletonBlockDto>>(layoutJson, jsonOptions)
 				?? new List<BrandLayoutSkeletonBlockDto>();
 
-			foreach (var blockSkeleton in skeletonBlocks)
+			var blocks = skeletonBlocks
+				.Where(b => b != null && !string.IsNullOrEmpty(b.Type) && b.ContentId > 0)
+				.ToList();
+
+			// 各類型的內容各查一次
+			List<int> IdsOf(string type) => blocks
+				.Where(b => string.Equals(b.Type, type, StringComparison.OrdinalIgnoreCase))
+				.Select(b => b.ContentId).Distinct().ToList();
+			var banners = await _contentService.GetContentsByIdsAsync<BannerDto>(IdsOf("banner"));
+			var accordions = await _contentService.GetContentsByIdsAsync<BrandAccordionContentDto>(IdsOf("accordion"));
+			var articles = await _contentService.GetContentsByIdsAsync<BrandArticleDto>(IdsOf("article"));
+
+			foreach (var blockSkeleton in blocks)
 			{
-				if (blockSkeleton == null || string.IsNullOrEmpty(blockSkeleton.Type) || blockSkeleton.ContentId <= 0)
-					continue;
 
 				var uniqueId = $"{blockSkeleton.Type}-{blockSkeleton.ContentId}-{Guid.NewGuid().ToString("N").Substring(0, 4)}";
 				BaseLayoutBlockDto newBlock = null;
@@ -966,28 +968,13 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 				switch (blockSkeleton.Type.ToLower())
 				{
 					// =============================
-					// 🟢 Banner 區塊
+					// Banner 區塊
 					// =============================
 					case "banner":
-						var bannerContent = await _contentService.GetContentByIdAsync<BannerDto>(blockSkeleton.ContentId);
-						if (bannerContent != null)
+						if (banners.TryGetValue(blockSkeleton.ContentId, out var bannerContent))
 						{
 							// 保留原 LinkUrl（因為骨架可能有額外資料）
 							bannerContent.LinkUrl = blockSkeleton.LinkUrl;
-
-							// 🟢 同步圖片啟用狀態 (IsActive)
-							if (bannerContent.FileId > 0)
-							{
-								var asset = await _context.SysAssetFiles
-									.AsNoTracking()
-									.FirstOrDefaultAsync(f => f.FileId == bannerContent.FileId);
-
-								if (asset != null)
-								{
-									bannerContent.IsActive = asset.IsActive;
-								}
-							}
-
 
 							newBlock = new BaseLayoutBlockDto
 							{
@@ -1002,8 +989,7 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 					// Accordion 區塊
 					// =============================
 					case "accordion":
-						var accordionContent = await _contentService.GetContentByIdAsync<BrandAccordionContentDto>(blockSkeleton.ContentId);
-						if (accordionContent != null)
+						if (accordions.TryGetValue(blockSkeleton.ContentId, out var accordionContent))
 						{
 							newBlock = new BaseLayoutBlockDto
 							{
@@ -1018,8 +1004,7 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 					// Article 區塊
 					// =============================
 					case "article":
-						var articleContent = await _contentService.GetContentByIdAsync<BrandArticleDto>(blockSkeleton.ContentId);
-						if (articleContent != null)
+						if (articles.TryGetValue(blockSkeleton.ContentId, out var articleContent))
 						{
 							newBlock = new BaseLayoutBlockDto
 							{
@@ -1049,11 +1034,10 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 		/// (輔助 Action) 供前端 AJAX 呼叫以動態新增區塊
 		/// </summary>	
 		// GET /SUP/Brands/GetLayoutBlockPartial?blockType=banner&brandId=5
-		// 注意：如果您的 Vue 採用的是純前端處理，這個 Action 可以簡化甚至移除。
 		[HttpGet]
 		public IActionResult GetLayoutBlockPartial(string blockType) // 移除 brandId, index 參數 (除非 Partial View 需要)
 		{
-			// 【修正】使用 BaseLayoutBlockDto 作為基礎 DTO
+			// 使用 BaseLayoutBlockDto 作為基礎 DTO
 			var model = new BrandLayoutBlockViewModel
 			{
 				Id = Guid.NewGuid().ToString(),
@@ -1065,14 +1049,10 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 			// 讓 Vue 負責渲染 UI，C# 只負責提供資料結構。
 			return Json(model);
 
-			/* 如果堅持使用 PartialView，則：
-			ViewData["Index"] = index;
-			return PartialView($"~/Areas/SUP/Views/Brands/Partials/_LayoutBlockEditor_{blockType}Partial.cshtml", model);
-			*/
 		}
 
 		// 輔助方法：根據 Type 取得空的 Props 
-		private static object GetDefaultPropsForBlock(string type) // 【修正】回傳類型改為 object
+		private static object GetDefaultPropsForBlock(string type)
 		{
 			// 這裡我們直接返回一個匿名物件，其結構模仿前端需要的 props
 			return type switch
@@ -1135,7 +1115,7 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 				}
 
 				// 3. 核心業務邏輯 (Create/Update/Activate)
-				// 【核心修正點】呼叫新的交易式儲存方法
+				// 呼叫新的交易式儲存方法
 				int finalLayoutId = await _layoutService.SaveHybridLayoutAsync(dto, reviserId);
 				// 啟用邏輯現在可以安全地放在交易之外
 
@@ -1184,7 +1164,7 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 					success = true,
 					message = "版面配置已儲存成功。",
 					layoutId = finalLayoutId,
-					isActive = isActive // ✅ 新增：讓前端能知道此版本是否啟用
+					isActive = isActive // 新增：讓前端能知道此版本是否啟用
 				});
 
 			}

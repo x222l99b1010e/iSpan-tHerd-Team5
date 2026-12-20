@@ -19,11 +19,11 @@ namespace tHerdBackend.Infra.Repository.SUP
 		// 1. 讀取 (Read)
 		// -----------------------------------------------------------------------
 
-		public async Task<BrandArticleDto?> GetByIdAsync(int contentId)
+		public async Task<Dictionary<int, BrandArticleDto>> GetByIdsAsync(IReadOnlyCollection<int> contentIds)
 		{
 			// 【映射 Entity 到 DTO】
 			return await _context.SupBrandArticles.AsNoTracking()
-				.Where(e => e.ContentId == contentId)
+				.Where(e => contentIds.Contains(e.ContentId))
 				.Select(e => new BrandArticleDto
 				{
 					ContentId = e.ContentId,
@@ -39,7 +39,7 @@ namespace tHerdBackend.Infra.Repository.SUP
 					Reviser = e.Reviser
 					// 這裡只映射 DTO 中已定義的欄位
 				})
-				.FirstOrDefaultAsync();
+				.ToDictionaryAsync(x => x.ContentId);
 		}
 
 		// -----------------------------------------------------------------------

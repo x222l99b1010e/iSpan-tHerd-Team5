@@ -13,11 +13,11 @@ public class BrandAccordionRepository : IGenericContentRepository<BrandAccordion
 	// 1. 讀取 (Read)
 	// -----------------------------------------------------------------------
 
-	public async Task<BrandAccordionContentDto?> GetByIdAsync(int contentId)
+	public async Task<Dictionary<int, BrandAccordionContentDto>> GetByIdsAsync(IReadOnlyCollection<int> contentIds)
 	{
-		// 【優化】使用 LINQ 投影（Projection）避免載入所有 Entity 欄位
+		// 使用 LINQ 投影（Projection）避免載入所有 Entity 欄位
 		return await _context.SupBrandAccordionContents.AsNoTracking()
-			.Where(e => e.ContentId == contentId)
+			.Where(e => contentIds.Contains(e.ContentId))
 			.Select(e => new BrandAccordionContentDto
 			{
 				ContentId = e.ContentId,
@@ -32,7 +32,7 @@ public class BrandAccordionRepository : IGenericContentRepository<BrandAccordion
 				Reviser = e.Reviser,
 				RevisedDate = e.RevisedDate
 			})
-			.FirstOrDefaultAsync();
+			.ToDictionaryAsync(x => x.ContentId);
 	}
 
 	// -----------------------------------------------------------------------
