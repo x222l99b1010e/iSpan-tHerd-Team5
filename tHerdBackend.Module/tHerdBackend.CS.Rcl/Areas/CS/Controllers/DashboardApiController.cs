@@ -1,4 +1,5 @@
-﻿using System;
+﻿using tHerdBackend.Core.Utilities;
+using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Linq;
@@ -222,7 +223,7 @@ DROP TABLE #prev_pay; DROP TABLE #curr_pay; DROP TABLE #pay;
         {
             days = Math.Clamp(days, 1, MaxTrendDays);
 
-            var end = DateTime.Today;               // 含當天
+            var end = TaiwanTime.Today;               // 含當天
             var start = end.AddDays(-(days - 1));   // 起日（含）
             var endPlusOne = end.AddDays(1);        // < end+1
 
@@ -322,12 +323,6 @@ ORDER BY Dte;";
             // 1) 讀出實際有對應設定的品類（避免出現孤兒設定）
             // 子分類（leaf）：與右側長條、Top 表格一致（例：草本補充品 HERB）
             using var cmd = conn.CreateCommand();
-        //    cmd.CommandText = @"
-        //SELECT ProductTypeCode AS Code,
-        //       ProductTypeName AS Name
-        //FROM PROD_ProductTypeConfig
-        //WHERE ParentId IS NOT NULL AND IsActive = 1
-        //ORDER BY ParentId, OrderSeq, ProductTypeName;";
 
             cmd.CommandText = @"
                 SELECT DISTINCT
@@ -401,7 +396,7 @@ WHERE pt.ProductId IS NULL;";
             category = (category ?? "").Trim();
             if (category.Length > 50) category = "";
 
-            var end = DateTime.Today;               // 含當天
+            var end = TaiwanTime.Today;               // 含當天
             var start = end.AddDays(-(days - 1));   // 起日（含）
             var endPlusOne = end.AddDays(1);        // < end+1
 
@@ -608,7 +603,6 @@ DROP TABLE #valid_orders;
                 return Problem(title: "讀取熱銷資料失敗，請稍後再試", statusCode: 500);
             }
         }// using System.Data;
-         // using Microsoft.Data.SqlClient;
 
         [HttpGet("memberPurchaseStats")]
         public async Task<IActionResult> MemberPurchaseStats([FromQuery] int minUser = 1001, [FromQuery] int maxUser = 1100, [FromQuery] int days = 30)

@@ -1,4 +1,5 @@
-﻿using tHerdBackend.Core.Abstractions.Security;
+﻿using tHerdBackend.Core.Utilities;
+using tHerdBackend.Core.Abstractions.Security;
 using tHerdBackend.Core.DTOs.USER;
 using tHerdBackend.Core.Web_Datatables;
 using tHerdBackend.Infra.Models;
@@ -272,7 +273,7 @@ namespace tHerdBackend.USER.Rcl.Areas.USER.Controllers
 			var role = await _roleMgr.FindByIdAsync(roleId ?? "");
 			if (role == null || role.Name == AccountGuard.MemberRole) return Fail("角色無效");
 
-			if (UserProfileRules.CheckProfile(lastName, firstName, phoneNumber, address, gender, user.Gender, birthDate, DateTime.Today) is string err)
+			if (UserProfileRules.CheckProfile(lastName, firstName, phoneNumber, address, gender, user.Gender, birthDate, TaiwanTime.Today) is string err)
 				return Fail(err);
 			if (UserProfileRules.CheckEmail(email) is string emailErr) return Fail(emailErr);
 

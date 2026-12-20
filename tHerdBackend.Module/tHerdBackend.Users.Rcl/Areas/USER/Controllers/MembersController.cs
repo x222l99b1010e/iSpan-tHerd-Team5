@@ -1,4 +1,5 @@
-﻿using tHerdBackend.Core.Abstractions;
+﻿using tHerdBackend.Core.Utilities;
+using tHerdBackend.Core.Abstractions;
 using tHerdBackend.Core.Abstractions.Security;
 using tHerdBackend.Core.DTOs.USER;
 using tHerdBackend.Core.Web_Datatables;
@@ -209,7 +210,7 @@ public class MembersController : Controller
 		var user = await MembersOnly(_db.AspNetUsers).FirstOrDefaultAsync(x => x.Id == id);
 		if (user == null) return NotFound(new { ok = false, message = "找不到會員" });
 
-		if (UserProfileRules.CheckProfile(lastName, firstName, phoneNumber, address, gender, user.Gender, birthDate, DateTime.Today) is string err)
+		if (UserProfileRules.CheckProfile(lastName, firstName, phoneNumber, address, gender, user.Gender, birthDate, TaiwanTime.Today) is string err)
 			return Fail(err);
 		if (UserProfileRules.CheckEmail(email) is string emailErr) return Fail(emailErr);
 

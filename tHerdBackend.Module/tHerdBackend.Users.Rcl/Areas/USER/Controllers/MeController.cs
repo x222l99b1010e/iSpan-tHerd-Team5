@@ -1,4 +1,5 @@
-﻿using tHerdBackend.Core.Abstractions;
+﻿using tHerdBackend.Core.Utilities;
+using tHerdBackend.Core.Abstractions;
 using tHerdBackend.Core.Abstractions.Security;
 using tHerdBackend.Services.USER;
 using tHerdBackend.Core.DTOs.USER;
@@ -12,7 +13,7 @@ namespace tHerdBackend.USER.Rcl.Areas.USER.Controllers
 {
 	[Area("USER")]
 	[Authorize]
-	[Route("USER/[controller]/[action]")]   // ← 這行讓你在任何地方都可用 /USER/Me/Details 等固定路徑
+	[Route("USER/[controller]/[action]")]   // 固定路由 /USER/Me/{action}
 	public class MeController : Controller
 	{
 		private readonly tHerdDBContext _db;
@@ -72,7 +73,7 @@ namespace tHerdBackend.USER.Rcl.Areas.USER.Controllers
 		{
 			var user = await _userMgr.FindByIdAsync(_me.Id);
 			if (user == null) return BadRequest(new { ok = false, message = "使用者不存在" });
-			if (UserProfileRules.CheckProfile(lastName, firstName, phoneNumber, address, gender, user.Gender, birthDate, DateTime.Today) is string err)
+			if (UserProfileRules.CheckProfile(lastName, firstName, phoneNumber, address, gender, user.Gender, birthDate, TaiwanTime.Today) is string err)
 				return BadRequest(new { ok = false, message = err });
 			if (UserProfileRules.CheckEmail(email) is string emailErr)
 				return BadRequest(new { ok = false, message = emailErr });

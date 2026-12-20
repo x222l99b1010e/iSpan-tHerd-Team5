@@ -1,4 +1,5 @@
-﻿using System;
+﻿using tHerdBackend.Core.Utilities;
+using System;
 
 namespace tHerdBackend.MKT.Rcl.Areas.MKT.Utils
 {
@@ -22,7 +23,7 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.Utils
         // FullCalendar 會帶目前畫面的 start、end；沒帶或格式不對時用前後各一個多月
         public static (DateTime From, DateTime To) Parse(string? start, string? end)
         {
-            var today = DateTime.Today;
+            var today = TaiwanTime.Today;
             var from = DateTimeOffset.TryParse(start, out var s) ? s.DateTime.Date.AddDays(-1) : today.AddMonths(-1);
             var to = DateTimeOffset.TryParse(end, out var e) ? e.DateTime.Date.AddDays(1) : today.AddMonths(2);
             if (to <= from || (to - from).TotalDays > MaxDays) to = from.AddDays(MaxDays);

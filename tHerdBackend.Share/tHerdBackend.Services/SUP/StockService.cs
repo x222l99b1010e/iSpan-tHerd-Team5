@@ -1,4 +1,5 @@
-﻿using tHerdBackend.Core.Interfaces.SUP;
+﻿using tHerdBackend.Core.Utilities;
+using tHerdBackend.Core.Interfaces.SUP;
 using tHerdBackend.Infra.Models;
 using Microsoft.EntityFrameworkCore;
 using SupStockHistory = tHerdBackend.Infra.Models.SupStockHistory;
@@ -164,7 +165,7 @@ namespace tHerdBackend.Services.SUP
 			var error = ValidateCommon(changeQty, true, movementType, reviserId, remark);
 			if (error != null)
 				return Fail(result, error);
-			if (manufactureDate.HasValue && manufactureDate.Value.Date > DateTime.Today)
+			if (manufactureDate.HasValue && manufactureDate.Value.Date > TaiwanTime.Today)
 				return Fail(result, "製造日期不可晚於今天");
 
 			return await RunInTransactionAsync(result, async () =>
@@ -382,7 +383,7 @@ namespace tHerdBackend.Services.SUP
 			await _context.Database.ExecuteSqlRawAsync(
 				"EXEC sp_getapplock @Resource = 'SUP_StockBatchNumber', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 10000");
 
-			var today = DateTime.Today;
+			var today = TaiwanTime.Today;
 			var datePart = today.ToString("yyyyMMdd");
 			var todayNumbers = await _context.SupStockBatches
 				.Where(sb => sb.CreatedDate >= today && sb.CreatedDate < today.AddDays(1))

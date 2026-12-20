@@ -1,4 +1,5 @@
-﻿using Dapper;
+﻿using tHerdBackend.Core.Utilities;
+using Dapper;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using tHerdBackend.Core.DTOs.SUP.Brand;
@@ -23,7 +24,7 @@ public class BrandRepository : IBrandRepository
 
 	// 今天（品牌折扣的開始、結束日都含當天）。
 	// 折扣是否進行中一律依日期即時判斷，不看存起來的 IsDiscountActive（那個旗標只在後台存檔或手動刷新時更新）
-	private static DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
+	private static DateOnly Today => DateOnly.FromDateTime(TaiwanTime.Today);
 
 	#region 品牌
 

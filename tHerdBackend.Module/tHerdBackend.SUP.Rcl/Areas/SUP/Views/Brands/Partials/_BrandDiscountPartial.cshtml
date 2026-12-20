@@ -32,7 +32,7 @@
         <div class="row mb-2">
             <div class="col">
                 <div class="form-floating">
-                    <input asp-for="StartDate" class="form-control" type="date" min="@DateTime.Today.ToString("yyyy-MM-dd")" />                    <label asp-for="StartDate" class="form-label">@Html.DisplayNameFor(m => m.StartDate)</label>
+                    <input asp-for="StartDate" class="form-control" type="date" min="@tHerdBackend.Core.Utilities.TaiwanTime.Today.ToString("yyyy-MM-dd")" />                    <label asp-for="StartDate" class="form-label">@Html.DisplayNameFor(m => m.StartDate)</label>
                     <span asp-validation-for="StartDate" class="text-danger mt-1 d-block ms-2"></span>
                 </div>
             </div>
@@ -43,17 +43,6 @@
                 </div>
             </div>
         </div>
-
-        @* <div class="border rounded d-flex align-items-center px-3 my-3" style="height: 3.5rem;">
-            <label class="form-label mb-0 me-3 flex-shrink-0" for="IsActive">品牌啟用狀態</label>
-            <input type="hidden" name="IsActive" value="false" />
-            <div class="form-check form-switch ms-3 mb-0">
-                <input class="form-check-input" type="checkbox"
-                       id="IsActive" name="IsActive"
-                       value="true"
-                       @(Model.IsActive ? "checked" : "")>
-            </div>
-        </div> *@
 
         <div class="modal-footer justify-content-center" style="padding-bottom: 0px;">
             <button type="button" class="btn btn-outline-secondary me-3" data-bs-dismiss="modal">取消</button>

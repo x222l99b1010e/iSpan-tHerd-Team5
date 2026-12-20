@@ -1,4 +1,5 @@
-﻿using tHerdBackend.Core.DTOs.Common;
+﻿using tHerdBackend.Core.Utilities;
+using tHerdBackend.Core.DTOs.Common;
 using tHerdBackend.Core.DTOs.PROD;
 using tHerdBackend.Core.DTOs.PROD.ord;
 using tHerdBackend.Core.DTOs.PROD.sup;
@@ -109,7 +110,7 @@ namespace tHerdBackend.Services.PROD.API
         private static void HideInternalFields(ProdProductDetailDto item)
         {
             var now = DateTime.Now;
-            var today = DateTime.Today;
+            var today = TaiwanTime.Today;
 
             item.Skus = (item.Skus ?? new())
                 .Where(s => s.IsActive && s.StartDate <= now && (s.EndDate == null || s.EndDate >= today))

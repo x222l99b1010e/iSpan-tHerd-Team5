@@ -1,4 +1,5 @@
-﻿using iText.IO.Font;
+﻿using tHerdBackend.Core.Utilities;
+using iText.IO.Font;
 using iText.IO.Font.Constants;
 using iText.Kernel.Font;
 using iText.Kernel.Pdf;
@@ -147,7 +148,7 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 				}
 
 				// 到期日篩選
-				var today = DateTime.Today;
+				var today = TaiwanTime.Today;
 
 				if (!string.IsNullOrEmpty(expireFilter))
 				{
@@ -271,7 +272,6 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 				var viewModel = new StockBatchContactViewModel();
 
 				ViewBag.FormAction = "Create"; // 告訴 Partial View 這是 Create 動作
-											   // return PartialView("Partials/_StockBatchFormPartial", viewModel); // 回傳 Partial View
 				return PartialView("~/Areas/SUP/Views/StockBatches/Partials/_StockBatchFormPartial.cshtml", viewModel);
 			}
 			catch (Exception ex)
@@ -356,20 +356,14 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 				})
 				.ToListAsync();
 
-			//if (brandNames == null || !brandNames.Any())
-			//	return NotFound("找不到對應的品牌");
-
 			return Ok(brandNames);
 		}
 
 		// 取得品牌列表
-		// [HttpGet("brands")]
-		// /Stock/brands
 		[HttpGet]
 		public async Task<IActionResult> GetBrands()
 		{
 			var brands = await _context.SupBrands
-				//.Where(b => b.IsActive)
 				.Select(b => new
 				{
 					b.BrandId,
@@ -382,8 +376,6 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 		}
 
 		// 取得商品列表 (依品牌)
-		// [HttpGet("brands/{brandId}/products")]
-		// /api/brands/{brandId}/products
 		[HttpGet]
 		public async Task<IActionResult> GetProductsByBrand(int brandId)
 		{
@@ -399,8 +391,6 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 		}
 
 		// 取得 SKU 列表 (依產品)
-		// [HttpGet("products/{productId}/skus")]
-		// /api/products/{productId}/skus
 		[HttpGet]
 		public async Task<IActionResult> GetSkusByProduct(int productId)
 		{
@@ -411,7 +401,6 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 					sku.SkuId,
 					sku.SkuCode,
 					CurrentStock = sku.StockQty,      // 當前庫存qty
-													  //TotalStock = sku.StockQty,        // 這裡改成整個 SKU 的總庫存量
 					ExpectedStock = 0,                // 預計庫存，初始為 0，可前端計算
 					sku.ReorderPoint,                 // 再訂購點
 					sku.SafetyStockQty,               // 安全庫存量
@@ -437,7 +426,6 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 					sku.SkuId,
 					sku.SkuCode,
 					CurrentStock = sku.StockQty,      // 批次庫存 qty
-													  //TotalStock = sku.StockQty,        // 這裡改成整個 SKU 的總庫存量
 					ExpectedStock = 0,                // 預計庫存初始為 0
 					sku.ReorderPoint,
 					sku.SafetyStockQty,
@@ -521,7 +509,7 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 				// 4. 到期日篩選
 				if (!string.IsNullOrEmpty(expireFilter))
 				{
-					var today = DateTime.Today;
+					var today = TaiwanTime.Today;
 					if (expireFilter == "valid")
 						query = query.Where(x => !x.ExpireDate.HasValue || x.ExpireDate.Value.Date >= today);
 					else if (expireFilter == "expired")
@@ -874,7 +862,7 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 			// 範例資料
 			ws.Cells[2, 1].Value = "AN-Y-P1180-0002-M";
 			ws.Cells[2, 2].Value = 20;
-			ws.Cells[2, 3].Value = DateTime.Today;
+			ws.Cells[2, 3].Value = TaiwanTime.Today;
 			ws.Cells[2, 3].Style.Numberformat.Format = "yyyy/MM/dd"; // 設定為日期格式
 			ws.Cells[2, 4].Value = "Import";
 			ws.Cells[2, 5].Value = "←為範例，請勿刪除";
@@ -902,7 +890,7 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 			sb.AppendLine("SkuCode (必填),數量 (必填),製造日期 (可選),備註 (可選),說明");
 
 			// 範例資料
-			sb.AppendLine($"AN-Y-P1180-0002-M,20,{DateTime.Today:yyyy/MM/dd},Import,←為範例，請勿刪除");
+			sb.AppendLine($"AN-Y-P1180-0002-M,20,{TaiwanTime.Today:yyyy/MM/dd},Import,←為範例，請勿刪除");
 
 			// UTF-8 + BOM
 			var bytes = Encoding.UTF8.GetPreamble()
@@ -1072,7 +1060,7 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 							sb.CreatedDate
 						};
 
-			var today = DateTime.Today;
+			var today = TaiwanTime.Today;
 
 			// 到期日篩選
 			if (!string.IsNullOrEmpty(expireFilter))
@@ -1152,7 +1140,7 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 							h.RevisedDate,
 						};
 
-			var today = DateTime.Today;
+			var today = TaiwanTime.Today;
 
 			// 過期與否
 			if (!string.IsNullOrEmpty(expireFilter))
@@ -1272,7 +1260,7 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 							sb.CreatedDate
 						};
 
-			var today = DateTime.Today;
+			var today = TaiwanTime.Today;
 
 			if (!string.IsNullOrEmpty(expireFilter))
 			{
@@ -1395,7 +1383,7 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 							h.Remark
 						};
 
-			var today = DateTime.Today;
+			var today = TaiwanTime.Today;
 
 			// 過期與否
 			if (!string.IsNullOrEmpty(expireFilter))
@@ -1522,7 +1510,7 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 				.Select(s => new { s.SkuId, s.StockQty, BrandCode = s.Product.Brand.BrandCode })
 				.ToListAsync();
 
-			var today = DateTime.Today;
+			var today = TaiwanTime.Today;
 			var todayBatchNumbers = await _context.SupStockBatches
 				.Where(sb => sb.CreatedDate >= today && sb.CreatedDate < today.AddDays(1))
 				.Select(sb => sb.BatchNumber)

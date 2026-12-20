@@ -1,4 +1,5 @@
-﻿using System;
+﻿using tHerdBackend.Core.Utilities;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.EntityFrameworkCore;
@@ -60,7 +61,7 @@ namespace tHerdBackend.Infra.Services.MKT
             var coupon = _db.MktCoupons.AsNoTracking().FirstOrDefault(c => c.CouponId == couponId && c.IsActive);
             if (coupon == null) return "優惠券不存在或已停用";
             if (coupon.Status != "pActive") return "優惠券目前無法領取";
-            var today = DateTime.Today; // 觸發程序用資料庫的 GETDATE() 日期比較
+            var today = TaiwanTime.Today; // 觸發程序用資料庫的 GETDATE() 日期比較
             if (coupon.StartDate > today) return "優惠券尚未開放領取";
             if (coupon.EndDate.HasValue && coupon.EndDate.Value < today) return "優惠券已過期";
             if (coupon.LeftQty <= 0) return "優惠券已被領完";
@@ -181,7 +182,7 @@ namespace tHerdBackend.Infra.Services.MKT
                     IsActive = c.IsActive,
                     Creator = c.Creator,
                     CreatedDate = c.CreatedDate,
-                    // ✅ 加入判斷會員是否已領取
+                    // 加入判斷會員是否已領取
                     IsReceived = _db.UserCouponWallets
                         .Any(w => w.CouponId == c.CouponId && w.UserNumberId == memberId)
                 })
