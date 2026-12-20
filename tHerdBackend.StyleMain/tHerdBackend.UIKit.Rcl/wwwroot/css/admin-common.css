@@ -44,6 +44,10 @@
      開關 / 勾選欄置中（th、td 都加 text-center）。
      非 DataTables 的列表要排序時，表頭用 th-sort 連結（點一次升冪、再點一次降冪）。
 
+   欄位說明
+     需要解釋的欄位，在標籤或表頭加 data-help="說明文字"，admin-common.js 會補上問號按鈕（點一下顯示）。
+     頁面不要自己做提示框。
+
    清單頁版面（全後台同一套，控制項都放在列表的卡片裡）
      .card-header.list-head   標題在左；.list-actions（新增、批次動作、回收桶）靠右，主要動作排最後。
      .list-toolbar            查詢列。只有搜尋框或一個條件時就是一列（input-group＋欄位）。
@@ -996,4 +1000,21 @@ label {
 .admin-pager-input {
     width: 5rem;
     text-align: center;
+}
+
+/* 欄位說明的問號按鈕（標籤或表頭加 data-help，由 admin-common.js 產生） */
+.help-tip {
+    border: 0;
+    background: none;
+    padding: 0 .25rem;
+    margin-left: .125rem;
+    color: var(--admin-primary);
+    line-height: 1;
+    cursor: help;
+}
+
+.help-tip:focus-visible {
+    outline: 2px solid var(--admin-primary);
+    outline-offset: 1px;
+    border-radius: 50%;
 }

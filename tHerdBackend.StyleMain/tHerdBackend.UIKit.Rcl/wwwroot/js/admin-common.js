@@ -336,6 +336,34 @@
         }
     });
 
+    // ---------- 欄位說明 ----------
+    // 標籤或表頭加 data-help="說明文字"，後面自動補一個問號按鈕：點一下顯示，點別處或按 Esc 收起。
+    // 按鈕放在標籤裡面不會誤觸欄位（點按鈕不會觸發 label）
+    function addHelpButton(holder) {
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'help-tip';
+        button.setAttribute('aria-label', holder.textContent.trim() + '的說明');
+        button.innerHTML = '<i class="fa-solid fa-circle-question" aria-hidden="true"></i>';
+        holder.appendChild(button);
+
+        new bootstrap.Popover(button, {
+            content: holder.getAttribute('data-help'),
+            trigger: 'focus',
+            placement: 'top',
+            container: 'body'
+        });
+        // 有些瀏覽器點按鈕不會讓它取得焦點，這裡補上
+        button.addEventListener('click', function () { button.focus(); });
+        button.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') button.blur();
+        });
+    }
+
+    if (window.bootstrap && bootstrap.Popover) {
+        document.querySelectorAll('[data-help]').forEach(addHelpButton);
+    }
+
     // ---------- 分頁列（Views/Shared/_Pager） ----------
     // 只改網址上的頁碼或筆數參數，其他查詢條件原樣保留；頁碼超出範圍夾回第一頁或最後一頁
     function goWithParams(changes) {
