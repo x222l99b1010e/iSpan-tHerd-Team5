@@ -84,6 +84,8 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.ViewModels
 		public List<NutritionGroupVM> Groups { get; set; } = new();
 		/// <summary>這個食材還沒有的營養素（新增用）</summary>
 		public List<NutritionAnalyteOptionVM> MissingAnalytes { get; set; } = new();
+		/// <summary>一單位食材的重量；沒有資料為 null</summary>
+		public string? UnitWeight { get; init; }
 	}
 
 	/// <summary>檢視、刪除確認頁</summary>
@@ -93,6 +95,8 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.ViewModels
 		public string CategoryName { get; init; } = "";
 		public string DataTypeName { get; init; } = "";
 		public List<NutritionGroupVM> Groups { get; init; } = new();
+		/// <summary>一單位食材的重量；沒有資料為 null</summary>
+		public string? UnitWeight { get; init; }
 		public int MeasurementCount => Groups.Sum(g => g.Rows.Count);
 	}
 

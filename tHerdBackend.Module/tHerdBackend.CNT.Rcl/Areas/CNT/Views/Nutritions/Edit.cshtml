@@ -11,7 +11,7 @@
     const string Value100Help = "每 100 公克食材含有多少，單位看該營養素的單位。沒有檢驗資料就留白；確定是零才填 0。";
     const string CountHelp = "這個數值是分析幾個樣本得到的，填 0 以上的整數。不知道就留白。";
     const string StdDevHelp = "多個樣本之間數值的分散程度，越大代表樣本之間差異越大。不知道就留白。";
-    const string ServingHelp = "原意是「每一份食材」的含量。注意：目前匯入的資料這一欄和「每 100 克含量」相同，不是實際每份的量。";
+    const string ServingHelp = "一單位食材裡含有多少，一單位的重量寫在下方表格的標題。沒有重量資料就留白。";
 }
 
 <div class="card mb-4">
@@ -79,7 +79,10 @@
 
 <div class="card">
     <div class="card-header list-head">
-        <h6 class="m-0">營養數值（@total 項，留白代表沒有資料）</h6>
+        <div>
+            <h6 class="m-0">營養數值（@total 項，留白代表沒有資料）</h6>
+            <div class="text-muted small">一單位重量：@(Model.UnitWeight ?? "沒有資料")</div>
+        </div>
         <div class="list-actions">
             <span id="changedHint" class="text-muted small align-self-center"></span>
             <button type="button" id="btnSaveValues" class="btn btn-primary" disabled><i class="fa-solid fa-floppy-disk me-1"></i>儲存營養數值</button>

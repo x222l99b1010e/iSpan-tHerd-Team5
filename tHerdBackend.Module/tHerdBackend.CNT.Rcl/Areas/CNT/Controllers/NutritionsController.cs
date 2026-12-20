@@ -438,6 +438,14 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 				.ToList();
 		}
 
+		/// <summary>同一食材的營養素共用一個單位重量；匯入資料用「0.0克」代表沒有資料</summary>
+		private Task<string?> LoadUnitWeightAsync(int sampleId) =>
+			_db.CntMeasurements.AsNoTracking()
+				.Where(m => m.SampleId == sampleId && m.ServingWeightTxt != null && m.ServingWeightTxt != "0.0克")
+				.OrderBy(m => m.MeasurementId)
+				.Select(m => m.ServingWeightTxt)
+				.FirstOrDefaultAsync();
+
 		private async Task<NutritionDetailVM?> LoadDetailAsync(int id)
 		{
 			var sample = await _db.CntSamples.AsNoTracking()
@@ -451,7 +459,8 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 				Sample = ToInput(sample),
 				CategoryName = sample.Category.CategoryName,
 				DataTypeName = sample.DataType.TypeName,
-				Groups = await LoadGroupsAsync(id)
+				Groups = await LoadGroupsAsync(id),
+				UnitWeight = await LoadUnitWeightAsync(id)
 			};
 		}
 
@@ -476,7 +485,8 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 			{
 				Input = ToInput(sample),
 				Groups = await LoadGroupsAsync(id),
-				MissingAnalytes = missing
+				MissingAnalytes = missing,
+				UnitWeight = await LoadUnitWeightAsync(id)
 			});
 		}
 
