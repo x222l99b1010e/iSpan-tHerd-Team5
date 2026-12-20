@@ -186,7 +186,7 @@
         return null;
     }
 
-    function moveTableControls(table) {
+    function moveTableControls(table, api) {
         var container = table.closest('.dt-container, .dataTables_wrapper');
         if (!container) return;
         // 表格建好了，查詢列和表格可以顯示了（見 admin-common.css 的 .list-wait）
@@ -210,10 +210,54 @@
             addClass(length.querySelector('select'), 'form-select');
             if (info) info.before(length);
         }
+        addClearButton(toolbar, api);
     }
 
     function addClass(element, name) {
         if (element) element.classList.add(name);
+    }
+
+    // ---------- 清單頁「清除篩選」 ----------
+    // 查詢列配著表格的頁面自動補上按鈕：欄位回到剛進頁面的值，表格回第一頁重新整理一次。
+    // 在 <form> 裡的查詢列是整頁送出的，由頁面自己放「清除篩選」連結。
+    // 欄位以外的狀態（分頁籤之類）由頁面監聽查詢列的 list:clear 事件還原
+    function addClearButton(toolbar, api) {
+        if (!api || toolbar.closest('form') || toolbar.querySelector('[data-list-clear]')) return;
+        if (!toolbar.querySelector('input, select')) return;
+
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'btn btn-outline-secondary';
+        button.setAttribute('data-list-clear', '');
+        button.innerHTML = '<i class="fa-solid fa-xmark me-1"></i>清除篩選';
+        button.addEventListener('click', function () {
+            toolbar.querySelectorAll('input, select').forEach(resetField);
+            toolbar.dispatchEvent(new CustomEvent('list:clear', { bubbles: true }));
+            api.search('').draw();
+        });
+
+        // 多條件查詢區的按鈕固定在右下角那一欄，其他頁接在查詢列最後
+        var target = toolbar;
+        if (toolbar.classList.contains('list-filter')) {
+            target = toolbar.querySelector(':scope > .list-buttons');
+            if (!target) {
+                target = toolbar.appendChild(document.createElement('div'));
+                target.className = 'list-buttons';
+            }
+        }
+        target.appendChild(button);
+    }
+
+    // 欄位回到 HTML 上寫的預設值；用腳本給預設值的欄位要一併設 defaultValue
+    function resetField(field) {
+        if (field.tagName === 'SELECT') {
+            var index = Array.prototype.findIndex.call(field.options, function (option) { return option.defaultSelected; });
+            field.selectedIndex = Math.max(index, 0);
+        } else if (field.type === 'checkbox' || field.type === 'radio') {
+            field.checked = field.defaultChecked;
+        } else if (field.type !== 'hidden') {
+            field.value = field.defaultValue;
+        }
     }
 
     // ---------- DataTables 共用設定 ----------
@@ -234,15 +278,19 @@
             if (settings && settings.oFeatures) {
                 settings.oFeatures.bAutoWidth = false;
             }
-            moveTableControls(e.target);
+            moveTableControls(e.target, tableApi(settings));
         });
 
-        $(document).on('init.dt', function (e) {
+        $(document).on('init.dt', function (e, settings) {
             if (e.target && e.target.classList) {
                 e.target.classList.remove('dt-loading');
-                moveTableControls(e.target);
+                moveTableControls(e.target, tableApi(settings));
             }
         });
+
+        function tableApi(settings) {
+            return settings && $.fn.dataTable ? new $.fn.dataTable.Api(settings) : null;
+        }
     }
 
     hookDataTables(window.jQuery);

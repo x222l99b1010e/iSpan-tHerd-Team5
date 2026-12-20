@@ -35,10 +35,12 @@ export async function openFolderTreeSelector({
 
             // 搜尋功能
             const $tree = $("#swal-tree-container");
-            const searchBox = $(`<input type="text" id="treeSearchBox"
-         class="form-control form-control-sm mb-2" 
-         placeholder="🔍 搜尋資料夾..." />`);
-            $tree.before(searchBox);
+            const searchBar = $(`<div class="input-group input-group-sm mb-2" id="treeSearchBar">
+                    <input type="text" id="treeSearchBox" class="form-control" placeholder="🔍 搜尋資料夾..." />
+                    <button type="button" class="btn btn-outline-secondary">清除篩選</button>
+                </div>`);
+            const searchBox = searchBar.find("input");
+            $tree.before(searchBar);
 
             let to = false;
             searchBox.on("keyup", function () {
@@ -47,6 +49,11 @@ export async function openFolderTreeSelector({
                     const v = $(this).val();
                     $tree.jstree(true).search(v);
                 }, 300);
+            });
+            searchBar.find("button").on("click", function () {
+                clearTimeout(to);
+                searchBox.val("").trigger("focus");
+                $tree.jstree(true).clear_search();
             });
 
             $tree.on("loaded.jstree", function (e, data) {
@@ -59,7 +66,7 @@ export async function openFolderTreeSelector({
             try {
                 $("#swal-tree-container").jstree("destroy").empty();
             } catch { }
-            $("#treeSearchBox").remove();
+            $("#treeSearchBar").remove();
         },
         preConfirm: () => {
             const tree = $("#swal-tree-container").jstree(true);

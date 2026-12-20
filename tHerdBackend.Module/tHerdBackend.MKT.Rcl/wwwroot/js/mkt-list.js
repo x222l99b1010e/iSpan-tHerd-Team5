@@ -121,6 +121,12 @@
             table.page('first').draw('page');
         });
 
+        // 按「清除篩選」時分頁籤回到剛進頁面的「進行中」（表格由共用腳本重新整理）
+        document.addEventListener('list:clear', function () {
+            currentTab = 'active';
+            press($('[data-tab]'), $('[data-tab="active"]'));
+        });
+
         // 月曆第一次切過去才建立：FullCalendar 在隱藏的容器裡算不出尺寸
         function createCalendar() {
             return new FullCalendar.Calendar(document.getElementById('calendar'), Object.assign({}, CALENDAR_DEFAULTS, {

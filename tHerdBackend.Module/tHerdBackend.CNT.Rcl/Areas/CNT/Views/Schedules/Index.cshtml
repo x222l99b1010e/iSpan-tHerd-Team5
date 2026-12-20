@@ -46,7 +46,7 @@
                 </div>
                 <div class="list-buttons">
                     <button type="submit" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass me-1"></i>查詢</button>
-                    <a asp-area="CNT" asp-controller="Schedules" asp-action="Index" class="btn btn-outline-secondary"><i class="fa-solid fa-xmark me-1"></i>清除</a>
+                    <a asp-area="CNT" asp-controller="Schedules" asp-action="Index" asp-route-pageSize="@Model.PageSize" class="btn btn-outline-secondary" data-list-clear><i class="fa-solid fa-xmark me-1"></i>清除篩選</a>
                 </div>
             </div>
         </form>
@@ -67,7 +67,7 @@
                     </span>
                 }
 
-                <a href="@Url.Action("Index", new { pageSize = ViewBag.PageSize })"
+                <a href="@Url.Action("Index", new { pageSize = Model.PageSize })"
                    class="btn btn-sm btn-outline-secondary ms-2"><i class="fa-solid fa-xmark me-1"></i>清除全部</a>
             </div>
         }

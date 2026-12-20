@@ -262,7 +262,10 @@
                 </div>
                 @* 搜尋欄 *@
                 <div class="sticky-top bg-light p-2 mb-3 border-bottom rounded">
-                    <input type="search" class="form-control" placeholder="搜尋圖片名稱或替代文字..." v-model="mediaSearchTerm">
+                    <div class="input-group">
+                        <input type="search" class="form-control" placeholder="搜尋圖片名稱或替代文字..." v-model="mediaSearchTerm">
+                        <button type="button" class="btn btn-outline-secondary" @@click="mediaSearchTerm = ''"><i class="fa-solid fa-xmark me-1"></i>清除篩選</button>
+                    </div>
                 </div>
                 @* 圖片顯示區 *@
                 <div class="modal-body">

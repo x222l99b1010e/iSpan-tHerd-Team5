@@ -13,6 +13,7 @@
                 <option value="30" selected>最近 30 天</option>
                 <option value="90">最近 90 天</option>
             </select>
+            <button type="button" id="btnClearFilters" class="btn btn-sm btn-outline-secondary me-2"><i class="fa-solid fa-xmark me-1"></i>清除篩選</button>
             <a href="javascript:void(0)" id="btnRefresh"
                class="d-none d-sm-inline-block btn btn-sm btn-primary shadow-sm">
                 <i class="fas fa-sync-alt fa-sm text-white-50"></i> 重新整理
@@ -941,6 +942,21 @@
       document.getElementById('btnRefresh').addEventListener('click', () => {
         const days = parseInt(document.getElementById('rangeSelect').value, 10) || 30;
         refresh(days);
+      });
+
+      // 清除篩選：區間、品類、同期比較、日週月回到剛進頁面的狀態後重新取數
+      document.getElementById('btnClearFilters').addEventListener('click', () => {
+        document.getElementById('rangeSelect').value = '30';
+        document.getElementById('categorySelect').value = '';
+        document.getElementById('switchCompare').checked = false;
+        document.getElementById('compareType').value = 'last';
+        document.getElementById('compareType').disabled = true;
+        document.querySelectorAll('[data-dim]').forEach(b => b.classList.toggle('active', b.dataset.dim === 'day'));
+        state.category = '';
+        state.dimension = 'day';
+        state.compare.enabled = false;
+        state.compare.type = 'last';
+        refresh(30);
       });
 
       // 維度切換（日/週/月）→ 只重畫折線圖（資料用快取）

@@ -44,7 +44,7 @@
                 </div>
                 <div class="list-buttons">
                     <button type="submit" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass me-1"></i>查詢</button>
-                    <a asp-action="RecycleBin" class="btn btn-outline-secondary"><i class="fa-solid fa-xmark me-1"></i>清除</a>
+                    <a asp-action="RecycleBin" asp-route-pageSize="@Model.PageSize" class="btn btn-outline-secondary" data-list-clear><i class="fa-solid fa-xmark me-1"></i>清除篩選</a>
                 </div>
             </div>
         </form>

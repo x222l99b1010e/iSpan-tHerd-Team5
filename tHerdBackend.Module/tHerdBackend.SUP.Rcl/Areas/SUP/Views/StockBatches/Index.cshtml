@@ -997,7 +997,9 @@
             const today = new Date().toISOString().split('T')[0]; // YYYY-MM-DD
 
             // 篩選，End預設今天
-            $('#endDate, #historyEndDate').val(today);
+            $('#endDate, #historyEndDate').prop('defaultValue', today).val(today);
+            // 清除篩選後起日是空的，迄日不再受它限制
+            $(document).on('list:clear', () => $('#endDate, #historyEndDate').removeAttr('min'));
 
             // 起始日期：最大值不可超過今天
             $('#startDate,#historyStartDate').attr('max', today);

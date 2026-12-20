@@ -51,6 +51,8 @@
                               每格 .list-field（欄名在上、欄位在下）；起訖日期用 .list-field-range 佔兩格。
                               起訖日期另有快速區間時，用 .list-field-period 自成一排：自訂起訖「或」快速選擇。
                               查詢、清除放在 .list-buttons，固定在右下角。
+     清除篩選                  有查詢或篩選的查詢列一律要有。表格頁由 admin-common.js 自動補上；
+                              整頁送出的查詢列（<form>）自己放 data-list-clear 連結，保留每頁筆數。
                               順序固定：搜尋框、下拉、日期。
      .list-tabs               狀態分頁鈕，放在查詢列下面靠左。
      每頁筆數                  一律在表格左下角（DataTables 由 admin-common.js 搬過去，

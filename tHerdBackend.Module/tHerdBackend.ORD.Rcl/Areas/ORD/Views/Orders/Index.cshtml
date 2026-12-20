@@ -258,6 +258,7 @@
                 </div>
                 <div class="list-buttons">
                     <button type="submit" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass me-1"></i>查詢</button>
+                    <a asp-action="Index" asp-route-PageSize="@Model.SearchParams.PageSize" class="btn btn-outline-secondary" data-list-clear><i class="fa-solid fa-xmark me-1"></i>清除篩選</a>
                 </div>
             </div>
         </form>
@@ -534,6 +535,8 @@
             }).on('keypress', function(e){
                 if(e.which === 13) e.preventDefault();
             });
+            // 剛打完字就按清除時，不要讓延遲中的查詢蓋掉清除
+            $form.find('[data-list-clear]').on('click', function(){ clearTimeout(keyTimer); });
 
             // 修復：日期改變自動提交
             $from.on('change', function(){
