@@ -26,29 +26,25 @@
         <form asp-action="RecycleBin" method="get">
             <input type="hidden" name="sortField" value="@sortField" />
             <input type="hidden" name="sortOrder" value="@sortOrder" />
-            <div class="list-toolbar">
-                <div class="input-group">
-                    <label class="input-group-text" for="keyword">關鍵字</label>
-                    <input type="text" id="keyword" name="keyword" value="@ViewBag.Keyword" class="form-control" placeholder="輸入ID或標題..." />
-                </div>
-                <div class="input-group">
-                    <label class="input-group-text" for="pageTypeId">分類</label>
-                    <select id="pageTypeId" name="pageTypeId" class="form-select" asp-items="ViewBag.PageTypeList" onchange="this.form.submit()"></select>
-                </div>
-                <div class="input-group">
-                    <label class="input-group-text" for="status">狀態</label>
-                    <select id="status" name="status" class="form-select" asp-items="ViewBag.StatusList" onchange="this.form.submit()"></select>
+            <input type="hidden" name="pageSize" value="@Model.PageSize" />
+            <div class="list-toolbar list-filter">
+                <div class="list-fields">
+                    <div class="list-field">
+                        <label for="keyword">關鍵字</label>
+                        <input type="text" id="keyword" name="keyword" value="@ViewBag.Keyword" class="form-control" placeholder="輸入ID或標題..." />
+                    </div>
+                    <div class="list-field">
+                        <label for="pageTypeId">分類</label>
+                        <select id="pageTypeId" name="pageTypeId" class="form-select" asp-items="ViewBag.PageTypeList" onchange="this.form.submit()"></select>
+                    </div>
+                    <div class="list-field">
+                        <label for="status">狀態</label>
+                        <select id="status" name="status" class="form-select" asp-items="ViewBag.StatusList" onchange="this.form.submit()"></select>
+                    </div>
                 </div>
                 <div class="list-buttons">
                     <button type="submit" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass me-1"></i>查詢</button>
                     <a asp-action="RecycleBin" class="btn btn-outline-secondary"><i class="fa-solid fa-xmark me-1"></i>清除</a>
-                </div>
-                <div class="list-length">
-                    <label>
-                        顯示
-                        <select name="pageSize" class="form-select" aria-label="每頁筆數" asp-items="ViewBag.PageSizeList" onchange="this.form.submit()"></select>
-                        筆
-                    </label>
                 </div>
             </div>
         </form>
@@ -181,7 +177,8 @@
         </table>
     </div>
     <div class="card-footer d-flex justify-content-center">
-        @await Html.PartialAsync("_Pager", (Model.PageNumber, Model.PageCount, Model.TotalItemCount, "page"))
+        @await Html.PartialAsync("_Pager", (Model.PageNumber, Model.PageCount, Model.TotalItemCount, "page"),
+                new ViewDataDictionary(ViewData) { ["PageSizeParam"] = "pageSize", ["PageSize"] = Model.PageSize, ["PageSizes"] = new[] { 5, 10, 20, 50, 100 } })
     </div>
     <!-- ⬆️ 回頂部 -->
     <button onclick="scrollToTop()" id="btnTop"

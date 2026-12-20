@@ -202,7 +202,6 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 			var pageTypeItems = GetPageTypeSelectList(pageTypeId, includeAll: true);
 			ViewBag.StatusList = new SelectList(statusItems, "Value", "Text", status);
 			ViewBag.PageTypeList = new SelectList(pageTypeItems, "Value", "Text", pageTypeId);
-			ViewBag.PageSizeList = new SelectList(new[] { 5, 10, 20, 50, 100 }, pageSize);
 
 			// 目前的篩選條件（查詢框、篩選標籤、分頁連結都要帶著）
 			ViewBag.Keyword = keyword;
@@ -703,7 +702,6 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 			ViewBag.PageTypeId = pageTypeId;
 			ViewBag.SortField = sortField;
 			ViewBag.SortOrder = sortOrder;
-			ViewBag.PageSizeList = new SelectList(new[] { 5, 10, 20, 50, 100 }, pageSize);
 
 			var pageTypeOptions = _db.CntPageTypes
 				.Select(pt => new { pt.PageTypeId, pt.TypeName })

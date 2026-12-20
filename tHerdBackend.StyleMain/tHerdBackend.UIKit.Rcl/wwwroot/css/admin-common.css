@@ -46,14 +46,16 @@
 
    清單頁版面（全後台同一套，控制項都放在列表的卡片裡）
      .card-header.list-head   標題在左；.list-actions（新增、批次動作、回收桶）靠右，主要動作排最後。
-     .list-toolbar            順序固定：搜尋框、下拉與日期、查詢／清除靠左，「顯示 N 筆」靠右。
-                              每個條件是一組 input-group（input-group-text＋欄位）；
-                              查詢、清除兩顆都有時包在 .list-buttons，換行時不拆開。
-                              DataTables 的搜尋框與筆數下拉由 admin-common.js 自動搬進來。
+     .list-toolbar            查詢列。只有搜尋框或一個條件時就是一列（input-group＋欄位）。
+     .list-toolbar.list-filter  兩個以上條件：淡底色區塊，.list-fields 是等寬格子，
+                              每格 .list-field（欄名在上、欄位在下）；起訖日期用 .list-field-range 佔兩格。
+                              查詢、清除放在 .list-buttons，固定在右下角。
+                              順序固定：搜尋框、下拉、日期。
      .list-tabs               狀態分頁鈕，放在查詢列下面靠左。
+     每頁筆數                  一律在表格左下角（DataTables 由 admin-common.js 搬過去，
+                              伺服器分頁由 _Pager 輸出）。
      用 table-list 的頁面，查詢列放在自己的 .card-body.list-controls（表格那一層才有捲軸）。
-     尺寸：按鈕與欄位同一高度；文字框與下拉同一套寬度，下拉的選項較長時自動加寬。
-     頁面不要在這些控制項上另外設寬高，也不要用 -sm 尺寸。
+     尺寸：按鈕與欄位同一高度。頁面不要在這些控制項上另外設寬高，也不要用 -sm 尺寸。
    ========================================================= */
 
 :root {
@@ -718,12 +720,87 @@ body .card > .card-body.list-controls {
     white-space: nowrap;
 }
 
-/* 每頁筆數靠右（DataTables 的 .dt-length 與自己輸出的 .list-length 同一個樣子） */
-.list-toolbar > :is(.dt-length, .list-length) {
+/* 多條件查詢區：等寬格子讓欄位上下對齊，按鈕自己一欄靠右下，不會單獨掉到下一列 */
+.list-filter {
+    align-items: flex-end;
+    gap: .75rem 1rem;
+    padding: .875rem 1.25rem 1rem;
+    background-color: var(--grid-row-odd);
+    border: 1px solid var(--grid-card-border);
+    border-radius: .625rem;
+}
+
+.list-toolbar.list-filter:not(:empty) {
+    margin-bottom: 1rem;
+}
+
+.list-fields {
+    display: grid;
+    flex: 1 1 30rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(11rem, 100%), 1fr));
+    gap: .75rem 1rem;
+    min-width: 0;
+}
+
+.list-filter > .list-buttons {
     margin-left: auto;
 }
 
-.list-toolbar :is(.dt-length, .list-length) label {
+.list-field {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    text-align: left;
+}
+
+.list-field > :is(label, .list-label) {
+    margin: 0 0 .25rem;
+    font-size: .8125rem;
+    font-weight: 600;
+    color: var(--admin-neutral-text);
+    white-space: nowrap;
+}
+
+.list-filter .list-field > :is(.form-control, .form-select) {
+    width: 100%;
+    margin: 0;
+}
+
+.list-field-range {
+    grid-column: span 2;
+}
+
+.list-range {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+}
+
+.list-range > .form-control {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+@media (max-width: 575.98px) {
+    .list-field-range {
+        grid-column: auto;
+    }
+
+    .list-range {
+        flex-wrap: wrap;
+    }
+
+    .list-range > .form-control {
+        flex-basis: 100%;
+    }
+
+    .list-range > span {
+        display: none;
+    }
+}
+
+/* 每頁筆數（DataTables 的 .dt-length 與自己輸出的 .list-length 同一個樣子） */
+:is(.dt-length, .list-length) label {
     display: flex;
     align-items: center;
     gap: .5rem;
@@ -731,8 +808,20 @@ body .card > .card-body.list-controls {
     white-space: nowrap;
 }
 
-.list-toolbar :is(.dt-length, .list-length) .form-select {
+:is(.dt-length, .list-length) .form-select {
     width: auto;
+    height: var(--admin-control-height);
+}
+
+.dt-layout-cell:has(> .dt-length) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem 1rem;
+}
+
+div.dt-container .dt-layout-cell > .dt-info {
+    padding-top: 0;
 }
 
 /* 搜尋框、筆數下拉搬走後留下的空列不佔高度 */

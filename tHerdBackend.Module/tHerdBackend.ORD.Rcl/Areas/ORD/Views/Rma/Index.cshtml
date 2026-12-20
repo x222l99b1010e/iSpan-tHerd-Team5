@@ -369,24 +369,13 @@
             <input type="hidden" name="group" value="@Model.Group" />
             <input type="hidden" name="page" value="1" />
 
+            <input type="hidden" name="pageSize" value="@Model.PageSize" />
             <div class="list-toolbar">
                 <div class="input-group">
                     <label class="input-group-text" for="kwRma">訂單號</label>
                     <input type="text" id="kwRma" name="keyword" value="@Model.Keyword" class="form-control" placeholder="輸入訂單號">
                 </div>
                 <button type="submit" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass me-1"></i>查詢</button>
-                <div class="list-length">
-                    <label>
-                        顯示
-                        <select name="pageSize" class="form-select" onchange="this.form.submit()" aria-label="每頁筆數">
-                            @foreach (var size in new[] { 10, 25, 50, 100 })
-                            {
-                                <option value="@size" selected="@(Model.PageSize == size)">@size</option>
-                            }
-                        </select>
-                        筆
-                    </label>
-                </div>
             </div>
         </form>
 
@@ -449,7 +438,8 @@
             </tbody>
         </table>
 
-        @await Html.PartialAsync("_Pager", (Model.Page, Model.Pages, Model.Total, "page"))
+        @await Html.PartialAsync("_Pager", (Model.Page, Model.Pages, Model.Total, "page"),
+                new ViewDataDictionary(ViewData) { ["PageSizeParam"] = "pageSize", ["PageSize"] = Model.PageSize, ["PageSizes"] = new[] { 10, 25, 50, 100 } })
     </div>
 </div>
 

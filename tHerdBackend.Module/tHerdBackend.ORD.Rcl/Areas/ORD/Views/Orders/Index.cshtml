@@ -196,76 +196,66 @@
         <form id="searchForm" asp-action="Index" method="get">
             <input type="hidden" id="hfStartDate" name="StartDate" value="@(Model.SearchParams.StartDate?.ToString("yyyy-MM-dd"))" />
             <input type="hidden" id="hfEndDate" name="EndDate" value="@(Model.SearchParams.EndDate?.ToString("yyyy-MM-dd"))" />
+            <input type="hidden" name="PageSize" value="@Model.SearchParams.PageSize" />
             @* 查詢列版面規範見 admin-common.css；下拉選單一改就會自動查詢 *@
-            <div class="list-toolbar">
-                <div class="input-group">
-                    <label class="input-group-text" for="kwOrder">關鍵字</label>
-                    <input type="text" id="kwOrder" class="form-control" name="Keyword" placeholder="訂單編號/收件人/電話" value="@Model.SearchParams.Keyword" />
-                </div>
-
-                <div class="input-group">
-                    <label class="input-group-text" for="paymentStatus">付款狀態</label>
-                    <select id="paymentStatus" class="form-select" name="PaymentStatus">
-                        <option value="">全部</option>
-                        @foreach (var option in Model.PaymentStatusOptions)
-                        {
-                            <option value="@option.Value" selected="@(option.Value == Model.SearchParams.PaymentStatus)">@option.Text</option>
-                        }
-                    </select>
-                </div>
-
-                <div class="input-group">
-                    <label class="input-group-text" for="shippingStatus">配送狀態</label>
-                    <select id="shippingStatus" class="form-select" name="ShippingStatusId">
-                        <option value="">全部</option>
-                        @foreach (var option in Model.ShippingStatusOptions)
-                        {
-                            <option value="@option.Value" selected="@(option.Value == Model.SearchParams.ShippingStatusId)">@option.Text</option>
-                        }
-                    </select>
-                </div>
-
-                <div class="input-group">
-                    <label class="input-group-text" for="orderStatus">訂單狀態</label>
-                    <select id="orderStatus" class="form-select" name="OrderStatusId">
-                        <option value="">全部</option>
-                        @foreach (var option in Model.OrderStatusOptions)
-                        {
-                            <option value="@option.Value" selected="@(option.Value == Model.SearchParams.OrderStatusId)">@option.Text</option>
-                        }
-                    </select>
-                </div>
-
-                <div class="input-group">
-                    <span class="input-group-text">建立日期</span>
-                    <input type="date" id="dtFrom" class="form-control" aria-label="建立日期起">
-                    <span class="input-group-text">~</span>
-                    <input type="date" id="dtTo" class="form-control" aria-label="建立日期迄">
-                </div>
-                <div class="input-group">
-                    <select id="quickRange" class="form-select" aria-label="快速篩選">
-                        <option value="">快速篩選</option>
-                        <option value="1">近 1 個月</option>
-                        <option value="3">近 3 個月</option>
-                        <option value="6">近 6 個月</option>
-                        <option value="9">近 9 個月</option>
-                        <option value="12">近 1 年</option>
-                    </select>
-                </div>
-
-                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass me-1"></i>查詢</button>
-
-                <div class="list-length">
-                    <label>
-                        顯示
-                        <select class="form-select" name="PageSize" aria-label="每頁筆數">
-                            @foreach (var size in new[] { 10, 25, 50, 100 })
+            <div class="list-toolbar list-filter">
+                <div class="list-fields">
+                    <div class="list-field">
+                        <label for="kwOrder">關鍵字</label>
+                        <input type="text" id="kwOrder" class="form-control" name="Keyword" placeholder="訂單編號/收件人/電話" value="@Model.SearchParams.Keyword" />
+                    </div>
+                    <div class="list-field">
+                        <label for="paymentStatus">付款狀態</label>
+                        <select id="paymentStatus" class="form-select" name="PaymentStatus">
+                            <option value="">全部</option>
+                            @foreach (var option in Model.PaymentStatusOptions)
                             {
-                                <option value="@size" selected="@(size == Model.SearchParams.PageSize)">@size</option>
+                                <option value="@option.Value" selected="@(option.Value == Model.SearchParams.PaymentStatus)">@option.Text</option>
                             }
                         </select>
-                        筆
-                    </label>
+                    </div>
+                    <div class="list-field">
+                        <label for="shippingStatus">配送狀態</label>
+                        <select id="shippingStatus" class="form-select" name="ShippingStatusId">
+                            <option value="">全部</option>
+                            @foreach (var option in Model.ShippingStatusOptions)
+                            {
+                                <option value="@option.Value" selected="@(option.Value == Model.SearchParams.ShippingStatusId)">@option.Text</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="list-field">
+                        <label for="orderStatus">訂單狀態</label>
+                        <select id="orderStatus" class="form-select" name="OrderStatusId">
+                            <option value="">全部</option>
+                            @foreach (var option in Model.OrderStatusOptions)
+                            {
+                                <option value="@option.Value" selected="@(option.Value == Model.SearchParams.OrderStatusId)">@option.Text</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="list-field list-field-range">
+                        <span class="list-label">建立日期</span>
+                        <div class="list-range">
+                            <input type="date" id="dtFrom" class="form-control" aria-label="建立日期起">
+                            <span>~</span>
+                            <input type="date" id="dtTo" class="form-control" aria-label="建立日期迄">
+                        </div>
+                    </div>
+                    <div class="list-field">
+                        <label for="quickRange">快速區間</label>
+                        <select id="quickRange" class="form-select">
+                            <option value="">不指定</option>
+                            <option value="1">近 1 個月</option>
+                            <option value="3">近 3 個月</option>
+                            <option value="6">近 6 個月</option>
+                            <option value="9">近 9 個月</option>
+                            <option value="12">近 1 年</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="list-buttons">
+                    <button type="submit" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass me-1"></i>查詢</button>
                 </div>
             </div>
         </form>
@@ -330,7 +320,8 @@
             </table>
         </div>
 
-        @await Html.PartialAsync("_Pager", (Model.Pagination.CurrentPage, Model.Pagination.TotalPages, Model.Pagination.TotalCount, "PageNumber"))
+        @await Html.PartialAsync("_Pager", (Model.Pagination.CurrentPage, Model.Pagination.TotalPages, Model.Pagination.TotalCount, "PageNumber"),
+                new ViewDataDictionary(ViewData) { ["PageSizeParam"] = "PageSize", ["PageSize"] = Model.SearchParams.PageSize, ["PageSizes"] = new[] { 10, 25, 50, 100 } })
     </div>
 </div>
 

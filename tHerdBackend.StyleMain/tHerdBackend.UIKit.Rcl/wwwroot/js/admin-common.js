@@ -173,8 +173,9 @@
     }
 
     // ---------- 清單頁查詢列 ----------
-    // 表格所在的卡片有 .list-toolbar 時，把 DataTables 的搜尋框放到最前面、筆數下拉放到最後面，
-    // 並套上和其他條件相同的樣式類別，全後台的位置與外觀才會一致（見 admin-common.css「清單頁版面」）。
+    // 表格所在的卡片有 .list-toolbar 時，把 DataTables 的搜尋框放到查詢列最前面，
+    // 筆數下拉放到表格左下角的筆數資訊前面，並套上和其他條件相同的樣式類別，
+    // 全後台的位置與外觀才會一致（見 admin-common.css「清單頁版面」）。
     // 搬動的是原本的元素，DataTables 綁的事件和 id 都還在
     function findToolbar(node) {
         for (var el = node.parentElement; el; el = el.parentElement) {
@@ -196,15 +197,18 @@
         if (!toolbar) return;
         var search = container.querySelector('.dt-search, .dataTables_filter');
         var length = container.querySelector('.dt-length, .dataTables_length');
+        var info = container.querySelector('.dt-info, .dataTables_info');
         if (search) {
-            addClass(search, 'input-group');
-            addClass(search.querySelector('label'), 'input-group-text');
+            // 多條件的查詢區（.list-filter）是欄名在上的格子，其他頁是欄名接在左邊
+            var fields = toolbar.querySelector('.list-fields');
+            addClass(search, fields ? 'list-field' : 'input-group');
+            if (!fields) addClass(search.querySelector('label'), 'input-group-text');
             addClass(search.querySelector('input'), 'form-control');
-            toolbar.prepend(search);
+            (fields || toolbar).prepend(search);
         }
         if (length) {
             addClass(length.querySelector('select'), 'form-select');
-            toolbar.append(length);
+            if (info) info.before(length);
         }
     }
 
@@ -285,22 +289,36 @@
     });
 
     // ---------- 分頁列（Views/Shared/_Pager） ----------
-    // 只改網址上的頁碼參數，其他查詢條件原樣保留；超出範圍夾回第一頁或最後一頁
+    // 只改網址上的頁碼或筆數參數，其他查詢條件原樣保留；頁碼超出範圍夾回第一頁或最後一頁
+    function goWithParams(changes) {
+        var url = new URL(window.location.href);
+        Object.keys(changes).forEach(function (name) {
+            // 伺服器端參數不分大小寫，先拿掉所有同名的，避免舊值蓋掉新值
+            Array.from(url.searchParams.keys()).forEach(function (key) {
+                if (key.toLowerCase() === name.toLowerCase()) url.searchParams.delete(key);
+            });
+            if (changes[name] !== null) url.searchParams.set(name, changes[name]);
+        });
+        window.location.assign(url);
+    }
+
     function goToPage(pager, value) {
         var total = parseInt(pager.getAttribute('data-total-pages'), 10) || 1;
         var page = parseInt(value, 10);
         if (isNaN(page)) return;
-        page = Math.min(Math.max(page, 1), total);
-
-        var name = pager.getAttribute('data-pager');
-        var url = new URL(window.location.href);
-        // 伺服器端參數不分大小寫，先拿掉所有同名的，避免舊值蓋掉新值
-        Array.from(url.searchParams.keys()).forEach(function (key) {
-            if (key.toLowerCase() === name.toLowerCase()) url.searchParams.delete(key);
-        });
-        url.searchParams.set(name, page);
-        window.location.assign(url);
+        var changes = {};
+        changes[pager.getAttribute('data-pager')] = Math.min(Math.max(page, 1), total);
+        goWithParams(changes);
     }
+
+    // 改每頁筆數後回到第一頁
+    function changePageSize(select) {
+        var changes = {};
+        changes[select.getAttribute('data-page-size')] = select.value;
+        changes[select.closest('[data-pager]').getAttribute('data-pager')] = null;
+        goWithParams(changes);
+    }
+
     document.addEventListener('click', function (e) {
         var button = e.target.closest && e.target.closest('[data-pager] button[data-page]');
         if (button) goToPage(button.closest('[data-pager]'), button.getAttribute('data-page'));
@@ -309,5 +327,7 @@
     document.addEventListener('change', function (e) {
         var input = e.target.closest && e.target.closest('[data-pager] [data-page-input]');
         if (input) goToPage(input.closest('[data-pager]'), input.value);
+        var size = e.target.closest && e.target.closest('[data-pager] [data-page-size]');
+        if (size) changePageSize(size);
     });
 })();

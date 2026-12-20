@@ -16,12 +16,14 @@
         </div>
     </div>
     <div class="card-body list-wait">
-        <div class="list-toolbar">
-            <div class="input-group">
-                <label class="input-group-text" for="roleFilter">角色篩選</label>
-                <select id="roleFilter" class="form-select">
-                    <option value="">（全部非 Member 員工）</option>
-                </select>
+        <div class="list-toolbar list-filter">
+            <div class="list-fields">
+                <div class="list-field">
+                    <label for="roleFilter">角色</label>
+                    <select id="roleFilter" class="form-select">
+                        <option value="">全部員工</option>
+                    </select>
+                </div>
             </div>
         </div>
         <table id="tblUsers" class="table table-striped w-100">

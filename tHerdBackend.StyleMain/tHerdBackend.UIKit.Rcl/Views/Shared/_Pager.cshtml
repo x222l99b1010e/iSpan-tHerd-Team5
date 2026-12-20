@@ -2,14 +2,35 @@
 @*
     伺服器分頁清單共用的分頁列。換頁只改網址上的頁碼參數（Param），其餘篩選、排序原樣保留；
     按鈕與跳頁輸入框的行為在 admin-common.js。
+    要在左下角放「每頁筆數」下拉時，用 ViewData 傳 PageSizeParam（網址參數名）、PageSize、PageSizes。
 *@
 @{
     var totalPages = Math.Max(Model.TotalPages, 1);
     var current = Math.Clamp(Model.Page, 1, totalPages);
+    var sizeParam = ViewData["PageSizeParam"] as string;
+    var sizes = ViewData["PageSizes"] as int[];
+    var pageSize = ViewData["PageSize"] as int?;
 }
 <nav class="d-flex flex-wrap flex-grow-1 align-items-center justify-content-between gap-2 mt-3" aria-label="分頁"
      data-pager="@Model.Param" data-total-pages="@totalPages">
-    <div class="text-muted small">總筆數 <strong>@Model.TotalCount</strong></div>
+    <div class="d-flex flex-wrap align-items-center gap-3">
+        @if (sizeParam != null && sizes != null)
+        {
+            <div class="list-length">
+                <label>
+                    顯示
+                    <select class="form-select" data-page-size="@sizeParam" aria-label="每頁筆數">
+                        @foreach (var size in sizes)
+                        {
+                            <option value="@size" selected="@(size == pageSize)">@size</option>
+                        }
+                    </select>
+                    筆
+                </label>
+            </div>
+        }
+        <div class="text-muted small">總筆數 <strong>@Model.TotalCount</strong></div>
+    </div>
     <div class="d-flex align-items-center gap-2">
         <button type="button" class="btn btn-sm btn-outline-secondary" data-page="@(current - 1)" disabled="@(current <= 1)">上一頁</button>
         <span>第</span>

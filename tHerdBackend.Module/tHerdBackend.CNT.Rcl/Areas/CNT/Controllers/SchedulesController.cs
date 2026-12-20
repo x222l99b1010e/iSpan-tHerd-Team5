@@ -129,7 +129,6 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 			// ======================
 			// 下拉清單
 			// ======================
-			ViewBag.PageSizeList = new SelectList(new[] { 5, 10, 20, 50, 100 }, pageSize);
 
 			var pageTypes = _db.CntPageTypes
 				.OrderBy(pt => pt.TypeName)

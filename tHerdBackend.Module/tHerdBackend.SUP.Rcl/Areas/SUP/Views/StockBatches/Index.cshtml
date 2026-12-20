@@ -68,28 +68,30 @@
         <!-- 庫存紀錄 stockBatchTable -->
         <div id="stockTableWrapper">
             <!-- 篩選（改了就立即套用） -->
-            <div class="list-toolbar">
-                <div class="input-group">
-                    <label class="input-group-text" for="stockExpireFilter">過期與否</label>
-                    <select id="stockExpireFilter" class="form-select">
-                        <option value="">全部</option>
-                        <option value="valid" selected>未過期</option>
-                        <option value="expired">已過期</option>
-                    </select>
+            <div class="list-toolbar list-filter">
+                <div class="list-fields">
+                    <div class="list-field">
+                        <label for="stockExpireFilter">過期與否</label>
+                        <select id="stockExpireFilter" class="form-select">
+                            <option value="">全部</option>
+                            <option value="valid" selected>未過期</option>
+                            <option value="expired">已過期</option>
+                        </select>
+                    </div>
+                    <div class="list-field list-field-range">
+                        <span class="list-label">建立日期</span>
+                        <div class="list-range">
+                            <input type="date" id="startDate" class="form-control" aria-label="建立日期起" />
+                            <span>~</span>
+                            <input type="date" id="endDate" class="form-control" aria-label="建立日期迄" />
+                        </div>
+                    </div>
                 </div>
-
-                <div class="input-group">
-                    <span class="input-group-text">建立日期</span>
-                    <input type="date" id="startDate" class="form-control" aria-label="建立日期起" />
-                    <span class="input-group-text">~</span>
-                    <input type="date" id="endDate" class="form-control" aria-label="建立日期迄" />
-                </div>
-
-                <!-- 標示圖例 -->
-                <div class="legend mb-0 ms-2">
-                    <span><span class="dot danger"></span> 危險（低於安全庫存）</span>
-                    <span><span class="dot low"></span> 須補貨（低於再訂購點）</span>
-                </div>
+            </div>
+            <!-- 標示圖例 -->
+            <div class="legend mb-3">
+                <span><span class="dot danger"></span> 危險（低於安全庫存）</span>
+                <span><span class="dot low"></span> 須補貨（低於再訂購點）</span>
             </div>
 
             <!-- DataTable -->
@@ -116,21 +118,24 @@
         <!-- 異動紀錄 historyTable -->
         <div id="historyTableWrapper" style="display:none;">
             <!-- 篩選（改了就立即套用） -->
-            <div class="list-toolbar">
-                <div class="input-group">
-                    <label class="input-group-text" for="historyExpireFilter">過期與否</label>
-                    <select id="historyExpireFilter" class="form-select">
-                        <option value="">全部</option>
-                        <option value="valid" selected>未過期</option>
-                        <option value="expired">已過期</option>
-                    </select>
-                </div>
-
-                <div class="input-group">
-                    <span class="input-group-text">最後異動日期</span>
-                    <input type="date" id="historyStartDate" class="form-control" aria-label="最後異動日期起" />
-                    <span class="input-group-text">~</span>
-                    <input type="date" id="historyEndDate" class="form-control" aria-label="最後異動日期迄" />
+            <div class="list-toolbar list-filter">
+                <div class="list-fields">
+                    <div class="list-field">
+                        <label for="historyExpireFilter">過期與否</label>
+                        <select id="historyExpireFilter" class="form-select">
+                            <option value="">全部</option>
+                            <option value="valid" selected>未過期</option>
+                            <option value="expired">已過期</option>
+                        </select>
+                    </div>
+                    <div class="list-field list-field-range">
+                        <span class="list-label">最後異動日期</span>
+                        <div class="list-range">
+                            <input type="date" id="historyStartDate" class="form-control" aria-label="最後異動日期起" />
+                            <span>~</span>
+                            <input type="date" id="historyEndDate" class="form-control" aria-label="最後異動日期迄" />
+                        </div>
+                    </div>
                 </div>
             </div>
 

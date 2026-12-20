@@ -27,35 +27,25 @@
         <form asp-action="Index" method="get">
             <input type="hidden" name="sortField" value="@sortField" />
             <input type="hidden" name="sortOrder" value="@sortOrder" />
-            <div class="list-toolbar">
-                <div class="input-group">
-                    <label class="input-group-text" for="keyword">關鍵字</label>
-                    <input type="text" id="keyword" name="keyword" value="@ViewBag.Keyword" class="form-control" placeholder="輸入標籤名稱..." />
-                </div>
-                <div class="input-group">
-                    <label class="input-group-text" for="status">狀態</label>
-                    <select id="status" name="status" class="form-select" onchange="this.form.submit()">
-                        <option value="" selected="@(String.IsNullOrEmpty(ViewBag.Status))">全部</option>
-                        <option value="active" selected="@(ViewBag.Status == "active")">啟用</option>
-                        <option value="inactive" selected="@(ViewBag.Status == "inactive")">停用</option>
-                    </select>
+            <input type="hidden" name="pageSize" value="@Model.PageSize" />
+            <div class="list-toolbar list-filter">
+                <div class="list-fields">
+                    <div class="list-field">
+                        <label for="keyword">關鍵字</label>
+                        <input type="text" id="keyword" name="keyword" value="@ViewBag.Keyword" class="form-control" placeholder="輸入標籤名稱..." />
+                    </div>
+                    <div class="list-field">
+                        <label for="status">狀態</label>
+                        <select id="status" name="status" class="form-select" onchange="this.form.submit()">
+                            <option value="" selected="@(String.IsNullOrEmpty(ViewBag.Status))">全部</option>
+                            <option value="active" selected="@(ViewBag.Status == "active")">啟用</option>
+                            <option value="inactive" selected="@(ViewBag.Status == "inactive")">停用</option>
+                        </select>
+                    </div>
                 </div>
                 <div class="list-buttons">
                     <button type="submit" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass me-1"></i>查詢</button>
                     <a asp-action="Index" class="btn btn-outline-secondary"><i class="fa-solid fa-xmark me-1"></i>清除</a>
-                </div>
-                <div class="list-length">
-                    <label>
-                        顯示
-                        <select name="pageSize" class="form-select" aria-label="每頁筆數" onchange="this.form.submit()">
-                            <option value="5" selected="@(ViewBag.PageSize == 5)">5</option>
-                            <option value="10" selected="@(ViewBag.PageSize == 10)">10</option>
-                            <option value="20" selected="@(ViewBag.PageSize == 20)">20</option>
-                            <option value="50" selected="@(ViewBag.PageSize == 50)">50</option>
-                            <option value="100" selected="@(ViewBag.PageSize == 100)">100</option>
-                        </select>
-                        筆
-                    </label>
                 </div>
             </div>
         </form>
@@ -143,7 +133,8 @@
 
         <!-- 分頁控制 -->
         <div class="d-flex justify-content-center">
-            @await Html.PartialAsync("_Pager", (Model.PageNumber, Model.PageCount, Model.TotalItemCount, "page"))
+            @await Html.PartialAsync("_Pager", (Model.PageNumber, Model.PageCount, Model.TotalItemCount, "page"),
+                new ViewDataDictionary(ViewData) { ["PageSizeParam"] = "pageSize", ["PageSize"] = Model.PageSize, ["PageSizes"] = new[] { 5, 10, 20, 50, 100 } })
         </div>
     </div>
 </div>
