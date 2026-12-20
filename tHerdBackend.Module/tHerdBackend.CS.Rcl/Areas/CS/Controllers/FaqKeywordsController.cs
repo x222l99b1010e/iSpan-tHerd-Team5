@@ -248,12 +248,8 @@ namespace tHerdBackend.CS.Rcl.Areas.CS.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteConfirmed(int id)
         {
-            var kw = await _context.CsFaqKeywords.FindAsync(id);
-            if (kw != null)
-            {
-                _context.CsFaqKeywords.Remove(kw);
-                await _context.SaveChangesAsync();
-            }
+            _context.CsFaqKeywords.RemoveRange(await SameKeywordRowsAsync(new[] { id }));
+            await _context.SaveChangesAsync();
             return RedirectToAction(nameof(Index));
         }
 
@@ -262,12 +258,12 @@ namespace tHerdBackend.CS.Rcl.Areas.CS.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteAjax(int id)
         {
-            var kw = await _context.CsFaqKeywords.FindAsync(id);
-            if (kw == null) return NotFound(new { ok = false, message = "找不到關鍵字" });
+            var rows = await SameKeywordRowsAsync(new[] { id });
+            if (rows.Count == 0) return NotFound(new { ok = false, message = "找不到關鍵字" });
 
             try
             {
-                _context.CsFaqKeywords.Remove(kw);
+                _context.CsFaqKeywords.RemoveRange(rows);
                 await _context.SaveChangesAsync();
                 return Json(new { ok = true });
             }
@@ -287,9 +283,7 @@ namespace tHerdBackend.CS.Rcl.Areas.CS.Controllers
             if (ids.Length > 100)
                 return Json(new { ok = false, message = "一次最多刪除 100 筆" });
 
-            var list = await _context.CsFaqKeywords
-                .Where(k => ids.Contains(k.KeywordId))
-                .ToListAsync();
+            var list = await SameKeywordRowsAsync(ids);
 
             if (list.Count == 0)
                 return Json(new { ok = false, message = "找不到要刪除的項目" });
@@ -304,6 +298,15 @@ namespace tHerdBackend.CS.Rcl.Areas.CS.Controllers
             {
                 return Json(new { ok = false, message = "部分項目被引用或重複，無法刪除" });
             }
+        }
+
+        // 清單上的一列是一個關鍵字，刪除時連同掛在其他 FAQ 的同名關鍵字一起刪
+        private Task<List<CsFaqKeyword>> SameKeywordRowsAsync(int[] ids)
+        {
+            var names = _context.CsFaqKeywords
+                .Where(k => ids.Contains(k.KeywordId))
+                .Select(k => k.Keyword);
+            return _context.CsFaqKeywords.Where(k => names.Contains(k.Keyword)).ToListAsync();
         }
 
         private bool CsFaqKeywordExists(int id)

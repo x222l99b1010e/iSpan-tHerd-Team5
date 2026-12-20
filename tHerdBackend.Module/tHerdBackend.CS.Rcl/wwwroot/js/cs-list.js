@@ -29,7 +29,7 @@
     }
 
     // options: table（選擇器）、base（控制器網址）、label（錯誤訊息用的名稱）、columns、order
-    // columns 裡可排序的欄位用 name 告訴後端
+    // columns 裡可排序的欄位用 name 告訴後端；deleteNote 是刪除確認框要多提醒的一句話
     function init(options) {
         const $table = $(options.table);
         const $checkAll = $('#chkAll');
@@ -93,8 +93,9 @@
         $table.on('change', '.js-row-check', refreshBulk);
 
         function confirmDelete(html) {
+            const note = options.deleteNote ? `<br />${esc(options.deleteNote)}` : '';
             return Swal.fire({
-                title: '確定要刪除嗎？', html: html, icon: 'warning',
+                title: '確定要刪除嗎？', html: html + note, icon: 'warning',
                 showCancelButton: true, confirmButtonText: '是的，刪除', cancelButtonText: '取消',
                 reverseButtons: true, focusCancel: true
             });
