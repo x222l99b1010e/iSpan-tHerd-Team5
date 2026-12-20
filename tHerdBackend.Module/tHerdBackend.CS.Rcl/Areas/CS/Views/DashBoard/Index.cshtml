@@ -404,7 +404,7 @@
 
                 /* 下拉寬度收斂 */
                 .card .cat-tools .form-select.form-select-sm {
-                    width: 140px; /* 你可改 130~170 都可 */
+                    width: 140px;
                     min-width: 120px;
                 }
 
@@ -439,7 +439,7 @@
       category: '',            // '' = 全部
       compare: { enabled: false, type: 'last' }, // last | yoy
       auto: { enabled: false, ms: 60000, timer: null },
-      cache: { overview: null, tpsrc: null }     // ⚠ 修正鍵名：tpsrc
+      cache: { overview: null, tpsrc: null }
     };
 
     /* ====== 圖表實例 ====== */
@@ -548,7 +548,7 @@
             // 在現有 areaChart 上加/移除「同期（營收）虛線」
             function applyCompareOverlay(prevRevenueSeries) {
               if (!areaChart) return;
-              // 移除舊的 compare dataset
+              // 移除 compare dataset
               const idx = areaChart.data.datasets.findIndex(ds => ds._isCompare === true);
               if (idx > -1) areaChart.data.datasets.splice(idx, 1);
 
@@ -685,14 +685,14 @@
       const q = new URLSearchParams({
         days: String(days),
         top: String(top),
-        category: state.category || ''   // ★ 後端依 category 篩選
+        category: state.category || ''   // 後端依 category 篩選
       }).toString();
       const url = '@Url.Content("~/api/cs/dashboard/tops")' + `?${q}`;
       const resp = await fetch(url, { headers: { 'Accept': 'application/json' } });
       if (!resp.ok) throw new Error(`Tops HTTP ${resp.status}`);
       return await resp.json();
     }
-                // 取「本期 vs 同期」KPI 與走勢（用我們新增的後端 /kpi）
+                // 取「本期 vs 同期」KPI 與走勢
             async function fetchKpi(days, mode = 'prev', includeSim = true) {
               const q = new URLSearchParams({
                 days: String(days),
@@ -748,7 +748,6 @@
     async function loadMemberBar() {
       const days = state.days || 30;
       document.getElementById('mp-days').innerText = String(days);
-      // 你也可以改 min/maxUser，這裡先用 1011~1050
       const url = `${apiBase}/memberPurchaseStats?days=${days}&minUser=1011&maxUser=1050`;
       const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
       if (!res.ok) throw new Error(`memberPurchaseStats HTTP ${res.status}`);
@@ -787,7 +786,6 @@
     let logisticsMetric = "使用次數"; // 預設
     async function loadLogisticsPie() {
       const days = state.days || 30;
-      // 若想改用 OrderNo 區間，換成 &orderNoFrom=202501010000001&orderNoTo=202507309999999
       const url = `${apiBase}/logisticsUsage?days=${days}`;
       const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
       if (!res.ok) throw new Error(`logisticsUsage HTTP ${res.status}`);
@@ -819,7 +817,7 @@
       loadLogisticsPie();
     });
 
-              /* ====== 整體刷新（取代原本版本） ====== */
+              /* 整體刷新 */
                         async function refresh(days = state.days) {
               try {
                 state.days = days;
@@ -875,7 +873,7 @@
                 document.getElementById('lastUpdated').textContent =
                   new Date().toLocaleString('zh-TW', { hour12: false });
 
-                           // ★ 用 API 更新徽章（真實資料）
+                           // 用 API 更新徽章（真實資料）
             await loadAnomalyBadge();
 
 
@@ -935,7 +933,7 @@
     (function init() {
       // 先載入品類選項，再刷新
       loadCategories().then(() => refresh(30));
-                  // ★ 加這行：頁面載入就先打一次 anomalies
+                  // 加這行：頁面載入就先打一次 anomalies
             loadAnomalyBadge(true);
       // 區間選擇 & 手動重新整理
       document.getElementById('rangeSelect').addEventListener('change', e => refresh(parseInt(e.target.value, 10)));
@@ -1080,7 +1078,7 @@
                     <tbody>
                       ${
                         (list && list.length)
-                        ? list.map((msg, i) => `<tr><td>${i+1}</td><td>${msg}</td></tr>`).join('')
+                        ? list.map((msg, i) => `<tr><td>${i+1}</td><td>${tHerd.escapeHtml(msg)}</td></tr>`).join('')
                         : `<tr><td colspan="2">太棒了！目前沒有發現任何異常。</td></tr>`
                       }
                     </tbody>
@@ -1113,9 +1111,6 @@
 
                 // 品類長條
                 buildCatBarChart(tp.categories?.labels || [], tp.categories?.revenue || []);
-
-                // 如果你不想讓「已套用品類篩選」提示影響營收圖，也可以關掉：
-                // document.getElementById('filterHint').style.display = 'none';
 
               } catch (err) {
                 console.error('refreshCategoryOnly error:', err);
@@ -1179,7 +1174,7 @@
         state.auto.ms = parseInt(autoInterval.value, 10) * 1000;
         state.auto.timer = setInterval(() => refresh(state.days), state.auto.ms);
       });
-             // ★ 新增：綁定放大按鈕（C-2）
+             // 新增：綁定放大按鈕（C-2）
         bindZoomButtons();
     })();
 </script>

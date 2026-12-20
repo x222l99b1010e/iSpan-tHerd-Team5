@@ -75,7 +75,7 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 		}
 
 		// ======================================
-		// ✅ 共用：處理 PublishedDate (發佈 / 草稿)
+		// 共用：處理 PublishedDate (發佈 / 草稿)
 		// ======================================
 		private void HandlePublishedDate(CntPage pageEntity, PageEditVM model)
 		{
@@ -85,7 +85,7 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 				if (pageEntity.PublishedDate == null)
 					pageEntity.PublishedDate = DateTime.Now;
 			}
-			// 如果改為「草稿」 → 清空 PublishedDate (依你選擇)
+			// 改為「草稿」時清空 PublishedDate
 			else if (model.Status == PageStatus.Draft)
 			{
 				pageEntity.PublishedDate = null;
@@ -95,6 +95,10 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 		// ================================
 		// 共用方法：狀態下拉選單
 		// ================================
+		// 資料庫的狀態是字串；遇到不是數字或沒定義的值當草稿，不讓整頁壞掉
+		private static PageStatus ToPageStatus(string? value) =>
+			int.TryParse(value, out var n) && Enum.IsDefined(typeof(PageStatus), n) ? (PageStatus)n : PageStatus.Draft;
+
 		private IEnumerable<SelectListItem> GetStatusSelectList(PageStatus? selected = null, bool includeAll = false, bool includeDeleted = false)
 		{
 			var items = Enum.GetValues(typeof(PageStatus))
@@ -153,7 +157,7 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 
 			var query = _db.CntPages.Where(p => p.Status != ((int)PageStatus.Deleted).ToString());
 
-			// 🔍 關鍵字
+			// 關鍵字
 			if (!string.IsNullOrWhiteSpace(keyword))
 			{
 				if (int.TryParse(keyword, out int idValue))
@@ -162,7 +166,7 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 					query = query.Where(p => p.Title.Contains(keyword));
 			}
 
-			// 🎯 狀態
+			// 狀態
 			if (!string.IsNullOrWhiteSpace(status))
 				query = query.Where(p => p.Status == status);
 
@@ -188,7 +192,7 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 				{
 					PageId = p.PageId,
 					Title = p.Title,
-					Status = (PageStatus)int.Parse(p.Status),
+					Status = ToPageStatus(p.Status),
 					CreatedDate = p.CreatedDate,
 					RevisedDate = p.RevisedDate,
 					PageTypeName = _db.CntPageTypes
@@ -287,7 +291,7 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 					RevisedDate = null
 				};
 
-				// ✅ 發佈日期處理
+				// 發佈日期處理
 				HandlePublishedDate(pageEntity, model);
 
 				_db.CntPages.Add(pageEntity);
@@ -371,9 +375,9 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 			{
 				PageId = page.PageId,
 				Title = page.Title,
-				Status = (PageStatus)int.Parse(page.Status),
+				Status = ToPageStatus(page.Status),
 				RevisedDate = page.RevisedDate,
-				StatusList = GetStatusSelectList((PageStatus)int.Parse(page.Status)),
+				StatusList = GetStatusSelectList(ToPageStatus(page.Status)),
 				SelectedTagIds = selectedTagIds,
 				TagOptions = new MultiSelectList(
 					_db.CntTags.Where(t => t.IsActive),
@@ -449,7 +453,7 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 				pageEntity.PageTypeId = model.PageTypeId; // 已檢查：分類存在，且不會在首頁與一般文章之間轉換
 				pageEntity.RevisedDate = DateTime.Now;
 
-				// ✅ 處理 PublishedDate
+				// 處理 PublishedDate
 				HandlePublishedDate(pageEntity, model);
 
 				// 更新排程
@@ -570,7 +574,7 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 			{
 				PageId = pageEntity.PageId,
 				Title = pageEntity.Title,
-				Status = (PageStatus)int.Parse(pageEntity.Status),
+				Status = ToPageStatus(pageEntity.Status),
 				CreatedDate = pageEntity.CreatedDate,
 				RevisedDate = pageEntity.RevisedDate,
 				PageTypeId = pageEntity.PageTypeId,
@@ -613,7 +617,7 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 			{
 				PageId = page.PageId,
 				Title = page.Title,
-				Status = (PageStatus)int.Parse(page.Status),
+				Status = ToPageStatus(page.Status),
 				RevisedDate = page.RevisedDate,
 				PageTypeId = page.PageTypeId,
 				PageTypeName = page.PageTypeName ?? "未分類"
@@ -691,7 +695,7 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 				{
 					PageId = p.PageId,
 					Title = p.Title,
-					Status = (PageStatus)int.Parse(p.Status),
+					Status = ToPageStatus(p.Status),
 					CreatedDate = p.CreatedDate,
 					RevisedDate = p.RevisedDate,
 					PageTypeName = p.PageType.TypeName
@@ -752,7 +756,7 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 
 			pageEntity.Status = ((int)PageStatus.Draft).ToString();
 			pageEntity.RevisedDate = DateTime.Now;
-			pageEntity.PublishedDate = null; // ✅ 草稿 → 清空日期
+			pageEntity.PublishedDate = null; // 草稿 → 清空日期
 
 			_db.SaveChanges();
 			TempData["Msg"] = "文章已復原";

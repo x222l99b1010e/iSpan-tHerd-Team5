@@ -27,7 +27,8 @@
           $tags.rules("add", { requireOne: true });
         } else {
           $tags.attr("data-val", "false");
-          try { $tags.rules("remove"); } catch (e) { }
+          // 欄位還沒掛上驗證器時 rules("remove") 會丟例外
+          if ($tags.closest("form").data("validator")) { $tags.rules("remove"); }
         }
       }
     });

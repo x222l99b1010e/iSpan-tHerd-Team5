@@ -1,5 +1,4 @@
-﻿//using CsvHelper;
-using Dapper;
+﻿using Dapper;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -986,59 +985,6 @@ namespace tHerdBackend.Infra.Repository.PROD
             _db.ProdProducts.Remove(entity);
             await _db.SaveChangesAsync(ct);
             return true;
-        }
-
-        public async Task<PagedResult<ProdProductDto>> QueryAsync(ProductQuery query, CancellationToken ct = default)
-        {
-            // 例：分頁 + 條件（查詢仍走 Dapper）
-            var sb = new System.Text.StringBuilder(@"
-                    SELECT ProductId, BrandId, SeoId, ProductName, ShortDesc, FullDesc, IsPublished,
-                           Weight, VolumeCubicMeter, VolumeUnit, Creator, CreatedDate, Reviser, RevisedDate
-                    FROM   PROD_Product WITH (NOLOCK)
-                    WHERE  1 = 1 ");
-
-            var param = new DynamicParameters();
-
-            if (!string.IsNullOrWhiteSpace(query.Keyword))
-            {
-                sb.Append(" AND ProductName LIKE @kw ");
-                param.Add("kw", $"%{query.Keyword}%");
-            }
-            if (query.IsPublished.HasValue)
-            {
-                sb.Append(" AND IsPublished = @pub ");
-                param.Add("pub", query.IsPublished);
-            }
-
-            sb.Append(" ORDER BY ProductId DESC OFFSET @skip ROWS FETCH NEXT @take ROWS ONLY; ");
-            param.Add("skip", (query.PageIndex - 1) * query.PageSize);
-            param.Add("take", query.PageSize);
-
-            const string sqlCount = @"SELECT COUNT(1) FROM PROD_Product WHERE 1=1
-                                      /* 同條件…這裡可重用組裝或寫成 SP */";
-
-            var (conn, tx, needDispose) = await DbConnectionHelper.GetConnectionAsync(_db, _factory, ct);
-            try
-            {
-                var list = await conn.QueryAsync<ProdProductDto>(
-                    new CommandDefinition(sb.ToString(), param, tx, cancellationToken: ct));
-
-                // 這裡示範：為了簡潔，直接再跑一次 Count（正式可抽共用）
-                var total = await conn.ExecuteScalarAsync<int>(
-                    new CommandDefinition(sqlCount, param, tx, cancellationToken: ct));
-
-                return new PagedResult<ProdProductDto>
-                {
-                    Items = list.ToList(),
-                    TotalCount = total,
-					PageIndex = query.PageIndex,
-                    PageSize = query.PageSize
-                };
-            }
-            finally
-            {
-                if (needDispose) conn.Dispose();
-            }
         }
 
         public async Task<IEnumerable<LoadBrandOptionDto>> LoadBrandOptionsAsync(CancellationToken ct = default)

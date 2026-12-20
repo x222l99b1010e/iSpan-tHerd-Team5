@@ -27,20 +27,26 @@ namespace tHerdBackend.Infra.Repository.PROD.Assemblers
                 .Where(c => options.Select(o => o.SpecificationConfigId).Distinct().Contains(c.SpecificationConfigId))
                 .ToListAsync();
 
+            // 規格選項 → 第一個使用它的 SKU
+            var skuByOption = skus
+                .SelectMany(s => s.SpecValues.Select(v => new { v.SpecificationOptionId, s.SkuId }))
+                .GroupBy(x => x.SpecificationOptionId)
+                .ToDictionary(g => g.Key, g => g.First().SkuId);
+            var optionsByConfig = options.ToLookup(o => o.SpecificationConfigId);
+
             return configs.Select(c => new ProdSpecificationConfigDto
             {
                 SpecificationConfigId = c.SpecificationConfigId,
                 GroupName = c.GroupName,
                 OrderSeq = c.OrderSeq,
-                SpecOptions = options
-                    .Where(o => o.SpecificationConfigId == c.SpecificationConfigId)
+                SpecOptions = optionsByConfig[c.SpecificationConfigId]
                     .Select(o => new ProdSpecificationOptionDto
                     {
                         SpecificationOptionId = o.SpecificationOptionId,
                         SpecificationConfigId = o.SpecificationConfigId,
                         OptionName = o.OptionName,
                         OrderSeq = o.OrderSeq,
-                        SkuId = skus.FirstOrDefault(s => s.SpecValues.Any(v => v.SpecificationOptionId == o.SpecificationOptionId))?.SkuId ?? 0
+                        SkuId = skuByOption.GetValueOrDefault(o.SpecificationOptionId)
                     }).ToList()
             }).ToList();
         }

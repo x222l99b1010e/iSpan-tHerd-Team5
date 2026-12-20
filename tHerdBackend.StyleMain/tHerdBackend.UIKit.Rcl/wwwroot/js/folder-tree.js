@@ -63,9 +63,8 @@ export async function openFolderTreeSelector({
             });
         },
         willClose: () => {
-            try {
-                $("#swal-tree-container").jstree("destroy").empty();
-            } catch { }
+            const tree = $("#swal-tree-container");
+            if (tree.jstree(true)) tree.jstree("destroy").empty();
             $("#treeSearchBar").remove();
         },
         preConfirm: () => {

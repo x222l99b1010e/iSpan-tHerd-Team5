@@ -21,12 +21,12 @@ namespace tHerdBackend.Infra.Repository.PROD.Services
 
         private async Task UpsertSkusAsync(IDbConnection conn, IDbTransaction tran, ProdProductDetailDto dto, tHerdDBContext db)
         {
-            // 原本的 SKU 建立 + 更新邏輯
+            // SKU 建立與更新
         }
 
         private async Task UpsertSpecificationsAsync(IDbConnection conn, IDbTransaction tran, ProdProductDetailDto dto)
         {
-            // 原本的 SpecConfigs / Options / SkuValue 建立邏輯
+            // 規格群組、選項與 SKU 對應
         }
 
         private async Task UpsertTypesAsync(IDbConnection conn, IDbTransaction tran, ProdProductDetailDto dto)

@@ -69,19 +69,19 @@ namespace tHerdBackend.Infra.Repository.PROD.Assemblers
 			// 3. 規格群組
 			item.SpecConfigs = await BuildSpecConfigsAsync(item, _db);
 
-            var configNames = item.SpecConfigs.Select(s => s.SpecificationConfigId);
+			// 依「規格群組順序 → SKU」先建索引，再組每個 SKU 的規格文字
+			var optionNameBySku = item.SpecConfigs
+				.Select(c => (c.SpecOptions ?? new()).GroupBy(o => o.SkuId).ToDictionary(g => g.Key, g => g.First().OptionName))
+				.ToList();
 
 			foreach (var s in item.Skus)
 			{
 				var optionNames = new List<string>();
 
-				foreach (var c in configNames)
+				foreach (var bySku in optionNameBySku)
 				{
-					var config = item.SpecConfigs.FirstOrDefault(a => a.SpecificationConfigId == c);
-					var option = config?.SpecOptions.FirstOrDefault(so => so.SkuId == s.SkuId);
-
-					if (!string.IsNullOrWhiteSpace(option?.OptionName))
-						optionNames.Add(option.OptionName);
+					if (bySku.TryGetValue(s.SkuId, out var name) && !string.IsNullOrWhiteSpace(name))
+						optionNames.Add(name);
 				}
 
 				s.OptionName = string.Join(" / ", optionNames);
@@ -207,7 +207,7 @@ namespace tHerdBackend.Infra.Repository.PROD.Assemblers
                     review.Images = imgsByReview[review.ReviewId].ToList();
             }
 
-            item.Reviews = reviews; // ✅ 加進 ProductDetailDto
+            item.Reviews = reviews; // 加進 ProductDetailDto
 
 
             // 9️. 商品問與答（QA）
@@ -261,7 +261,7 @@ namespace tHerdBackend.Infra.Repository.PROD.Assemblers
                 })
                 .ToList();
 
-            item.Questions = questions; // ✅ 加進 ProductDetailDto
+            item.Questions = questions; // 加進 ProductDetailDto
         }
 
         private ProdProductSkuDto MapSku(ProdProductSku sku) => new()

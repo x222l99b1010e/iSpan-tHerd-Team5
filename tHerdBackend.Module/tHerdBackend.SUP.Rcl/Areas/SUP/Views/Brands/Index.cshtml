@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="~/_content/tHerdBackend.SUP.Rcl/css/supstylesheet.css" asp-append-version="true" />
     @* <link href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.8/index.global.min.css" rel="stylesheet" /> *@
     <style>
-        /* 【新增】SweetAlert2 垂直排列的自訂樣式 */
+        /* SweetAlert2 垂直排列的自訂樣式 */
         .swal2-radio-vertical .swal2-radio {
             display: flex;
             flex-direction: column;
@@ -134,7 +134,7 @@
     <script src="https://unpkg.com/vue@3.5.48/dist/vue.global.prod.js" integrity="sha384-MEKlxmyEkre22xYo0/89HAPNUXQBZzPuW+vG+2gDdv9wGGt0pIVOINMTvMcZBCuy" crossorigin="anonymous"></script>
     <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js" integrity="sha384-eeLEhtwdMwD3X9y+8P3Cn7Idl/M+w8H4uZqkgD/2eJVkWIN1yKzEj6XegJ9dL3q0" crossorigin="anonymous"></script>
     <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.8/index.global.min.js" integrity="sha384-n4VL2mHw6ER8HxL4KH/pGa4ZTDkXrXtr5VHKdtXrgvrbP5MrydzsAFLP5kV9h9VY" crossorigin="anonymous"></script>
-    @* 【新增】TinyMCE CDN Script *@
+    @* TinyMCE CDN Script *@
     <script src="https://cdn.tiny.cloud/1/evvuqtan82drarrrms6chtn8qnyyyuc850vh8wj4gt4wnhtd/tinymce/6/tinymce.min.js"
             referrerpolicy="origin"></script>
     @{
@@ -176,7 +176,6 @@
 
 
             // 初始化 DataTable
-            // 將 DataTable 初始化從局部變數改為全局屬性
             window.table = $('#brandTable').DataTable({
                 serverSide: true,
                 processing: true,
@@ -418,7 +417,9 @@
                             } else if (typeof res === "object") {
                                 isJson = true;
                             }
-                        } catch (e) { }
+                        } catch (e) {
+                            isJson = false; // 不是合法 JSON，照 HTML 回應處理
+                        }
 
                         if (isJson && res.success) {
                             $('#brandModal').modal('hide');
@@ -543,11 +544,6 @@
                 // 事件委派 - 綁定在表單容器上（確保 partial 載入後仍有效）
                 $('#brandModalContent').on('click', '#fillNameContact', function () {
                     const brands = [
-                        //{ name: 'Aura Cacia', shortCode: 'AC', seoId: 'aura-cacia' },
-                        //{ name: 'Davinci Laboratories', shortCode: 'DL', seoId: 'davinci-laboratories' },
-                        //{ name: 'Happy Family Organics', shortCode: 'HFO', seoId: 'happy-family-organics' },
-                        //{ name: "Oregon's Wild Harvest", shortCode: 'OWH', seoId: 'oregons-wild-harvest' },
-                        //{ name: 'Physicians Formula', shortCode: 'PF', seoId: 'physicians-formula' }
                         { name: 'Aura Cacia', shortCode: 'AC' },
                         { name: 'Davinci Laboratories', shortCode: 'DL' },
                         { name: 'Happy Family Organics', shortCode: 'HFO' },
@@ -748,12 +744,12 @@
                 e.stopImmediatePropagation();
                 }
             });
-            // ✅ 當品牌版面 Modal 顯示後，移除 tabindex
+            // 當品牌版面 Modal 顯示後，移除 tabindex
             $('#brandLayoutModal').on('shown.bs.modal', function () {
               $(this).removeAttr('tabindex');
             });
 
-            // ======= 編輯品牌版面 Layout (修正為載入版本管理頁面) =======
+            // ======= 編輯品牌版面：載入版本管理頁面 =======
             $('#brandTable').on('click', '.layout-edit-btn', function () {
                 this.blur();
 
@@ -823,7 +819,7 @@
                         title: '請選擇建立方式',
                         input: 'radio',
                         inputOptions: inputOptions,
-                        // 【新增】應用我們的自訂 CSS 類
+                        // 應用我們的自訂 CSS 類
                         customClass: {
                             popup: 'swal2-radio-vertical' 
                         },
@@ -846,7 +842,7 @@
                                 url = `@Url.Action("EditLayout", "Brands", new { area = "SUP", id = "__ID__", fromScratch = true })`.replace('__ID__', brandId);
                                 title = `新增版面 (空白)：${brandName}(${brandId})`;
                             } else {
-                                // 【核心修正點】從 versions 陣列中找到對應的版本號
+                                // 從 versions 陣列中找到對應的版本號
                                 const selectedVersion = versions.find(v => v.layoutId == selectedValue);
                                 const versionName = selectedVersion ? selectedVersion.layoutVersion : `ID: ${selectedValue}`;
 
@@ -871,7 +867,7 @@
 
                 if (!brandId || !layoutId) return;
 
-                // 【修正】使用 ID 和 LAYOUTID 佔位符，並替換，確保是路由參數
+                // 使用 ID 和 LAYOUTID 佔位符，並替換，確保是路由參數
                 // 新：/EditLayout/1001/1000 (路由參數)
                 let url = layoutEditUrl.replace('__ID__', brandId).replace('__LAYOUTID__', layoutId);
 
@@ -902,7 +898,6 @@
                             type: 'POST',
                             headers: {
                                 [csrfHeaderName]: csrfToken
-                                // 'RequestVerificationToken': $('input[name="__RequestVerificationToken"]').val()
                             },
                             success: function(data, textStatus, jqXHR) {
                                 if (data.success) {
@@ -965,7 +960,7 @@
                 });
             });
 
-            // 【新增事件】版面編輯 Modal 大小切換邏輯
+            // 版面編輯 Modal 大小切換邏輯
             $('#toggleFullscreenBtn').on('click', function() {
                 var $thisBtn = $(this);
                 $thisBtn.blur();
@@ -1093,7 +1088,6 @@
 
         // ======= 折扣 日期設定 =======
         function setupDateLogic() {
-            // const today = new Date().toISOString().split('T')[0];
             const today = getLocalYMD();
 
             const $startDate = $('#StartDate');
@@ -1187,7 +1181,7 @@
             $modalTitle.text(title);
             $('#toggleFullscreenBtn').toggle(isEditor); // .toggle(boolean) 是 .show()/.hide() 的簡寫
 
-            // 2. 【核心修正】在發起新請求「之前」，先同步卸載舊的 Vue 實例。
+            // 2. 在發起新請求「之前」，先同步卸載舊的 Vue 實例。
             // 這是解決 "Identifier has already been declared" 錯誤的關鍵步驟。
             if (window.currentLayoutVueApp) {
                 try {
