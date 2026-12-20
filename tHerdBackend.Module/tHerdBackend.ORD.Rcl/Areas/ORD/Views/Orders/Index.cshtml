@@ -538,7 +538,7 @@
             // 剛打完字就按清除時，不要讓延遲中的查詢蓋掉清除
             $form.find('[data-list-clear]').on('click', function(){ clearTimeout(keyTimer); });
 
-            // 修復：日期改變自動提交
+            // 日期改變自動送出查詢
             $from.on('change', function(){
                 var fromVal = $(this).val();
                 if (fromVal) {

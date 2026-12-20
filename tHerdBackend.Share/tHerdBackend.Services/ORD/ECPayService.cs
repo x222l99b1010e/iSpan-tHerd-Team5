@@ -77,7 +77,7 @@ namespace tHerdBackend.Services.ORD
 
             formHtml.AppendLine("</form>");
 
-            // ✅ 加入自動提交的 JavaScript
+            // 加入自動提交的 JavaScript
             formHtml.AppendLine("<script>");
             formHtml.AppendLine("  document.getElementById('ecpayForm').submit();");
             formHtml.AppendLine("</script>");
@@ -164,7 +164,6 @@ namespace tHerdBackend.Services.ORD
                     }
                 }
 
-                // ✅ 根據您的介面,只有 6 個參數 (沒有 tradeDate)
                 if (dto.RtnCode == 1) // 付款成功
                 {
                     var updateResult = await _paymentRepo.UpdatePaymentByMerchantTradeNoAsync(

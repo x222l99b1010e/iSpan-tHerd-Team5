@@ -1,9 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Net.Http;
-using System.Net.Http.Json;
-using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using tHerdBackend.Core.DTOs.MKT;
@@ -38,87 +35,6 @@ namespace tHerdBackend.Services.ORD
 			_promotionService = promotionService;
 			_logisticsRateService = logisticsRateService;
 		}
-
-		//public async Task<CalculationResult> CalculateAsync(int? userNumberId, List<OrderItemDto> items, string? couponCode)
-		//      {
-		//          // 1. 計算商品小計
-		//          decimal subtotal = items.Sum(x => x.SalePrice * x.Quantity);
-
-		//          // 2. 計算運費（呼叫 SUP API）- 滿1500免運
-		//          decimal shippingFee = 0;
-		//          if (subtotal < 1500 && items.Any())
-		//          {
-		//              try
-		//              {
-		//                  var firstItem = items.First();
-		//                  var response = await _httpClient.PostAsJsonAsync("/api/sup/LogisticsRate/order-shipping-fee", new
-		//                  {
-		//                      skuId = firstItem.SkuId,
-		//                      qty = items.Sum(x => x.Quantity),
-		//                      logisticsId = 1000
-		//                  });
-
-		//                  if (response.IsSuccessStatusCode)
-		//                  {
-		//                      var result = await response.Content.ReadFromJsonAsync<SupShippingResponse>();
-		//                      shippingFee = result?.Data?.Data?.ShippingFee ?? 100;
-		//                  }
-		//                  else
-		//                  {
-		//                      shippingFee = 100;
-		//                  }
-		//              }
-		//              catch
-		//              {
-		//                  shippingFee = 100;
-		//              }
-		//          }
-
-		//          // 3. 優惠券折扣（呼叫 MKT API）
-		//          decimal discount = 0;
-		//          string? appliedCouponCode = null;
-
-		//          if (!string.IsNullOrEmpty(couponCode))
-		//          {
-		//              try
-		//              {
-		//                  var response = await _httpClient.PostAsJsonAsync("/api/promotion/calculate", new
-		//                  {
-		//				UserNumberId = userNumberId ?? 0,
-		//                      subtotal,
-		//				CouponCode = couponCode
-		//                  });
-
-		//                  if (response.IsSuccessStatusCode)
-		//                  {
-		//                      var result = await response.Content.ReadFromJsonAsync<MktPromotionResponse>();
-		//                      if (result?.Success == true)
-		//                      {
-		//                          discount = result.Data?.DiscountAmount ?? 0;
-		//                          appliedCouponCode = couponCode;
-		//                      }
-		//                  }
-		//              }
-		//              catch (Exception ex)
-		//              {
-		//                  Console.WriteLine($"MKT優惠券API錯誤: {ex.Message}");
-		//              }
-		//          }
-
-		//          // 4. 總金額
-		//          decimal total = subtotal + shippingFee - discount;
-
-		//          return new CalculationResult
-		//          {
-		//              Subtotal = subtotal,
-		//              ShippingFee = shippingFee,
-		//              Discount = discount,
-		//              Total = total,
-		//              AppliedCouponCode = appliedCouponCode,
-		//              FreeShippingThreshold = 1500,
-		//              NeedMoreForFreeShipping = subtotal < 1500 ? 1500 - subtotal : 0
-		//          };
-		//      }
 
 		public async Task<CalculationResult> CalculateAsync(int? userNumberId, List<OrderItemDto> items, string? couponCode, int? logisticsId = null)
 		{
@@ -170,7 +86,7 @@ namespace tHerdBackend.Services.ORD
 
 			if (ownsCoupon)
 			{
-				// 直接呼叫 MKT 的試算服務（原本用 HTTP 呼叫寫死的 https://localhost:7103，換位址部署就不會折扣）
+				// 直接呼叫 MKT 的試算服務（不走 HTTP，部署位址改變不影響折扣）
 				var promo = await _promotionService.CalculatePromotionAsync(new PromotionCalculateRequestDto
 				{
 					UserNumberId = userNumberId!.Value,
@@ -202,33 +118,5 @@ namespace tHerdBackend.Services.ORD
 			};
 		}
 
-		// 內部 Response Models（只在這個 Service 用）
-		private class SupShippingResponse
-        {
-            public bool Success { get; set; }
-            public SupShippingData? Data { get; set; }
-        }
-
-        private class SupShippingData
-        {
-            public bool Success { get; set; }
-            public SupShippingDetail? Data { get; set; }
-        }
-
-        private class SupShippingDetail
-        {
-            public decimal ShippingFee { get; set; }
-        }
-
-        private class MktPromotionResponse
-        {
-            public bool Success { get; set; }
-            public MktPromotionData? Data { get; set; }
-        }
-
-        private class MktPromotionData
-        {
-            public decimal DiscountAmount { get; set; }
-        }
     }
 }

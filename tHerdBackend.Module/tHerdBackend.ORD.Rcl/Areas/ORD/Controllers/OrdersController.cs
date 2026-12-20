@@ -1,20 +1,25 @@
-﻿using tHerdBackend.Core.Interfaces.SUP;
+﻿using tHerdBackend.Core.Utilities;
 using tHerdBackend.Infra.Models;
 using tHerdBackend.ORD.Rcl.Areas.ORD.ViewModels;
-using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace tHerdBackend.ORD.Rcl.Areas.ORD.Controllers
 {
 	[Area("ORD")]
 	public class OrdersController : Controller
 	{
-        private readonly tHerdDBContext _db;
+        // 批次更新、批次列印一次最多處理的訂單數（列表每頁最多 100 筆）
+        private const int MaxBatchOrders = 100;
 
-        public OrdersController(tHerdDBContext db)
+        private readonly tHerdDBContext _db;
+        private readonly ILogger<OrdersController> _logger;
+
+        public OrdersController(tHerdDBContext db, ILogger<OrdersController> logger)
         {
             _db = db;
+            _logger = logger;
         }
 
         // GET: /ORD/Orders
@@ -32,7 +37,6 @@ namespace tHerdBackend.ORD.Rcl.Areas.ORD.Controllers
 		{
 			var query = _db.OrdOrders.AsNoTracking().AsQueryable();
 
-			// 關鍵字搜尋
 			if (!string.IsNullOrWhiteSpace(Keyword))
 			{
 				query = query.Where(o =>
@@ -41,7 +45,6 @@ namespace tHerdBackend.ORD.Rcl.Areas.ORD.Controllers
 					o.ReceiverPhone.Contains(Keyword));
 			}
 
-			// 狀態篩選
 			if (!string.IsNullOrEmpty(OrderStatusId))
 				query = query.Where(o => o.OrderStatusId == OrderStatusId);
 
@@ -50,21 +53,22 @@ namespace tHerdBackend.ORD.Rcl.Areas.ORD.Controllers
 
 			if (!string.IsNullOrEmpty(ShippingStatusId))
 				query = query.Where(o => o.ShippingStatusId == ShippingStatusId);
+			// 起訖日填反時自動對調；迄日含當天
+			if (StartDate > EndDate)
+				(StartDate, EndDate) = (EndDate, StartDate);
 
+			if (StartDate.HasValue)
+			{
+				var from = StartDate.Value.Date;
+				query = query.Where(o => o.CreatedDate >= from);
+			}
 
-            // 日期篩選（含當日）
-            if (StartDate.HasValue)
-                query = query.Where(o => o.CreatedDate >= StartDate.Value.Date);
+			if (EndDate.HasValue && EndDate.Value.Date < DateTime.MaxValue.Date)
+			{
+				var to = EndDate.Value.Date.AddDays(1);
+				query = query.Where(o => o.CreatedDate < to);
+			}
 
-            if (EndDate.HasValue)
-            {
-                var to = EndDate.Value.Date.AddDays(1);
-                query = query.Where(o => o.CreatedDate < to);
-            }
-
-
-
-            // 排序
             var ordered = (SortBy?.ToLower(), SortDirection?.ToUpper()) switch
 			{
 				("orderno", "ASC") => query.OrderBy(o => o.OrderNo),
@@ -95,7 +99,15 @@ namespace tHerdBackend.ORD.Rcl.Areas.ORD.Controllers
 				.Take(PageSize)
 				.ToListAsync();
 
-			// 狀態字典
+			// 會員姓名一次查回本頁的人，不逐筆查
+			var userNumbers = orderEntities.Select(o => o.UserNumberId).Distinct().ToList();
+			var userNames = (await _db.AspNetUsers
+				.Where(m => userNumbers.Contains(m.UserNumberId))
+				.Select(m => new { m.UserNumberId, Name = m.LastName + m.FirstName })
+				.ToListAsync())
+				.GroupBy(m => m.UserNumberId)
+				.ToDictionary(g => g.Key, g => g.First().Name);
+
 			List<string> codeIds = new() { "04", "05", "07" };
 			var sysStatuses = await GetsysStatuses("ORD", codeIds);
 
@@ -109,10 +121,7 @@ namespace tHerdBackend.ORD.Rcl.Areas.ORD.Controllers
 				OrderId = o.OrderId,
 				OrderNo = o.OrderNo,
 				UserNumberId = o.UserNumberId,
-                UserName = _db.AspNetUsers
-                .Where(m => m.UserNumberId == o.UserNumberId)
-				.Select(m => m.LastName + m.FirstName) 
-				.FirstOrDefault(),
+				UserName = userNames.GetValueOrDefault(o.UserNumberId),
                 PaymentStatus = o.PaymentStatus,
 				PaymentStatusName = GetSysCodeDesc(o.PaymentStatus, sysPaymentStatus),
 				OrderStatusId = o.OrderStatusId,
@@ -250,18 +259,8 @@ namespace tHerdBackend.ORD.Rcl.Areas.ORD.Controllers
 
         private Task<bool> IsValidStatusAsync(string codeId, string? value) =>
             _db.SysCodes.AnyAsync(c => c.ModuleId == "ORD" && c.CodeId == codeId && c.CodeNo == value && c.IsActive);
-        // 修復後的出貨單號產生方法
-        private static string GenerateTrackingNo(int orderId)
-        {
-            var taiwanTime = DateTime.UtcNow.AddHours(8);
-            var trackingNo = $"TRK{taiwanTime:yyMMdd}{orderId:D6}";
-
-            System.Diagnostics.Debug.WriteLine($"產生出貨單號: OrderId={orderId}, TrackingNo={trackingNo}");
-
-            return trackingNo;
-        }
-
-
+        private static string GenerateTrackingNo(int orderId) =>
+            $"TRK{TaiwanTime.Now:yyMMdd}{orderId:D6}";
 
         // 即點即改訂單狀態 (AJAX)
         [HttpPost]
@@ -308,8 +307,8 @@ namespace tHerdBackend.ORD.Rcl.Areas.ORD.Controllers
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"更新訂單狀態失敗: {ex.Message}");
-                return Json(new { success = false, message = ex.Message });
+                _logger.LogError(ex, "更新訂單 {OrderId} 的 {Field} 失敗", orderId, field);
+                return Json(new { success = false, message = "更新失敗，請稍後再試" });
             }
         }
 
@@ -323,6 +322,8 @@ namespace tHerdBackend.ORD.Rcl.Areas.ORD.Controllers
         {
             if (orderIds == null || !orderIds.Any())
                 return Json(new { success = false, message = "沒有選擇訂單" });
+            if (orderIds.Count > MaxBatchOrders)
+                return Json(new { success = false, message = $"一次最多更新 {MaxBatchOrders} 筆訂單" });
             if (!string.IsNullOrEmpty(shippingStatusId) && !await IsValidStatusAsync("05", shippingStatusId))
                 return Json(new { success = false, message = "物流狀態代碼不正確" });
             if (!string.IsNullOrEmpty(orderStatusId) && !await IsValidStatusAsync("07", orderStatusId))
@@ -361,19 +362,28 @@ namespace tHerdBackend.ORD.Rcl.Areas.ORD.Controllers
             }
             catch (Exception ex)
             {
-                return Json(new { success = false, message = ex.Message });
+                _logger.LogError(ex, "批次更新訂單失敗，共 {Count} 筆", orderIds.Count);
+                return Json(new { success = false, message = "批次更新失敗，請稍後再試" });
             }
         }
 
-        // ======================
-        // 批量列印出貨單
-        // ======================
+        // 批量列印出貨單；ids 是逗號分隔的訂單編號
         public async Task<IActionResult> PrintOrders(string ids)
 		{
 			if (string.IsNullOrEmpty(ids))
 				return Content("沒有選擇訂單");
 
-			var orderIds = ids.Split(',').Select(int.Parse).ToList();
+			var parts = ids.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+			if (parts.Length > MaxBatchOrders)
+				return Content($"一次最多列印 {MaxBatchOrders} 筆訂單");
+
+			var orderIds = new HashSet<int>();
+			foreach (var part in parts)
+			{
+				if (!int.TryParse(part, out var id) || id <= 0)
+					return Content("訂單編號格式不正確");
+				orderIds.Add(id);
+			}
 
 			var orders = await _db.OrdOrders
 				.Where(o => orderIds.Contains(o.OrderId))
@@ -408,10 +418,7 @@ namespace tHerdBackend.ORD.Rcl.Areas.ORD.Controllers
 			return View("PrintOrders", orders);
 		}
 
-        // ======================
         // 切換訂單對會員是否可見
-        // ======================
-
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> ToggleVisible(int orderId, bool visible)

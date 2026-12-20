@@ -26,7 +26,7 @@ namespace tHerdBackend.Services.ORD
 
                 optionsBuilder.UseSqlServer(connectionString, sqlOptions =>
                 {
-                    sqlOptions.CommandTimeout(120);  // ✅ 延長 timeout
+                    sqlOptions.CommandTimeout(120);  // 延長 timeout
                 });
 
                 return new tHerdDBContext(optionsBuilder.Options);

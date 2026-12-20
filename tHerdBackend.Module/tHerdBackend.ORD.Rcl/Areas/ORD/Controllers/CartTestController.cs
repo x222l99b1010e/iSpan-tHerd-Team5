@@ -1,4 +1,5 @@
 ﻿using tHerdBackend.Core.Interfaces.SUP;
+using Microsoft.Extensions.Logging;
 using tHerdBackend.Infra.Models;
 using tHerdBackend.ORD.Rcl.Areas.ORD.ViewModels;
 using Microsoft.AspNetCore.Hosting;
@@ -25,15 +26,18 @@ namespace tHerdBackend.ORD.Rcl.Areas.ORD.Controllers
         private readonly tHerdDBContext _context;
         private readonly IStockService _stockService;
         private readonly IWebHostEnvironment _env;
+        private readonly ILogger<CartTestController> _logger;
 
         public CartTestController(
             tHerdDBContext context,
             IStockService stockService,
-            IWebHostEnvironment env)
+            IWebHostEnvironment env,
+            ILogger<CartTestController> logger)
         {
             _context = context;
             _stockService = stockService;
             _env = env;
+            _logger = logger;
         }
 
         public override void OnActionExecuting(ActionExecutingContext context)
@@ -116,22 +120,26 @@ namespace tHerdBackend.ORD.Rcl.Areas.ORD.Controllers
             try
             {
                 // Step 1: 驗證購物車
-                if (request.CartItems == null || !request.CartItems.Any())
+                if (request?.CartItems == null || !request.CartItems.Any())
                     return Json(new CheckoutResponseVM { Success = false, Message = "購物車是空的" });
+                if (request.CartItems.Any(i => i.Quantity <= 0))
+                    return Json(new CheckoutResponseVM { Success = false, Message = "數量必須大於 0" });
 
                 var errorList = new List<(string Product, string Option, string Status)>();
                 decimal subtotal = 0;
                 var prices = new Dictionary<int, decimal>();
 
                 // Step 2: 檢查商品與庫存；單價以資料庫為準，不採用頁面送來的金額
+                var skuIds = request.CartItems.Select(i => i.SkuId).Distinct().ToList();
+                var skuById = await _context.ProdProductSkus
+                    .AsNoTracking()
+                    .Include(s => s.Product)
+                    .Where(s => skuIds.Contains(s.SkuId))
+                    .ToDictionaryAsync(s => s.SkuId);
+
                 foreach (var item in request.CartItems)
                 {
-                    var sku = await _context.ProdProductSkus
-                        .AsNoTracking()
-                        .Include(s => s.Product)
-                        .FirstOrDefaultAsync(s => s.SkuId == item.SkuId && s.ProductId == item.ProductId);
-
-                    if (sku == null)
+                    if (!skuById.TryGetValue(item.SkuId, out var sku) || sku.ProductId != item.ProductId)
                     {
                         errorList.Add(("未知商品", "無資料", "商品不存在"));
                         continue;
@@ -247,11 +255,8 @@ namespace tHerdBackend.ORD.Rcl.Areas.ORD.Controllers
             catch (Exception ex)
             {
                 await transaction.RollbackAsync();
-                return Json(new CheckoutResponseVM
-                {
-                    Success = false,
-                    Message = $"結帳失敗：{ex.Message}"
-                });
+                _logger.LogError(ex, "測試結帳失敗");
+                return Json(new CheckoutResponseVM { Success = false, Message = "結帳失敗，詳細原因請看伺服器紀錄" });
             }
         }
 

@@ -12,6 +12,9 @@ namespace tHerdBackend.ORD.Rcl.Areas.ORD.Controllers
         private readonly tHerdDBContext _db;
         public RmaController(tHerdDBContext db) => _db = db;
 
+        private static readonly string[] TabStatuses = { "pending", "review", "refunding", "reshipping", "done", "rejected" };
+        private const int MaxReviewCommentLength = 500;
+
         // 狀態中文轉換
         private string GetStatusText(string? status) => (status ?? "").ToLowerInvariant() switch
         {
@@ -29,8 +32,6 @@ namespace tHerdBackend.ORD.Rcl.Areas.ORD.Controllers
         public IActionResult Index(string? group = "all", int page = 1, int pageSize = 10, string? keyword = "")
         {
             var q = _db.OrdReturnRequests
-                .Include(r => r.Order)
-                .Include(r => r.OrdReturnItems).ThenInclude(ri => ri.OrderItem)
                 .AsNoTracking()
                 .AsQueryable();
 
@@ -40,17 +41,11 @@ namespace tHerdBackend.ORD.Rcl.Areas.ORD.Controllers
                 q = q.Where(r => r.RmaId.Contains(keyword) || r.Order.OrderNo.Contains(keyword));
             }
 
-            // 分組（依 Status）
-            switch (group)
-            {
-                case "pending": q = q.Where(r => r.Status == "pending"); break;
-                case "review": q = q.Where(r => r.Status == "review"); break;
-                case "refunding": q = q.Where(r => r.Status == "refunding"); break;
-                case "reshipping": q = q.Where(r => r.Status == "reshipping"); break;
-                case "done": q = q.Where(r => r.Status == "done"); break;
-                case "rejected": q = q.Where(r => r.Status == "rejected"); break;
-                default: break;
-            }
+            // 只接受已知的狀態頁籤，其他一律當全部
+            if (group != null && TabStatuses.Contains(group))
+                q = q.Where(r => r.Status == group);
+            else
+                group = "all";
 
             // 頁碼與每頁筆數夾在合法範圍，超過最後一頁就停在最後一頁
             pageSize = Math.Clamp(pageSize, 10, 100);
@@ -65,45 +60,30 @@ namespace tHerdBackend.ORD.Rcl.Areas.ORD.Controllers
                 .Select(r => new ReturnListVM
                 {
                     ReturnRequestId = r.ReturnRequestId,
-                    RmaNo = r.RmaId,
                     OrderNo = r.Order.OrderNo,
                     TypeName = r.RequestType,
                     ScopeName = r.RefundScope,
                     StatusName = r.Status,
-                    CreatedDate = r.CreatedDate,
-                    Reason = r.ReasonText,
-
-                    // 為確保可編譯，先以 ID 顯示，有商品/規格名稱時可改為 oi.Product.XXX / oi.Sku.XXX
-                    ProductName = r.OrdReturnItems
-                                        .OrderBy(i => i.RmaItemId)
-                                        .Select(i => "PID:" + i.OrderItem.ProductId)
-                                        .FirstOrDefault() ?? "",
-                    Spec = r.OrdReturnItems
-                                        .OrderBy(i => i.RmaItemId)
-                                        .Select(i => "SKU:" + i.OrderItem.SkuId)
-                                        .FirstOrDefault() ?? "",
-                    Qty = r.OrdReturnItems
-                                        .OrderBy(i => i.RmaItemId)
-                                        .Select(i => (int?)i.Qty)
-                                        .FirstOrDefault() ?? 0
+                    CreatedDate = r.CreatedDate
                 })
                 .ToList();
 
-            var tabs = new Dictionary<string, int>
-            {
-                { "all",       _db.OrdReturnRequests.AsNoTracking().Count() },
-                { "pending",   _db.OrdReturnRequests.AsNoTracking().Count(x => x.Status == "pending") },
-                { "review",    _db.OrdReturnRequests.AsNoTracking().Count(x => x.Status == "review") },
-                { "refunding", _db.OrdReturnRequests.AsNoTracking().Count(x => x.Status == "refunding") },
-                { "reshipping", _db.OrdReturnRequests.AsNoTracking().Count(x => x.Status == "reshipping") },
-                { "done",      _db.OrdReturnRequests.AsNoTracking().Count(x => x.Status == "done") },
-                { "rejected",  _db.OrdReturnRequests.AsNoTracking().Count(x => x.Status == "rejected") }
-            };
+            // 各狀態頁籤的筆數一次分組算完
+            var counts = _db.OrdReturnRequests.AsNoTracking()
+                .GroupBy(x => x.Status)
+                .Select(g => new { Status = g.Key, Count = g.Count() })
+                .ToList();
+            var byStatus = counts
+                .GroupBy(x => (x.Status ?? "").ToLowerInvariant())
+                .ToDictionary(g => g.Key, g => g.Sum(x => x.Count));
+            var tabs = new Dictionary<string, int> { ["all"] = counts.Sum(x => x.Count) };
+            foreach (var status in TabStatuses)
+                tabs[status] = byStatus.GetValueOrDefault(status);
 
             var vm = new ReturnListPageVM
             {
                 Keyword = keyword,
-                Group = group ?? "all",
+                Group = group,
                 Tabs = tabs,
                 Page = page,
                 PageSize = pageSize,
@@ -127,13 +107,30 @@ namespace tHerdBackend.ORD.Rcl.Areas.ORD.Controllers
 
             if (r == null) return Json(new { ok = false, message = "RMA not found." });
 
-            // 訂單品項（用 OrderItem，若要顯示商品名/規格名，可改為 oi.Product.Name / oi.Sku.XXX）
-            var orderItems = _db.OrdOrderItems
+            var orderItemRows = _db.OrdOrderItems
+                .AsNoTracking()
                 .Where(oi => oi.OrderId == r.OrderId)
+                .ToList();
+
+            // 商品名稱與規格一次查回
+            var productIds = orderItemRows.Select(x => x.ProductId).Distinct().ToList();
+            var skuIds = orderItemRows.Select(x => x.SkuId).Distinct().ToList();
+            var productNames = _db.ProdProducts.AsNoTracking()
+                .Where(p => productIds.Contains(p.ProductId))
+                .Select(p => new { p.ProductId, p.ProductName })
+                .ToDictionary(p => p.ProductId, p => p.ProductName);
+            var specs = _db.ProdProductSkus.AsNoTracking()
+                .Where(s => skuIds.Contains(s.SkuId))
+                .Select(s => new { s.SkuId, s.SpecCode })
+                .ToDictionary(s => s.SkuId, s => s.SpecCode);
+            string ProductNameOf(int productId) => productNames.GetValueOrDefault(productId) ?? $"商品 #{productId}";
+            string SpecOf(int skuId) => specs.GetValueOrDefault(skuId) ?? $"SKU #{skuId}";
+
+            var orderItems = orderItemRows
                 .Select(oi => new
                 {
-                    productName = "PID:" + oi.ProductId, // TODO: 可改為商品名稱
-                    skuSpec = "SKU:" + oi.SkuId,     // TODO: 可改為規格名稱
+                    productName = ProductNameOf(oi.ProductId),
+                    skuSpec = SpecOf(oi.SkuId),
                     unitPrice = oi.UnitPrice,
                     qty = oi.Qty,
                     subTotal = oi.UnitPrice * oi.Qty
@@ -144,8 +141,8 @@ namespace tHerdBackend.ORD.Rcl.Areas.ORD.Controllers
                 .OrderBy(i => i.RmaItemId)
                 .Select(i => new
                 {
-                    productName = "PID:" + i.OrderItem.ProductId, // TODO: 可改為商品名稱
-                    skuSpec = "SKU:" + i.OrderItem.SkuId,     // TODO: 可改為規格名稱
+                    productName = ProductNameOf(i.OrderItem.ProductId),
+                    skuSpec = SpecOf(i.OrderItem.SkuId),
                     originalQty = i.OrderItem.Qty,
                     qty = i.Qty,
                     approvedQty = i.ApprovedQty,
@@ -178,83 +175,6 @@ namespace tHerdBackend.ORD.Rcl.Areas.ORD.Controllers
             return Json(new { ok = true, rma = dto });
         }
 
-        // GET /ORD/Rma/DetailJson?id=123
-        [HttpGet]
-        public IActionResult DetailJson(int id)
-        {
-            var r = _db.OrdReturnRequests
-                .AsNoTracking()
-                .Include(x => x.Order)
-                .Include(x => x.OrdReturnItems)
-                    .ThenInclude(ri => ri.OrderItem)
-                .FirstOrDefault(x => x.ReturnRequestId == id);
-
-            if (r == null)
-                return Json(new { ok = false, message = "RMA not found." });
-
-            // 訂單品項：不要取 Product/Sku 導覽屬性的名稱，以 ID 組顯示字串即可
-            var orderItems = _db.OrdOrderItems
-                .AsNoTracking()
-                .Where(oi => oi.OrderId == r.OrderId)
-                .Select(oi => new
-                {
-                    product = "PID:" + oi.ProductId,
-                    productId = oi.ProductId,
-                    spec = "SKU:" + oi.SkuId,
-                    skuId = oi.SkuId,
-                    unitPrice = oi.UnitPrice,
-                    qty = oi.Qty
-                })
-                .ToList();
-
-            // RMA 明細：同樣只用 ID；退貨單價優先用 RefundUnitAmount，否則回退 OrderItem.UnitPrice
-            var rmaItems = r.OrdReturnItems
-                .OrderBy(i => i.RmaItemId)
-                .Select(i => new
-                {
-                    product = "PID:" + i.OrderItem.ProductId,
-                    productId = i.OrderItem.ProductId,
-                    spec = "SKU:" + i.OrderItem.SkuId,
-                    skuId = i.OrderItem.SkuId,
-                    originQty = i.OrderItem.Qty,
-                    applyQty = i.Qty,
-                    returnUnitPrice = i.RefundUnitAmount ?? i.OrderItem.UnitPrice,
-                    approvedQty = i.ApprovedQty,
-                    refundQty = i.RefundQty,
-                    reshipQty = i.ReshipQty
-                })
-                .ToList();
-
-            // 訂單金額：避免用不存在的 CouponName；用 CouponId 或 '-' 顯示
-            var subtotal = r.Order?.Subtotal ?? orderItems.Sum(x => x.unitPrice * x.qty);
-            var discountTotal = r.Order?.DiscountTotal ?? 0m;
-            var shippingFee = r.Order?.ShippingFee ?? 0m;
-            var total = subtotal - discountTotal + shippingFee;
-
-            var payload = new
-            {
-                order = new
-                {
-                    couponName = (r.Order?.CouponId != null) ? ("Coupon#" + r.Order.CouponId) : "-",
-                    discountAmount = discountTotal,
-                    shippingFee = shippingFee,
-                    totalAmount = total,
-                    items = orderItems
-                },
-                rma = new
-                {
-                    status = r.Status,
-                    createdDate = r.CreatedDate,
-                    reason = r.ReasonText ?? "-",
-                    items = rmaItems
-                }
-            };
-
-            return Json(payload);
-        }
-
-
-
         // 狀態只能照流程走：待審核／審核中 → 退款中／補寄中 或 駁回；退款中／補寄中 → 結單。
         // 前端會依狀態隱藏按鈕，但後端也要擋，避免已結單的再被核准（重複退款）。
         private static bool IsStatus(string? status, params string[] allowed)
@@ -273,23 +193,18 @@ namespace tHerdBackend.ORD.Rcl.Areas.ORD.Controllers
             if (!IsStatus(r.Status, "pending", "review"))
                 return Json(new { ok = false, message = "只有待審核或審核中的申請可以核准。" });
 
-            r.Status = nextStatus; // "refunding" / "reshipping"
-            r.RevisedDate = DateTime.UtcNow;
+            r.Status = nextStatus;
+            r.RevisedDate = DateTime.Now;
 
-            // 重要：批准時要更新 RMA 品項的核可數量
+            // 核准時核可數量 = 申請數量，再依退款或補寄填對應欄位
             var rmaItems = _db.OrdReturnItems.Where(x => x.ReturnRequestId == id).ToList();
             foreach (var item in rmaItems)
             {
+                item.ApprovedQty = item.Qty;
                 if (nextStatus == "refunding")
-                {
-                    item.ApprovedQty = item.Qty; // 將申請數量設為核可數量
-                    item.RefundQty = item.Qty;   // 退款數量
-                }
-                else if (nextStatus == "reshipping")
-                {
-                    item.ApprovedQty = item.Qty; // 將申請數量設為核可數量
-                    item.ReshipQty = item.Qty;   // 補寄數量
-                }
+                    item.RefundQty = item.Qty;
+                else
+                    item.ReshipQty = item.Qty;
             }
 
             _db.SaveChanges();
@@ -306,9 +221,13 @@ namespace tHerdBackend.ORD.Rcl.Areas.ORD.Controllers
             if (!IsStatus(r.Status, "pending", "review"))
                 return Json(new { ok = false, message = "只有待審核或審核中的申請可以駁回。" });
 
+            reason = reason?.Trim();
+            if (reason?.Length > MaxReviewCommentLength)
+                return Json(new { ok = false, message = $"駁回原因最多 {MaxReviewCommentLength} 字。" });
+
             r.Status = "rejected";
-            if (!string.IsNullOrWhiteSpace(reason)) r.ReviewComment = reason;
-            r.RevisedDate = DateTime.UtcNow;
+            if (!string.IsNullOrEmpty(reason)) r.ReviewComment = reason;
+            r.RevisedDate = DateTime.Now;
             _db.SaveChanges();
             return Json(new { ok = true, message = "已駁回。" });
         }
@@ -324,7 +243,7 @@ namespace tHerdBackend.ORD.Rcl.Areas.ORD.Controllers
                 return Json(new { ok = false, message = "只有退款中或補寄中的申請可以結單。" });
 
             r.Status = "done";
-            r.RevisedDate = DateTime.UtcNow;
+            r.RevisedDate = DateTime.Now;
             _db.SaveChanges();
             return Json(new { ok = true, message = "已結單。" });
         }

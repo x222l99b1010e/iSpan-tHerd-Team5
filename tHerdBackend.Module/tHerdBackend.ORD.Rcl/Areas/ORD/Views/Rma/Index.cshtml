@@ -343,10 +343,6 @@
         _ => scope ?? ""
     };
 
-    // 狀態按鈕樣式
-    string GetStatusButtonClass(string? status, string currentGroup) =>
-        currentGroup == status ? $"status-btn active status-{status}" : $"status-btn status-{status}";
-
     // 狀態 → badge 顏色（規範見 admin-common.css：等待處理=黃、進行中=藍、完成=綠、駁回=紅）
     string GetStatusBadgeClass(string? status) => (status ?? "").ToLowerInvariant() switch
     {
@@ -407,7 +403,6 @@
             <thead class="table-light">
                 <tr>
                     <th style="width:80px">#</th>
-                    <!--<th>RMA</th>-->
                     <th>訂單號</th>
                     <th>類型</th>
                     <th>範圍</th>
@@ -425,7 +420,6 @@
                                 #@r.ReturnRequestId
                             </a>
                         </td>
-                        <!--<td>@r.RmaNo</td>-->
                         <td>@r.OrderNo</td>
                         <td>@GetTypeText(r.TypeName)</td>
                         <td>@GetScopeText(r.ScopeName)</td>
@@ -512,14 +506,7 @@
 
 @section Scripts {
 
-    @* 核准、駁回、結單的 POST 都要帶防偽 token *@
-    @Html.AntiForgeryToken()
     <script>
-        // 只在同網站的請求帶防偽 token；跨網站（例如 CDN 語系檔）帶自訂標頭會被 CORS 擋下
-        $.ajaxPrefilter(function (options, originalOptions, xhr) {
-            if (!options.crossDomain) xhr.setRequestHeader('RequestVerificationToken', $('input[name="__RequestVerificationToken"]').val());
-        });
-
         // RMA Modal 相關變數
         let currentRmaId = 0;
 
@@ -556,8 +543,6 @@
             });
         });
 
-        // 跳轉頁面函式
-
         // 關鍵字輸入框自動回列表（清空時）
         $(function () {
           const $kw = $('input[name="keyword"]');
@@ -570,17 +555,13 @@
 
             // 從「有值」變成「空」→ 自動回到全部列表
             if (v === '' && hadValue) {
-              // 方式 A：送出表單（會帶 keyword= 空字串、page=1）
-              $form.trigger('submit');
-
-              // 若想完全不帶 keyword 參數，可改用方式 B（擇一）：
-              // location.href = '@Url.Action("Index", new { group = Model.Group, page = 1, pageSize = Model.PageSize })';
+                $form.trigger('submit');
             }
 
             hadValue = v.length > 0;
           });
 
-          // 也支援按 ESC 直接清空並回列表（小強化）
+          // 按 ESC 清空並回到全部列表
           $kw.on('keydown', function (e) {
             if (e.key === 'Escape') {
               $(this).val('');
@@ -640,7 +621,7 @@
                                     <td>${item.approvedQty}</td>
                                     <td>${item.refundQty}</td>
                                     <td>${item.reshipQty}</td>
-                                    <td>$${item.refundUnitAmount}</td>
+                                    <td>${item.refundUnitAmount == null ? '-' : '$' + item.refundUnitAmount}</td>
                                 </tr>
                             `;
                         });
@@ -661,7 +642,6 @@
             });
         }
 
-        // 更新 Modal 按鈕顯示
         // 狀態 → badge 顏色（與列表相同，規範見 admin-common.css）
         function rmaBadgeClass(status) {
             switch ((status || '').toLowerCase()) {
@@ -675,8 +655,8 @@
             }
         }
 
+        // 依狀態顯示 Modal 的操作按鈕；已結單或駁回的不顯示任何操作
         function updateModalButtons(statusName) {
-
             // 先隱藏所有按鈕
             $('#btnApproveRefund').hide();
             $('#btnApproveReship').hide();
@@ -690,8 +670,11 @@
                 $('#btnReject').show();
             } else if (statusName === '退款中' || statusName === '補寄中' || statusName === 'refunding' || statusName === 'reshipping') {
                 $('#btnComplete').show();
-            } else if (statusName === '處理完成' || statusName === '駁回' || statusName === 'done' || statusName === 'rejected') {
             }
+        }
+
+        function showPostError() {
+            Swal.fire('錯誤', '操作失敗，請稍後再試', 'error');
         }
 
         // 批准退款操作
@@ -713,7 +696,7 @@
                         } else {
                             Swal.fire({ title: '錯誤', text: response.message, icon: 'error' });
                         }
-                    });
+                    }).fail(showPostError);
                 }
             });
         }
@@ -737,7 +720,7 @@
                         } else {
                             Swal.fire({ title: '錯誤', text: response.message, icon: 'error' });
                         }
-                    });
+                    }).fail(showPostError);
                 }
             });
         }
@@ -773,7 +756,7 @@
                 } else {
                   Swal.fire({ title: '錯誤', text: response.message, icon: 'error' });
                 }
-              });
+              }).fail(showPostError);
             }
           });
         }
@@ -799,7 +782,7 @@
                         } else {
                             Swal.fire({ title: '錯誤', text: response.message, icon: 'error' });
                         }
-                    });
+                    }).fail(showPostError);
                 }
             });
         }
