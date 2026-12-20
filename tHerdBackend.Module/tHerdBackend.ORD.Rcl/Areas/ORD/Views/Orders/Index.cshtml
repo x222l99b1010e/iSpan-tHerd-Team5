@@ -234,24 +234,26 @@
                             }
                         </select>
                     </div>
-                    <div class="list-field list-field-range">
+                    <div class="list-field list-field-period">
                         <span class="list-label">建立日期</span>
-                        <div class="list-range">
-                            <input type="date" id="dtFrom" class="form-control" aria-label="建立日期起">
-                            <span>~</span>
-                            <input type="date" id="dtTo" class="form-control" aria-label="建立日期迄">
+                        <div class="list-period">
+                            <div class="list-range">
+                                <input type="date" id="dtFrom" class="form-control" aria-label="建立日期起">
+                                <span>~</span>
+                                <input type="date" id="dtTo" class="form-control" aria-label="建立日期迄">
+                            </div>
+                            <div class="list-range list-quick">
+                                <span class="list-or">或</span>
+                                <select id="quickRange" class="form-select" aria-label="快速區間">
+                                    <option value="">快速選擇區間</option>
+                                    <option value="1">近 1 個月</option>
+                                    <option value="3">近 3 個月</option>
+                                    <option value="6">近 6 個月</option>
+                                    <option value="9">近 9 個月</option>
+                                    <option value="12">近 1 年</option>
+                                </select>
+                            </div>
                         </div>
-                    </div>
-                    <div class="list-field">
-                        <label for="quickRange">快速區間</label>
-                        <select id="quickRange" class="form-select">
-                            <option value="">不指定</option>
-                            <option value="1">近 1 個月</option>
-                            <option value="3">近 3 個月</option>
-                            <option value="6">近 6 個月</option>
-                            <option value="9">近 9 個月</option>
-                            <option value="12">近 1 年</option>
-                        </select>
                     </div>
                 </div>
                 <div class="list-buttons">

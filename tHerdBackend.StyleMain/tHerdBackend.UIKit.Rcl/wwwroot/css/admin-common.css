@@ -49,6 +49,7 @@
      .list-toolbar            查詢列。只有搜尋框或一個條件時就是一列（input-group＋欄位）。
      .list-toolbar.list-filter  兩個以上條件：淡底色區塊，.list-fields 是等寬格子，
                               每格 .list-field（欄名在上、欄位在下）；起訖日期用 .list-field-range 佔兩格。
+                              起訖日期另有快速區間時，用 .list-field-period 自成一排：自訂起訖「或」快速選擇。
                               查詢、清除放在 .list-buttons，固定在右下角。
                               順序固定：搜尋框、下拉、日期。
      .list-tabs               狀態分頁鈕，放在查詢列下面靠左。
@@ -776,9 +777,36 @@ body .card > .card-body.list-controls {
     gap: .5rem;
 }
 
-.list-range > .form-control {
+.list-range > :is(.form-control, .form-select) {
     flex: 1 1 0;
     min-width: 0;
+}
+
+/* 自訂起訖＋快速區間：自成一排，放不下時兩組整組換行 */
+.list-field-period {
+    grid-column: 1 / -1;
+}
+
+.list-period {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem .75rem;
+}
+
+.list-period > .list-range {
+    flex: 0 1 24rem;
+    min-width: min(19rem, 100%);
+}
+
+.list-period > .list-quick {
+    flex-basis: 13rem;
+    min-width: min(11rem, 100%);
+}
+
+.list-or {
+    color: var(--admin-neutral-text);
+    white-space: nowrap;
 }
 
 @media (max-width: 575.98px) {
@@ -794,8 +822,12 @@ body .card > .card-body.list-controls {
         flex-basis: 100%;
     }
 
-    .list-range > span {
+    .list-range > span:not(.list-or) {
         display: none;
+    }
+
+    .list-period > .list-range {
+        flex-basis: 100%;
     }
 }
 
