@@ -1,0 +1,71 @@
+@model NutritionDetailVM
+@using System.Globalization
+@{
+    ViewData["Title"] = "食材營養明細";
+    var sample = Model.Sample;
+    string Text(string? value) => string.IsNullOrEmpty(value) ? "—" : value;
+    // 沒有資料顯示「—」，和實際的 0 分開
+    string Number(decimal? value) => value?.ToString("#,0.######", CultureInfo.InvariantCulture) ?? "—";
+}
+
+<div class="card mb-4">
+    <div class="card-header list-head">
+        <h6 class="m-0">@sample.SampleName</h6>
+        <div class="list-actions">
+            <a href="@ListReturnUrl.Build(Context, Url, "Nutritions", sample.SampleId)" class="btn btn-outline-secondary"><i class="fa-solid fa-arrow-left me-1"></i>返回列表</a>
+            <a asp-action="Edit" asp-route-id="@sample.SampleId" class="btn btn-primary"><i class="fa-solid fa-pen-to-square me-1"></i>編輯</a>
+        </div>
+    </div>
+    <div class="card-body">
+        <dl class="row mb-0">
+            <dt class="col-sm-2">整合編號</dt><dd class="col-sm-4">@sample.IntegrationCode</dd>
+            <dt class="col-sm-2">食品分類</dt><dd class="col-sm-4">@Model.CategoryName</dd>
+            <dt class="col-sm-2">俗名</dt><dd class="col-sm-4">@Text(sample.AliasName)</dd>
+            <dt class="col-sm-2">資料類別</dt><dd class="col-sm-4">@Model.DataTypeName</dd>
+            <dt class="col-sm-2">英文名稱</dt><dd class="col-sm-4">@Text(sample.SampleNameEn)</dd>
+            <dt class="col-sm-2">廢棄率（%）</dt><dd class="col-sm-4">@Number(sample.WasteRate)</dd>
+            <dt class="col-sm-2">內容物描述</dt><dd class="col-sm-10 mb-0">@Text(sample.ContentDesc)</dd>
+        </dl>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h6 class="m-0">營養數值（共 @Model.MeasurementCount 項，「—」代表沒有資料）</h6>
+    </div>
+    <div class="card-body">
+        <table class="table table-list align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>營養素</th>
+                    <th>單位</th>
+                    <th>每 100 克含量</th>
+                    <th>樣本數</th>
+                    <th>標準差</th>
+                    <th>每單位含量</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var group in Model.Groups)
+                {
+                    <tr><th colspan="6">@group.CategoryName</th></tr>
+                    foreach (var row in group.Rows)
+                    {
+                        <tr>
+                            <td>@row.AnalyteName</td>
+                            <td>@Text(row.Unit)</td>
+                            <td>@Number(row.ValuePer100g)</td>
+                            <td>@(row.SampleCount?.ToString() ?? "—")</td>
+                            <td>@Number(row.StdDev)</td>
+                            <td>@Number(row.ValuePerServing)</td>
+                        </tr>
+                    }
+                }
+                @if (Model.MeasurementCount == 0)
+                {
+                    <tr><td colspan="6" class="text-center text-muted py-4">這個食材還沒有營養數值</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

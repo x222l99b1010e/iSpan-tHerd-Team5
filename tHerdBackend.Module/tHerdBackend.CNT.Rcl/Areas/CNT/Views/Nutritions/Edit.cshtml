@@ -1,0 +1,237 @@
+@model NutritionEditVM
+@using System.Globalization
+@{
+    ViewData["Title"] = "編輯食材";
+    var id = Model.Input.SampleId;
+    var total = Model.Groups.Sum(g => g.Rows.Count);
+    // 輸入框的值不能有千分位；沒有資料就留白
+    string Number(decimal? value) => value?.ToString("0.######", CultureInfo.InvariantCulture) ?? "";
+}
+
+<div class="card mb-4">
+    <div class="card-header list-head">
+        <h6 class="m-0">基本資料</h6>
+        <div class="list-actions">
+            <a href="@ListReturnUrl.Build(Context, Url, "Nutritions", id)" class="btn btn-outline-secondary"><i class="fa-solid fa-arrow-left me-1"></i>返回列表</a>
+        </div>
+    </div>
+    <div class="card-body">
+        <form asp-action="Edit" asp-route-id="@id" method="post">
+            <partial name="_SampleFields" model="Model" />
+            <div class="mt-3">
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk me-1"></i>儲存基本資料</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card mb-4">
+    <div class="card-header">
+        <h6 class="m-0">新增營養素</h6>
+    </div>
+    <div class="card-body">
+        @if (Model.MissingAnalytes.Count == 0)
+        {
+            <p class="text-muted mb-0">所有營養素都已經加入。</p>
+        }
+        else
+        {
+            <div class="row g-2 align-items-end" id="addRow">
+                <div class="col-lg-4">
+                    <label class="form-label" for="addAnalyte">營養素</label>
+                    <select id="addAnalyte" class="form-select">
+                        <option value="">請選擇</option>
+                        @foreach (var analyte in Model.MissingAnalytes)
+                        {
+                            <option value="@analyte.AnalyteId">@analyte.Label</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-sm-6 col-lg">
+                    <label class="form-label" for="addValue">每 100 克含量</label>
+                    <input id="addValue" type="number" min="0" step="any" class="form-control" data-field="valuePer100g" />
+                </div>
+                <div class="col-sm-6 col-lg">
+                    <label class="form-label" for="addCount">樣本數</label>
+                    <input id="addCount" type="number" min="0" step="1" class="form-control" data-field="sampleCount" />
+                </div>
+                <div class="col-sm-6 col-lg">
+                    <label class="form-label" for="addStdDev">標準差</label>
+                    <input id="addStdDev" type="number" min="0" step="any" class="form-control" data-field="stdDev" />
+                </div>
+                <div class="col-sm-6 col-lg">
+                    <label class="form-label" for="addServing">每單位含量</label>
+                    <input id="addServing" type="number" min="0" step="any" class="form-control" data-field="valuePerServing" />
+                </div>
+                <div class="col-lg-auto">
+                    <button type="button" id="btnAddValue" class="btn btn-primary"><i class="fa-solid fa-plus me-1"></i>加入</button>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header list-head">
+        <h6 class="m-0">營養數值（@total 項，留白代表沒有資料）</h6>
+        <div class="list-actions">
+            <span id="changedHint" class="text-muted small align-self-center"></span>
+            <button type="button" id="btnSaveValues" class="btn btn-primary" disabled><i class="fa-solid fa-floppy-disk me-1"></i>儲存營養數值</button>
+        </div>
+    </div>
+    <div class="card-body">
+        <table class="table table-list align-middle mb-0" id="valueTable">
+            <thead>
+                <tr>
+                    <th>營養素</th>
+                    <th>單位</th>
+                    <th>每 100 克含量</th>
+                    <th>樣本數</th>
+                    <th>標準差</th>
+                    <th>每單位含量</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var group in Model.Groups)
+                {
+                    <tr><th colspan="7">@group.CategoryName</th></tr>
+                    foreach (var row in group.Rows)
+                    {
+                        <tr data-id="@row.MeasurementId" data-name="@row.AnalyteName">
+                            <td>@row.AnalyteName</td>
+                            <td>@(string.IsNullOrEmpty(row.Unit) ? "—" : row.Unit)</td>
+                            <td><input type="number" min="0" step="any" class="form-control form-control-sm" data-field="valuePer100g" value="@Number(row.ValuePer100g)" aria-label="@row.AnalyteName 每 100 克含量" /></td>
+                            <td><input type="number" min="0" step="1" class="form-control form-control-sm" data-field="sampleCount" value="@row.SampleCount" aria-label="@row.AnalyteName 樣本數" /></td>
+                            <td><input type="number" min="0" step="any" class="form-control form-control-sm" data-field="stdDev" value="@Number(row.StdDev)" aria-label="@row.AnalyteName 標準差" /></td>
+                            <td><input type="number" min="0" step="any" class="form-control form-control-sm" data-field="valuePerServing" value="@Number(row.ValuePerServing)" aria-label="@row.AnalyteName 每單位含量" /></td>
+                            <td>
+                                <button type="button" class="btn btn-sm btn-outline-danger js-delete-value"><i class="fa-solid fa-trash-can me-1"></i>刪除</button>
+                            </td>
+                        </tr>
+                    }
+                }
+                @if (total == 0)
+                {
+                    <tr><td colspan="7" class="text-center text-muted py-4">這個食材還沒有營養數值</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const urls = {
+                save: @Html.Raw(Json.Serialize(Url.Action("SaveValues", new { id }))),
+                add: @Html.Raw(Json.Serialize(Url.Action("AddValue", new { id }))),
+                remove: @Html.Raw(Json.Serialize(Url.Action("DeleteValue", new { id })))
+            };
+            const table = document.getElementById('valueTable');
+            const saveButton = document.getElementById('btnSaveValues');
+            const hint = document.getElementById('changedHint');
+
+            const inputs = row => Array.from(row.querySelectorAll('input[data-field]'));
+            const changedRows = () => Array.from(table.querySelectorAll('tr[data-id]'))
+                .filter(row => inputs(row).some(input => input.value !== input.defaultValue || input.validity.badInput));
+
+            function refresh() {
+                const count = changedRows().length;
+                saveButton.disabled = count === 0;
+                hint.textContent = count === 0 ? '' : `${count} 筆尚未儲存`;
+            }
+            table.addEventListener('input', refresh);
+            refresh();
+
+            window.addEventListener('beforeunload', e => {
+                if (changedRows().length > 0) e.preventDefault();
+            });
+
+            // 回傳輸入框的內容；有不合格的欄位就回 null 並指出是哪一格
+            function read(row, name) {
+                const data = {};
+                for (const input of inputs(row)) {
+                    if (!input.checkValidity()) {
+                        tHerd.warn(`${name}有欄位填錯了（只能填 0 以上的數字，樣本數要是整數）`);
+                        input.focus();
+                        return null;
+                    }
+                    data[input.dataset.field] = input.value === '' ? null : Number(input.value);
+                }
+                return data;
+            }
+
+            // 寫入動作不自動重試，逾時或失敗請使用者重新整理確認
+            async function post(url, options) {
+                try {
+                    const response = await fetch(url, Object.assign({ method: 'POST', signal: AbortSignal.timeout(15000) }, options));
+                    const result = await response.json();
+                    if (result.ok) return result;
+                    tHerd.error(result.message || '請稍後再試');
+                } catch (error) {
+                    tHerd.error('沒有收到伺服器回應，請重新整理頁面確認結果');
+                }
+                return null;
+            }
+
+            const json = body => ({ headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+
+            saveButton.addEventListener('click', async () => {
+                const values = [];
+                for (const row of changedRows()) {
+                    const data = read(row, `「${row.dataset.name}」`);
+                    if (!data) return;
+                    data.measurementId = Number(row.dataset.id);
+                    values.push(data);
+                }
+                const sent = changedRows();
+                saveButton.disabled = true;
+                const result = await post(urls.save, json(values));
+                if (result) {
+                    sent.forEach(row => inputs(row).forEach(input => input.defaultValue = input.value));
+                    tHerd.success(`已儲存 ${result.changed} 筆`);
+                }
+                refresh();
+            });
+
+            // 新增、刪除會重新整理頁面，還沒儲存的修改要先處理
+            function blockedByChanges() {
+                if (changedRows().length === 0) return false;
+                tHerd.warn('請先儲存營養數值的修改');
+                return true;
+            }
+
+            document.getElementById('btnAddValue')?.addEventListener('click', async e => {
+                if (blockedByChanges()) return;
+                const analyte = document.getElementById('addAnalyte');
+                if (!analyte.value) {
+                    tHerd.warn('請選擇營養素');
+                    return;
+                }
+                const data = read(document.getElementById('addRow'), '新增的');
+                if (!data) return;
+                data.analyteId = Number(analyte.value);
+
+                const button = e.currentTarget;
+                button.disabled = true;
+                if (await post(urls.add, json(data))) location.reload();
+                else button.disabled = false;
+            });
+
+            table.addEventListener('click', async e => {
+                const button = e.target.closest('.js-delete-value');
+                if (!button || blockedByChanges()) return;
+                const row = button.closest('tr');
+                const ok = await tHerd.confirm({ text: `確定要刪除「${row.dataset.name}」這筆數值？`, danger: true, confirmText: '刪除' });
+                if (!ok) return;
+
+                button.disabled = true;
+                const body = new FormData();
+                body.append('measurementId', row.dataset.id);
+                if (await post(urls.remove, { body })) location.reload();
+                else button.disabled = false;
+            });
+        })();
+    </script>
+}

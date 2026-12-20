@@ -1,0 +1,77 @@
+@model NutritionCategoriesVM
+@{
+    ViewData["Title"] = "分類管理";
+    var blocks = new[]
+    {
+        (Type: "food", Title: "食品分類", UsedLabel: "食材數", MaxLength: 100, Rows: Model.FoodCategories),
+        (Type: "analyte", Title: "營養素分類", UsedLabel: "營養素數", MaxLength: 50, Rows: Model.AnalyteCategories)
+    };
+}
+
+<div class="mb-3">
+    <a asp-controller="Nutritions" asp-action="Index" class="btn btn-outline-secondary"><i class="fa-solid fa-arrow-left me-1"></i>返回食材列表</a>
+</div>
+
+<div class="row g-4">
+    @foreach (var block in blocks)
+    {
+        <div class="col-xl-6">
+            <div class="card">
+                <div class="card-header">
+                    <h6 class="m-0">@block.Title</h6>
+                </div>
+                <div class="card-body">
+                    <form asp-action="Save" method="post" class="input-group mb-3">
+                        <input type="hidden" name="type" value="@block.Type" />
+                        <input type="hidden" name="id" value="0" />
+                        <input type="text" name="name" class="form-control" maxlength="@block.MaxLength" required placeholder="新的@(block.Title)名稱" aria-label="新的@(block.Title)名稱" />
+                        <button type="submit" class="btn btn-primary"><i class="fa-solid fa-plus me-1"></i>新增</button>
+                    </form>
+
+                    <table class="table table-list align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>名稱</th>
+                                <th>@block.UsedLabel</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var row in block.Rows)
+                            {
+                                var formId = $"{block.Type}-{row.Id}";
+                                <tr>
+                                    <td>
+                                        <input type="text" name="name" value="@row.Name" form="@formId" class="form-control form-control-sm" maxlength="@block.MaxLength" required aria-label="分類名稱" />
+                                    </td>
+                                    <td>@row.UsedCount.ToString("N0")</td>
+                                    <td>
+                                        <div class="table-actions">
+                                            <form asp-action="Save" method="post" id="@formId" class="d-inline">
+                                                <input type="hidden" name="type" value="@block.Type" />
+                                                <input type="hidden" name="id" value="@row.Id" />
+                                                <button type="submit" class="btn btn-sm btn-outline-primary"><i class="fa-solid fa-floppy-disk me-1"></i>儲存</button>
+                                            </form>
+                                            @if (row.UsedCount == 0)
+                                            {
+                                                <form asp-action="Delete" method="post" class="d-inline" data-confirm="確定要刪除「@row.Name」？">
+                                                    <input type="hidden" name="type" value="@block.Type" />
+                                                    <input type="hidden" name="id" value="@row.Id" />
+                                                    <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fa-solid fa-trash-can me-1"></i>刪除</button>
+                                                </form>
+                                            }
+                                            else
+                                            {
+                                                <button type="button" class="btn btn-sm btn-outline-danger" disabled title="使用中，不能刪除"><i class="fa-solid fa-trash-can me-1"></i>刪除</button>
+                                            }
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    }
+</div>

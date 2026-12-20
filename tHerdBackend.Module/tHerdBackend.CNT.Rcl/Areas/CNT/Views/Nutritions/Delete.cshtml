@@ -1,0 +1,27 @@
+@model NutritionDetailVM
+@{
+    ViewData["Title"] = "刪除食材";
+    var sample = Model.Sample;
+}
+
+<div class="card">
+    <div class="card-header">
+        <h6 class="m-0">刪除食材確認</h6>
+    </div>
+    <div class="card-body">
+        <p><strong>整合編號：</strong>@sample.IntegrationCode</p>
+        <p><strong>樣品名稱：</strong>@sample.SampleName</p>
+        <p><strong>食品分類：</strong>@Model.CategoryName</p>
+
+        <div class="alert alert-danger">
+            確定要刪除嗎？這個食材的 <strong>@Model.MeasurementCount</strong> 筆營養數值會一起刪除，刪除後無法復原。
+        </div>
+
+        <form asp-action="Delete" asp-route-id="@sample.SampleId" method="post">
+            <div class="d-flex gap-3">
+                <a href="@ListReturnUrl.Build(Context, Url, "Nutritions", sample.SampleId)" class="btn btn-outline-secondary"><i class="fa-solid fa-arrow-left me-1"></i>返回</a>
+                <button type="submit" class="btn btn-danger"><i class="fa-solid fa-trash-can me-1"></i>確定刪除</button>
+            </div>
+        </form>
+    </div>
+</div>

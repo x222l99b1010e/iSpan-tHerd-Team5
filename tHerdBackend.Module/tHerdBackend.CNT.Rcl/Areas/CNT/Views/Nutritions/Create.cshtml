@@ -1,0 +1,19 @@
+@model NutritionSampleFormVM
+@{
+    ViewData["Title"] = "新增食材";
+}
+
+<div class="card">
+    <div class="card-header">
+        <h6 class="m-0">新增食材</h6>
+    </div>
+    <div class="card-body">
+        <form asp-action="Create" method="post">
+            <partial name="_SampleFields" model="Model" />
+            <div class="d-flex gap-3 mt-4">
+                <a href="@ListReturnUrl.Build(Context, Url, "Nutritions")" class="btn btn-outline-secondary"><i class="fa-solid fa-arrow-left me-1"></i>返回列表</a>
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk me-1"></i>新增</button>
+            </div>
+        </form>
+    </div>
+</div>
