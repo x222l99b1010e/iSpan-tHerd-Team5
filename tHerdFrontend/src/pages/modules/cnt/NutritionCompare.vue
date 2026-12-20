@@ -230,6 +230,9 @@
           </select>
         </div>
       </div>
+      <p class="small text-muted mb-3">
+        「無資料」代表沒有這項檢驗數據，和 0 不同：圖上不畫、也不列入平均；雷達圖上會落在中心點，以滑鼠提示的文字為準。
+      </p>
 
       <div v-for="(grp, gi) in ui.groups" :key="gi" class="mb-5">
         <h5 class="main-color-green-text mb-3">單位：{{ grp.unit }}</h5>
@@ -369,6 +372,20 @@ const fmtNumber = (n, unit) => {
     maximumFractionDigits: digits
   })
 }
+
+// 沒有資料（null）和 0 是兩回事：缺值不畫、不列入統計，文字顯示「無資料」
+const MISSING_TEXT = '無資料'
+const toValue = v => {
+  if (v === null || v === undefined || v === '' || v === '-') return null
+  const n = Number(v)
+  return Number.isFinite(n) ? n : null
+}
+const fmtValue = (v, unitKey, showUnit) => {
+  const n = toValue(v)
+  return n === null ? MISSING_TEXT : `${fmtNumber(n, unitKey)} ${showUnit}`.trim()
+}
+// 提示框是用字串組 HTML，資料裡的名稱要先編碼
+const esc = s => echarts.format.encodeHTML(String(s ?? ''))
 
 // 判斷名稱是否就是「P/M/S」（容忍空白/大小寫）
   const isPMS = (a) => {
@@ -702,7 +719,7 @@ function renderAll() {
 
     // dataset[y(sample)][x(analyte)] = value
     const dataset = zhNames.map(() => [])
-    analytes.forEach((a, ai) => a.values.forEach((v, si) => { dataset[si][ai] = toNum(v.value) }))
+    analytes.forEach((a, ai) => a.values.forEach((v, si) => { dataset[si][ai] = toValue(v.value) }))
    // ✅ 先算 names/rows，後面雷達圖要用
    const names       = zhNames
    const namesPerRow = 3
@@ -827,14 +844,20 @@ function renderAll() {
         confine: true,
         formatter: (params) => {
           const analyte = params?.[0]?.axisValueLabel ?? params?.[0]?.axisValue ?? ''
-          let html = `<div style="margin-bottom:4px;"><strong>${analyte}</strong></div>`
+          let html = `<div style="margin-bottom:4px;"><strong>${esc(analyte)}</strong></div>`
+          // 堆疊圖畫的是百分比，不是含量
+          const text = v => {
+            if (ui.chartType !== 'stacked') return esc(fmtValue(v, unitKey, showUnit))
+            const n = toValue(v)
+            return n === null ? MISSING_TEXT : `${n.toFixed(1)}%`
+          }
           for (const p of params) {
             if (p.seriesName === '平均值') {
-              html += `<div>${p.marker} 平均值：<b>${fmtNumber(p.value, unitKey)} ${showUnit}</b></div>`
+              html += `<div>${p.marker} 平均值：<b>${text(p.value)}</b></div>`
             } else {
               const idx = zhNames.indexOf(p.seriesName)
               const en  = enTails[idx] ? `（${enTails[idx]}）` : ''
-              html += `<div>${p.marker} ${p.seriesName}${en}：<b>${fmtNumber(p.value, unitKey)} ${showUnit}</b></div>`
+              html += `<div>${p.marker} ${esc(p.seriesName + en)}：<b>${text(p.value)}</b></div>`
             }
           }
           return html
@@ -849,8 +872,8 @@ function renderAll() {
           const aIdx = p.data[0], sIdx = p.data[1]
           const analyte = analyteNames[aIdx]
           const en = enTails[sIdx] ? `（${enTails[sIdx]}）` : ''
-          return `<div style="margin-bottom:4px;"><strong>${analyte}</strong></div>
-                  <div>${p.marker} ${zhNames[sIdx]}${en}：<b>${fmtNumber(p.data[2], unitKey)} ${showUnit}</b></div>`
+          return `<div style="margin-bottom:4px;"><strong>${esc(analyte)}</strong></div>
+                  <div>${p.marker} ${esc(zhNames[sIdx] + en)}：<b>${esc(fmtValue(p.data[2], unitKey, showUnit))}</b></div>`
         }
       }
     }
@@ -859,7 +882,7 @@ function renderAll() {
       option.tooltip = {
         ...(option.tooltip || {}),
         trigger: option.tooltip?.trigger || 'axis',
-        valueFormatter: v => `${fmtNumber(v, unitKey)} ${showUnit}`.trim()
+        valueFormatter: v => fmtValue(v, unitKey, showUnit)
       }
     } // radar 維持 optionRadar 內建的 trigger: 'item'
 
@@ -881,7 +904,7 @@ function renderAll() {
             formatter: p =>
               isPercent
                 ? `${p.value?.toFixed?.(1) ?? p.value}%`
-                : `${fmtNumber(p.value, unitKey)} ${showUnit}`.trim()
+                : fmtValue(p.value, unitKey, showUnit)
           }
         }
       })
@@ -904,9 +927,11 @@ function resizeAll() {
 
 /* ----------------------- chart options ----------------------- */
 function optionBar(analyteNames, zhNames, dataset, unit) {
-  const averages = analyteNames.map((_, i) =>
-    dataset.reduce((sum, arr) => sum + (arr[i] || 0), 0) / Math.max(1, dataset.length)
-  );
+  // 只平均有資料的食材；全部都沒有資料就不畫
+  const averages = analyteNames.map((_, i) => {
+    const values = dataset.map(arr => arr[i]).filter(v => v !== null)
+    return values.length ? values.reduce((sum, v) => sum + v, 0) / values.length : null
+  });
   return {
     tooltip: { trigger: 'axis' },
     legend: { data: zhNames },
@@ -938,10 +963,10 @@ function optionRadar(analyteNames, zhNames, dataset, unit, cfg = {}) {
       formatter: (p) => {
         const i = zhNames.indexOf(p.name)
         const name = (i > -1 && enTails[i]) ? `${p.name}（${enTails[i]}）` : p.name;
-        let html = `<div style="margin-bottom:4px;"><strong>${name}</strong></div>`;
+        let html = `<div style="margin-bottom:4px;"><strong>${esc(name)}</strong></div>`;
         for (let k = 0; k < analyteNames.length; k++) {
-          const v = p.value?.[k];
-          html += `<div>• ${analyteNames[k]}：<b>${fmtNumber(v, unit)}</b></div>`;
+          const v = toValue(p.value?.[k]);
+          html += `<div>• ${esc(analyteNames[k])}：<b>${v === null ? MISSING_TEXT : fmtNumber(v, unit)}</b></div>`;
         }
         return html;
       }
@@ -972,7 +997,8 @@ function optionRadar(analyteNames, zhNames, dataset, unit, cfg = {}) {
 function optionHeatmap(analyteNames, zhNames, dataset, unit) {
   const data = [];
   for (let x = 0; x < zhNames.length; x++) {
-    for (let y = 0; y < analyteNames.length; y++) data.push([x, y, toNum(dataset[x][y])])
+    // '-' 是 ECharts 的「沒有值」，該格留白
+    for (let y = 0; y < analyteNames.length; y++) data.push([x, y, dataset[x][y] ?? '-'])
   }
   const safeLeft = 56;       // ← 更準的左邊距
   const rightPad = 28;  // 依左邊距做對稱微調
@@ -982,7 +1008,7 @@ function optionHeatmap(analyteNames, zhNames, dataset, unit) {
     xAxis: { type: 'category', data: zhNames, splitArea: { show: true } },
     yAxis: { type: 'category', data: analyteNames, splitArea: { show: true } },
     visualMap: {
-      min: 0, max: Math.max(1, ...data.map(d => d[2] || 0)),
+      min: 0, max: Math.max(1, ...data.map(d => d[2]).filter(Number.isFinite)),
       calculable: true, orient: 'horizontal', left: 'center', bottom: 10
     },
     tooltip: { position: 'top' }, // 會被上面的 renderAll 再覆寫成客製 formatter
@@ -994,9 +1020,9 @@ function optionHeatmap(analyteNames, zhNames, dataset, unit) {
 function optionStacked100(analyteNames, zhNames, dataset) {
   const cols = analyteNames.length, rows = zhNames.length;
   const sums = Array(cols).fill(0);
-  for (let c = 0; c < cols; c++) for (let r = 0; r < rows; r++) sums[c] += toNum(dataset[r][c]);
+  for (let c = 0; c < cols; c++) for (let r = 0; r < rows; r++) sums[c] += dataset[r][c] ?? 0;
 
-  const percent = dataset.map(row => row.map((v, c) => (sums[c] ? (toNum(v) / sums[c]) * 100 : 0)));
+  const percent = dataset.map(row => row.map((v, c) => (v === null ? null : sums[c] ? (v / sums[c]) * 100 : 0)));
   return {
     tooltip: { trigger: 'axis', valueFormatter: v => `${v?.toFixed?.(1) ?? v}%` },
     legend: { data: zhNames },
@@ -1005,7 +1031,7 @@ function optionStacked100(analyteNames, zhNames, dataset) {
     yAxis: { type: 'value', name: '%', max: 100, axisLabel: { formatter: '{value}%' } },
     series: zhNames.map((name, i) => ({
       name, type: 'bar', stack: 'total', emphasis: { focus: 'series' },
-      data: percent[i].map(v => Number.isFinite(v) ? Number(v.toFixed(2)) : 0)
+      data: percent[i].map(v => (v === null ? null : Number(v.toFixed(2))))
     }))
   };
 }
@@ -1013,8 +1039,8 @@ function optionStacked100(analyteNames, zhNames, dataset) {
 function optionBoxplot(analyteNames, dataset, unit) {
   // 對每個 analyte 計算五數：min, Q1, median, Q3, max
   const data = analyteNames.map((_, c) => {
-    const col = dataset.map(row => toNum(row[c])).filter(n => Number.isFinite(n)).sort((a,b) => a-b)
-    if (!col.length) return [0,0,0,0,0]
+    const col = dataset.map(row => row[c]).filter(v => v !== null).sort((a,b) => a-b)
+    if (!col.length) return ['-','-','-','-','-']
     const q1 = quantile(col, 0.25)
     const q2 = quantile(col, 0.5)
     const q3 = quantile(col, 0.75)
@@ -1031,7 +1057,6 @@ function optionBoxplot(analyteNames, dataset, unit) {
 }
 
 /* ----------------------- utils ----------------------- */
-function toNum(v) { const n = Number(v); return Number.isFinite(n) ? n : 0 }
 function quantile(arr, p) {
   if (!arr.length) return 0
   const pos = (arr.length - 1) * p
@@ -1106,7 +1131,7 @@ function exportCsv() {
     ;(grp.analytes || []).filter(a => !isPMS(a)).forEach(a => {
       const name = a.analyteName || ''
       ;(a.values || []).forEach(v => {
-        rows.push([unit, name, v?.sampleName ?? '', v?.value ?? ''])
+        rows.push([unit, name, v?.sampleName ?? '', v?.value ?? MISSING_TEXT])
       })
     })
   })

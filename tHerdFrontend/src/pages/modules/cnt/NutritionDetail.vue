@@ -48,7 +48,7 @@
         <!-- 次資訊列 -->
         <div class="sub-meta-row">
           <span class="sub-dot"></span>
-          <span class="sub-meta">每 100 g 基準 · 已隱藏 0 值營養素 · 資料來自營養資料庫</span>
+          <span class="sub-meta">每 100 g 基準 · 已隱藏 0 值營養素 ·「無資料」代表沒有這項檢驗數據 · 資料來自營養資料庫</span>
         </div>
 
         <!-- 🎛 工具列：排序 / Top5-10 / 匯出 -->
@@ -138,7 +138,7 @@
                 <span class="pill-name">{{ row.name }}</span>
                 <span class="pill-unit" v-if="row.unit">（{{ row.unit }}）</span>
               </div>
-              <div class="pill-value">
+              <div class="pill-value" :class="{ 'is-missing': row.valuePer100g === null }">
                 {{ displayVal(row.valuePer100g) }}
               </div>
             </li>
@@ -182,7 +182,8 @@ function collapseAll() {
   activeCats.value = []
 } 
 // ===== Helpers =====
-const displayVal = (v) => (v === null || v === undefined ? '-' : v)
+// 沒有資料和 0 是兩回事：缺值寫「無資料」
+const displayVal = (v) => (v === null || v === undefined ? '無資料' : v)
 
 // 自動英文（無英文名則產生；這裡保守處理，有需要可接翻譯 API）
 const sampleNameEnAuto = computed(() => {
@@ -191,9 +192,9 @@ const sampleNameEnAuto = computed(() => {
   return 'Auto English'
 })
 
-// 依「隱藏 0 值」原則先過濾來源；再分群、排序
+// 隱藏 0 值，沒有資料的保留（顯示「無資料」）；再分群、排序
 const grouped = computed(() => {
-  const source = nutrients.value.filter(x => (x?.valuePer100g ?? null) > 0)
+  const source = nutrients.value.filter(x => x.valuePer100g === null || x.valuePer100g > 0)
 
   const g = source.reduce((map, n) => {
     const key = n.category || '其他'
@@ -203,9 +204,12 @@ const grouped = computed(() => {
   }, {})
 
   const sortFn = (a, b) => {
-    if (sortOrder.value === 'asc')  return (a.valuePer100g ?? 0) - (b.valuePer100g ?? 0)
-    if (sortOrder.value === 'desc') return (b.valuePer100g ?? 0) - (a.valuePer100g ?? 0)
-    return 0 // none：維持原順序
+    if (sortOrder.value === 'none') return 0 // 維持原順序
+    // 沒有資料的一律排最後
+    if (a.valuePer100g === null || b.valuePer100g === null) {
+      return (a.valuePer100g === null) - (b.valuePer100g === null)
+    }
+    return sortOrder.value === 'asc' ? a.valuePer100g - b.valuePer100g : b.valuePer100g - a.valuePer100g
   }
   Object.keys(g).forEach(k => g[k].sort(sortFn))
   return g
@@ -431,12 +435,12 @@ async function fetchDetail() {
   const { sample: s, nutrients: n } = await getNutritionDetail(id)
   sample.value = s || sample.value
 
-  // 原始資料 → 標準化；保留 0 以便後續篩掉
+  // 原始資料 → 標準化；null（沒有資料）和 0 分開保留
   nutrients.value = (n || []).map(x => ({
     category: x.category || '其他',
     name: x.name,
     unit: x.unit || '',
-    valuePer100g: x.valuePer100g === 0 ? 0 : (x.valuePer100g ?? null)
+    valuePer100g: x.valuePer100g ?? null
   }))
 
   await renderCharts()
@@ -606,4 +610,9 @@ onBeforeUnmount(() => {
   .main-color-green-text / .main-color-white-text / .teal-reflect-button / .silver-reflect-button ...
   色票來源：你的 PPT 主題
 */
+
+.pill-value.is-missing {
+  color: #9ca3af;
+  font-weight: 400;
+}
 </style>

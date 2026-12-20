@@ -14,7 +14,7 @@ namespace tHerdBackend.Core.DTOs.Nutrition
 		public string Category { get; set; } = string.Empty;   // 如：維生素B群
 		public string Name { get; set; } = string.Empty;       // 如：維生素B1
 		public string Unit { get; set; } = string.Empty;       // mg, µg
-		public decimal ValuePer100g { get; set; }              // 每100g含量
+		public decimal? ValuePer100g { get; set; }             // 每100g含量；null 代表沒有資料，和 0 不同
 	}
 }
 

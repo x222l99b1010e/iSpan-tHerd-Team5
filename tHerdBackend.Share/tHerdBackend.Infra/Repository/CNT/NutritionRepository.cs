@@ -252,7 +252,7 @@ SELECT
     a.AnalyteId,
     a.AnalyteName,
     ISNULL(m.Unit, a.DefaultUnit) AS Unit,
-    ISNULL(m.ValuePer100g, 0) AS ValuePer100g
+    m.ValuePer100g
 FROM sid s
 JOIN CNT_Sample sm ON sm.SampleId = s.SampleId
 JOIN aid aa ON 1=1

@@ -80,7 +80,7 @@ namespace tHerdBackend.Services.CNT
 					Category = SafeString(n.Category),
 					Name = SafeString(n.Name),
 					Unit = SafeString(n.Unit),
-					ValuePer100g = ParseDecimal(n.ValuePer100g)
+					ValuePer100g = (decimal?)n.ValuePer100g
 				}).ToList()
 			};
 
@@ -107,15 +107,6 @@ namespace tHerdBackend.Services.CNT
 			var s = value?.ToString()?.Trim();
 			return string.IsNullOrEmpty(s) ? "-" : s;
 		}
-
-		private static decimal ParseDecimal(object? value)
-		{
-			if (value == null) return 0;
-			if (decimal.TryParse(value.ToString(), out var d)) return d;
-			return 0;
-		}
-
-		// 既有：GetSampleListAsync / GetSampleDetailAsync ...
 
 		public Task<IReadOnlyList<FoodCategoryDto>> GetFoodCategoriesAsync(CancellationToken ct = default)
 			=> _repo.GetFoodCategoriesAsync(ct);
@@ -158,7 +149,7 @@ namespace tHerdBackend.Services.CNT
 			var data = await _repo.CompareNutritionAsync(sIds, aIds, ct);
 
 			// -------------------------------
-			// 4️⃣ 缺值處理 + 單位分組
+			// 4️⃣ 單位分組（沒有數值的維持 null，不補 0）
 			// -------------------------------
 			var groupedByUnit = data
 				.GroupBy(x => (string)(x.Unit ?? "未知單位"))
@@ -175,12 +166,13 @@ namespace tHerdBackend.Services.CNT
 							values = sIds.Select(sampleId =>
 							{
 								var row = analyteGroup.FirstOrDefault(r => (int)r.SampleId == sampleId);
+								var value = row == null ? (decimal?)null : (decimal?)row.ValuePer100g;
 								return new
 								{
 									sampleId,
 									sampleName = row?.SampleName ?? $"Sample {sampleId}",
-									value = row != null ? (decimal)row.ValuePer100g : 0M,
-									hasData = row != null
+									value,
+									hasData = value != null
 								};
 							}).ToList()
 						})
