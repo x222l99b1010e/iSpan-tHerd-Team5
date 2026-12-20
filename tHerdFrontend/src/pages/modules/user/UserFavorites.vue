@@ -34,6 +34,8 @@
               </template>
             </el-input>
 
+            <el-button class="ms-2" @click="clearFilters">清除篩選</el-button>
+
             <el-select v-model="pageSize" class="ms-2 w-28" @change="handlePageSize">
               <el-option v-for="s in pageSizeOptions" :key="s" :label="s + ' /頁'" :value="s" />
             </el-select>
@@ -201,6 +203,13 @@ async function refresh() {
 function handleSearch() {
   // 搜尋時回到第一頁（在前端分頁中處理）
   page.value = 1
+}
+
+// 清除篩選：清掉關鍵字，回第 1 頁重新讀取
+function clearFilters() {
+  q.value = ''
+  page.value = 1
+  fetchFavorites()
 }
 
 // 調整每頁筆數

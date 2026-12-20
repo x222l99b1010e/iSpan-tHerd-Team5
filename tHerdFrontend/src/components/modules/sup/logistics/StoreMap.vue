@@ -50,6 +50,7 @@
         >
           查詢
         </button>
+        <button type="button" @click="clearFilters">清除篩選</button>
       </div>
     </div>
 
@@ -83,6 +84,7 @@
         />
 
         <button type="submit" :disabled="!addressInput || !selectedLogistics">搜尋最近門市</button>
+        <button type="button" @click="clearFilters">清除篩選</button>
       </form>
 
       <div class="example-buttons">
@@ -326,6 +328,26 @@ function closeUnified() {
   if (infoLock.value) return
   unifiedType.value = null
   unifiedInfo.value = null
+}
+
+// 清除篩選：選單、地址、地圖標記回到剛進頁面的狀態
+async function clearFilters() {
+  closeUnified()
+  selectedLogistics.value = null
+  selectedCity.value = '全台'
+  selectedStoreId.value = 'all'
+  addressInput.value = ''
+  markers.value = []
+  routePath.value = []
+  userLocation.value = null
+  distanceText.value = ''
+  activeMode.value = 'query'
+  mapCenter.value = { lat: 23.5, lng: 121 }
+  mapZoom.value = 7
+  // 物流商的 watch 會先重建地區、門市選項，跑完再清空，回到剛進頁面的樣子
+  await nextTick()
+  cityOptions.value = []
+  storeOptions.value = []
 }
 
 function onQuery() {

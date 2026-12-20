@@ -19,6 +19,9 @@
           <button class="btn teal-reflect-button text-white px-4" @click="state.showSampleDropdown = !state.showSampleDropdown">
             {{ state.showSampleDropdown ? '收起清單' : '展開全部食材' }}
           </button>
+          <button class="btn silver-reflect-button px-3 ms-2" @click="clearSampleFilter">
+            清除篩選
+          </button>
         </div>
       </div>
 
@@ -117,6 +120,9 @@
           />
         </div>
         <div class="col-md-6 text-md-end">
+          <button class="btn silver-reflect-button btn-sm text-dark px-3 me-2" @click="clearAnalyteFilter">
+            清除篩選
+          </button>
           <!-- 👇 DEMO 一鍵帶入：放在最左邊 -->
           <button
             class="btn teal-reflect-button btn-sm text-white px-3 me-2"
@@ -529,6 +535,21 @@ function filterSamples() {
   ui.filteredSamples = !kw
     ? ui.allSamples
     : ui.allSamples.filter(s => (s.sampleName || '').toLowerCase().includes(kw))
+}
+
+function clearSampleFilter() {
+  state.sampleKeyword = ''
+  filterSamples()
+}
+
+// 只清篩選條件；已勾選的營養素用旁邊的「清空」
+async function clearAnalyteFilter() {
+  state.analyteKeyword = ''
+  if (state.showAllAnalytes) {
+    state.showAllAnalytes = false
+    await loadAnalytes()
+  }
+  filterAnalytes()
 }
 
 function filterAnalytes() {

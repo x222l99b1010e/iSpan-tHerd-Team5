@@ -30,6 +30,7 @@
                   class="search-input"
                   placeholder="搜尋營養素（例：鈣、維生素B12、鐵）"
                 />
+                <el-button size="small" class="ms-2" @click="clearFilters">清除篩選</el-button>
               </div>
               <div class="mb-2">
                 <label style="font-size: 8;font-weight: 1000;font-style: italic;">
@@ -171,6 +172,11 @@ const exporting = ref(false)  // 匯出 loading
 const activeCats = ref([]) // 當前展開的分類
 function expandAll() {
   activeCats.value = Object.keys(filteredGrouped.value)
+}
+// 清除搜尋字，排序回到預設
+function clearFilters() {
+  q.value = ''
+  sortOrder.value = 'desc'
 }
 function collapseAll() {
   activeCats.value = []

@@ -22,6 +22,9 @@
           />
           <span class="select-none main-color-green-text font-semibold">{{ o.label }}</span>
         </label>
+        <button type="button" class="btn btn-sm btn-outline-secondary" @click="brandFilter = 'all'">
+          清除篩選
+        </button>
       </div>
 
       <div

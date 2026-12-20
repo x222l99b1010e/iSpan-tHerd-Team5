@@ -142,6 +142,13 @@ function toggleSelectAll(e) {
   emitChange()
 }
 
+// 父層「清除篩選」用：勾選和搜尋字一起清掉
+function reset() {
+  keyword.value = ''
+  selectedBrands.value = []
+}
+defineExpose({ reset })
+
 // ===================== 雙向綁定 =====================
 watch(selectedBrands, (val) => emit('update:modelValue', val))
 function emitChange() {

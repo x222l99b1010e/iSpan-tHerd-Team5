@@ -23,6 +23,7 @@
               placeholder="搜尋文章標題關鍵字…"
             />
             <button class="btn teal-reflect-button text-white" type="submit">搜尋</button>
+            <button class="btn btn-outline-secondary" type="button" @click="clearFilters">清除篩選</button>
           </div>
         </form>
       </div>
@@ -256,6 +257,18 @@ function onSearch() {
   });
   state.page = 1;
   loadArticles();
+}
+
+// 清除關鍵字與分類，回到第 1 頁
+function clearFilters() {
+  const hadCategory = currentCategoryId.value !== null;
+  state.q = "";
+  state.page = 1;
+  router.replace({
+    query: { ...route.query, q: undefined, categoryId: undefined, page: 1, scroll: "list" },
+  });
+  // 分類有變時由上面的 watch 重新載入
+  if (!hadCategory) loadArticles();
 }
 
 function goPage(p) {

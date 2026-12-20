@@ -86,6 +86,9 @@
             <i class="bi bi-hand-thumbs-up me-1"></i>
             {{ tag }}
           </button>
+          <button type="button" class="btn btn-sm btn-outline-secondary mb-2" @click="selectedTags = []">
+            清除篩選
+          </button>
         </div>
 
         <!-- 排序選項 -->
