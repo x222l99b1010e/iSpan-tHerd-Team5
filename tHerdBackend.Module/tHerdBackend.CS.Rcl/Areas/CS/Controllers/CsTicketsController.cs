@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
+using tHerdBackend.Core.DTOs.CS;
 using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Interfaces.CS;
 
@@ -22,9 +23,11 @@ namespace tHerdBackend.CS.Rcl.Areas.CS.Controllers
 		}
 
 		// 工單清單頁
-		public async Task<IActionResult> Index()
+		public async Task<IActionResult> Index([FromQuery] TicketQuery query)
 		{
-			var tickets = await _service.GetAllAsync();
+			var tickets = await _service.SearchAsync(query);
+			ViewData["Query"] = query;
+			ViewData["Categories"] = await _service.GetCategoryOptionsAsync();
 			return View(tickets);
 		}
 

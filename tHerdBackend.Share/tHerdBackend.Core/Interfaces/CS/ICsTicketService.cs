@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.Http;
+using tHerdBackend.Core.DTOs.Common;
 using tHerdBackend.Core.DTOs.CS;
 
 namespace tHerdBackend.Core.Interfaces.CS
@@ -6,8 +7,11 @@ namespace tHerdBackend.Core.Interfaces.CS
 	/// <summary>客服工單服務層介面</summary>
 	public interface ICsTicketService
 	{
-		/// <summary>取得全部工單清單（後台）</summary>
-		Task<IEnumerable<TicketsDto>> GetAllAsync();
+		/// <summary>依條件查詢工單清單並分頁（後台）；超出範圍的條件會先收回</summary>
+		Task<PagedResult<TicketsDto>> SearchAsync(TicketQuery query);
+
+		/// <summary>查詢列用的問題分類</summary>
+		Task<IReadOnlyList<TicketCategoryOption>> GetCategoryOptionsAsync();
 
 		/// <summary>
 		/// 建立新工單。會員編號與優先順序由伺服器決定，不採用表單的值；

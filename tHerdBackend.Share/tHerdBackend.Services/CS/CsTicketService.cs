@@ -5,6 +5,7 @@ using System.Net;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using tHerdBackend.Core.DTOs;
+using tHerdBackend.Core.DTOs.Common;
 using tHerdBackend.Core.DTOs.CS;
 using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Interfaces.CS;
@@ -39,7 +40,13 @@ namespace tHerdBackend.Services.CS
 			_logger = logger;
 		}
 
-		public Task<IEnumerable<TicketsDto>> GetAllAsync() => _repo.GetAllAsync();
+		public Task<PagedResult<TicketsDto>> SearchAsync(TicketQuery query)
+		{
+			query.Normalize();
+			return _repo.SearchAsync(query);
+		}
+
+		public Task<IReadOnlyList<TicketCategoryOption>> GetCategoryOptionsAsync() => _repo.GetCategoryOptionsAsync();
 
 		public async Task<int> CreateAsync(TicketIn input, IFormFile? image, int? userNumberId, string? accountEmail)
 		{

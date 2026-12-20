@@ -1,4 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using tHerdBackend.Core.DTOs.Common;
 using tHerdBackend.Core.DTOs.CS;
 using tHerdBackend.Infra.Models;
 using tHerdBackend.Infra.Repositories.Interfaces.CS;
@@ -18,14 +19,47 @@ namespace tHerdBackend.Infra.Repositories.CS
 			_db = db;
 		}
 
-		// 後台：取得全部客服工單清單
-		public async Task<IEnumerable<TicketsDto>> GetAllAsync()
+		// 後台：依條件查詢工單清單，只撈目前這一頁
+		public async Task<PagedResult<TicketsDto>> SearchAsync(TicketQuery query)
 		{
-			var list = await (
-				from t in _db.CsTickets.AsNoTracking()
+			var tickets = _db.CsTickets.AsNoTracking();
+
+			if (query.Keyword is { } keyword)
+			{
+				// 純數字時順便比對工單編號與會員編號
+				int? number = int.TryParse(keyword, out var parsed) ? parsed : null;
+				tickets = tickets.Where(t => t.Subject.Contains(keyword) || t.Email.Contains(keyword)
+					|| (number != null && (t.TicketId == number || t.UserId == number)));
+			}
+
+			if (query.CategoryId is { } categoryId)
+				tickets = categoryId == 0
+					? tickets.Where(t => t.CategoryId == null)
+					: tickets.Where(t => t.CategoryId == categoryId);
+
+			if (query.Status == TicketCodes.StatusPending)
+				tickets = tickets.Where(t => t.Status == 0 || t.Status == TicketCodes.StatusPending);
+			else if (query.Status is { } status)
+				tickets = tickets.Where(t => t.Status == status);
+
+			if (query.DateFrom is { } from)
+				tickets = tickets.Where(t => t.CreatedDate >= from);
+			// 迄日含整天；DateTime 上限再加一天會溢位，那種情況等於不設迄日
+			if (query.DateTo is { } to && to < DateTime.MaxValue.Date)
+			{
+				var next = to.AddDays(1);
+				tickets = tickets.Where(t => t.CreatedDate < next);
+			}
+
+			var total = await tickets.CountAsync();
+			var lastPage = Math.Max(1, (int)Math.Ceiling(total / (double)query.PageSize));
+			var page = Math.Min(query.Page, lastPage);
+
+			var rows = await (
+				from t in tickets
 				join c in _db.CsFaqCategories on t.CategoryId equals c.CategoryId into cat
 				from c in cat.DefaultIfEmpty()
-				orderby t.CreatedDate descending
+				orderby t.CreatedDate descending, t.TicketId descending
 				select new
 				{
 					t.TicketId,
@@ -37,9 +71,9 @@ namespace tHerdBackend.Infra.Repositories.CS
 					t.Priority,
 					t.CreatedDate
 				}
-			).ToListAsync();
+			).Skip((page - 1) * query.PageSize).Take(query.PageSize).ToListAsync();
 
-			return list.Select(x => new TicketsDto
+			var items = rows.Select(x => new TicketsDto
 			{
 				TicketId = x.TicketId,
 				UserId = x.UserId,
@@ -50,7 +84,15 @@ namespace tHerdBackend.Infra.Repositories.CS
 				PriorityText = TicketCodes.PriorityText(x.Priority),
 				CreatedDate = x.CreatedDate
 			});
+
+			return new PagedResult<TicketsDto>(items, total, page, query.PageSize);
 		}
+
+		public async Task<IReadOnlyList<TicketCategoryOption>> GetCategoryOptionsAsync()
+			=> await _db.CsFaqCategories.AsNoTracking()
+				.OrderBy(c => c.OrderSeq).ThenBy(c => c.CategoryId)
+				.Select(c => new TicketCategoryOption(c.CategoryId, c.CategoryName))
+				.ToListAsync();
 
 		// 前台：建立新客服工單（主表、第一筆歷程、第一則訊息一次存檔）
 		public async Task<int> CreateAsync(TicketIn dto)
