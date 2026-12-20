@@ -62,7 +62,7 @@ namespace tHerdBackend.CS.Rcl.Areas.CS.ViewModels
 
         [Range(0, int.MaxValue, ErrorMessage = "排序需為 0 以上整數")]
         [Display(Name = "排序")]
-        public int? OrderSeq { get; set; }   // ← 改成 int? 並加上 Required
+        public int? OrderSeq { get; set; }
      
 
         [Display(Name = "最近發布時間")]
@@ -130,7 +130,7 @@ namespace tHerdBackend.CS.Rcl.Areas.CS.ViewModels
 
         [Range(0, int.MaxValue, ErrorMessage = "排序需為 0 以上整數")]
         [Display(Name = "排序")]
-        public int? OrderSeq { get; set; }   // ← 改成 int? 並加上 Required
+        public int? OrderSeq { get; set; }
 
         [Display(Name = "啟用")]
         public bool IsActive { get; set; }
@@ -156,7 +156,6 @@ namespace tHerdBackend.CS.Rcl.Areas.CS.ViewModels
         [Display(Name = "建立時間")]
         public DateTime CreatedDate { get; set; }
 
-        // ⬇⬇ 取代原本的 FaqId / FaqTitle
         [Display(Name = "所屬 FAQ")]
         public List<FaqRefVM> Faqs { get; set; } = new();
     }

@@ -19,7 +19,7 @@ namespace tHerdBackend.Core.Interfaces.CNT
 			int tagId,
 			int page,
 			int pageSize,
-			string sort   // ⭐ 新增
+			string sort   // 新增
 		);
 	}
 }

@@ -26,11 +26,11 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.ViewModels
 		[Display(Name = "排序")]
 		public int OrderSeq { get; set; }
 
-		// 🆕 Video Block
+		// Video Block
 		[Display(Name = "影片連結")]
 		public string? VideoUrl { get; set; }
 
-		// 🆕 CTA Block
+		// CTA Block
 		[Display(Name = "CTA 按鈕文字")]
 		public string? CtaText { get; set; }
 

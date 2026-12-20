@@ -141,7 +141,6 @@
                                data-id="@c.CategoryId"
                                @(c.IsActive ? "checked" : "")
                                aria-label="啟用狀態切換" />
-                        @* 原本的 label 整段刪掉 *@
                     </div>
                 </td>
 
@@ -230,7 +229,6 @@
             table.on('draw', initTooltips);
 
             // ===== 啟用切換（開關）=====
-            // 修正點：避免 success 後多餘逗號造成整段 JS 中斷 -> DataTables 無法初始化（分頁消失）
             $('#catTable').on('change', '.js-toggle-active', function () {
                 const $chk = $(this);
                 const id = $chk.data('id');

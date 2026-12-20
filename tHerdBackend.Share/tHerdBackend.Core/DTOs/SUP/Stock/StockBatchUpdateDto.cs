@@ -10,7 +10,7 @@
 
 		public string Remark { get; set; }      // 備註
 
-		public string UserId { get; set; }      // 操作人（可選，看你要不要記錄）
+		public string UserId { get; set; }      // 操作人
 	}
 
 }

@@ -52,7 +52,7 @@ namespace tHerdBackend.Infra.Repository.CNT
 		}
 
 		// =========================================================================
-		// 🆕 GetSampleByIdAsync：查單一 Sample（Detail 專用）
+		// GetSampleByIdAsync：查單一 Sample（Detail 專用）
 		// =========================================================================
 		public async Task<dynamic?> GetSampleByIdAsync(int sampleId, CancellationToken ct = default)
 		{
@@ -80,7 +80,6 @@ WHERE s.SampleId = @SampleId;
 		}
 
 		// =========================================================================
-		// GetSamplesAsync（原本列表查詢保留）
 		// =========================================================================
 		public async Task<(IReadOnlyList<dynamic> Items, int TotalCount)> GetSamplesAsync(
 			string? keyword,

@@ -99,7 +99,6 @@
             max-width: 1200px !important;
             padding: 15px 1rem !important;
         }
-        /* 自訂你想要的值 */
         @@media (min-width: 1200px) {
             .p-md-6 {
                 padding: 3rem !important;
@@ -247,7 +246,7 @@
 
             .btn-icon:hover {
                 transform: scale(1.3);
-                color: #4b176c; /* 或你想要的深一點紫色，加強 hover 效果 */
+                color: #4b176c;
             }
 
         .table-warning {
@@ -1090,13 +1089,6 @@
           refreshSpecOptions();
         }
 
-        // function refreshIndexes() {
-        //     document.querySelectorAll("#specConfigTags .draggable-tag").forEach((tag, i) => {
-        //         const hidden = tag.querySelector("input[type=hidden]");
-        //         hidden.name = `SpecConfigs[${i}].GroupName`;
-        //     });
-        // }
-
         function refreshIndexes() {
           document.querySelectorAll("#specConfigTags .draggable-tag").forEach((tag, i) => {
             tag.querySelector("input[name*='GroupName']").name = `SpecConfigs[${i}].GroupName`;
@@ -1312,7 +1304,6 @@
             allowClear: true,
             width: '100%',
             minimumInputLength: 0     // 一展開就能看到清單，同時可打字
-            // 若放在 Bootstrap Modal 裡，請加：dropdownParent: $('#yourModalId')
           })
           // 聚焦自動展開 + 聚焦搜尋框（就能直接打）
           .on('focus', function(){ $(this).select2('open'); })
@@ -1339,7 +1330,7 @@
             handle: '.card-header',  // 只能抓 header 拖動
             ghostClass: 'dragging',  // 拖曳時的 CSS class
             onEnd: function (evt) {
-                // 這裡你可以用 AJAX 把新排序傳回後端
+                // 新排序只更新畫面上的欄位，存檔時一起送出
             }
         });
 
@@ -1361,7 +1352,7 @@
             btn.setAttribute('aria-expanded', tgt.classList.contains('show') ? 'true' : 'false');
           });
 
-            // 🔒 防止 Enter 鍵觸發送出（僅在非 textarea 內）
+            // 防止 Enter 鍵觸發送出（僅在非 textarea 內）
             document.getElementById("productCreateForm").addEventListener("keydown", function (e) {
               if (e.key === "Enter" && e.target.tagName !== "TEXTAREA") {
                 e.preventDefault();

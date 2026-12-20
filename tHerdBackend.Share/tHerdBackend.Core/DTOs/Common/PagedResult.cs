@@ -20,7 +20,6 @@ namespace tHerdBackend.Core.DTOs.Common
 			PageSize = pageSize;
 		}
 
-		// —— 你原本的屬性（舊鍵名）——
 		public int TotalCount { get; set; }     // 全部筆數
 		public int PageIndex { get; set; }      // 第幾頁（從 1 起）
 		public int PageSize { get; set; }       // 每頁筆數
@@ -34,7 +33,7 @@ namespace tHerdBackend.Core.DTOs.Common
 		public int Page => PageIndex;
 
 		// 若前端希望鍵名是小寫 items，就不需要處理；已是 Items → items（預設 camelCase）
-		// 若你有啟用 System.Text.Json 的 camelCase（預設會把 Items 變成 items）
+		// System.Text.Json 預設把 Items 輸出成 items
 		// 就不用再加別名。這裡保留 Items 即可。
 	}
 }

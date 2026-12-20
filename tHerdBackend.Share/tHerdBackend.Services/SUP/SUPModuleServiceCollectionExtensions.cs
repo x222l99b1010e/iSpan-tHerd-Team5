@@ -48,7 +48,7 @@ namespace tHerdBackend.Services.SUP
 			// 1. 註冊通用的內容服務 (用於 Controller 內部的協調)
 			services.AddScoped<IContentService, ContentService>();
 
-			// 2. 註冊所有內容模組的泛型倉儲 (這是關鍵修正，用泛型介面註冊實作)
+			// 2. 註冊內容區塊的泛型倉儲
 			services.AddScoped<IGenericContentRepository<BrandAccordionContentDto>, BrandAccordionRepository>();
 			services.AddScoped<IGenericContentRepository<BannerDto>, BrandBannerRepository>();
 			services.AddScoped<IGenericContentRepository<BrandArticleDto>, BrandArticleRepository>();

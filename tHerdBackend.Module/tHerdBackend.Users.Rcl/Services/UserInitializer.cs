@@ -22,7 +22,7 @@ namespace tHerdBackend.USER.Rcl.Services
 			var configuration = serviceProvider.GetRequiredService<IConfiguration>();
 			var userService = serviceProvider.GetRequiredService<UserService>();
 
-			// ★ 靜態類別不能用 ILogger<T>，改用 ILoggerFactory 建立具名 logger
+			// 靜態類別不能用 ILogger<T>，改用 ILoggerFactory 建立具名 logger
 			var loggerFactory = serviceProvider.GetRequiredService<ILoggerFactory>();
 			ILogger logger = loggerFactory.CreateLogger(nameof(UserInitializer));
 
@@ -38,13 +38,6 @@ namespace tHerdBackend.USER.Rcl.Services
 				throw new InvalidOperationException("ModuleAdminPassword not configured in secrets.json.");
 			if (string.IsNullOrWhiteSpace(userPassword))
 				throw new InvalidOperationException("UserPassword not configured in secrets.json.");
-
-			// 若已存在任一使用者，避免重複 seeding（可依需求調整）
-			//if (await userManager.Users.AnyAsync())
-			//{
-			//	logger.LogInformation("Users already exist. Skipping user seeding.");
-			//	return;
-			//}
 
 			// 模組管理員角色清單（需先由 RoleInitializer 建好）
 			string[] moduleAdminRoles =

@@ -220,7 +220,7 @@ OFFSET @Skip ROWS FETCH NEXT @Take ROWS ONLY;");
 					PreviewLength = (int)main.PreviewLength,
 					Price = (decimal?)main.Price,
 					Tags = tagRows,
-					// ★ 關鍵：把 PageTypeId 塞進 DTO，給 Service 作推薦使用
+					// 關鍵：把 PageTypeId 塞進 DTO，給 Service 作推薦使用
 					PageTypeId = (int)main.PageTypeId
 				};
 

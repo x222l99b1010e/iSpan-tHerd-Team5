@@ -24,12 +24,12 @@
         </div>
     </div>
     <div class="card-body">
-        <!-- 🔹 檔案清單容器（Partial 可被 AJAX 刷新）；預設先留空，讓 JS 初次載入時顯示全域遮罩 -->
+        <!-- 檔案清單容器（Partial 可被 AJAX 刷新）；預設先留空，讓 JS 初次載入時顯示全域遮罩 -->
         <div id="fileListContainer"></div>
     </div>
 </div>
 
-<!-- 🔹 上傳模組（Modal） -->
+<!-- 上傳模組（Modal） -->
 @await Component.InvokeAsync("UploadImageModal", new {
     moduleId = ViewContext.RouteData.Values["area"],
     progId = ViewContext.RouteData.Values["controller"],
@@ -48,7 +48,7 @@
             // 初始化上傳模組
             UploadImageModal.init("uploadImageModal");
 
-            // === ✅ 顯示全域遮罩 ===
+            // === 顯示全域遮罩 ===
             if (typeof showGlobalLoading === "function") {
                 showGlobalLoading("載入中，請稍候...");
             }
@@ -64,7 +64,7 @@
                 console.error("❌ 初次載入失敗：", err);
                 Swal.fire("錯誤", "載入圖片列表時發生問題", "error");
             } finally {
-                // === ✅ 隱藏全域遮罩 ===
+                // === 隱藏全域遮罩 ===
                 if (typeof hideGlobalLoading === "function") {
                     hideGlobalLoading();
                 }

@@ -37,7 +37,7 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
         [HttpGet]
         public IActionResult Index() => View();
 
-        // ✅ 圖片上傳（上傳至雲端）
+        // 圖片上傳（上傳至雲端）
         [HttpPost]
         public async Task<IActionResult> UploadToCloud(IFormFile file)
         {
@@ -92,12 +92,12 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
             }
         }
 
-        // ✅ 新增廣告畫面
+        // 新增廣告畫面
         [HttpGet]
         public IActionResult Create() =>
             PartialView("~/Areas/MKT/Views/Partial/_CreateAdModal.cshtml");
 
-        // ✅ 新增廣告（POST）
+        // 新增廣告（POST）
         [HttpPost]
         public async Task<IActionResult> Create(MktAd model)
         {
@@ -135,7 +135,7 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
             return Json(new { success = true, message = "廣告已新增" });
         }
 
-        // ✅ FullCalendar 點擊編輯：支援 /MKT/Ads/Edit/1004
+        // FullCalendar 點擊編輯：支援 /MKT/Ads/Edit/1004
         [HttpGet("{id:int}")]
         public async Task<IActionResult> Edit(int id)
         {
@@ -146,13 +146,13 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
             if (ad == null)
                 return NotFound();
 
-            // ✅ 防呆：確保 Img 不為 null
+            // 防呆：確保 Img 不為 null
             ad.Img ??= new SysAssetFile();
 
             return PartialView("~/Areas/MKT/Views/Partial/_EditAdModal.cshtml", ad);
         }
 
-        // ✅ 編輯廣告（POST）
+        // 編輯廣告（POST）
         [HttpPost]
         public async Task<IActionResult> Edit(MktAd model)
         {
@@ -184,7 +184,7 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
             ad.Reviser = _me.UserNumberId;
             ad.RevisedDate = DateTime.Now;
 
-            // ✅ 僅當新圖片存在時才更新 ImgId
+            // 僅當新圖片存在時才更新 ImgId
             if (model.ImgId.HasValue && model.ImgId > 0)
                 ad.ImgId = model.ImgId;
 
@@ -192,7 +192,7 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
             return Json(new { success = true, message = "更新成功" });
         }
 
-        // ✅ 取得單一廣告（JSON 給動態用）
+        // 取得單一廣告（JSON 給動態用）
         [HttpGet]
         public async Task<IActionResult> GetAdById(int id)
         {
@@ -222,7 +222,7 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
             });
         }
 
-        // ✅ 廣告清單（DataTables 伺服器分頁）。要啟用且上架前台才會顯示，清單分類用同一套條件
+        // 廣告清單（DataTables 伺服器分頁）。要啟用且上架前台才會顯示，清單分類用同一套條件
         [HttpGet]
         public async Task<IActionResult> GetList([FromQuery] MktListRequest request)
         {
@@ -248,7 +248,7 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
                 .ToMktListAsync(request, (rows, sort, asc) => sort == "type" ? rows.OrderByDirection(r => r.Type, asc) : null));
         }
 
-        // ✅ FullCalendar 事件資料
+        // FullCalendar 事件資料
         [HttpGet]
         public async Task<IActionResult> GetEvents(string? start, string? end)
         {
@@ -277,7 +277,7 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
             return Json(ads);
         }
 
-        // ✅ 真實刪除（硬刪除）
+        // 真實刪除（硬刪除）
         [HttpPost]
         [Route("/MKT/Ads/Delete/{id}")]
         public async Task<IActionResult> Delete(int id)

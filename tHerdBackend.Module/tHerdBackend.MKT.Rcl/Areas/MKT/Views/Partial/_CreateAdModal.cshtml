@@ -1,4 +1,4 @@
-﻿<!-- ✅ Create Ad Modal -->
+﻿<!-- Create Ad Modal -->
 <div class="modal fade" id="createAdModal" tabindex="-1">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
@@ -87,7 +87,7 @@
 </div>
 
 <script>
-      // === 💡 Demo 一鍵填入 ===
+      // === Demo 一鍵填入 ===
     $('#btnDemoFill').on('click', () => {
       $('[name="Title"]').val('tHerd週年慶');
       $('[name="Content"]').val('越買越划算，週年慶最懂你！');
@@ -105,7 +105,7 @@
         showConfirmButton: false
       });
     });
-    // === 🧠 動態欄位控制 ===
+    // === 動態欄位控制 ===
     function updateAdFields() {
         const type = $('#adTypeSelect').val();
 
@@ -171,7 +171,7 @@
         }
     });
 
-    // === 💾 儲存表單 ===
+    // === 儲存表單 ===
     $('#createAdForm').on('submit', async (e) => {
         e.preventDefault();
 
@@ -182,7 +182,7 @@
         const today = new Date();
         today.setHours(0, 0, 0, 0);
 
-        // 🧩 檢查開始日期
+        // 檢查開始日期
         if (!startDateStr) {
             Swal.fire({ icon: 'warning', title: '開始日期未填寫', text: '請選擇廣告的開始日期！' });
             return;
@@ -200,7 +200,7 @@
             return;
         }
 
-        // 🧩 檢查結束日期
+        // 檢查結束日期
         if (endDate && endDate < startDate) {
             Swal.fire({
                 icon: 'warning',
@@ -230,7 +230,7 @@
                 Swal.fire({ icon: 'success', title: '廣告已新增', timer: 1200, showConfirmButton: false });
                 $('#createAdModal').modal('hide');
 
-                // ✅ 清單和月曆重新整理
+                // 清單和月曆重新整理
                 window.dispatchEvent(new Event('mkt:changed'));
             } else {
                 Swal.fire({ icon: 'error', title: '錯誤', text: result.message });

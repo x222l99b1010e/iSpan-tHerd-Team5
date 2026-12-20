@@ -48,7 +48,6 @@
         <a href="@backUrl" class="btn btn-outline-secondary me-2">
             <i class="fa-solid fa-arrow-left"></i> 返回清單
         </a>
-        <!-- ✅ 改成 button 並加 id -->
         <button type="button" id="openConfirmModal" class="btn btn-primary">
             <i class="fa-solid fa-paper-plane"></i> 寄出回覆信
         </button>
@@ -57,7 +56,7 @@
 </form>
 
 
-<!-- ✅ 確認寄信 Modal（含回覆內容預覽） -->
+<!-- 確認寄信 Modal（含回覆內容預覽） -->
 <div class="modal fade" id="confirmSendModal" tabindex="-1" aria-labelledby="confirmSendModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
         <div class="modal-content border-0 shadow-lg">
@@ -137,7 +136,7 @@
             confirmModal.show();
         });
 
-        // ✅ 確定寄出
+        // 確定寄出
         confirmBtn.addEventListener('click', async function () {
             confirmModal.hide();
             let html = $jq('#replyEditor').summernote('code');

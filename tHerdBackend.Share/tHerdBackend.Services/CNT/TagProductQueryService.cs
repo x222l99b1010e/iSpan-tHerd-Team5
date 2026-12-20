@@ -94,7 +94,7 @@ namespace tHerdBackend.Services.CNT
 				};
 			}).ToList();
 
-			// ⭐ 這裡做排序：目前是「這一頁裡」的排序（不是全部商品的價格排序；要全部排序得改成資料庫排序，見審查報告待決事項）
+			// 這裡做排序：目前是「這一頁裡」的排序（不是全部商品的價格排序；要全部排序得改成資料庫排序，見審查報告待決事項）
 			sort = (sort ?? "default").ToLowerInvariant();
 
 			if (sort == "price-asc")

@@ -136,7 +136,6 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account
 
             ExternalLogins = (await _signInManager.GetExternalAuthenticationSchemesAsync()).ToList();
 
-			//ReturnUrl = returnUrl;
 			ReturnUrl = NormalizeReturnUrl(returnUrl);
 		}
 
@@ -162,8 +161,6 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account
                 var result = await _signInManager.PasswordSignInAsync(Input.Email, Input.Password, Input.RememberMe, lockoutOnFailure: true);
                 if (result.Succeeded)
                 {
-					//_logger.LogInformation("User logged in.");
-					//return LocalRedirect(returnUrl);
 					_logger.LogInformation("User logged in. RememberMe={Remember}", Input.RememberMe);
 					return LocalRedirect(returnUrl);
 

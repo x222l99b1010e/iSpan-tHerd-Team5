@@ -12,7 +12,7 @@ namespace tHerdBackend.Services.CNT
 	/// <summary>
 	/// 營養模組 Service
 	/// 處理 Repository 回傳資料 → DTO 映射
-	/// 修正版：使用 ContentDesc 作為 Description，且使用 GetSampleByIdAsync 查單筆
+	/// 使用 ContentDesc 作為 Description，單筆用 GetSampleByIdAsync 查
 	/// </summary>
 	public class NutritionService : INutritionService
 	{
@@ -57,7 +57,7 @@ namespace tHerdBackend.Services.CNT
 			int sampleId,
 			CancellationToken ct = default)
 		{
-			// 🆕 精準查 Sample 基本資料（取代原本從列表搜尋）
+			// 查 Sample 基本資料
 			var sampleRow = await _repo.GetSampleByIdAsync(sampleId, ct);
 			if (sampleRow == null)
 			{
@@ -74,7 +74,7 @@ namespace tHerdBackend.Services.CNT
 				SampleId = sampleRow.SampleId,
 				SampleName = SafeString(CombineName(sampleRow.SampleName, sampleRow.SampleNameEn)),
 				CategoryName = SafeString(sampleRow.CategoryName),
-				Description = SafeString(sampleRow.ContentDesc), // ✅ 使用 ContentDesc
+				Description = SafeString(sampleRow.ContentDesc), // 使用 ContentDesc
 				Nutrients = nutrientsRaw.Select(n => new NutrientDto
 				{
 					Category = SafeString(n.Category),

@@ -9,14 +9,14 @@ window.UploadImageModal = (function () {
         const modal = document.getElementById(modalId);
         if (!modal) return;
 
-        // ✅ 改為綁定在 modal 自身，避免作用域錯亂
+        // 綁在 modal 自身，避免作用域錯亂
         if (modal.dataset.initialized === "true") {
             console.warn(`${modalId} 已初始化過，略過重複綁定`);
             return;
         }
         modal.dataset.initialized = "true";
 
-        // ✅ 一定要初始化 allFiles（關鍵修正）
+        // 一定要初始化 allFiles
         modal.allFiles = [];
         const allFiles = modal.allFiles;
 
@@ -40,7 +40,7 @@ window.UploadImageModal = (function () {
     function bindFileSelect(selectBtn, fileInput, previewArea, preview, hiddenInputs, allFiles, modalId) {
         if (!selectBtn || !fileInput) return;
 
-        // 🔧 移除舊的綁定，確保只有一個 listener
+        // 先移除綁定，確保只有一個 listener
         selectBtn.replaceWith(selectBtn.cloneNode(true));
         const newSelectBtn = document.getElementById(`selectBtn_${modalId}`);
         fileInput.replaceWith(fileInput.cloneNode(true));
@@ -126,7 +126,7 @@ window.UploadImageModal = (function () {
                 formData.append(`Meta[${i}].Caption`, caption);
             });
 
-            // === 🌀 顯示全域 Loading ===
+            // === 顯示全域 Loading ===
             showGlobalLoading("正在上傳檔案...");
 
             try {
@@ -139,7 +139,7 @@ window.UploadImageModal = (function () {
                 }
                 if (!res.ok || !result.success) throw new Error(result.message || "上傳失敗");
 
-                modal.dataset.justUploaded = "true"; // 🟡 標記成功
+                modal.dataset.justUploaded = "true"; // 標記成功
 
                 Swal.fire({ icon: "success", title: "上傳完成", timer: 1000, showConfirmButton: false });
                 modal.querySelector(".btn-close")?.click();
@@ -206,7 +206,7 @@ window.UploadImageModal = (function () {
                 addRemoveHandler(wrapper, preview, hiddenInputs, allFiles, previewArea);
             };
 
-            // === 🖼 圖片預覽 ===
+            // === 圖片預覽 ===
             if (mime.startsWith("image/")) {
                 const reader = new FileReader();
                 reader.onload = (e) => renderPreview(`
@@ -275,9 +275,8 @@ window.UploadImageModal = (function () {
     }
 
     function rebuildHiddenInputs(hiddenInputs, allFiles) {
-        // 不再建立 <input type="file">，直接清空容器即可
+        // 不建立 <input type="file">，直接清空容器
         hiddenInputs.innerHTML = "";
-        // 若你未來想要顯示已選檔案名稱，可選擇保留資訊在 hidden text input
         allFiles.forEach((file, i) => {
             const info = document.createElement("input");
             info.type = "hidden";
@@ -295,7 +294,7 @@ window.UploadImageModal = (function () {
 
 })();
 
-// === 🔹 統一回到圖片選擇器的函式 ===
+// === 統一回到圖片選擇器的函式 ===
 async function returnToImageSelector() {
     const showLoading = window.showGlobalLoading;
     const hideLoading = window.hideGlobalLoading;
@@ -332,7 +331,7 @@ async function returnToImageSelector() {
     }
 }
 
-// 🟢 成功與取消都刷新
+// 成功與取消都刷新
 document.addEventListener("upload-success", () => returnToImageSelector());
 // 🟣 當上傳 Modal 被關閉（按取消或叉叉）時自動返回圖片選擇器
 document.addEventListener("hidden.bs.modal", e => {
@@ -351,7 +350,7 @@ document.addEventListener("hidden.bs.modal", e => {
     if (previewArea) previewArea.classList.add("d-none");
     if (Array.isArray(modal.allFiles)) modal.allFiles.length = 0;
 
-    // 🟢 若不是剛上傳成功，就返回圖片選擇器
+    // 若不是剛上傳成功，就返回圖片選擇器
     if (!modal.dataset.justUploaded) {
         returnToImageSelector();
     }

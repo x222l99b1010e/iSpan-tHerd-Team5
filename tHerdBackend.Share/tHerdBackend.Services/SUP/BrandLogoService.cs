@@ -45,7 +45,7 @@ public sealed class BrandLogoService : IBrandLogoService
 		var nameKey = Normalize(brandName);
 		var codeKey = Normalize(brandCode ?? "");
 
-		// ✅ 改這裡：不再直接用 ToDictionary()，避免重複 Key
+		// 不直接用 ToDictionary，避免重複 Key
 		var dict = _cache!
 			.Where(a => !string.IsNullOrWhiteSpace(a.FileUrl))
 			.GroupBy(a => Normalize(a.AltText))

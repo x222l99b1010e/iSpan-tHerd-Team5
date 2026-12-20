@@ -19,7 +19,7 @@ namespace tHerdBackend.Services.SUP
 			PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
 			WriteIndented = false // 儲存時不用排版，節省空間
 		};
-		private readonly tHerdDBContext _context; // 【新增】用於資料庫交易
+		private readonly tHerdDBContext _context; // 用於資料庫交易
 		private readonly IContentService _contentService; // 【使用的通用服務】
 
 		public BrandLayoutService(
@@ -120,7 +120,7 @@ namespace tHerdBackend.Services.SUP
 			if (string.IsNullOrWhiteSpace(layoutJson))
 				return new List<BaseLayoutBlockDto>();
 
-			// 【核心修正】檢查並移除多餘的跳脫字元
+			// 檢查並移除多餘的跳脫字元
 			// 這是因為資料庫/EF Core 傳輸時將標準 JSON 字符串中的 " 轉換成了 \"
 			// 這裡我們需要將其反轉，讓 JsonSerializer 能夠正確解析。
 			string cleanJson = layoutJson.Replace("\\\"", "\"");
@@ -138,7 +138,7 @@ namespace tHerdBackend.Services.SUP
 					block.Id = Guid.NewGuid().ToString("N").Substring(0, 12);
 				}
 
-				// 【核心修正點】過濾掉所有反序列化失敗或為 null 的元素，確保陣列乾淨
+				// 過濾掉所有反序列化失敗或為 null 的元素，確保陣列乾淨
 				return blocks.Where(b => b != null).ToList();
 			}
 			catch (JsonException ex)
@@ -166,7 +166,7 @@ namespace tHerdBackend.Services.SUP
 
 		/// <summary>
 		/// 處理一個品牌首次進入新版面系統的「初始狀態」。
-		/// 【新增實作】獲取舊的 Accordion 內容並轉換為 BaseLayoutBlockDto 列表。
+		/// 獲取舊的 Accordion 內容並轉換為 BaseLayoutBlockDto 列表。
 		/// 此方法會在找不到新的 LayoutJson 時被 Controller 呼叫。
 		/// </summary>
 		public async Task<List<BaseLayoutBlockDto>> GetLegacyAccordionBlocksAsync(int brandId)

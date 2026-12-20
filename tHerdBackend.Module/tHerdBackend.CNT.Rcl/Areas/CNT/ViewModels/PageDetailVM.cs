@@ -15,20 +15,20 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.ViewModels
 
 		//頁面類型
 		public int PageTypeId { get; set; }
-		public string PageTypeName { get; set; } = "";  // ⭐ 類別顯示用
+		public string PageTypeName { get; set; } = "";  // 類別顯示用
 		public bool IsHomePage => PageTypeId == 1000;
 
-		// ⭐ 顯示標籤名稱（不是 Id）
+		// 顯示標籤名稱（不是 Id）
 		public List<string> TagNames { get; set; } = new();
 
-		// ⭐ 加上 Blocks
+		// 加上 Blocks
 		public List<CntPageBlock> Blocks { get; set; } = new();
 
-		// ⭐ 新增：排程清單
+		// 新增：排程清單
 		public List<ScheduleVM> Schedules { get; set; } = new();
 
 
-		// ⭐ 額外：讓 Razor 直接顯示中文狀態，不用再寫判斷
+		// 額外：讓 Razor 直接顯示中文狀態，不用再寫判斷
 		public string StatusText =>
 			Status switch
 			{

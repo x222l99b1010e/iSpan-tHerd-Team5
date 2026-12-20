@@ -19,7 +19,7 @@ namespace tHerdBackend.Core.Exceptions
             // 取得友善的錯誤訊息
             string errMsg = GetFriendlyMessage(ex);
 
-            // 1. 寫入 Log（未來可改為 NLog / Serilog）
+            // 1. 寫入 Log
             string msg = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} -【{errMsg}】\n{ex.StackTrace}";
             try
             {

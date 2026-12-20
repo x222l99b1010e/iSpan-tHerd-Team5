@@ -67,18 +67,6 @@
 }
 
 
-/*#stockBatchTable {
-    border-collapse: separate !important;
-    border-spacing: 0;
-    border: 1px solid #e5e9f0;
-    border-top-left-radius: 0;*/ /* 表格上方左直角 */
-/*border-top-right-radius: 0;*/ /* 表格上方右直角 */
-/*border-bottom-left-radius: 0.75rem !important;*/ /* 表格下方左圓角 */
-/*border-bottom-right-radius: 0.75rem !important;*/ /* 表格下方右圓角 */
-/*overflow: hidden;
-    background-clip: padding-box;
-}*/
-
 /* ====== 供應商名稱 & 聯絡人 ====== */
 #supplierTable td:nth-child(1) {
     font-weight: 600;

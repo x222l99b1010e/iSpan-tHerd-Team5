@@ -10,33 +10,6 @@ using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 
 
-//namespace tHerdBackend.UIKit.Rcl.ViewComponents.SidebarMenu
-//{
-//    public class SidebarMenuViewComponent : ViewComponent
-//    {
-//        private readonly ISysProgramConfigRepository _menu;
-//        public SidebarMenuViewComponent(ISysProgramConfigRepository menu) => _menu = menu;
-
-
-//        public async Task<IViewComponentResult> InvokeAsync()
-//        {
-//            var modules = await _menu.GetSidebarAsync();
-
-
-//            // 取得目前路由，供 view 樣式判斷 active/show
-//            var area = (string?)RouteData.Values["area"] ?? HttpContext.GetRouteValue("area")?.ToString();
-//            var controller = (string?)RouteData.Values["controller"] ?? HttpContext.GetRouteValue("controller")?.ToString();
-//            var action = (string?)RouteData.Values["action"] ?? HttpContext.GetRouteValue("action")?.ToString();
-
-//            ViewData["CurrentArea"] = area;
-//            ViewData["CurrentController"] = controller;
-//            ViewData["CurrentAction"] = action;
-
-//            return View(modules);
-//        }
-//    }
-//}
-
 namespace tHerdBackend.UIKit.Rcl.ViewComponents.SidebarMenu
 {
 	public class SidebarMenuViewComponent : ViewComponent
@@ -90,8 +63,7 @@ namespace tHerdBackend.UIKit.Rcl.ViewComponents.SidebarMenu
 				return View("Default", Enumerable.Empty<MenuModuleDto>());
 			}
 
-			// 4) 取原本的選單資料（你的 Repo），然後做過濾
-			//    ★ 若你願意，也可在 Repo 內加一個 GetSidebarAsync(IEnumerable<string> moduleIds)
+			// 4) 取選單資料後依權限過濾
 			//      直接用 SQL 過濾，效率更好。這裡先在記憶體過濾即可。
 			var modules = await _menu.GetSidebarAsync(); // IEnumerable<MenuModuleDto>
 
@@ -99,7 +71,7 @@ namespace tHerdBackend.UIKit.Rcl.ViewComponents.SidebarMenu
 							   && allowedModules.Contains(m.ModuleId!))
 								.ToList();
 
-			// 5) 丟目前路由資訊給 View（你的 Default.cshtml 會用來判斷 active/show）
+			// 5) 傳目前路由給 View 判斷 active／show
 			setRouteToViewData();
 
 			return View("Default", filtered);

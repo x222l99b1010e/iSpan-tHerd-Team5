@@ -113,7 +113,7 @@ namespace tHerdBackend.USER.Rcl.Areas.USER.Controllers
 
 			return Json(new { draw, recordsTotal, recordsFiltered, data });
 		}
-		// ★ 新增角色
+		// 新增角色
 		[HttpPost]
 		[ValidateAntiForgeryToken]
 		public async Task<IActionResult> CreateRole([FromForm] string name, [FromForm] string? description)
@@ -142,7 +142,7 @@ namespace tHerdBackend.USER.Rcl.Areas.USER.Controllers
 			return Json(new { ok = true });
 		}
 
-		// ★ 刪除角色（保護 Member；有使用者時不允許）
+		// 刪除角色（保護 Member；有使用者時不允許）
 		[HttpPost]
 		[ValidateAntiForgeryToken]
 		public async Task<IActionResult> DeleteRole([FromForm] string roleId)

@@ -58,10 +58,6 @@
         });
 
                 function formatDateTimeLocal(dt) {
-            // if (!dt) return "";
-            // const d = new Date(dt);
-            // if (isNaN(d)) return "";
-            // return d.toISOString().slice(0,16); yyyy-MM-ddTHH:mm
                   if (!dt) return "";
         const d = new Date(dt);
         if (isNaN(d)) return "";
@@ -393,7 +389,7 @@
             }
 
             $.ajax({
-                url: '/MKT/Coupons/CreateRule',   // ✅ 後端 Action: CreateRule
+                url: '/MKT/Coupons/CreateRule',   // 後端 Action: CreateRule
                 type: 'POST',
                 contentType: 'application/json',
                 data: JSON.stringify(data),

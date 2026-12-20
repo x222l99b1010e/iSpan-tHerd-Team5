@@ -54,7 +54,7 @@
                      data-is-active="@file.IsActive.ToString().ToLower()" />
             }
 
-            <!-- 🔹 關鍵：讓 ASP.NET 在 POST 時能綁定 Images[i].ImgId -->
+            <!-- 關鍵：讓 ASP.NET 在 POST 時能綁定 Images[i].ImgId -->
             <input type="hidden" name="Images[@i].ImgId" value="@file.FileId" />
             <input type="hidden" name="Images[@i].FileUrl" value="@file.FileUrl" />
             <input type="hidden" name="Images[@i].AltText" value="@file.AltText" />
@@ -63,7 +63,7 @@
 
             <input type="hidden" name="ImgId" value="@file.FileId" />
 
-            <!-- 🔹 Delete -->
+            <!-- Delete -->
             <button type="button"
                     class="btn-close-custom"
                     aria-label="Close"
@@ -71,14 +71,14 @@
                 <i class="bi bi-x-lg"></i>
             </button>
 
-            <!-- 🔹 Toggle Active -->
+            <!-- Toggle Active -->
             <button type="button"
                     class="toggle-active-btn btn btn-sm"
                     onclick="toggleActive(this)">
                 @(file.IsActive ? "停用" : "啟用")
             </button>
 
-            <!-- 🔹 停用遮罩 -->
+            <!-- 停用遮罩 -->
             <div class="disabled-overlay">
                 <i class="bi bi-slash-circle"></i>
             </div>

@@ -44,7 +44,7 @@
 
             <!-- Footer -->
             <div class="modal-footer d-flex justify-content-between align-items-center sticky-bottom bg-white border-top shadow-sm">
-                <!-- 🔹 左側：上傳圖片 Modal -->
+                <!-- 左側：上傳圖片 Modal -->
                 <div class="d-flex align-items-center gap-2">
                     <button type="button"
                             class="btn btn-outline-primary btn-sm"
@@ -54,7 +54,7 @@
                     </button>
                 </div>
 
-                <!-- 🔹 右側：操作按鈕群 -->
+                <!-- 右側：操作按鈕群 -->
                 <div class="d-flex align-items-center gap-2">
                     <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
                     <button type="button" class="btn btn-primary" id="btnConfirmSelectImages">
@@ -66,7 +66,7 @@
     </div>
 </div>
 
-<!-- ✅ 上傳圖片 Modal 放在外層，不巢狀 -->
+<!-- 上傳圖片 Modal 放在外層，不巢狀 -->
 @await Component.InvokeAsync("UploadImageModal", new {
     moduleId = ViewContext.RouteData.Values["area"]?.ToString() ?? "SYS",
     progId = ViewContext.RouteData.Values["controller"]?.ToString() ?? "Images",
@@ -74,7 +74,7 @@
 })
 
 <style>
-    /* ✅ 圖片卡片樣式（selector-img-item） */
+    /* 圖片卡片樣式（selector-img-item） */
     .selector-img-item {
         position: relative;
         background: #fff;
@@ -97,7 +97,7 @@
             transform: translateY(-2px) scale(1.01);
         }
 
-        /* ✅ 讓圖片保持一致尺寸 */
+        /* 讓圖片保持一致尺寸 */
         .selector-img-item img {
             width: 100%;
             height: 200px;
@@ -105,7 +105,7 @@
             border-bottom: 1px solid rgba(0,0,0,0.05);
         }
 
-    /* ✅ 檔名標籤 */
+    /* 檔名標籤 */
     .selector-filename-label {
         position: absolute;
         left: 0;
@@ -123,12 +123,12 @@
         border-bottom-right-radius: 8px;
     }
 
-    /* ✅ 整體網格容器增加 padding，避免貼邊 */
+    /* 整體網格容器增加 padding，避免貼邊 */
     #imageGrid {
         padding: 0.25rem 0.25rem 0.75rem 0.25rem;
     }
 
-        /* ✅ 在各尺寸下保持良好間距 */
+        /* 在各尺寸下保持良好間距 */
         #imageGrid .row {
             row-gap: 1rem !important; /* 類似 g-4 效果 */
             column-gap: 3rem !important;
@@ -164,7 +164,7 @@
 
     // 上傳成功後回到選擇器並重新載入，由 upload-image-modal.js 處理
 
-    // 🖼️ 渲染圖片
+    // 渲染圖片
     function renderFileGrid(data) {
         const grid = document.getElementById("imageGrid");
 
@@ -190,7 +190,7 @@
             col.dataset.alt = f.altText || "";
             col.dataset.caption = f.caption || "";
 
-            // ✅ Lazy Load 圖片
+            // Lazy Load 圖片
             col.innerHTML = `
                 <img src="${tHerd.escapeHtml(f.fileUrl)}" alt="${tHerd.escapeHtml(f.altText)}"
                      loading="lazy"
@@ -211,19 +211,19 @@
         // 初始化上傳模組
         UploadImageModal.init("uploadImageModal");
 
-        // 🖱️ 點擊選取
+        // 點擊選取
         $(document).on("click", ".selector-img-item", function () {
             $(this).toggleClass("selected");
             $("#selectedCount").text($(".selector-img-item.selected").length + " 已選");
         });
 
-        // ❌ 清除選取
+        // 清除選取
         $("#btnClearSelection").on("click", function () {
             $(".selector-img-item").removeClass("selected");
             $("#selectedCount").text("0 已選");
         });
 
-        // ✅ 確定選取
+        // 確定選取
         $("#btnConfirmSelectImages").on("click", function (e) {
             e.preventDefault();   // 選擇器放在表單裡，擋掉送出
             e.stopPropagation();
@@ -247,7 +247,7 @@
             if (_fileSelectModal) _fileSelectModal.hide();
         });
 
-        // 🔍 即時搜尋：AltText、Caption、FileKey、Name
+        // 即時搜尋：AltText、Caption、FileKey、Name
         $(document).on("input", "#filterInput", function () {
             const keyword = $(this).val().trim().toLowerCase();
             const btnClear = $("#btnClearFilter");
@@ -263,7 +263,7 @@
                 [f.altText, f.caption, f.fileKey, f.name].some(v => (v || "").toLowerCase().includes(keyword))));
         });
 
-        // ❌ 一鍵清除搜尋
+        // 一鍵清除搜尋
         $(document).on("click", "#btnClearFilter", function () {
             $("#filterInput").val("");
             renderFileGrid(_allData);

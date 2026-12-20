@@ -9,8 +9,6 @@
 
 
 <!-- 初始化批號 -->
-@* <button id="btnInitBatches" class="btn btn-primary">初始化批號</button>
-<span id="initResult" style="margin-left:10px;"></span>  *@
 
 <!-- 主庫存表格*2區塊 (.stockbatch-card) -->
 <div class="card stockbatch-card">
@@ -377,9 +375,6 @@
             $.get('/SUP/StockBatches/GetMovementTypes', function(types) {
                 movementTypeSelect.empty().append('<option value="">請選異動類型</option>');
                 types.forEach(t => movementTypeSelect.append(`<option value="${tHerd.escapeHtml(t.value)}">${tHerd.escapeHtml(t.text)}</option>`));
-                // 加入其他庫存操作
-                // [{ value: 'Sale', text: '銷售出庫(模擬測試)' }, { value: 'Return', text: '退貨入庫(模擬測試)' }, { value: 'Expire', text: '到期報廢(模擬測試)' }]
-                //     .forEach(t => movementTypeSelect.append(`<option value="${t.value}">${t.text}</option>`));
 
                 if(isEdit){
                     movementTypeSelect.val('Adjust').prop('disabled', true);
@@ -601,16 +596,6 @@
 
                     { data: 'reorderPoint', title: '再訂購點' },
                     { data: 'safetyStockQty', title: '安全庫存' },
-                    // {
-                    //     data: 'specifications',
-                    //     className: 'text-center',
-                    //     title: '規格',
-                    //     render: function(data) {
-                    //         console.log(data);  印出確認
-                    //         if(!data) return '';
-                    //         return data.map(s => s.groupName + ':' + s.optionName).join(' / ');
-                    //     }
-                    // },
                     {
                         data: 'stockBatchId',
                         title: '操作',

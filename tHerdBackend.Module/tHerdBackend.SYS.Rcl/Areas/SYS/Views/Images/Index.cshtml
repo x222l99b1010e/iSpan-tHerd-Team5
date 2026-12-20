@@ -239,7 +239,7 @@
           modal.show();
         });
 
-        // 完全靜默版：不再發 HEAD 請求，不會報紅字
+        // 不發 HEAD 請求，避免主控台出現紅字
         async function getValidYoutubeThumb(videoId) {
             if (!videoId) return "/images/No-Image.svg";
             const base = `https://img.youtube.com/vi/${videoId}/`;
@@ -312,10 +312,6 @@
                         d.orderColumn = column;
                         d.orderDir = order.dir;
                     }
-                    // DataTables 自動傳 start/length/draw，這裡只補 parentId 與 keyword
-                    // const last = breadcrumbStack[breadcrumbStack.length - 1];
-                    // d.parentId = last?.id ?? null;
-                    // d.keyword = $("#searchBox").val();
                 },
                 dataSrc: function (json) {
                     // DataTables 模式
@@ -384,7 +380,7 @@
 
           const rowData = table.row(this).data();
 
-          // 🧱 檢查是否為資料夾，資料夾禁止編輯
+          // 檢查是否為資料夾，資料夾禁止編輯
           if (rowData.isFolder || rowData.IsFolder) {
             Swal.fire({
               toast: true,
@@ -402,7 +398,7 @@
           const td = $(this);
           if (td.find('input').length > 0) return; // 防止重複
 
-          // 🔒暫停 DataTables 的 redraw（避免 removeChild 衝突）
+          // 暫停 DataTables 的 redraw（避免 removeChild 衝突）
           $.fn.dataTable.ext.errMode = 'none';
           table.settings()[0].oFeatures.bSort = false;
 
@@ -531,13 +527,13 @@
             const placeholder = "/images/No-Image.svg";
             const name = tHerd.escapeHtml(data);
 
-            // 🟡 資料夾顯示
+            // 資料夾顯示
             if (isFolder) {
                 return `<i class="bi bi-folder-fill text-warning me-2"></i>
                         <a href="#" class="folder-link text-decoration-none" data-id="${tHerd.escapeHtml(row.id || row.folderId)}">${name}</a>`;
             }
 
-            // 🟢 本地圖片或 Cloudinary 圖片
+            // 本地圖片或 Cloudinary 圖片
             if (row.mimeType?.startsWith("image/")) {
                 const imgSrc = url || placeholder;
                 return `
@@ -548,7 +544,7 @@
                     ${name}`;
             }
 
-            // 🔵 本地影片預覽
+            // 本地影片預覽
             if (row.mimeType?.startsWith("video/")) {
               const videoSrc = url || "";
               return `
@@ -667,7 +663,7 @@
                 ? table.rows('.selected, tr').data().toArray()
                 : table.rows().data().toArray();
 
-            // 改用從 DOM 抓 checked 的 row
+            // 從 DOM 取勾選的列
             const checkedRows = $('.row-select:checked').map(function () {
                 return table.row($(this).closest('tr')).data();
             }).get();
@@ -736,7 +732,7 @@
             const id = $(this).data('id');
             const rowData = table.row($(this).closest("tr")).data(); // 取得當前列的資料
 
-            // 如果是資料夾：改用 SweetAlert2 修改名稱
+            // 資料夾：用 SweetAlert2 修改名稱
             if (rowData.isFolder || rowData.IsFolder) {
                 const { value: newName } = await Swal.fire({
                     title: "重新命名資料夾",
@@ -778,7 +774,7 @@
                 return; // 不執行後面的圖片編輯邏輯
             }
 
-            // 如果是檔案 → 呼叫原本圖片資訊邏輯
+            // 檔案：開啟圖片資訊
             try {
                 const res = await fetch(`${window.location.origin}/SYS/Images/GetFileDetail?fileId=${id}`);
                 const raw = await res.json();
@@ -856,7 +852,7 @@
               }
             }
 
-            // === 2️ 刪除檔案 === (原本邏輯不變)
+            // === 刪除檔案 ===
             let fileDeleted = 0;
             if (fileRows.length > 0) {
               const fileIds = fileRows.map(f => f.id || f.FileId);
@@ -1033,7 +1029,7 @@
                 const result = await res.json();
 
                 if (result.success) {
-                    // ✅ 使用後端回傳的資料夾名稱顯示結果
+                    // 使用後端回傳的資料夾名稱顯示結果
                     await Swal.fire({
                         icon: 'success',
                         title: '移動完成',
@@ -1046,7 +1042,7 @@
                         showConfirmButton: false
                     });
 
-                    // ✅ 成功後 → 導航到目標資料夾
+                    // 成功後 → 導航到目標資料夾
                     await navigateToFolder(targetFolderId ?? null);
                 } else {
                     Swal.fire({
@@ -1072,7 +1068,7 @@
             }
         });
 
-        // === 🔄 全域事件：收到圖片更新 → 自動刷新 DataTable ===
+        // === 全域事件：收到圖片更新 → 自動刷新 DataTable ===
         window.document.addEventListener("imageMetaUpdated", async () => {
             if (window.table) {
                 await table.ajax.reload(null, false);

@@ -15,7 +15,7 @@ namespace tHerdBackend.Services.MKT
             services.AddScoped<ICampaignService, CampaignService>();
             services.AddScoped<ICampaignRepository, CampaignRepository>();
 
-            // 🚀 加在這裡 (ConfigureServices 位置)
+            // 加在這裡 (ConfigureServices 位置)
             services.AddScoped<IMktCouponService, MktCouponService>();
             services.AddScoped<MktGameRecordRepository>();
             services.AddScoped<IMktGameRecordService, MktGameRecordService>();

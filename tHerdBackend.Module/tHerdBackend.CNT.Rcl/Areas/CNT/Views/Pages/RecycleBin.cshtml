@@ -136,7 +136,7 @@
                             </span>
                         </td>
 
-                        <!-- 📌 狀態 -->
+                        <!-- 狀態 -->
                         <td>
                             <span class="badge @item.StatusBadgeClass">@item.StatusText</span>
                         </td>
@@ -180,7 +180,7 @@
         @await Html.PartialAsync("_Pager", (Model.PageNumber, Model.PageCount, Model.TotalItemCount, "page"),
                 new ViewDataDictionary(ViewData) { ["PageSizeParam"] = "pageSize", ["PageSize"] = Model.PageSize, ["PageSizes"] = new[] { 5, 10, 20, 50, 100 } })
     </div>
-    <!-- ⬆️ 回頂部 -->
+    <!-- 回頂部 -->
     <button onclick="scrollToTop()" id="btnTop"
             class="btn rounded-circle shadow-lg"
             data-bs-toggle="tooltip" data-bs-placement="left" title="回到頂部">

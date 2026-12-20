@@ -18,7 +18,7 @@ namespace tHerdBackend.Services.Common.Auth
 	{
 		private readonly IConfiguration _config;
 
-		// ✅ 移除 string 參數
+		// 移除 string 參數
 		public JwtTokenService(IConfiguration config)
 		{
 			_config = config;
@@ -31,7 +31,7 @@ namespace tHerdBackend.Services.Common.Auth
 			var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(signingKey));
 			var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
-			// ✅ 在方法內產生 jti，不要放到建構子
+			// 在方法內產生 jti，不要放到建構子
 			var jti = Guid.NewGuid().ToString("N");
 
 			var claims = new List<Claim>

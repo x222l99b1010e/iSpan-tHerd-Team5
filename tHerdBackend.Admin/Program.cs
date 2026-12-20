@@ -44,28 +44,20 @@ namespace tHerdBackend.Admin
 
 
 
-			//確保預設驗證方案是 Identity Cookie（避免被其他套件改成 JWT）
-			//builder.Services.AddAuthentication(options =>
-			//{
-			//	options.DefaultAuthenticateScheme = IdentityConstants.ApplicationScheme; // "Identity.Application"
-			//	options.DefaultChallengeScheme = IdentityConstants.ApplicationScheme;
-			//	options.DefaultSignInScheme = IdentityConstants.ExternalScheme;
-			//});
-			// === JWT + Cookie 雙驗證方案 ===
 			builder.Services.AddAuthentication(options =>
 			{
 				// 預設驗證使用 Cookie（後台登入）
 				options.DefaultAuthenticateScheme = IdentityConstants.ApplicationScheme;
 				options.DefaultChallengeScheme = IdentityConstants.ApplicationScheme;
 			})
-			// ⚠️ 不要放在 AddDefaultIdentity 下面，這是獨立的！
+			// 不要放在 AddDefaultIdentity 下面，這是獨立的！
 			.AddJwtBearer(JwtBearerDefaults.AuthenticationScheme, options =>
 			{
 				options.Events = new JwtBearerEvents
 				{
 					OnMessageReceived = context =>
 					{
-						// ✅ 允許 SignalR 從 QueryString 帶 Token
+						// 允許 SignalR 從 QueryString 帶 Token
 						var accessToken = context.Request.Query["access_token"];
 						var path = context.HttpContext.Request.Path;
 						if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments("/chatHub"))
@@ -96,21 +88,6 @@ namespace tHerdBackend.Admin
 					ClockSkew = TimeSpan.Zero
 				};
 			});
-			// ✅ 新增這段：允許 Cookie 驗證（給後台 Identity 登入者）
-			//.AddCookie(IdentityConstants.ApplicationScheme, options =>
-			//{
-			//	options.LoginPath = "/Account/Login";
-			//	options.AccessDeniedPath = "/Account/AccessDenied";
-			//	options.Cookie.SameSite = SameSiteMode.None;             // 跨網域要 None
-			//	options.Cookie.SecurePolicy = CookieSecurePolicy.Always; // HTTPS 才能送 Cookie
-			//});
-
-			// ✅ 設定應用程式 Cookie（同上）
-			//builder.Services.ConfigureApplicationCookie(options =>
-			//{
-			//	options.Cookie.SameSite = SameSiteMode.None;
-			//	options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
-			//});
 
 			// 電子郵件服務
 			builder.Services.AddTransient<IEmailSender, tHerdBackend.Services.USER.SmtpEmailSender>();
@@ -252,21 +229,6 @@ namespace tHerdBackend.Admin
 			});
 
 			var app = builder.Build();
-			//Create a scope to run the initialization(只有第一次執行帶入假資料用到)
-			//using (var scope = app.Services.CreateScope())
-			//{
-			//	var sp = scope.ServiceProvider;
-
-			//	// 先套遷移，確保表存在
-			//	var db = sp.GetRequiredService<ApplicationDbContext>();
-			//	await db.Database.MigrateAsync();
-
-			//	var logger = sp.GetRequiredService<ILogger<Program>>();
-			//	logger.LogInformation("Seeding against DB: {Db}", db.Database.GetDbConnection().Database);
-
-			//	await RoleInitializer.SeedRolesAsync(sp);
-			//	await UserInitializer.SeedUsersAsync(sp);
-			//}
 
 			// Configure the HTTP request pipeline.
 			if (app.Environment.IsDevelopment())

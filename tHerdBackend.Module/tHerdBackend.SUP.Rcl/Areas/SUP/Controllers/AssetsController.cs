@@ -115,7 +115,7 @@ public class AssetsController : ControllerBase
 
 		try
 		{
-			// ✅ 讓 Meta 仍是 List，但只有一筆
+			// 讓 Meta 仍是 List，但只有一筆
 			var meta = new AssetFileDetailsDto
 			{
 				File = dto.File,
@@ -133,7 +133,7 @@ public class AssetsController : ControllerBase
 				Meta = new List<AssetFileDetailsDto> { meta }
 			};
 
-			// ✅ 呼叫 AddFilesAsync，內部仍會拿到 List，但只含單一元素
+			// 呼叫 AddFilesAsync，內部仍會拿到 List，但只含單一元素
 			object resultObject = await _assetFileService.AddFilesAsync(uploadDto);
 
 			return ParseUploadResult(resultObject);
@@ -196,12 +196,8 @@ public class AssetsController : ControllerBase
 				ContentType = contentType
 			};
 
-			// 3. 獲取 FolderId
-			//int? folderId = await GetFolderIdByBlockType(dto.BlockType);
-			// 【簡化】同樣不再需要查詢 FolderId
-
 			// 4. 準備上傳 DTO
-			// ✅ 將單一檔案封裝為 List
+			// 將單一檔案封裝為 List
 			var uploadDto = new AssetFileUploadDto
 			{
 				ModuleId = "SUP",
@@ -352,7 +348,7 @@ public class AssetsController : ControllerBase
 		{
 			return BadRequest(new { success = false, message = "請提供要刪除的檔案 ID。" });
 		}
-		// 【修正】方法名稱 BatchDeleteFilesAsync -> BatchDelete
+		// 方法名稱 BatchDeleteFilesAsync -> BatchDelete
 		var result = await _assetFileService.BatchDelete(ids);
 		return Ok(result);
 	}
@@ -402,7 +398,7 @@ public class AssetsController : ControllerBase
 
 			JsonElement filesElement;
 
-			// 🧩 第一種情況：data = { files: [...] }
+			// 第一種情況：data = { files: [...] }
 			if (dataElement.ValueKind == JsonValueKind.Object &&
 				dataElement.TryGetProperty("files", out filesElement))
 			{
@@ -412,13 +408,13 @@ public class AssetsController : ControllerBase
 					return ExtractFileResult(firstFile);
 				}
 			}
-			// 🧩 第二種情況：data = [ {...}, {...} ]
+			// 第二種情況：data = [ {...}, {...} ]
 			else if (dataElement.ValueKind == JsonValueKind.Array && dataElement.GetArrayLength() > 0)
 			{
 				var firstFile = dataElement[0];
 				return ExtractFileResult(firstFile);
 			}
-			// 🧩 第三種情況：data = {...} (單一物件)
+			// 第三種情況：data = {...} (單一物件)
 			else if (dataElement.ValueKind == JsonValueKind.Object)
 			{
 				return ExtractFileResult(dataElement);
@@ -436,7 +432,7 @@ public class AssetsController : ControllerBase
 		}
 	}
 
-	// ✅ 專用：提取 FileUrl / FileId
+	// 專用：提取 FileUrl / FileId
 	private IActionResult ExtractFileResult(JsonElement element)
 	{
 		if (element.TryGetProperty("FileUrl", out var fileUrlElement))

@@ -17,7 +17,7 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.ViewModels
 
 		[Required(ErrorMessage = "狀態必填")]
 		[EnumDataType(typeof(PageStatus))]
-		public PageStatus Status { get; set; }    // 改成 enum，而不是 string
+		public PageStatus Status { get; set; }
 
 		public DateTime? RevisedDate { get; set; } // 異動時間
 
@@ -25,16 +25,16 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.ViewModels
 		[ValidateNever]
 		public IEnumerable<SelectListItem> StatusList { get; set; }
 
-		// ⭐ 使用者選取的標籤 Id（多選）
+		// 使用者選取的標籤 Id（多選）
 		[Required(ErrorMessage = "標籤必填")]
 		public List<int> SelectedTagIds { get; set; } = new();
 
-		// ⭐ 可供選擇的標籤清單（只做 UI 選項，不驗證）
+		// 可供選擇的標籤清單（只做 UI 選項，不驗證）
 		[ValidateNever]
 		public IEnumerable<SelectListItem> TagOptions { get; set; }
 
 
-		// ⭐ 區塊列表 ⭐ 預設給一個空集合
+		// 區塊列表 預設給一個空集合
 		public List<CntPageBlock> Blocks { get; set; } = new();
 
 		// PageEditVM.cs
@@ -44,7 +44,7 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.ViewModels
 		public string PageTypeName { get; set; } = string.Empty;
 
 
-		// ✅ 新增：是否設定排程
+		// 新增：是否設定排程
 		public bool HasSchedule { get; set; } = false;
 
 		// 排程欄位

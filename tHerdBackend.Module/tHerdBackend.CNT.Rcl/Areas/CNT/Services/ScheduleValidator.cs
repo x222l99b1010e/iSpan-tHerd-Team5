@@ -77,7 +77,7 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Services
 							 && s.ScheduleId != exclude
 							 && s.Status != ((int)ScheduleStatus.Failed).ToString()
 							 && s.ActionType == ((int)ActionType.PublishPage).ToString())
-					.Select(s => (DateTime?)s.ScheduledDate)   // ✅ cast 成 nullable
+					.Select(s => (DateTime?)s.ScheduledDate)   // cast 成 nullable
 					.FirstOrDefault();
 
 				if (!pub.HasValue || !(pub.Value < incomingAt))
@@ -123,7 +123,6 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Services
 					}
 					pubAt = incomingAt;
 					break;
-				// TODO  有擴充下架狀態可以用
 				case ActionType.UnpublishPage:
 					if (pageStatus == 2)
 					{
@@ -136,7 +135,7 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Services
 						errorMsg = "草稿文章若要下架，必須先有發布排程";
 						return false;
 					}
-					// ✅ 有精選就必須「先取消精選」，且取消精選 < 下架
+					// 有精選就必須「先取消精選」，且取消精選 < 下架
 					if (featAt.HasValue && (!unfeatAt.HasValue || !(unfeatAt.Value < incomingAt)))
 					{
 						errorMsg = "已設定精選，請先安排取消精選，且取消精選時間必須早於下架時間";
@@ -174,7 +173,7 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Services
 					break;
 
 				case ActionType.Unfeatured:
-					// ✅ 僅修這段：必須已有精選，且取消精選在精選之後、下架之前
+					// 必須已有精選，且取消精選在精選之後、下架之前
 					if (!featAt.HasValue)
 					{
 						errorMsg = "必須先設定精選時間，才能取消精選";
@@ -220,7 +219,6 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Services
 				return false;
 			}
 
-			// ✅ 注意：這裡**移除了**原本那段「(featAt && unpubAt) && (!unfeatAt || unfeatAt >= unpubAt)」的全域檢查，
 			// 以免在「排精選」時也被要求一定要同時有取消精選。
 
 			return true;

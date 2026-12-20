@@ -132,7 +132,6 @@ namespace tHerdBackend.Infra.Repository.SUP
 			return entity.LayoutId;
 		}
 
-		// **修正：實作 UpdateLayoutAsync**
 		public async Task<bool> UpdateLayoutAsync(int layoutId, BrandLayoutUpdateDto dto)
 		{
 			var layout = await _context.SupBrandLayoutConfigs.FindAsync(layoutId);
@@ -152,7 +151,7 @@ namespace tHerdBackend.Infra.Repository.SUP
 
 		#region 品牌版面 - 狀態管理 (Activation/Deactivation - 底層高效操作)
 
-		// **修正：SoftDeleteLayoutAsync (使用 ExecuteUpdateAsync 實現高效軟刪除)**
+		// 軟刪除（ExecuteUpdateAsync）
 		public async Task<bool> SoftDeleteLayoutAsync(int layoutId, int reviserId, DateTime revisedDate)
 		{
 			var updatedRows = await _context.SupBrandLayoutConfigs
@@ -165,7 +164,6 @@ namespace tHerdBackend.Infra.Repository.SUP
 			return updatedRows > 0;
 		}
 
-		// **修正：實作 BulkDeactivateAllActiveByBrandIdAsync (用於 Service 啟用邏輯)**
 		public async Task<int> BulkDeactivateAllActiveByBrandIdAsync(int brandId, int reviserId, DateTime revisedDate)
 		{
 			return await _context.SupBrandLayoutConfigs
@@ -176,7 +174,6 @@ namespace tHerdBackend.Infra.Repository.SUP
 					.SetProperty(l => l.RevisedDate, revisedDate));
 		}
 
-		// **修正：實作 BulkActivateLayoutAsync (用於 Service 啟用邏輯)**
 		public async Task<int> BulkActivateLayoutAsync(int layoutId, int reviserId, DateTime revisedDate)
 		{
 			return await _context.SupBrandLayoutConfigs
@@ -211,7 +208,7 @@ namespace tHerdBackend.Infra.Repository.SUP
 		#region 舊資料讀取 (Legacy Data Loading)
 
 		/// <summary>
-		/// 【新增實作】從舊的 Accordion 表中獲取指定品牌的內容，並回傳 DTO 列表。
+		/// 從舊的 Accordion 表中獲取指定品牌的內容，並回傳 DTO 列表。
 		/// </summary>
 		public async Task<IEnumerable<BrandAccordionContentDto>> GetLegacyAccordionContentAsync(int brandId)
 		{
@@ -237,7 +234,7 @@ namespace tHerdBackend.Infra.Repository.SUP
 		#region 版面骨架儲存 (混合模式)
 
 		/// <summary>
-		/// 【新增實作】更新現有的 LayoutJson 骨架。
+		/// 更新現有的 LayoutJson 骨架。
 		/// </summary>
 		public async Task<bool> UpdateLayoutJsonAsync(int layoutId, int brandId, string layoutJson, string? version, int reviserId)
 		{
@@ -257,7 +254,7 @@ namespace tHerdBackend.Infra.Repository.SUP
 		}
 
 		/// <summary>
-		/// 【新增實作】建立一個新的 LayoutJson 骨架紀錄。
+		/// 建立一個新的 LayoutJson 骨架紀錄。
 		/// </summary>
 		public async Task<int> CreateLayoutJsonAsync(int brandId, string layoutJson, string? version, int creatorId)
 		{

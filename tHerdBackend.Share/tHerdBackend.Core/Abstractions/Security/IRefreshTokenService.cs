@@ -20,7 +20,7 @@ namespace tHerdBackend.Core.Abstractions.Security
 		Task<(string plainToken, RefreshTokenInfo saved)> RotateAsync(
 			RefreshTokenInfo current, string newJwtId, string userId, TimeSpan? lifetime = null);
 
-		// 撤銷：用 tokenId（或你要改用 Hash/明文都可以）
+		// 撤銷指定的 token
 		Task RevokeAsync(long tokenId, string reason = "revoked");
 
 		// 撤銷這個使用者所有還有效的 refresh token（重設密碼、偵測到重放時用）

@@ -1,7 +1,6 @@
 ﻿@model tHerdBackend.Infra.Models.CsFaq
 @{
     ViewData["Title"] = "FAQ 詳細";
-    // 這兩個就是你下面要用的變數
     var back = ViewBag.ReturnUrl as string; // 從 Controller 帶進來的 returnUrl
     var fallback = Url.Action("Index", "Faqs", new { area = "CS" }); // 沒有 back 時的預設
     var goBackUrl = (!string.IsNullOrWhiteSpace(back) && Url.IsLocalUrl(back)) ? back : fallback;

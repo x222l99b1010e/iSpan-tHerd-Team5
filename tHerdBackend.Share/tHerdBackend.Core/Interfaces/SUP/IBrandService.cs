@@ -5,11 +5,6 @@ public interface IBrandService
 {
 	#region 品牌
 	/// <summary>
-	/// 取得所有品牌
-	/// </summary>
-	//Task<List<BrandDto>> GetAllAsync();
-
-	/// <summary>
 	/// 依 ID 取得單一品牌
 	/// </summary>
 	Task<BrandDto?> GetByIdAsync(int id);

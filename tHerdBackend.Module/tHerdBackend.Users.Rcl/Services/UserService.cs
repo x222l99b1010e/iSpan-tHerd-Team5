@@ -35,7 +35,6 @@ namespace tHerdBackend.USER.Rcl.Services
 
 			var result = await _userManager.CreateAsync(newUser, password);
 
-			// 如果建立成功，通常你會在這裡賦予角色
 			if (result.Succeeded)
 			{
 				// 例如：賦予 Member 角色
@@ -48,7 +47,6 @@ namespace tHerdBackend.USER.Rcl.Services
 		// 產生推薦碼的私有方法
 		public string GenerateReferralCode()
 		{
-			// 這裡可以實現你想要的任何邏輯
 			// 範例：使用 GUID 的前八碼作為唯一識別碼
 			var uniquePart = Guid.NewGuid().ToString().Replace("-", "").Substring(0, 8);
 			return $"REF-{uniquePart.ToUpper()}";

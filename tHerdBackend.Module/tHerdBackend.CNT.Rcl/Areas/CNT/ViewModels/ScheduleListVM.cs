@@ -12,10 +12,10 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.ViewModels
 		public DateTime ScheduledDate { get; set; }
 		public ScheduleStatus Status { get; set; }
 
-		// ✅ 文章狀態 (數字)
+		// 文章狀態 (數字)
 		public int PageStatus { get; set; }
 
-		// ✅ 文章狀態文字
+		// 文章狀態文字
 		public string PageStatusText => PageStatus switch
 		{
 			0 => "草稿",
@@ -25,7 +25,7 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.ViewModels
 			_ => "未知"
 		};
 
-		// ✅ 文章狀態顏色 (badge class)
+		// 文章狀態顏色 (badge class)
 		public string PageStatusBadgeClass => PageStatus switch
 		{
 			0 => "bg-secondary",         // 草稿 → 灰色

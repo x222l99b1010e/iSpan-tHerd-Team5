@@ -29,8 +29,8 @@ namespace tHerdBackend.Infra.Providers
             {
                 Name = Path.GetFileName(o.Key),
                 Type = o.Key.EndsWith("/") ? "Folder" : "File",
-                Size = o.Size ?? 0, // ✅ null 則設為 0
-                DateModified = o.LastModified ?? DateTime.UtcNow // ✅ null 則設為現在時間
+                Size = o.Size ?? 0, // null 則設為 0
+                DateModified = o.LastModified ?? DateTime.UtcNow // null 則設為現在時間
             });
         }
 

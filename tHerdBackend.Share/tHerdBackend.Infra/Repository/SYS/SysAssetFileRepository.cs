@@ -221,7 +221,7 @@ namespace tHerdBackend.Infra.Repository.SYS
 
                     switch (resourceType)
                     {
-                        // 🖼️ 圖片上傳
+                        // 圖片上傳
                         case ResourceType.Image:
                             if (file.Length > CHUNK_THRESHOLD)
                             {
@@ -283,7 +283,7 @@ namespace tHerdBackend.Infra.Repository.SYS
                             }
                             break;
 
-                        // 📦 其他 (raw / zip / pdf / log)
+                        // 其他 (raw / zip / pdf / log)
                         default:
                             if (file.Length > CHUNK_THRESHOLD)
                             {

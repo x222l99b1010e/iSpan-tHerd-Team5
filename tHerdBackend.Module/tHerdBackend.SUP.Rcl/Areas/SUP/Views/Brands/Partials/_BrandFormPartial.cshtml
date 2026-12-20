@@ -53,26 +53,6 @@
             <span asp-validation-for="SupplierId" class="text-danger mt-1 d-block ms-2"></span>
         </div>
 
-        @* SeoId
-        <div class="form-floating mb-2">
-            <input asp-for="SeoId" class="form-control" type="text" placeholder="" />
-            <label asp-for="SeoId" class="form-label">@Html.DisplayNameFor(m => m.SeoId)</label>
-            <span asp-validation-for="SeoId" class="text-danger mt-1 d-block ms-2"></span>
-        </div>
-
-        @* 品牌折扣狀態 *@
-        @* <div class="border rounded d-flex align-items-center px-3" style="height: 3.5rem;">
-            <label class="form-label mb-0 me-3 flex-shrink-0" for="IsDiscountActive">折扣狀態</label>
-            <div class="form-check form-switch ms-3 mb-0">
-                <input type="hidden" name="IsDiscountActive" value="false" />
-                <input class="form-check-input" type="checkbox"
-                       id="IsDiscountActive" name="IsDiscountActive"
-                       value="true"
-                       @(Model.IsDiscountActive ? "checked" : "")>
-            </div>
-        </div>
-        <p id="IsDiscountActiveStatusMsg" class="text-success my-2"></p> *@
-
         @* 精選品牌狀態 *@
         <div class="border rounded d-flex align-items-center px-3" style="height: 3.5rem;">
             <label class="form-label mb-0 me-3 flex-shrink-0" for="IsFeatured">精選品牌狀態</label>

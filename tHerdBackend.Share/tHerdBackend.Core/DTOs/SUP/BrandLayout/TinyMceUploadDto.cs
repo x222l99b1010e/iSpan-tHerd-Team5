@@ -20,9 +20,9 @@ namespace tHerdBackend.Core.DTOs
 		public string Caption { get; set; }
 
 
-		public string? IsActive { get; set; }  // 因為前端傳的 IsActive 是字串，改為 string
+		public string? IsActive { get; set; }  // 前端傳的是字串
 
-		// ✅ 新增這個轉換屬性
+		// 字串轉布林
 		[JsonIgnore]
 		public bool IsActiveBool =>
 			IsActive?.ToLower() == "true" || IsActive == "1";

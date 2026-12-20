@@ -8,7 +8,7 @@ namespace tHerdBackend.Services.Common // 或 tHerdBackend.Core.Utilities
 {
 	/// <summary>
 	/// 從未知形態(object/string/JsonElement/列舉)的回傳結果中，嘗試撈出第一筆 FileId / FileUrl。
-	/// 過渡用：等你把 Repo 回傳改成強型別後，可以移除。
+	/// 過渡用：Repo 回傳改成強型別後可移除
 	/// </summary>
 	public static class AssetFileResultHelper
 	{

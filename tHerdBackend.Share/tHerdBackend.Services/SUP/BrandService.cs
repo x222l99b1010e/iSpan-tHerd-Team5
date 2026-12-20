@@ -20,7 +20,6 @@ public class BrandService : IBrandService
 	}
 
 	#region 品牌
-	//public async Task<List<BrandDto>> GetAllAsync() => await _repo.GetAllAsync();
 	
 	public async Task<BrandDto?> GetByIdAsync(int id) => await _repo.GetByIdAsync(id);
 

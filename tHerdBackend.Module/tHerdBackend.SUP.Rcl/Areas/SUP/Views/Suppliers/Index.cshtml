@@ -168,8 +168,7 @@
 
                     // ===== 自動填入搜尋供應商名稱 =====
                     if (initialSupplierName) {
-                        // 假設你的搜尋欄位是 DataTable 自帶的搜尋或自定義的 input
-                        var searchInput = $('#dt-search-0'); // 替換成你的搜尋 input ID
+                        var searchInput = $('#dt-search-0'); // DataTables 內建的搜尋框
                         searchInput.val(initialSupplierName).trigger('input');
 
                         // 使用 DataTable API 搜尋
@@ -459,10 +458,6 @@
                     return;
                 }
 
-                // 傳進 URL 版
-                // var url = '/SUP/StockBatches/Index?supplierId=' + supplierId;
-                // window.location.href = url;
-
                 // 用 TempData 傳版
                 $.ajax({
                     url: '/SUP/StockBatches/GetBrandNameBySupplier',
@@ -485,11 +480,6 @@
                                     .addClass(`btn btn-${color} m-1 px-3 py-2 rounded-pill fw-semibold shadow-sm`)
                                     .text(brandText)
                                     .css('opacity', '0.7');
-
-                                // if (!b.IsActive) {
-                                //     btn.addClass('opacity-50');
-                                    //btn.prop('disabled', true); // 可視需求決定是否禁用
-                                // }
 
                                 // 點擊品牌後存 session 並跳轉
                                 btn.on('click', function () {
@@ -582,15 +572,9 @@
 
                                         // 模擬延遲後導向品牌頁
                                         setTimeout(function () {
-                                            // window.location.href = '/SUP/Brands/Details/' + b.brandId;
                                             window.location.href = '/SUP/Brands/Index';
                                         }, 300);
                                     });
-                                // 如果未啟用，淡化樣式
-                                //if (!b.isActive) {
-                                    //btn.addClass('opacity-50'); // Bootstrap 透明度 50%
-                                    //btn.prop('disabled', true); // 選擇性禁用按鈕
-                                // }
                                 container.append(btn);
                             });
                         }

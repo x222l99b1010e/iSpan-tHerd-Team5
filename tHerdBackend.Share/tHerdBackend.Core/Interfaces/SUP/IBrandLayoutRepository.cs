@@ -43,7 +43,6 @@ namespace tHerdBackend.Core.Interfaces.SUP
 		/// <summary>
 		/// 建立新的品牌 Layout 設定（內容覆寫）
 		/// </summary>
-		//Task<int> CreateLayoutAsync(int brandId, BrandLayoutCreateDto dto);
 		Task<int> AddLayoutAsync(int brandId, BrandLayoutCreateDto dto);
 
 		/// <summary>
@@ -54,16 +53,6 @@ namespace tHerdBackend.Core.Interfaces.SUP
 		#endregion
 
 		#region 品牌版面 - 啟用與停用 (Activation/Deactivation)
-
-		/// <summary>
-		/// 啟用指定 Layout（同品牌僅允許一個啟用中）
-		/// </summary>
-		//Task<bool> ActivateLayoutAsync(int layoutId, int reviserId);
-
-		/// <summary>
-		/// 停用指定 Layout（軟刪除）
-		/// </summary>
-		//Task<bool> SoftDeleteLayoutAsync(int layoutId, int reviserId);
 
 		/// <summary>
 		/// 底層：批量停用指定品牌下所有啟用中的 Layout (使用 ExecuteUpdateAsync)
@@ -94,7 +83,7 @@ namespace tHerdBackend.Core.Interfaces.SUP
 		#region 舊資料讀取 (Legacy Data Loading)
 
 		/// <summary>
-		/// 【新增】從舊的 Accordion 表中獲取指定品牌的內容，並回傳 DTO 列表。
+		/// 從舊的 Accordion 表中獲取指定品牌的內容，並回傳 DTO 列表。
 		/// </summary>
 		Task<IEnumerable<BrandAccordionContentDto>> GetLegacyAccordionContentAsync(int brandId);
 
@@ -103,12 +92,12 @@ namespace tHerdBackend.Core.Interfaces.SUP
 		#region 版面骨架儲存 (混合模式)
 
 		/// <summary>
-		/// 【新增】更新現有的 LayoutJson 骨架。
+		/// 更新現有的 LayoutJson 骨架。
 		/// </summary>
 		Task<bool> UpdateLayoutJsonAsync(int layoutId, int brandId, string layoutJson, string? version, int reviserId);
 
 		/// <summary>
-		/// 【新增】建立一個新的 LayoutJson 骨架紀錄。
+		/// 建立一個新的 LayoutJson 骨架紀錄。
 		/// </summary>
 		Task<int> CreateLayoutJsonAsync(int brandId, string layoutJson, string? version, int creatorId);
 

@@ -288,7 +288,7 @@
                 $chk.prop('disabled', true);
 
                 $.ajax({
-                    url: '/CS/Faqs/ToggleActive', // 如果不在 Area 請改成 '/Faqs/ToggleActive'
+                    url: '/CS/Faqs/ToggleActive',
                     type: 'POST',
                     headers: { 'RequestVerificationToken': antiToken },
                     data: { id, isActive },

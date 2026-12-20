@@ -8,7 +8,7 @@
 
 @* 引入必要的 URL 輔助函式 *@
 @{
-    // 修正 AntiForgery Token 獲取方式
+    // 取得防偽 token
     var antiForgeryToken = Antiforgery.GetAndStoreTokens(Context);
     var requestToken = antiForgeryToken.RequestToken;
     var headerName = antiForgeryToken.HeaderName;
@@ -16,7 +16,7 @@
     // 將 C# Model 序列化為 JSON 字串，傳給 Vue
     var initialBlocksJson = JsonSerializer.Serialize(Model.LayoutBlocks, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
 
-    // 【新增】安全地獲取當前版本的版本號，用於編輯時顯示
+    // 安全地獲取當前版本的版本號，用於編輯時顯示
     var initialVersion = Model.LayoutVersion ?? string.Empty;
 }
 
@@ -33,10 +33,9 @@
         </button>
         <button @@click="addBlock('Accordion', $event)" class="btn btn-sm btn-outline-primary me-2">新增 Accordion</button>
         <button @@click="addBlock('Article', $event)" class="btn btn-sm btn-outline-primary me-2">新增 Article</button>
-        @* TODO: 加入 FeaturedProducts 和 Video 區塊按鈕 *@
     </div>
 
-    @* 【新增版號輸入框】綁定 v-model="layoutVersion" *@
+    @* 綁定 v-model="layoutVersion" *@
     <div class="input-group w-50 mb-3">
         <span class="input-group-text">版號 (必填)</span>
         <input type="text" class="form-control"
@@ -57,7 +56,7 @@
             <div class="card-header block-header" @@click="toggleEdit(block.id)">
                 <i class="fa-solid fa-grip-vertical me-2"></i>
                 <strong class="me-2">
-                    @* 【修正】顯示 #{{ index + 1 }} 來表示順序 *@
+                    @* 顯示 #{{ index + 1 }} 來表示順序 *@
                     #{{ index + 1 }} - {{ block.type }} 區塊
                     <span v-if="block.props.title">- {{ block.props.title }}</span>
                 </strong>
@@ -79,7 +78,7 @@
                               d="M201.4 406.6c12.5 12.5 32.8 12.5 45.3 0l192-192c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0L224 338.7 54.6 169.4c-12.5-12.5-32.8-12.5-45.3 0s-12.5 32.8 0 45.3l192 192z" />
                     </svg>
                 </span>
-                @* <span>{{ editingId === block.id ? "⬆️" : "⬇️" }}</span> *@
+                @* <span>{{ editingId === block.id ? "" : "" }}</span> *@
             </div>
 
             @* ========================================================================== *@
@@ -167,12 +166,6 @@
                             </div>
                         </div>
 
-                        @* <div class="form-check form-switch mb-3" style="margin-left: 5px;">
-                            <input class="form-check-input" type="checkbox" role="switch" :id="'image-active-switch-' + block.id" v-model="block.props.imageIsActive"
-                                   @@change="handleSwitchChange($event.target.checked, '此圖片')">
-                            <label class="form-check-label" :for="'image-active-switch-' + block.id">啟用此圖片</label>
-                        </div> *@
-
                         @* 只有在還沒有圖片時，才顯示「選擇」和「上傳」按鈕 *@
                         <div v-if="!block.props.fileUrl">
                             <div class="card bg-light">
@@ -251,7 +244,7 @@
     </div>
 
     @* ========================================================================== *@
-    @* 【新增】媒體庫 Modal                                                       *@
+    @* 媒體庫 Modal                                                       *@
     @* ========================================================================== *@
     <div v-if="isMediaLibraryOpen" class="modal fade show" style="display: block;" tabindex="-1">
         <div class="modal-dialog modal-xl modal-dialog-scrollable">
@@ -327,7 +320,7 @@
         const currentActiveLayoutId = @(Model.CurrentActiveLayoutId?.ToString() ?? "null");
         
         // =====================================================================
-        // 【新增】從後端傳入 Folder ID 對應表
+        // 從後端傳入 Folder ID 對應表
         // 這樣即使未來資料庫 ID 變更，您也只需要修改後端，前端程式碼無需改動。
         // =====================================================================
         const FOLDER_ID_MAP = {
@@ -340,7 +333,7 @@
 
 
         // =====================================================================
-        // 【優化 1】建立一個統一的 API 服務層 (apiService)
+        // 建立一個統一的 API 服務層 (apiService)
         // =====================================================================
         const apiService = {
             /**
@@ -360,7 +353,7 @@
                 const mergedOptions = { ...defaultOptions, ...options };
                 mergedOptions.headers = { ...defaultOptions.headers, ...options.headers };
 
-                // ======================= 【核心修正點】 =======================
+                // ======================= =======================
                 // 判斷 body 是否為 FormData 的實例。
                 // 如果是，代表這是一個檔案上傳請求。
                 if (mergedOptions.body instanceof FormData) {
@@ -467,7 +460,7 @@
                         imageCaption: `${brandName}_Accordion_${dateString}`,
                         imageIsActive: true,
                         isImageUploaderOpen: false, // 圖片區預設收合
-                        isContentUploaderOpen: false // 【新增】內容區預設收合
+                        isContentUploaderOpen: false // 內容區預設收合
                     };
                 case 'Article':
                      return {
@@ -477,7 +470,7 @@
                         imageCaption: `${brandName}_Article_${dateString}`,
                         imageIsActive: true,
                         isImageUploaderOpen: false, // 圖片區預設收合
-                        isContentUploaderOpen: false // 【新增】內容區預設收合
+                        isContentUploaderOpen: false // 內容區預設收合
                     };
                 default:
                     return {};
@@ -494,7 +487,7 @@
                 const layoutVersion = ref(initialVersion); // 當前輸入框中的版本號
                 const isCurrentlyActive = ref(currentActiveLayoutId !== 'null' && parseInt(initialLayoutId) === parseInt(currentActiveLayoutId));
                 const brandName = ref(initialBrandName); // 將 brandName 也變成 ref，雖然它通常不變
-                // 【新增】用於追蹤表單是否被修改
+                // 用於追蹤表單是否被修改
                 const isDirty = ref(false);
                 // 儲存初始狀態的快照
                 const initialStateSnapshot = JSON.stringify({
@@ -507,10 +500,10 @@
                 const pendingFileUrl = ref(null);     // 存放本地或遠端預覽 URL
                 const pastedUrl = ref('');            // 綁定 URL 輸入框
                 const isUrlReadyForUpload = ref(false); // 控制「確認上傳 URL」按鈕的顯示
-                // 【新增】用於控制「新增圖片」區塊的摺疊狀態，預設為收合
+                // 用於控制「新增圖片」區塊的摺疊狀態，預設為收合
                 const isUploaderCollapsed = ref(true);
 
-                // 【新增】媒體庫相關的響應式資料
+                // 媒體庫相關的響應式資料
                 const isMediaLibraryOpen = ref(false);
                 const isLoadingMedia = ref(false);
                 const mediaFiles = ref([]);         // 存放從 API 獲取的原始檔案列表
@@ -533,7 +526,7 @@
                 const blockToUpdate = ref(null);      // 記住是哪個區塊觸發了媒體庫
 
                 // =====================================================================
-                // 【修正版】初始化載入的資料，補齊前端 UI 狀態
+                // 初始化載入的資料，補齊前端 UI 狀態
                 // =====================================================================
                 blocks.value.forEach(block => {
                     // 處理 Accordion / Article 折疊狀態
@@ -546,12 +539,11 @@
                         }
                     }
 
-                    // 🟢 Banner：同步後端的 IsActive 狀態
+                    // Banner：同步後端的 IsActive 狀態
                     if (block.type.toLowerCase() === 'banner') {
                         if (block.props.isActive !== undefined) {
                             // 後端帶回的 isActive 對應圖片開關狀態
                             block.props.imageIsActive = true;
-                            // block.props.imageIsActive = block.props.isActive;
                         } else {
                             // 沒有值時預設開啟（避免 null 狀況）
                             block.props.imageIsActive = true;
@@ -572,7 +564,7 @@
                     );
                 });
 
-                // 【新增】一個統一的函式來處理圖片元數據的更新
+                // 一個統一的函式來處理圖片元數據的更新
                 const updateImageMeta = (block, field, value) => {
                     if (block.type === 'Banner') {
                         if (field === 'alt') {
@@ -628,7 +620,7 @@
                             const [moved] = blocks.value.splice(oldIndex, 1);
                             blocks.value.splice(newIndex, 0, moved);
 
-                            // 🔒 確保 Banner 永遠置頂（避免其他項目被拖到 Banner 之上）
+                            // 確保 Banner 永遠置頂（避免其他項目被拖到 Banner 之上）
                             const bannerIdx = blocks.value.findIndex(b => b.type === 'Banner');
                                 if (bannerIdx > 0) {
                                     const [banner] = blocks.value.splice(bannerIdx, 1);
@@ -701,7 +693,6 @@
                         fileInput.value = '';
                     }
 
-                    // 【核心修正】改用 toast 提示
                     Swal.fire({
                         toast: true,
                         position: 'center',
@@ -783,7 +774,7 @@
                     if (validationError) { Swal.fire({ title: '驗證失敗', text: validationError, icon: 'warning' }); return; }
 
                     // ==========================================================
-                    // 【修正】在前端進行版本號唯一性驗證
+                    // 在前端進行版本號唯一性驗證
                     // ==========================================================
                     const isEditing = layoutIdState.value && layoutIdState.value !== 'null';
                     const currentVersion = layoutVersion.value;
@@ -805,7 +796,7 @@
                         }
                     }
 
-                    // 【核心修正】在儲存之前，強制所有 TinyMCE 實例將其內容
+                    // 在儲存之前，強制所有 TinyMCE 實例將其內容
                     // 同步回它們綁定的 <textarea>，這會觸發 Vue 的 v-model 更新。
                     tinymce.triggerSave();
 
@@ -835,7 +826,7 @@
                         const resJson = await apiService.saveLayout(payload);
                         layoutIdState.value = resJson.layoutId.toString();
 
-                        // ✅ 修正版：直接比對回傳值的 IsActive 狀態
+                        // 依回傳值的 IsActive 判斷
                         isCurrentlyActive.value = !!resJson.isActive; // 後端回傳是否啟用的布林欄位
 
                         // 如果正在編輯一個「已啟用」的版本
@@ -875,7 +866,7 @@
                     }
                 };
 
-                // 【新增】監聽資料變化，以設定 isDirty 狀態
+                // 監聽資料變化，以設定 isDirty 狀態
                 watch([blocks, layoutVersion], (newValue, oldValue) => {
                     const currentState = JSON.stringify({
                         blocks: newValue[0],
@@ -953,7 +944,7 @@
                             res = await apiService.uploadImageUrl(payload);
                         }
 
-                        // 🧩 上傳成功後 Log
+                        // 上傳成功後 Log
 
                         if (!res || !res.location || !res.fileId) throw new Error('後端未返回有效的圖片資訊。');
 
@@ -993,7 +984,7 @@
                 };
 
                 // =====================================================================
-                // 【最終修正版】TinyMCE 相關邏輯
+                // TinyMCE 相關邏輯
                 // =====================================================================
 
                 // --- 輔助函式：將圖片插入到編輯器 ---
@@ -1006,7 +997,7 @@
                     }
                 };
 
-                // --- 【核心修正】使用 computed 屬性來派生「當前應啟動的編輯器」狀態 ---
+                // --- 使用 computed 屬性來派生「當前應啟動的編輯器」狀態 ---
                 const activeEditorInfo = computed(() => {
                     // 如果沒有區塊被選中編輯，則沒有 active editor
                     if (!editingId.value) {
@@ -1026,16 +1017,15 @@
                     return null;
                 });
 
-                // --- 【核心修正】現在只 watch 這個精準的 computed 屬性 ---
+                // --- 現在只 watch 這個精準的 computed 屬性 ---
                 watch(activeEditorInfo, (newInfo, oldInfo) => {
-                    // 【核心修正】加入守衛，如果 ID 沒變，就什麼都不做
+                    // 加入守衛，如果 ID 沒變，就什麼都不做
                     if (newInfo?.id === oldInfo?.id) {
                         return; // 打破更新循環！
                     }
 
                     // 1. 銷毀舊編輯器
                     if (oldInfo && oldInfo.id) {
-                        // 【語法修正】將 '_' 改為 '+'
                         const editorToDestroy = tinymce.get('editor-' + oldInfo.id);
                         if (editorToDestroy) {
                             const html = editorToDestroy.getContent();
@@ -1050,7 +1040,6 @@
                     // 2. 初始化新編輯器
                     if (newInfo && newInfo.id) {
                         nextTick(() => {
-                            // 【語法修正】將 '_' 改為 '+'
                             const editorId = 'editor-' + newInfo.id;
                             tinymce.init({
                                 selector: '#' + editorId,
@@ -1064,7 +1053,7 @@
                                 },
                                 content_css: '@Url.Content("~/_content/tHerdBackend.SUP.Rcl/css/supstylesheet.css")',
                                 // 3. 定義可用的模板
-                                // ✅ 每個模板都使用函式返回字串，確保各自獨立
+                                // 每個模板都使用函式返回字串，確保各自獨立
                                 templates: [
                                     {
                                     title: '插入 左右雙欄佈局',
@@ -1263,13 +1252,12 @@
                                       onAction: function() { editor.execCommand('mceAdvTemplate'); }
                                     });
 
-                                    // ✅ 攔截模板插入，確保複製的是新字串
+                                    // 攔截模板插入，確保複製的是新字串
                                     editor.on('ExecCommand', (e) => {
                                         if (e.command === 'mceInsertTemplate' && typeof e.value === 'string') {
                                             // 攔截但不重複插入
                                             const cleanClone = e.value.toString();
                                             e.value = cleanClone;  // 只更新傳入值，交給 TinyMCE 自行插入
-                                            // ❌ 不再呼叫 editor.insertContent()
                                         }
                                     });
 
@@ -1294,7 +1282,7 @@
                                         const id = newInfo.id;
                                         const idx = blocks.value.findIndex(b => b.id === id);
                                         if (idx !== -1) {
-                                            blocks.value[idx].props.content = html;         // 直接回寫到你的來源模型
+                                            blocks.value[idx].props.content = html;         // 直接回寫到來源模型
                                         }
                                         editor.save();                                    // 同步 textarea
                                     });
@@ -1310,7 +1298,7 @@
                 });
 
                 // =====================================================================
-                // 【新增】媒體庫相關的函式
+                // 媒體庫相關的函式
                 // =====================================================================
 
                 /**
@@ -1363,7 +1351,7 @@
                     blockToUpdate.value = block;
                     isMediaLibraryOpen.value = true;
 
-                    // 【修正】從 FOLDER_ID_MAP 中查找對應的 folderId
+                    // 從 FOLDER_ID_MAP 中查找對應的 folderId
                     const folderId = FOLDER_ID_MAP[block.type] || null; // 如果找不到對應，就載入根目錄 (null)
                     
 
@@ -1490,7 +1478,7 @@
         // Vue App 掛載
         const appElement = document.getElementById('brand-layout-editor-app');
         if (appElement) {
-            // ✅ 改成分開兩步
+            // 分兩步處理
             const app = createApp(App);
             window.currentLayoutVueApp = app; // 保存 app 物件（而非 mount 回傳值）
             app.mount('#brand-layout-editor-app');

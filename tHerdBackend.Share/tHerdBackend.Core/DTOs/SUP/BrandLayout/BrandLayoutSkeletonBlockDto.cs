@@ -9,7 +9,7 @@
 		public string? Type { get; set; }
 		public int ContentId { get; set; } // 假設 Banner, Article 也用 ContentId
 
-		// 【核心修正點】新增 LinkUrl，使其可以被 JSON 骨架儲存和讀取
+		// 新增 LinkUrl，使其可以被 JSON 骨架儲存和讀取
 		public string? LinkUrl { get; set; }
 	}
 }

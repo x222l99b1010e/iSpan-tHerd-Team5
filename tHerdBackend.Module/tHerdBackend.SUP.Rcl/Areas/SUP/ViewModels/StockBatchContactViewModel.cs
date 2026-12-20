@@ -34,7 +34,7 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.ViewModels
 
 		
 		[Display(Name = "該批次剩餘數量")]
-		public int? Qty { get; set; }  // 改成可空，由 ChangeQty 控制
+		public int? Qty { get; set; }  // 可空，由 ChangeQty 控制
 
 		[Display(Name = "異動類型")]
 		public string? MovementType { get; set; }
@@ -43,7 +43,7 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.ViewModels
 		public bool IsAdd { get; set; }
 
 		[Display(Name = "異動數量")]
-		public int? ChangeQty { get; set; }  // 改成可空，由驗證控制
+		public int? ChangeQty { get; set; }  // 可空，由驗證控制
 
 		[Display(Name = "異動備註")]
 		public string? Remark { get; set; }

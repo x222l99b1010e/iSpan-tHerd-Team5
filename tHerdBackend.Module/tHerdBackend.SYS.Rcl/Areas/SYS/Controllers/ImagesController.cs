@@ -130,7 +130,7 @@ namespace tHerdBackend.SYS.Rcl.Areas.SYS.Controllers
             => Json(await _frepo.MoveToFolder(dto));
 
         // ============================================================
-        // 🖼️ 圖片檔案操作
+        // 圖片檔案操作
         // ============================================================
 
         [HttpGet]

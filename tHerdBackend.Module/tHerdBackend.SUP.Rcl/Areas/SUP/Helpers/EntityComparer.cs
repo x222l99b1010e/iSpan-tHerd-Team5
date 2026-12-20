@@ -5,12 +5,6 @@
 		/// <summary>
 		/// 比對兩個物件所有同名屬性是否完全相同
 		/// </summary>
-		// Controller 使用範例：
-		// if (EntityComparer.IsUnchanged(
-		//		entity, model,
-		//		nameof(entity1, model1),
-		//		nameof(entity2, model2),...)))
-		//	{	return Json(new { success = false, message = "未變更" });}
 		public static bool IsUnchanged<T1, T2>(T1 obj1, T2 obj2, params string[] compareProperties)
 		{
 			var props2 = typeof(T2).GetProperties().ToDictionary(p => p.Name);

@@ -98,25 +98,6 @@
                     type: 'POST',
                     dataSrc: function(json) {
 
-                    // if (!json || !json.data) {
-                    //     console.warn("JSON 或 JSON.data 是空的！");
-                    //     return [];
-                    // }
-
-                    // 檢查每筆資料是否都有 logisticsId
-                    // json.data.forEach((row, idx) => {
-                    //     if (row.logisticsId === undefined) {
-                    //         console.error(`第 ${idx} 筆資料缺少 logisticsId`, row);
-                    //     }
-                    // });
-
-                    // console.log("DataTables 實際讀取的資料：", json.data.map(r => ({
-                    //     logisticsId: r.logisticsId,
-                    //     logisticsName: r.logisticsName,
-                    //     shippingMethod: r.shippingMethod,
-                    //     isActive: r.isActive
-                    // })));
-
                     return json.data;
                 },
                     error: function(xhr, error, thrown) {
@@ -677,7 +658,6 @@
 
                 // 按鈕：自動填入物流商與配送方式
                 $('#logisticsModalContent').on('click', '#fillLogistics',function () {
-                // $('#fillLogistics').click(function () {
                     const now = new Date();
                     const hour = now.getHours();   // 小時
                     const minute = now.getMinutes(); // 分鐘

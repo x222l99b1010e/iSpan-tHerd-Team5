@@ -1,6 +1,6 @@
 ﻿using tHerdBackend.CNT.Rcl.Areas.CNT.ViewModels;
 using tHerdBackend.CNT.Rcl.Helpers;
-using tHerdBackend.Infra; // 你的 DbContext
+using tHerdBackend.Infra;
 using tHerdBackend.Infra.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -89,7 +89,7 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 			ViewBag.SortField = sortField;
 			ViewBag.SortOrder = sortOrder;
 
-			// ⭐ 顯示中文狀態名稱
+			// 顯示中文狀態名稱
 			ViewBag.StatusName = status switch
 			{
 				"active" => "啟用",
@@ -215,25 +215,6 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 			return Redirect(ListReturnUrl.Build(HttpContext, Url, "Tags", model.TagId));
 		}
 
-
-		//[HttpPost]
-		//[ValidateAntiForgeryToken]
-		//public IActionResult ToggleActive(int id, bool isActive)
-		//{
-		//	var tag = _db.CntTags.Find(id);
-		//	if (tag == null)
-		//	{
-		//		return Json(new { success = false, message = "找不到標籤" });
-		//	}
-
-		//	tag.IsActive = isActive;
-		//	tag.Revisor = User.Identity?.Name ?? "System";
-		//	tag.RevisedDate = DateTime.Now;
-
-		//	_db.SaveChanges();
-
-		//	return Json(new { success = true, message = $"標籤「{tag.TagName}」已{(isActive ? "啟用" : "停用")}" });
-		//}
 
 		// GET: CNT/Tags/Details/5
 		public IActionResult Details(int id)

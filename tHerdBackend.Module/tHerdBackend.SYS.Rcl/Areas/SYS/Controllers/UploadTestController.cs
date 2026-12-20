@@ -70,7 +70,7 @@ namespace tHerdBackend.SYS.Rcl.Areas.SYS.Controllers
                 var files = await _fileService.GetFilesByProg(moduleId, progId);
 
                 if (json)
-                    return Json(files); // 使用原本的 DTO 命名
+                    return Json(files);
 
                 return PartialView("_FileListPartial", files);
             }

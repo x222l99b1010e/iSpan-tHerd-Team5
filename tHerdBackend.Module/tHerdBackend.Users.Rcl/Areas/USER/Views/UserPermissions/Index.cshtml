@@ -3,7 +3,6 @@
 *@
 @{
     ViewData["Title"] = "系統權限管理";
-    // Layout = "/_AdminLayout.cshtml";
 }
 @section Styles {
     <link rel="stylesheet" href="~/_content/tHerdBackend.SUP.Rcl/css/supstylesheet.css" asp-append-version="true" />
@@ -37,7 +36,7 @@
     </div>
 </div>
 
-<!-- ★ 新增角色 Modal -->
+<!-- 新增角色 Modal -->
 <div class="modal fade" id="dlgCreateRole" tabindex="-1">
     <div class="modal-dialog">
         <div class="modal-content">
@@ -99,7 +98,7 @@
                  return;
                }
 
-               // 2) 初始化 DataTable（和你現在設定相同）
+               // 初始化 DataTable
                                 const dt = new DataTable('#tblRoles', {
                    processing: true,
                    serverSide: true,
@@ -121,7 +120,7 @@
                    order: [[2, 'desc']] // 預設「建立時間」新到舊
                  });
 
-               // 3) 取得 Anti-Forgery Token（你目前的程式碼用得到，但檔案裡沒有這個函式時會在點擊時噴錯）
+               // 取得防偽 token
                function getAntiForgeryToken(){
                  const t = document.querySelector('input[name="__RequestVerificationToken"]');
                  return t?.value || '';

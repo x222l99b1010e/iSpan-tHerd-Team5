@@ -64,10 +64,6 @@ namespace tHerdBackend.Services.SUP
                 { "Device", device.ToString() }
 			};
 
-			// *注意*：單純開啟電子地圖通常「不需要」CheckMacValue，
-			// 若綠界未來改版需要，再解除下方註解並加入計算。
-			// parameters.Add("CheckMacValue", GenerateCheckMacValueMD5(new SortedDictionary<string, string>(parameters)));
-
 			// 2. 組建 HTML Form
 			var formHtml = new StringBuilder();
 			formHtml.AppendLine($"<form id='ecpayLogisticsForm' method='POST' action='{WebUtility.HtmlEncode(mapUrl)}'>");

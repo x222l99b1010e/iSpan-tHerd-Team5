@@ -1,6 +1,6 @@
 ﻿//圖片模組
 
-// === 🌀 顯示全域 Loading ===
+// === 顯示全域 Loading ===
 window.showGlobalLoading = function (message = "處理中，請稍候...") {
     const loader = document.getElementById("globalLoading");
     if (!loader) return;
@@ -22,7 +22,7 @@ window.hideGlobalLoading = function () {
     setTimeout(() => loader.style.display = "none", 200);
 }
 
-// === ✅ 把這段放在最上面 ===
+// === 把這段放在最上面 ===
 window.refreshFileList = async function (message = "正在重新載入資料...") {
     try {
         showGlobalLoading(message, "inline");
@@ -55,7 +55,7 @@ window.refreshFileList = async function (message = "正在重新載入資料..."
     }
 };
 
-// === ✅ 全域取得單張圖片資訊的函式 ===
+// === 全域取得單張圖片資訊的函式 ===
 window.fetchFileDetail = async function (fileId) {
     try {
         const res = await fetch(`/SYS/Images/GetFileDetail?fileId=${fileId}`, {
@@ -70,20 +70,19 @@ window.fetchFileDetail = async function (fileId) {
             return null;
         }
 
-        return result.data; // ✅ 回傳 SysAssetFileDto
+        return result.data; // 回傳 SysAssetFileDto
     } catch (err) {
         console.error("❌ GetFileDetail 發生錯誤:", err);
         return null;
     }
 };
 
-// === ✅ 全域更新已綁定圖片資訊 ===
+// === 全域更新已綁定圖片資訊 ===
 window.updateBoundImage = function (fileDto) {
     if (!fileDto || !fileDto.fileId) return;
 
     const card = document.querySelector(`.prod-img-item [data-file-id='${fileDto.fileId}']`);
     if (card) {
-        // 原本更新 UI 的程式...
         card.src = fileDto.fileUrl;
         card.dataset.altText = fileDto.altText;
         card.dataset.caption = fileDto.caption;
@@ -91,7 +90,7 @@ window.updateBoundImage = function (fileDto) {
         card.dataset.height = fileDto.height;
         card.dataset.isActive = fileDto.isActive;
 
-        // ✅ 新增這行：同步 dataset 給 .thumb-clickable 元素
+        // 同步 dataset 給 .thumb-clickable 元素
         const thumb = document.querySelector(`.thumb-clickable[data-file-id='${fileDto.fileId}']`);
         if (thumb) {
             thumb.dataset.altText = fileDto.altText;
@@ -104,7 +103,7 @@ window.updateBoundImage = function (fileDto) {
         }
     }
 
-    // ✅ 同步更新前端 DTO
+    // 同步更新前端 DTO
     if (window.productDto && Array.isArray(productDto.Images)) {
         const target = productDto.Images.find(x => x.imgId == fileDto.fileId);
         if (target) {
@@ -171,7 +170,7 @@ window.openImageEditModal = async function (fileId) {
     }
 
     try {
-        // ✅ 從全域方法抓取詳細 DTO
+        // 從全域方法抓取詳細 DTO
         showGlobalLoading("正在讀取圖片資料...");
         const fileDto = await fetchFileDetail(fileId);
         if (!fileDto) {
@@ -179,17 +178,17 @@ window.openImageEditModal = async function (fileId) {
             return;
         }
 
-        // ✅ 填入 Modal
+        // 填入 Modal
         fillImageModal(fileDto);
 
-        // ✅ 顯示預覽
+        // 顯示預覽
         const previewImg = modal.querySelector(".img-zoomable");
         if (previewImg) {
             previewImg.src = fileDto.fileUrl || "/images/No-Image.svg";
             previewImg.dataset.fileId = fileDto.fileId;
         }
 
-        // ✅ 顯示 modal
+        // 顯示 modal
         bootstrap.Modal.getOrCreateInstance(modal).show();
     } catch (err) {
         console.error("❌ 載入圖片資料失敗：", err);
@@ -453,7 +452,7 @@ document.addEventListener("DOMContentLoaded", async function () {
     // === 共用函式：開啟並填入圖片資訊到 Modal ===
     // 支援 dataset (HTML data-*) 或 DTO (JSON 物件)
     async function openImageModal(fileData, modalSelector = "#imgMetaModal") {
-        // 🧩 確保全域 loading 被關掉（防止黑屏）
+        // 確保全域 loading 被關掉（防止黑屏）
         window.hideGlobalLoading?.();
 
         const modal = await waitForElement(modalSelector);
@@ -465,11 +464,11 @@ document.addEventListener("DOMContentLoaded", async function () {
         const modalImg = modal.querySelector(".img-zoomable");
         const bsModal = bootstrap.Modal.getOrCreateInstance(modal);
 
-        // === 🖼️ 同步圖片與 dataset 屬性 ===
+        // === 同步圖片與 dataset 屬性 ===
         if (modalImg) {
             modalImg.src = fileData.fileUrl || "/images/No-Image.svg";
 
-            // ✅ 關鍵：把所有必要屬性寫回 dataset
+            // 關鍵：把所有必要屬性寫回 dataset
             modalImg.dataset.fileId = fileData.fileId ?? fileData.FileId ?? "";
             modalImg.dataset.fileKey = fileData.fileKey ?? "";
             modalImg.dataset.mimeType = fileData.mimeType ?? "";
@@ -588,7 +587,7 @@ document.addEventListener("DOMContentLoaded", async function () {
             previewContainer.appendChild(previewEl);
         }
 
-        // === ✅ 同步外部連結 Badge ===
+        // === 同步外部連結 Badge ===
         const badge = modal.querySelector("#modalIsExternalBadge");
         if (badge) {
             const isExternal =
@@ -603,7 +602,7 @@ document.addEventListener("DOMContentLoaded", async function () {
             badge.classList.add(isExternal ? "bg-success" : "bg-secondary");
         }
 
-        // === ✅ 更新圖片 dataset ===
+        // === 更新圖片 dataset ===
         if (modalImg) {
             modalImg.dataset.fileId = fileData.fileId || fileData.FileId || "";
             modalImg.dataset.isActive =
@@ -649,7 +648,7 @@ document.addEventListener("DOMContentLoaded", async function () {
             if (modalImg.src) window.open(modalImg.src, "_blank");
         });
 
-        // === ✅ 改用事件委派，讓動態新增圖片也能自動抓最新資料 ===
+        // === 事件委派：動態新增的圖片也能取到最新資料 ===
         document.addEventListener("click", async (e) => {
             const img = e.target.closest(".thumb-clickable");
             if (!img || !img.dataset.bsTarget) return;
@@ -666,7 +665,7 @@ document.addEventListener("DOMContentLoaded", async function () {
                     return;
                 }
 
-                // ✅ 開啟 Modal 並填入最新資料
+                // 開啟 Modal 並填入最新資料
                 openImageModal(latest, modalId);
             } catch (err) {
                 Swal.fire({ title: "錯誤", text: "讀取資料失敗：" + err.message, icon: "error" });
@@ -677,7 +676,7 @@ document.addEventListener("DOMContentLoaded", async function () {
 
     });
 
-    // === 修正版本：正確更新 Modal 內容 ===
+    // === 更新 Modal 內容 ===
     document.addEventListener("shown.bs.modal", async function (event) {
         const modal = event.target;
         if (!modal.id.startsWith("imgMetaModal")) return;
@@ -685,7 +684,7 @@ document.addEventListener("DOMContentLoaded", async function () {
         const triggerImg = event.relatedTarget;
         if (!triggerImg) return;
 
-        // ✅ 只抓 fileId，不使用 dataset 內容
+        // 只抓 fileId，不使用 dataset 內容
         const fileId = triggerImg.getAttribute("data-file-id");
         if (!fileId) {
             console.warn("⚠️ 缺少 fileId，無法載入檔案資料");
@@ -695,7 +694,7 @@ document.addEventListener("DOMContentLoaded", async function () {
         const previewContainer = modal.querySelector(".preview-container");
         if (!previewContainer) return;
 
-        // 🔹 顯示 Loading 畫面
+        // 顯示 Loading 畫面
         previewContainer.innerHTML = `
         <div class="text-center text-muted p-4">
             <div class="spinner-border spinner-border-sm"></div>
@@ -703,7 +702,7 @@ document.addEventListener("DOMContentLoaded", async function () {
         </div>`;
 
         try {
-            // === 🧩 呼叫全域 API 方法 ===
+            // === 呼叫全域 API 方法 ===
             const fileData = await window.fetchFileDetail(fileId);
             if (!fileData) {
                 previewContainer.innerHTML = `
@@ -713,7 +712,7 @@ document.addEventListener("DOMContentLoaded", async function () {
                 return;
             }
 
-            // === 🔹 清空舊內容（避免殘影或多重預覽） ===
+            // === 清空舊內容（避免殘影或多重預覽） ===
             previewContainer.innerHTML = "";
 
             // === 🎞️ 預覽區塊生成 ===
@@ -780,7 +779,7 @@ document.addEventListener("DOMContentLoaded", async function () {
 
                 const val = fileData[key];
 
-                // ✅ 格式化建檔時間
+                // 格式化建檔時間
                 if (key === "createdDate") {
                     input.value = String(val || "")
                         .replace("T", " ")
@@ -789,29 +788,29 @@ document.addEventListener("DOMContentLoaded", async function () {
                     continue;
                 }
 
-                // ✅ 是否啟用
+                // 是否啟用
                 if (key === "isActive") {
                     input.checked = !!val;
                     continue;
                 }
 
-                // ✅ 檔案大小格式化
+                // 檔案大小格式化
                 if (key === "fileSizeBytes") {
                     input.value = formatFileSize(val);
                     continue;
                 }
 
-                // ✅ 其他欄位
+                // 其他欄位
                 if (input.tagName === "INPUT" || input.tagName === "TEXTAREA") {
                     input.value = val ?? "";
                 }
             }
 
-            // === ✅ 是否啟用開關 ===
+            // === 是否啟用開關 ===
             const activeSwitch = modal.querySelector("#modalIsActive");
             if (activeSwitch) activeSwitch.checked = !!fileData.isActive;
 
-            // === ✅ 是否外部連結 Badge ===
+            // === 是否外部連結 Badge ===
             const badge = modal.querySelector("#modalIsExternalBadge");
             if (badge) {
                 const isExternal = !!fileData.isExternal;
@@ -861,22 +860,22 @@ document.addEventListener("DOMContentLoaded", async function () {
     // === 刪除圖片 ===
     window.deleteFile = async function (fileId, btn) {
         try {
-            // 🟢 顯示 Loading
+            // 顯示 Loading
             showGlobalLoading?.("正在從綁定中移除...");
 
-            // 🔹 找到圖片容器
+            // 找到圖片容器
             const parent = btn.closest(".img-item, .prod-img-item");
             if (parent) parent.remove();
 
             const list = document.getElementById("boundImages");
             if (!list) return;
 
-            // 🔹 若全刪光，顯示提示文字
+            // 若全刪光，顯示提示文字
             if (!list.querySelector(".img-item, .prod-img-item")) {
                 list.innerHTML = '<span class="text-muted">尚未綁定圖片</span>';
             }
 
-            // 🔹 更新隱藏欄位索引，避免 MVC 模型綁定出錯
+            // 更新隱藏欄位索引，避免 MVC 模型綁定出錯
             list.querySelectorAll(".prod-img-item").forEach((item, idx) => {
                 item.querySelectorAll("input[name^='Images']").forEach(input => {
                     input.name = input.name.replace(/Images\[\d+\]/, `Images[${idx}]`);
@@ -889,72 +888,11 @@ document.addEventListener("DOMContentLoaded", async function () {
             hideGlobalLoading?.();
         }
     };
-    // === 刪除圖片 ===
-    //window.deleteFile = async function (fileId, btn) {
-    //    // 從按鈕或圖片讀取 delete API（或預設）
-    //    const deleteApi = btn?.dataset.deleteApi || "/SYS/Images/DeleteFile";
-
-    //    const confirm = await Swal.fire({
-    //        title: "確定刪除？",
-    //        text: "此圖片將從雲端與資料庫永久移除",
-    //        icon: "warning",
-    //        showCancelButton: true,
-    //        confirmButtonText: "刪除",
-    //        cancelButtonText: "取消"
-    //    });
-    //    if (!confirm.isConfirmed) return;
-
-    //    try {
-    //        // 🌀 顯示 Loading
-    //        showGlobalLoading("正在刪除檔案...");
-
-    //        const res = await fetch(deleteApi, {
-    //            method: "POST",
-    //            headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    //            body: new URLSearchParams({ fileId })
-    //        });
-
-    //        const data = await res.json();
-
-    //        if (data.success) {
-    //            Swal.fire({
-    //                title: "✅ 刪除成功",
-    //                icon: "success",
-    //                showConfirmButton: false,
-    //                timer: 1000
-    //            });
-
-    //            // 🔄 更新畫面（移除對應項）
-    //            const targetImg = document.querySelector(`.thumb-clickable[data-file-id="${fileId}"]`);
-    //            if (targetImg) {
-    //                const parent = targetImg.closest(".img-item");
-    //                if (parent) parent.remove();
-    //            }
-
-    //            const grid = document.querySelector("form > div.img-grid");
-    //            if (grid && grid.children.length === 0) {
-    //                grid.innerHTML = `<p class="text-muted">目前沒有圖片。</p>`;
-    //            }
-
-    //            // ✅ 可選：同步刷新列表（若有多使用者同時上傳時建議保留）
-    //            await refreshFileList();
-
-    //        } else {
-    //            Swal.fire("❌ 刪除失敗", data.message || "", "error");
-    //        }
-    //    } catch (err) {
-    //        console.error("❌ 刪除錯誤：", err);
-    //        Swal.fire("錯誤", err.message || "伺服器連線失敗", "error");
-    //    } finally {
-    //        // 🟢 確保不論成功或失敗都關閉 Loading
-    //        hideGlobalLoading();
-    //    }
-    //};
 
     document.addEventListener("click", async (e) => {
         if (e.target && e.target.id === "confirmMetaBtn") {
             e.preventDefault();
-            e.stopPropagation();  // ✅ 關鍵
+            e.stopPropagation();  // 關鍵
 
             const modalElement = e.target.closest(".modal");
             const modalImg = modalElement.querySelector(".img-zoomable");
@@ -1027,7 +965,7 @@ document.addEventListener("click", e => {
     if (chk) chk.click(); // 觸發 change 事件
 });
 
-// ✅ change 時切換高亮
+// change 時切換高亮
 document.addEventListener("change", e => {
     if (e.target.classList.contains("select-file")) {
         const item = e.target.closest(".img-item");
@@ -1037,11 +975,11 @@ document.addEventListener("change", e => {
     }
 });
 
-// === 🔹 Modal 打開時載入最新圖片清單 ===
+// === Modal 打開時載入最新圖片清單 ===
 document.addEventListener("show.bs.modal", async (e) => {
     const modal = e.target;
 
-    // ✅ 僅針對 fileSelectModal 執行
+    // 僅針對 fileSelectModal 執行
     if (modal.id !== "fileSelectModal") return;
 
     // 防止重複載入（例如使用者連點按鈕）
@@ -1057,7 +995,7 @@ document.addEventListener("show.bs.modal", async (e) => {
         const progId = modal.dataset.progId || "@progId" || "Products";
 
         // === 2️ 呼叫後端取得 Partial HTML ===
-        // 統一改為使用 UploadTest/GetFilesByProg（含模組與程式代號）
+        // 用 UploadTest/GetFilesByProg（含模組與程式代號）
         const url = `/SYS/UploadTest/GetFilesByProg?moduleId=${moduleId}&progId=${progId}`;
         const res = await fetch(url);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -1079,13 +1017,13 @@ document.addEventListener("show.bs.modal", async (e) => {
     }
 });
 
-// 🧩 載入模組圖片
+// 載入模組圖片
 async function loadModuleImages(moduleId, progId) {
     const grid = document.getElementById("imageGrid");
     grid.innerHTML = `<div class="spinner-border text-primary"></div><div>載入中...</div>`;
 
     try {
-        const ts = new Date().getTime(); // 🔹 防止快取
+        const ts = new Date().getTime(); // 防止快取
         const res = await fetch(`/SYS/UploadTest/GetFilesByProg?moduleId=${moduleId}&progId=${progId}&json=true&_=${ts}`);
         const data = await res.json();
 

@@ -20,7 +20,7 @@ namespace tHerdBackend.Core.DTOs.SUP.BrandLayout
 		public string? Caption { get; set; }
 
 
-		// ✅ 同時支援 isActive 與 imageIsActive（任一存在皆可映射）
+		// 同時支援 isActive 與 imageIsActive（任一存在皆可映射）
 		[JsonPropertyName("isActive")]
 		public bool IsActive { get; set; }
 
@@ -35,10 +35,10 @@ namespace tHerdBackend.Core.DTOs.SUP.BrandLayout
 	// 專門用於 Accordion 區塊的 Props (範例)
 	public class AccordionPropsDto
 	{
-		// 【新增】對應 SUP_BrandAccordionContent 的主鍵
+		// 對應 SUP_BrandAccordionContent 的主鍵
 		public int ContentId { get; set; }
 
-		// 【新增】對應 SUP_BrandAccordionContent.ContentTitle
+		// 對應 SUP_BrandAccordionContent.ContentTitle
 		public string ContentTitle { get; set; }
 		public string? Content { get; set; }
 		public int? ImgId { get; set; }
@@ -76,8 +76,5 @@ namespace tHerdBackend.Core.DTOs.SUP.BrandLayout
 			Props = new BannerPropsDto(); // 初始化為強型別的 Props
 		}
 
-		// [System.Text.Json.Serialization.JsonPropertyName("props")] 
-		// public new BannerPropsDto Props { get => (BannerPropsDto)base.Props; set => base.Props = value; }
-		// 註: 複雜的強型別映射在 System.Text.Json 中操作較複雜，通常建議用基底 DTO 搭配輔助函式。
 	}
 }

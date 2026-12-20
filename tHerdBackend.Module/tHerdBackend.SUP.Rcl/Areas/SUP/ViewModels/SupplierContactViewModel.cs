@@ -52,15 +52,5 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.ViewModels
 		[Display(Name = "名下品牌名稱")]
 		public List<string> BrandNames { get; set; } = new();
 
-		/*
-		// 台灣時間顯示
-		[Display(Name = "建檔時間 (台灣)")]
-		public string CreatedDate => CreatedDate.ToLocalTime().AddHours(8).ToString("yyyy/MM/dd HH:mm");
-
-		[Display(Name = "最後異動時間 (台灣)")]
-		public string? RevisedDate => RevisedDate.HasValue
-			? RevisedDate.Value.ToLocalTime().AddHours(8).ToString("yyyy/MM/dd HH:mm")
-			: null;
-		*/
 	}
 }

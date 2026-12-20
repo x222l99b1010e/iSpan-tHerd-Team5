@@ -68,7 +68,7 @@
                                     <i class="fa-regular fa-pen-to-square"></i> 編輯
                                 </button>
 
-                                @* 【問題 1 修正】根據 IsActive 狀態顯示不同按鈕 *@
+                                @* 依 IsActive 顯示不同按鈕 *@
                                 @if (layout.IsActive)
                                 {
                                     @* 如果已啟用，則顯示「停用」按鈕 *@
@@ -87,11 +87,6 @@
                                         <i class="fa-solid fa-check"></i> 啟用
                                     </button>
 
-                                    @* <button class="btn btn-sm btn-outline-danger delete-btn me-2"
-                                            data-layout-id="@layout.LayoutId"
-                                            title="刪除此版本紀錄">
-                                        <i class="fa-solid fa-trash-can"></i> 刪除
-                                    </button> *@
                                 }
 
                             </td>

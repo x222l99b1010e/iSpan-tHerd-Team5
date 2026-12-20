@@ -58,7 +58,7 @@
             </div>
         </div>
 
-        <!-- 🔹 表格 -->
+        <!-- 表格 -->
         <div class="table-responsive">
             <table class="display nowrap stripe hover" id="dataTable" width="100%" cellspacing="0">
                 <thead>
@@ -171,7 +171,7 @@ $(function () {
         ordering: true,
     });
 
-    // ✅ 查詢按鈕重新載入表格
+    // 查詢按鈕重新載入表格
     $('#btnSearch').on('click', function () {
         table.ajax.reload(); // 換條件後回到第 1 頁，避免停在已經沒有資料的頁數
     });

@@ -118,7 +118,6 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 			var viewModel = new SupplierContactViewModel();
 
 			ViewBag.FormAction = "Create"; // 告訴 Partial View 這是 Create 動作
-			//return PartialView("Partials/_SupplierFormPartial", viewModel); // 回傳 Partial View
 			return PartialView("~/Areas/SUP/Views/Suppliers/Partials/_SupplierFormPartial.cshtml", viewModel);
 		}
 
@@ -165,8 +164,6 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
             }
         });			}
 
-			// 驗證失敗回 Partial
-			//return PartialView("Partials/_SupplierFormPartial", supplierVm);
 			return PartialView("~/Areas/SUP/Views/Suppliers/Partials/_SupplierFormPartial.cshtml", supplierVm);
 
 		}
@@ -193,7 +190,6 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 			};
 
 			ViewBag.FormAction = "Edit"; // 告訴 Partial View 這是 Edit 動作
-			//return PartialView("Partials/_SupplierFormPartial", viewModel); // 回傳 Partial View
 			return PartialView("~/Areas/SUP/Views/Suppliers/Partials/_SupplierFormPartial.cshtml", viewModel);
 
 		}
@@ -269,8 +265,6 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 				}
 			}
 
-			// 驗證失敗 → 回傳 PartialView
-			//return PartialView("Partials/_SupplierFormPartial", model);
 			return PartialView("~/Areas/SUP/Views/Suppliers/Partials/_SupplierFormPartial.cshtml", model);
 
 		}
@@ -334,7 +328,6 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 				RevisedDate = supEntity.RevisedDate
 			};
 
-			//return PartialView("Partials/_SupplierInfoPartial", model); // 回傳 Partial View
 			return PartialView("~/Areas/SUP/Views/Suppliers/Partials/_SupplierInfoPartial.cshtml", model);
 		}
 

@@ -126,7 +126,7 @@
         </div>
     </div>
 
-    <!-- ⬆️ 回頂部 -->
+    <!-- 回頂部 -->
     <button onclick="scrollToTop()" id="btnTop"
             class="btn rounded-circle shadow-lg"
             data-bs-toggle="tooltip" data-bs-placement="left" title="回到頂部">
@@ -162,7 +162,7 @@
                 enableTime: true,
                 dateFormat: "Y-m-d H:i",
                 minDate: "today",
-                plugins: [new confirmDatePlugin({          // ✅ 啟用確認按鈕
+                plugins: [new confirmDatePlugin({          // 啟用確認按鈕
                     confirmText: "確定",
                     showAlways: false,
                     theme: "light"                         // 可選: "dark"
@@ -171,7 +171,7 @@
                     if (selectedDates.length > 0) {
                         let scheduleId = $(instance.input).data("id");
                         let localDate = new Date(selectedDates[0].getTime() - (selectedDates[0].getTimezoneOffset() * 60000)); 
-                        let newDate = localDate.toISOString();  // ✅ 這樣就是 UTC+8 對應的 ISO
+                        let newDate = localDate.toISOString();  // 這樣就是 UTC+8 對應的 ISO
 
                         $.ajax({
                             url: '@Url.Action("UpdateTime", "Schedules", new { area = "CNT" })',

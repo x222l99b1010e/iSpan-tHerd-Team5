@@ -40,14 +40,6 @@
                     <label>性別</label>
                     <select asp-for="Gender" class="form-control" asp-items="genderItems"></select>
                 </div>
-                @* <div class="mb-3 col-md-3">
-                    <label>性別</label>
-                    <select name="gender" class="form-control">
-                        <option value="N/A" @(Model.Gender == "N/A" ? "selected" : "")>N/A</option>
-                        <option value="Male" @(Model.Gender == "Male" ? "selected" : "")>男</option>
-                        <option value="Female" @(Model.Gender == "Female" ? "selected" : "")>女</option>
-                    </select>
-                </div> *@
                 <div class="mb-3 col-md-6">
                     <label>Email</label>
                     <input name="email" type="email" class="form-control" value="@Model.Email" required />
@@ -126,9 +118,6 @@
                 啟用雙因素驗證
             </a>
 
-            @* 若你採用「轉址 Action」的寫法，改用：
-    <a class="btn btn-primary" asp-area="USER" asp-controller="Me" asp-action="GoEnable2fa">啟用雙因素驗證</a>
-    *@
         }
     </div>
 </div>

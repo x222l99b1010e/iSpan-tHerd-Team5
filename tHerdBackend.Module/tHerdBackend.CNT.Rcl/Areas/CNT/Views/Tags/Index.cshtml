@@ -9,7 +9,7 @@
     ViewData["Title"] = "標籤管理";
 }
 
-<!-- 🔍 查詢表單 -->
+<!-- 查詢表單 -->
 @{
     // 目前生效的排序（表頭排序連結、查詢表單都要帶著）
     string? sortField = ViewBag.SortField; string? sortOrder = ViewBag.SortOrder;
@@ -50,7 +50,7 @@
             </div>
         </form>
 
-        <!-- ⭐ 篩選條件列 -->
+        <!-- 篩選條件列 -->
         @if (!string.IsNullOrEmpty(ViewBag.Keyword) || !string.IsNullOrEmpty(ViewBag.StatusName))
         {
             <div class="alert alert-info border rounded p-2 mb-2 d-flex align-items-center flex-wrap">
@@ -124,7 +124,7 @@
             </tbody>
         </table>
 
-        <!-- ⬆️ 回頂部 -->
+        <!-- 回頂部 -->
         <button onclick="scrollToTop()" id="btnTop"
                 class="btn rounded-circle shadow-lg"
                 data-bs-toggle="tooltip" data-bs-placement="left" title="回到頂部">

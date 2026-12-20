@@ -7,16 +7,16 @@
 @{
     var moduleId = ViewContext.RouteData.Values["area"]?.ToString() ?? "SYS";
     var progId = ViewContext.RouteData.Values["controller"]?.ToString() ?? "Images";
-    var modalId = "uploadImageModal_" + moduleId + "_" + progId; // ✅ 防止 ID 衝突
+    var modalId = "uploadImageModal_" + moduleId + "_" + progId; // 防止 ID 衝突
 }
 
-<!-- 🔹 圖片選擇器 Modal（含上傳功能） --> @* 圖片模組 引用 1 / 4 *@
+<!-- 圖片選擇器 Modal（含上傳功能） --> @* 圖片模組 引用 1 / 4 *@
 <button type="button" class="btn btn-outline-primary btn-sm mt-2" id="btnBindProductImage">
     <i class="bi bi-images"></i> 選擇圖片
 </button>
 
 <div class="mb-3">
-    <!-- 🔹 已綁定圖片清單 -->
+    <!-- 已綁定圖片清單 -->
     <div class="mt-3">
         <div id="boundImages">
             @if (Model != null && Model.Any())
@@ -40,7 +40,7 @@
                     IsActive = true
                 }).ToList();
 
-                <!-- 🔹 圖片選擇器 Modal（含上傳功能） --> @* 圖片模組 引用 2 / 4 *@
+                <!-- 圖片選擇器 Modal（含上傳功能） --> @* 圖片模組 引用 2 / 4 *@
                 @await Html.PartialAsync("_FileListPartial", fileList)
             }
             else
@@ -51,10 +51,10 @@
     </div>
 </div>
 
-<!-- 🔹 圖片選擇器 Modal（含上傳功能） --> @* 圖片模組 引用 3 / 4 *@
+<!-- 圖片選擇器 Modal（含上傳功能） --> @* 圖片模組 引用 3 / 4 *@
 @await Html.PartialAsync("_FileSelectPartial", new List<SysAssetFileDto>())
 
-<!-- 🔹 圖片選擇器 Modal（含上傳功能） --> @* 圖片模組 引用 4 / 4 : 要改成自己的 *@
+<!-- 圖片選擇器 Modal（含上傳功能） --> @* 圖片模組 引用 4 / 4 : 要改成自己的 *@
 <script>
     document.addEventListener("DOMContentLoaded", () => {
         const btnSelect = document.getElementById("btnBindProductImage");
@@ -96,14 +96,14 @@
 
         if (list.querySelector("span.text-muted")) list.innerHTML = "";
 
-        // 🔹 統一格式化資料，強制轉型
+        // 統一格式化資料，強制轉型
         const normalizedFiles = selectedFiles.map(f => ({
             FileId: Number(f.fileId),
             FileUrl: String(f.fileUrl || ""),
             MimeType: String(f.mimeType || "image/jpeg"),
-            AltText: String(f.altText || ""),     // ✅ 強制字串
+            AltText: String(f.altText || ""),     // 強制字串
             Caption: String(f.caption || ""),
-            IsActive: Boolean(f.isActive ?? true) // ✅ null/undefined 都變 true
+            IsActive: Boolean(f.isActive ?? true) // null/undefined 都變 true
         }));
 
         try {
@@ -113,7 +113,7 @@
                     'Accept': 'application/json',
                     'Content-Type': 'application/json'
                 },
-                body: JSON.stringify({ Files: normalizedFiles })  // ✅ 外層包 Files
+                body: JSON.stringify({ Files: normalizedFiles })  // 外層包 Files
             });
 
             if (!res.ok) throw new Error(`HTTP 錯誤：${res.status}`);
@@ -180,7 +180,7 @@
             list.innerHTML = '<span class="text-muted">尚未綁定圖片</span>';
         }
 
-        // 🔹 重新編號 Hidden Input（避免跳號造成模型綁定錯誤）
+        // 重新編號 Hidden Input（避免跳號造成模型綁定錯誤）
         list.querySelectorAll(".prod-img-item").forEach((item, idx) => {
             item.querySelectorAll("input[name^='Images']").forEach(input => {
                 input.name = input.name.replace(/Images\[\d+\]/, `Images[${idx}]`);

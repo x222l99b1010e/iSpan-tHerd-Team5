@@ -3,7 +3,7 @@
 <script src="https://cdn.tiny.cloud/1/r5667x13d0hhddtzkecsjtxy7i4xdtrx1p7nyscygxet0ht0/tinymce/8/tinymce.min.js"
         referrerpolicy="origin" crossorigin="anonymous"></script>
 <script>
-      // 取得 Anti-forgery Token（若你的表單有 @Html.AntiForgeryToken()）
+      // 取得防偽 token
     const antiForgeryToken =
     document.querySelector('input[name="__RequestVerificationToken"]')?.value;
     // 用 Razor 產生正確的區域路徑
@@ -25,13 +25,13 @@
     const randomPlaceholder = placeholders[Math.floor(Math.random() * placeholders.length)];
     const randomPlaceholder1 = placeholders[Math.floor(Math.random() * placeholders.length)];
 
-    // ✅ 組合成多行字串（用換行 \n 或 template literal）
+    // 組合成多行字串（用換行 \n 或 template literal）
     const combinedPlaceholder = `兩段一樣的時候才能開始打字＝＞${randomPlaceholder}\n${randomPlaceholder1}`;
 
         tinymce.init({
            selector: '#editor',
-            height: 600,              // ✅ 固定高度
-            placeholder: combinedPlaceholder,   // ✅ 隨機 placeholder
+            height: 600,              // 固定高度
+            placeholder: combinedPlaceholder,   // 隨機 placeholder
             content_style: `
             body.mce-content-body[data-mce-placeholder]:empty::before {
             font-size: 20px !important;
@@ -41,8 +41,8 @@
             display: block;                  /* ✅ 讓 \n 真的換行 */
             }`,
             menubar: true,
-            statusbar: true,          // ✅ 保留底部狀態列
-            resize: true,            // ❌ 禁止使用者手動拖曳高度
+            statusbar: true,          // 保留底部狀態列
+            resize: true,            // 禁止使用者手動拖曳高度
 
           // 重要：啟用圖片/影片/emoji 相關外掛
           plugins: 'image media emoticons link lists table code wordcount preview',
@@ -60,7 +60,7 @@
           relative_urls: false,
           remove_script_host: false,
 
-          // ✅ 圖片上傳：兩種做法擇一
+          // 圖片上傳：兩種做法擇一
           // A. 最簡：靠 images_upload_url（TinyMCE 自動用 multipart/form-data 上傳「file」欄位）
           // images_upload_url: '/upload/image',
 
@@ -90,7 +90,7 @@
               return json.location;
             },
 
-        // ✅ 影片上傳：用 file_picker_callback 把檔案丟到 /upload/media，回傳 URL 後插入 <video> 或 <iframe>
+        // 影片上傳：用 file_picker_callback 把檔案丟到 /upload/media，回傳 URL 後插入 <video> 或 <iframe>
         // TinyMCE file_picker_callback
         file_picker_callback: async (callback, value, meta) => {
           if (meta.filetype !== 'image' && meta.filetype !== 'media') return;
@@ -99,7 +99,7 @@
           input.type = 'file';
           input.accept = meta.filetype === 'image'
             ? 'image/*'
-            : 'video/mp4,video/webm,video/ogg'; // 你支援的影片格式
+            : 'video/mp4,video/webm,video/ogg';
 
           input.onchange = async () => {
             const file = input.files[0];
@@ -130,7 +130,7 @@
                 return;
               }
 
-              // ✅ 根據檔案類型回傳
+              // 根據檔案類型回傳
               if (meta.filetype === 'image') {
                 callback(json.location, { title: file.name });
               } else if (meta.filetype === 'media') {
