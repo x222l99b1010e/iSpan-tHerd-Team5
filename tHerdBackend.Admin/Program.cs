@@ -93,6 +93,8 @@ namespace tHerdBackend.Admin
 			builder.Services.AddTransient<IEmailSender, tHerdBackend.Services.USER.SmtpEmailSender>();
 
 			builder.Services.AddScoped<tHerdBackend.USER.Rcl.Services.UserService>();
+			builder.Services.AddMemoryCache();
+			builder.Services.AddScoped<tHerdBackend.USER.Rcl.Services.ModuleAccessService>();
 
 			// 內容排程：到期的發布、下架排程由背景服務執行
 			builder.Services.AddHostedService<tHerdBackend.CNT.Rcl.Areas.CNT.Services.ScheduleWorker>();
@@ -189,6 +191,8 @@ namespace tHerdBackend.Admin
 					.RequireAssertion(ctx => ctx.User.FindAll(ClaimTypes.Role).Any(r => r.Value != "Member"))
 					.Build();
 				options.Filters.Add(new AuthorizeFilter(policy));
+					// 進模組要有該模組的權限（角色與權限頁的設定）；超級管理員不受限
+					options.Filters.Add<ModuleAccessFilter>();
 				// 全站寫入動作驗防偽 token（開發規範 3.1）。表單由 tag helper 帶欄位，AJAX／fetch 由 admin-common.js 帶標頭
 				options.Filters.Add(new Microsoft.AspNetCore.Mvc.AutoValidateAntiforgeryTokenAttribute());
 			}).AddApplicationPart(typeof(UiKitRclMarker).Assembly)

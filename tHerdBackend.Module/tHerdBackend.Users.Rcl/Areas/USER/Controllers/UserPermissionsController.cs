@@ -226,6 +226,7 @@ namespace tHerdBackend.USER.Rcl.Areas.USER.Controllers
 
 				await _db.SaveChangesAsync();
 				await tx.CommitAsync();
+				ModuleAccessService.Invalidate(); // 模組權限快取立刻失效
 				return Json(new { ok = true });
 			}
 			catch (Exception ex)
