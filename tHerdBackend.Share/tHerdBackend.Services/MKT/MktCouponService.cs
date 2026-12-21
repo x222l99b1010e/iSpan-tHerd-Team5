@@ -52,6 +52,19 @@ namespace tHerdBackend.Infra.Services.MKT
         private const string GoldRankCouponName = "(黃金)會員分級優惠券";
         private const string GameCouponCodePrefix = "GAME";
 
+        /// <summary>
+        /// 名稱或代碼會被系統當成特殊券（生日禮、會員分級、翻牌遊戲獎勵）辨識。
+        /// 後台新增、修改優惠券時用這個擋下一般券誤用，以及特殊券被改名或改代碼。
+        /// </summary>
+        public static bool IsReserved(string? couponName, string? couponCode)
+        {
+            var name = couponName ?? string.Empty;
+            return name == BirthdayCouponName
+                || name.Contains(SilverRankCouponName)
+                || name.Contains(GoldRankCouponName)
+                || (couponCode ?? string.Empty).StartsWith(GameCouponCodePrefix, StringComparison.OrdinalIgnoreCase);
+        }
+
         private static DateTime TaiwanNow()
             => TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow, "Taipei Standard Time");
 

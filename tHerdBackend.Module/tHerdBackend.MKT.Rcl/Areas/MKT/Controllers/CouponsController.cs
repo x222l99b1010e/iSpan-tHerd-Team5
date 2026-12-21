@@ -1,4 +1,5 @@
-﻿using tHerdBackend.Infra.Models;
+﻿using tHerdBackend.Infra.Services.MKT;
+using tHerdBackend.Infra.Models;
 using tHerdBackend.MKT.Rcl.Areas.MKT.Utils;
 using tHerdBackend.MKT.Rcl.Areas.MKT.ViewModels;
 using Microsoft.AspNetCore.Mvc;
@@ -229,6 +230,21 @@ namespace tHerdBackend.MKT.Rcl.Areas.MKT.Controllers
                 return "優惠券代碼已存在，請使用其他代碼";
             if (_context.MktCoupons.Any(c => c.CouponId != m.CouponId && c.CouponName == m.CouponName))
                 return "優惠券名稱已存在，請使用其他名稱";
+
+            // 系統靠名稱、代碼辨識生日禮、會員分級、翻牌遊戲券：特殊券不能改名與代碼，一般券也不能取成這些名稱或代碼
+            var original = m.CouponId == 0 ? null : _context.MktCoupons.AsNoTracking()
+                .Where(c => c.CouponId == m.CouponId)
+                .Select(c => new { c.CouponName, c.CouponCode })
+                .FirstOrDefault();
+            if (original != null && MktCouponService.IsReserved(original.CouponName, original.CouponCode))
+            {
+                if (m.CouponName != original.CouponName || m.CouponCode != original.CouponCode)
+                    return "這是系統用名稱與代碼辨識的特殊券（生日禮、會員分級、翻牌遊戲獎勵），名稱與代碼不能修改";
+            }
+            else if (MktCouponService.IsReserved(m.CouponName, m.CouponCode))
+            {
+                return "名稱或代碼是系統保留的（會員生日禮優惠、會員分級優惠券、GAME 開頭的代碼），一般優惠券不能使用";
+            }
             return null;
         }
 
