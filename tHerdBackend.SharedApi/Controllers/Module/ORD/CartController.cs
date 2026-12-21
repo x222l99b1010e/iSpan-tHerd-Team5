@@ -217,7 +217,7 @@ namespace tHerdBackend.SharedApi.Controllers.Module.ORD
 						productName = prod?.ProductName ?? "商品已下架",
 						skuName = i.Sku?.SpecCode ?? i.Sku?.SkuCode ?? "",
 						unitPrice = i.Sku?.UnitPrice ?? i.UnitPrice,
-						salePrice = i.Sku?.SalePrice ?? i.UnitPrice,
+						salePrice = i.Sku?.SalePrice is > 0 ? i.Sku.SalePrice : (i.Sku?.UnitPrice ?? i.UnitPrice),
 						quantity = i.Qty,
 						stockQty = i.Sku?.StockQty ?? 0,
 						isAvailable,

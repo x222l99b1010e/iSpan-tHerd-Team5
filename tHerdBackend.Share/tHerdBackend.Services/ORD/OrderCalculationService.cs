@@ -43,11 +43,12 @@ namespace tHerdBackend.Services.ORD
 			var dbPrices = await _context.ProdProductSkus
 				.AsNoTracking()
 				.Where(s => skuIds.Contains(s.SkuId))
-				.Select(s => new { s.SkuId, Price = s.SalePrice ?? s.UnitPrice })
+				.Select(s => new { s.SkuId, Price = s.SalePrice > 0 ? s.SalePrice : s.UnitPrice })
 				.ToDictionaryAsync(s => s.SkuId, s => s.Price);
 			foreach (var item in items)
 			{
-				if (!dbPrices.TryGetValue(item.SkuId, out var price) || price == null)
+				// 優惠價 0 視為沒有優惠價（改用單價）；兩者都不是正數就不能成交
+				if (!dbPrices.TryGetValue(item.SkuId, out var price) || price == null || price <= 0)
 					throw new UserFacingException($"商品沒有售價：SKU {item.SkuId}");
 				item.SalePrice = price.Value;
 			}

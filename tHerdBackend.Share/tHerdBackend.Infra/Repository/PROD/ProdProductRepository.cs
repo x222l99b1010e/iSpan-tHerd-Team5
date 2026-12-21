@@ -234,8 +234,8 @@ namespace tHerdBackend.Infra.Repository.PROD
 				filtered.Append(@"
                   LEFT JOIN (
                       SELECT ProductId, 
-                             MIN(COALESCE(SalePrice, UnitPrice)) AS MinSkuPrice,
-                             MAX(COALESCE(SalePrice, UnitPrice)) AS MaxSkuPrice
+                             MIN(COALESCE(NULLIF(SalePrice, 0), UnitPrice)) AS MinSkuPrice,
+                             MAX(COALESCE(NULLIF(SalePrice, 0), UnitPrice)) AS MaxSkuPrice
                         FROM PROD_ProductSku
                        WHERE IsActive = 1
                        GROUP BY ProductId

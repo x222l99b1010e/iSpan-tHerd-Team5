@@ -157,7 +157,7 @@ namespace tHerdBackend.ORD.Rcl.Areas.ORD.Controllers
                         status += $"庫存不足 (庫存:{sku.StockQty}, 需求:{item.Quantity})";
                     }
 
-                    var price = sku.SalePrice ?? sku.UnitPrice;
+                    var price = sku.SalePrice > 0 ? sku.SalePrice : sku.UnitPrice;
                     if (price == null)
                     {
                         if (!string.IsNullOrEmpty(status)) status += "、";

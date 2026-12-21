@@ -92,7 +92,8 @@ namespace tHerdBackend.Infra.Repository.PROD
                          AND (s.EndDate IS NULL OR s.EndDate >= @Today)",
                     new { dto.SkuId, Now = now, Today = now.Date }, tran);
 
-                var price = sku?.SalePrice ?? sku?.UnitPrice;
+                // 優惠價要大於 0 才採用；0 視為沒有優惠價，避免以 0 元成交
+                var price = sku?.SalePrice is > 0 ? sku.SalePrice : sku?.UnitPrice;
                 if (sku == null || price == null || price <= 0)
                     throw new UserFacingException("此商品目前無法購買");
 
