@@ -310,23 +310,6 @@ namespace tHerdBackend.USER.Rcl.Areas.USER.Controllers
 			return Json(new { ok = true });
 		}
 
-		// 刪除員工（不能刪自己、不能刪最後一位超級管理員）
-		[HttpPost]
-		[ValidateAntiForgeryToken]
-		public async Task<IActionResult> Delete([FromForm] string userId)
-		{
-			var user = await FindStaffAsync(userId);
-			if (user == null) return NotFound(new { ok = false, message = "找不到員工" });
-
-			if (await GuardSelfOrLastSuperAdminAsync(user, "刪除") is IActionResult deny) return deny;
-
-			await _refreshTokens.RevokeAllForUserAsync(user.Id, "staff deleted");
-			var res = await _userMgr.DeleteAsync(user);
-			if (!res.Succeeded) return Fail(res);
-
-			return Json(new { ok = true });
-		}
-
 		// 新增員工：產生一次性的隨機密碼，只在回應中顯示一次，由管理員轉交
 		[HttpPost]
 		[ValidateAntiForgeryToken]

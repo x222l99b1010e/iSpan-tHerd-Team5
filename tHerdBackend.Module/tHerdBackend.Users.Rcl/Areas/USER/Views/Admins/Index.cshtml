@@ -35,7 +35,7 @@
                     <th>Email</th>
                     <th>電話</th>
                     <th>角色</th>
-                    <th class="text-center">啟用</th>
+                    <th class="text-center" data-help="員工不提供刪除。人員離職時關掉「啟用」：該帳號立刻無法登入，已登入的連線也會被登出，但建檔與修改紀錄裡的人員編號仍對得到人。需要時可以再打開。不能停用自己，也不能停用最後一位超級管理員。">啟用</th>
                     <th>建立時間</th>
                     <th>操作</th>
                 </tr>
@@ -244,7 +244,6 @@
                 render: (d,t,row)=> `
                         <div class="table-actions">
           <button class="btn btn-sm btn-outline-primary btn-detail" data-id="${row.id}"><i class="fa-solid fa-pen-to-square me-1"></i>詳細</button>
-          <button class="btn btn-sm btn-outline-danger btn-del" data-id="${row.id}"><i class="fa-solid fa-trash-can me-1"></i>刪除</button>
         </div>`}
             ],
             order: [[7,'desc']],
@@ -382,25 +381,6 @@
               tHerd.success('密碼已更新');
             }else{
               tHerd.error(json.message || '變更密碼失敗');
-            }
-          });
-
-          // 刪除
-          document.addEventListener('click', async (e)=>{
-            const btn = e.target.closest('.btn-del'); if(!btn) return;
-            if(!await tHerd.confirm({ text: '確定要刪除此員工？', danger: true })) return;
-            const id = btn.dataset.id;
-            const fd = new FormData(); fd.append('userId', id);
-            const res = await fetch('/USER/Admins/Delete', {
-              method:'POST', body: fd,
-              headers: { 'RequestVerificationToken': getAntiForgeryToken() },
-              credentials: 'same-origin'
-            });
-            const json = await res.json().catch(()=>({ ok:false }));
-            if(res.ok && json.ok){
-              dt.ajax.reload(null, false);
-            }else{
-              tHerd.error(json.message || '刪除失敗');
             }
           });
 
