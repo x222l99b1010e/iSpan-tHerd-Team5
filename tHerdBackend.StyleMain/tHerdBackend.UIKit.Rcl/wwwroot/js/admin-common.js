@@ -354,8 +354,14 @@
             container: 'body'
         });
         // 有些瀏覽器點按鈕不會讓它取得焦點，這裡補上
-        button.addEventListener('click', function () { button.focus(); });
+        // 放在 DataTables 表頭時，點按鈕或按 Enter／空白鍵不能連帶觸發欄位排序
+        var inHeader = holder.tagName === 'TH';
+        button.addEventListener('click', function (e) {
+            if (inHeader) e.stopPropagation();
+            button.focus();
+        });
         button.addEventListener('keydown', function (e) {
+            if (inHeader) e.stopPropagation();
             if (e.key === 'Escape') button.blur();
         });
     }
