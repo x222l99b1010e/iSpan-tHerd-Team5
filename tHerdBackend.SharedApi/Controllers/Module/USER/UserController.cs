@@ -11,7 +11,6 @@ using tHerdBackend.Core.DTOs.Common;
 using tHerdBackend.Core.DTOs.USER;
 using tHerdBackend.Core.Interfaces.SYS;
 using tHerdBackend.Infra.Models;          // ApplicationDbContext, ApplicationUser (Identity)
-using tHerdBackend.Services.Common;
 using tHerdBackend.Services.USER;
 
 
@@ -26,6 +25,7 @@ namespace tHerdBackend.SharedApi.Controllers.Module.USER
 		private readonly ApplicationDbContext _appDb;  // Identity 專用
 		private readonly tHerdDBContext _herdDb;       // 業務資料專用
 		private readonly ISysAssetFileRepository _fileRepo;
+		private readonly ISysAssetFileService _fileService;
 		private readonly IRefreshTokenService _refreshTokens;
 
 		/// <summary>前台分頁每頁上限</summary>
@@ -36,12 +36,14 @@ namespace tHerdBackend.SharedApi.Controllers.Module.USER
 			ApplicationDbContext appDb,
 			tHerdDBContext herdDb,
 			ISysAssetFileRepository fileRepo,
+			ISysAssetFileService fileService,
 			IRefreshTokenService refreshTokens)
 		{
 			_userMgr = userMgr;
 			_appDb = appDb;
 			_herdDb = herdDb;
 			_fileRepo = fileRepo;
+			_fileService = fileService;
 			_refreshTokens = refreshTokens;
 		}
 
@@ -180,7 +182,7 @@ namespace tHerdBackend.SharedApi.Controllers.Module.USER
 				if (!(user.ImgId is int fileId) || fileId <= 0)
 					return Ok(new { fileId = (int?)null, fileUrl = "" });
 
-				var dto = await _fileRepo.GetFileById(fileId);
+				var dto = await _fileService.GetFileById(fileId);
 				return Ok(new
 				{
 					fileId = dto?.FileId,
@@ -265,8 +267,8 @@ namespace tHerdBackend.SharedApi.Controllers.Module.USER
 
 				var result = await _fileRepo.AddFilesAsync(upload);
 
-				if (!AssetFileResultHelper.TryPickFirstFile(result, out var newFileId, out var newUrl))
-					return StatusCode(500, new { error = "上傳失敗（無法解析回傳值）" });
+				if (result.Files.FirstOrDefault() is not { } uploaded)
+					return StatusCode(500, new { error = "上傳失敗，請稍後再試" });
 
 				// 2) 若原本有頭像 → 軟刪舊檔（統一透過 Repo）
 				if (user.ImgId is int oldId && oldId > 0)
@@ -275,10 +277,10 @@ namespace tHerdBackend.SharedApi.Controllers.Module.USER
 				}
 
 				// 3) 綁定到使用者
-				user.ImgId = newFileId;
+				user.ImgId = uploaded.FileId;
 				await _appDb.SaveChangesAsync();
 
-				return Ok(new { fileId = newFileId, fileUrl = newUrl });
+				return Ok(new { fileId = uploaded.FileId, fileUrl = uploaded.FileUrl });
 			}
 			catch (UnauthorizedAccessException)
 			{

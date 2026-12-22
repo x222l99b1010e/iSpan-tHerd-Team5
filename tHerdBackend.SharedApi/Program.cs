@@ -20,7 +20,6 @@ using tHerdBackend.Core.Abstractions.Security;
 using tHerdBackend.Core.DTOs.ORD;
 using tHerdBackend.Core.DTOs.SUP.Brand;
 using tHerdBackend.Core.DTOs.USER;
-using tHerdBackend.Core.Interfaces.Abstractions;
 using tHerdBackend.Core.Interfaces.PROD;
 using tHerdBackend.Core.Interfaces.SYS;
 using tHerdBackend.Infra.DBSetting;
@@ -364,8 +363,6 @@ namespace tHerdBackend.SharedApi
             // 註冊 Cloudinary 為 Singleton
             var cloudinary = new Cloudinary(account);
 			builder.Services.AddSingleton(cloudinary);
-
-			builder.Services.AddScoped<IImageStorage, CloudinaryImageStorage>();
 
             // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
             // Controllers & Swagger

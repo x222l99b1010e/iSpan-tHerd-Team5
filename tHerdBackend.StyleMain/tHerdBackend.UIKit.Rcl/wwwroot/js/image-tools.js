@@ -1,7 +1,7 @@
 // 共用圖片工具（視窗在 Views/Shared/_ImageTools，頁面的 Scripts 區段引用）。三個函式都回傳 Promise：
 //   tHerd.images.pick({ moduleId, progId, excludeIds, single })  選圖片 → 選到的檔案陣列；取消為空陣列。single 只能選一張
 //   tHerd.images.upload({ moduleId, progId })            上傳   → 新檔案編號陣列；取消為空陣列
-//   tHerd.images.edit(fileId)                            圖片資訊 → 存檔後的檔案；取消為 null
+//   tHerd.images.edit(fileId)                            圖片資訊 → 存檔後的 { altText }；取消為 null
 // tHerd.images.thumb(file) 產生縮圖，影片與其他檔案會換成對應的樣子
 // 表單裡只要一張圖片時用 Views/Shared/_ImageField，按鈕由這支腳本接手
 (function () {
@@ -27,7 +27,7 @@
         return /^(https?:\/\/|blob:|\/(?!\/))/i.test(value) ? value : '';
     }
 
-    function media(file, controls) {
+    function media(file) {
         var type = file.mimeType || '';
         var url = safeUrl(file.fileUrl);
         var node;
@@ -35,7 +35,6 @@
             node = document.createElement('video');
             node.preload = 'metadata';
             node.muted = true;
-            node.controls = !!controls;
             node.src = url;
         } else if (url && (type.indexOf('image/') === 0 || !type)) {
             node = document.createElement('img');
@@ -113,12 +112,11 @@
             moduleId: picker.options.moduleId,
             progId: picker.options.progId,
             keyword: document.getElementById('imagePickerKeyword').value.trim(),
-            activeOnly: 'true',
-            pageIndex: page
+            page: page
         });
         grid.replaceChildren(element('div', 'image-empty', '載入中…'));
 
-        return fetch(root.dataset.listUrl + '?' + query)
+        return fetch(root.dataset.pickUrl + '?' + query)
             .then(function (response) {
                 if (!response.ok) throw new Error('HTTP ' + response.status);
                 return response.json();
@@ -161,7 +159,7 @@
 
     // 上傳完回到選擇視窗，剛上傳的直接勾好
     function uploadFromPicker() {
-        return upload(picker.options).then(function (ids) {
+        return upload(Object.assign({ imagesOnly: true }, picker.options)).then(function (ids) {
             if (ids.length) {
                 document.getElementById('imagePickerKeyword').value = '';
                 loadPicker(1).then(function (items) {
@@ -199,6 +197,9 @@
     });
 
     // ---------- 上傳 ----------
+    // options.imagesOnly：只收圖片（從選擇圖片視窗進來時）
+    var rules = JSON.parse(root.dataset.rules);   // { 副檔名: { isImage, mb } }，和後端同一份
+    var MEGABYTE = 1024 * 1024;
     var uploader = { options: {}, items: [], result: [] };   // items：{ file, url, row, alt, caption }，每個檔案的欄位跟著自己
 
     function updateUploader() {
@@ -207,13 +208,33 @@
         button.disabled = uploader.items.length === 0;
     }
 
+    function extensionOf(file) { return (/\.([^.]+)$/.exec(file.name) || ['', ''])[1].toLowerCase(); }
+
+    function problemOf(file) {
+        var rule = rules[extensionOf(file)];
+        if (!rule || (uploader.options.imagesOnly && !rule.isImage)) return '不是可以上傳的類型';
+        if (file.size === 0) return '是空的檔案';
+        if (file.size > rule.mb * MEGABYTE) return '超過 ' + rule.mb + ' MB';
+        return null;
+    }
+
     function addUploads(files) {
-        var max = Number(root.dataset.maxFiles);
+        var maxFiles = Number(root.dataset.maxFiles);
+        var maxBatch = Number(root.dataset.maxBatchMb);
+        var total = uploader.items.reduce(function (sum, item) { return sum + item.file.size; }, 0);
+        var skipped = [];
         Array.from(files).forEach(function (file) {
-            if (uploader.items.length >= max) return;
+            var problem = problemOf(file);
+            if (!problem && uploader.items.length >= maxFiles) problem = '一次最多 ' + maxFiles + ' 個檔案';
+            if (!problem && total + file.size > maxBatch * MEGABYTE) problem = '加起來超過 ' + maxBatch + ' MB，請分批上傳';
+            if (problem) {
+                skipped.push('「' + file.name + '」' + problem);
+                return;
+            }
+            total += file.size;
             uploader.items.push(uploadItem(file));
         });
-        if (files.length && uploader.items.length >= max) tHerd.warn('一次最多上傳 ' + max + ' 個檔案，超過的沒有加入');
+        if (skipped.length) tHerd.warn(skipped.join('\n'), '有檔案沒有加入');
         updateUploader();
     }
 
@@ -224,11 +245,11 @@
         var fields = element('div');
         item.alt = element('input', 'form-control');
         item.alt.placeholder = '替代文字（留空會用檔名）';
-        item.alt.maxLength = document.getElementById('imageAlt').maxLength;
+        item.alt.maxLength = root.dataset.maxAlt;
         item.alt.setAttribute('aria-label', file.name + ' 的替代文字');
         item.caption = element('input', 'form-control');
         item.caption.placeholder = '說明（選填）';
-        item.caption.maxLength = document.getElementById('imageCaption').maxLength;
+        item.caption.maxLength = root.dataset.maxCaption;
         item.caption.setAttribute('aria-label', file.name + ' 的說明');
         fields.append(element('div', 'upload-name', file.name + '（' + sizeText(file.size) + '）'), item.alt, item.caption);
 
@@ -256,6 +277,10 @@
     function upload(options) {
         uploader.options = options;
         uploader.result = [];
+        part('uploader', 'input').accept = Object.keys(rules)
+            .filter(function (extension) { return !options.imagesOnly || rules[extension].isImage; })
+            .map(function (extension) { return '.' + extension; }).join(',');
+        part('uploader', 'other').classList.toggle('d-none', !!options.imagesOnly);
         clearUploads();
         return openModal('imageUploader').then(function () {
             clearUploads();
@@ -284,7 +309,7 @@
         data.append('isExternal', root.querySelector('[name="uploadTarget"]:checked').value);
         uploader.items.forEach(function (item, i) {
             data.append('Meta[' + i + '].File', item.file);
-            data.append('Meta[' + i + '].AltText', item.alt.value.trim() || item.file.name.replace(/\.[^.]*$/, ''));
+            data.append('Meta[' + i + '].AltText', item.alt.value.trim());
             data.append('Meta[' + i + '].Caption', item.caption.value.trim());
         });
         e.target.textContent = '上傳中…';
@@ -293,79 +318,33 @@
             if (!result) return;
             uploader.result = result.fileIds || [];
             modalOf('imageUploader').hide();
-            tHerd.toast(result.message);
+            tHerd.done(result.message);
         });
     });
-
-    // ---------- 圖片資訊 ----------
-    var editorForm = part('editor', 'form');
-    var saved = null;
 
     function sizeText(bytes) {
-        if (!bytes) return '－';
-        return bytes >= 1048576 ? (bytes / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(bytes / 1024)) + ' KB';
+        return bytes >= MEGABYTE ? (bytes / MEGABYTE).toFixed(1) + ' MB' : Math.max(1, Math.round(bytes / 1024)) + ' KB';
     }
 
-    function fillEditor(file) {
-        part('editor', 'preview').replaceChildren(media(file, true));
-        part('editor', 'open').href = safeUrl(file.fileUrl) || '#';
-
-        var facts = [
-            ['編號', file.fileId],
-            ['檔名', String(file.fileKey || '').split('/').pop()],
-            ['類型', file.mimeType],
-            ['尺寸', file.width && file.height ? file.width + ' × ' + file.height : '－'],
-            ['大小', sizeText(file.fileSizeBytes)],
-            ['存放', file.isExternal ? '雲端' : '這台主機'],
-            ['建檔', file.formateCreatedDate]
-        ];
-        part('editor', 'facts').replaceChildren.apply(part('editor', 'facts'), facts.flatMap(function (fact) {
-            return [element('dt', '', fact[0]), element('dd', '', String(fact[1] || '－'))];
-        }));
-
-        editorForm.elements.FileId.value = file.fileId;
-        editorForm.elements.AltText.value = file.altText || '';
-        editorForm.elements.Caption.value = file.caption || '';
-        editorForm.elements.IsActive.checked = !!file.isActive;
-    }
-
+    // ---------- 圖片資訊 ----------
     function edit(fileId) {
-        return fetch(root.dataset.detailUrl + '?fileId=' + encodeURIComponent(fileId))
-            .then(function (response) { return response.ok ? response.json() : null; })
-            .catch(function () { return null; })
-            .then(function (result) {
-                if (!result || !result.success) {
-                    tHerd.error('讀不到這個檔案，可能已被刪除');
-                    return null;
-                }
-                saved = null;
-                fillEditor(result.data);
-                return openModal('imageEditor').then(function () {
-                    return saved && Object.assign(result.data, saved);
-                });
+        var altText = '';
+        var saved = null;
+        return tHerd.dialog({
+            title: '圖片資訊',
+            size: 'lg',
+            url: root.dataset.formUrl + '?id=' + encodeURIComponent(fileId),
+            onSubmit: function (form) { altText = form.elements.AltText.value.trim(); },
+            onSaved: function (result) {
+                saved = { altText: altText };
+                tHerd.done(result.message);
+            }
+        }).then(function (modal) {
+            return modal && new Promise(function (resolve) {
+                modal.addEventListener('hidden.bs.modal', function () { resolve(saved); });
             });
-    }
-
-    editorForm.addEventListener('submit', function (e) {
-        e.preventDefault();
-        var fields = editorForm.elements;
-        var values = {
-            fileId: Number(fields.FileId.value),
-            altText: fields.AltText.value.trim(),
-            caption: fields.Caption.value.trim(),
-            isActive: fields.IsActive.checked
-        };
-        tHerd.post(root.dataset.updateUrl, values, { button: e.submitter }).then(function (result) {
-            if (!result) return;
-            saved = values;
-            modalOf('imageEditor').hide();
         });
-    });
-
-    // 關閉視窗時停掉影片
-    document.getElementById('imageEditor').addEventListener('hidden.bs.modal', function () {
-        part('editor', 'preview').replaceChildren();
-    });
+    }
 
     // 單張圖片欄位（_ImageField）：對話框是後來才載入的，所以在 document 上接
     document.addEventListener('click', function (e) {

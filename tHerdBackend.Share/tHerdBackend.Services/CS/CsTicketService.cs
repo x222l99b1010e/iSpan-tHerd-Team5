@@ -1,6 +1,5 @@
 ﻿using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
-using System.Text.Json;
 using tHerdBackend.Core.DTOs;
 using tHerdBackend.Core.DTOs.CS;
 using tHerdBackend.Core.Exceptions;
@@ -153,15 +152,7 @@ namespace tHerdBackend.Services.CS
 			};
 
 			var result = await _assetRepo.AddFilesAsync(uploadDto);
-			var root = JsonSerializer.SerializeToElement((object)result);
-			if (root.ValueKind != JsonValueKind.Object
-				|| !root.TryGetProperty("data", out var data)
-				|| data.ValueKind != JsonValueKind.Array
-				|| data.GetArrayLength() == 0)
-				return null;
-
-			var first = data[0];
-			return first.TryGetProperty("FileId", out var id) && id.TryGetInt32(out var fileId) ? fileId : null;
+			return result.Files.FirstOrDefault()?.FileId;
 		}
 	}
 }

@@ -1,138 +1,88 @@
-﻿using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Logging;
+using Microsoft.AspNetCore.Mvc;
+using tHerdBackend.Core.DTOs;
 using tHerdBackend.Core.DTOs.SYS;
-using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Interfaces.SYS;
+using tHerdBackend.Core.Web_Datatables;
+using tHerdBackend.UIKit.Rcl.Infrastructure;
 
 namespace tHerdBackend.SYS.Rcl.Areas.SYS.Controllers
 {
-    /// <summary>
-    /// 圖片管理（資料夾、檔案資訊、批次操作）。
-    /// 圖片只做軟刪除，不會動 Cloudinary 上的檔案（D3）；輸入檢查在 <see cref="ISysAssetFileService"/>。
-    /// </summary>
-    [Area("SYS")]
-    public class ImagesController : Controller
-    {
-        private const string SaveFailedMessage = "儲存失敗，請稍後再試";
+	/// <summary>
+	/// 圖片/影片管理，以及各模組共用的選圖、上傳、圖片資訊（Views/Shared/_ImageTools）。
+	/// 共用的 Pick、Upload、Form、Save 有任一模組權限就能用，其他要有系統模組（ModuleAccessFilter）
+	/// </summary>
+	[Area("SYS")]
+	public class ImagesController : Controller
+	{
+		private readonly ISysAssetFileService _files;
 
-        private readonly ISysAssetFileService _frepo;
-        private readonly ILogger<ImagesController> _logger;
+		public ImagesController(ISysAssetFileService files) => _files = files;
 
-        public ImagesController(ISysAssetFileService frepo, ILogger<ImagesController> logger)
-        {
-            _frepo = frepo;
-            _logger = logger;
-        }
+		[HttpGet]
+		public IActionResult Index() => View();
 
-        // === 頁面 ===
-        public IActionResult Index() => View();
+		// ---------- 各模組共用 ----------
 
-        // ============================================================
-        // 資料夾結構與查詢
-        // ============================================================
+		[HttpGet]
+		public async Task<IActionResult> Pick(AssetPickQuery query, CancellationToken ct) => Json(await _files.GetPickPageAsync(query, ct));
 
-        [HttpGet]
-        public async Task<IActionResult> GetTreeData()
-            => Json(await _frepo.GetTreeData());
+		[HttpPost]
+		[ValidateAntiForgeryToken]
+		[RequestSizeLimit(AssetUploadRules.MaxRequestBytes)]
+		public async Task<IActionResult> Upload(AssetFileUploadDto upload, CancellationToken ct)
+		{
+			var result = await _files.UploadAsync(upload, ct);
+			var message = $"已上傳 {result.Files.Count} 個檔案" + (result.Failed.Count == 0 ? "" : $"\n沒有成功，請再試一次：{string.Join('、', result.Failed)}");
+			return Json(new { success = true, message, fileIds = result.Files.Select(f => f.FileId) });
+		}
 
-        [HttpGet]
-        public async Task<IActionResult> GetBreadcrumbPath(int folderId)
-            => Json(await _frepo.GetBreadcrumbPath(folderId));
+		[HttpGet]
+		public async Task<IActionResult> Form(int id, CancellationToken ct)
+			=> await _files.GetFormAsync(id, ct) is { } form ? PartialView("_Form", form) : NotFound();
 
-        [HttpGet]
-        public async Task<IActionResult> GetPagedFolderItems(
-            int? parentId = null,
-            string? keyword = "",
-            int? start = null,
-            int? length = null,
-            int draw = 1,
-            string? orderColumn = "Name",
-            string? orderDir = "asc")
-            => Json(await _frepo.GetPagedFolderItems(parentId, keyword, start, length, draw, orderColumn, orderDir));
+		[HttpPost]
+		[ValidateAntiForgeryToken]
+		public async Task<IActionResult> Save(AssetEditDto form, CancellationToken ct)
+			=> ModelState.IsValid ? this.Saved(await _files.SaveAsync(form, ct)) : this.InvalidForm();
 
-        [HttpPost]
-        public async Task<IActionResult> CreateFolder([FromBody] SysFolderDto dto)
-            => dto == null
-                ? Json(new { success = false, message = "資料格式不正確" })
-                : Json(await _frepo.CreateFolderAsync(dto.FolderName, dto.ParentId));
+		// ---------- 檔案 ----------
 
-        [HttpPost]
-        public async Task<IActionResult> RenameFolder([FromBody] SysFolderDto dto)
-            => Json(await _frepo.RenameFolder(dto));
+		[HttpGet]
+		public async Task<IActionResult> List([FromQuery] DataTableRequest? request, AssetFilter filter, CancellationToken ct)
+		{
+			var list = ListQuery.From(request);
+			var (total, filtered, rows, counts) = await _files.GetListAsync(filter, list, ct);
+			return this.ListPage(list, total, filtered, rows, counts);
+		}
 
-        [HttpGet]
-        public async Task<IActionResult> GetAllFolders()
-            => Json(await _frepo.GetAllFolders());
+		[HttpPost]
+		[ValidateAntiForgeryToken]
+		public async Task<IActionResult> SetActive(int[] ids, bool isActive, CancellationToken ct) => this.Saved(await _files.SetActiveAsync(ids, isActive, ct));
 
-        [HttpPost]
-        public async Task<IActionResult> MoveToFolder([FromBody] MoveRequestDto dto)
-            => Json(await _frepo.MoveToFolder(dto));
+		[HttpPost]
+		[ValidateAntiForgeryToken]
+		public async Task<IActionResult> Move(int[] ids, int folderId, CancellationToken ct) => this.Saved(await _files.MoveAsync(ids, folderId, ct));
 
-        // ============================================================
-        // 圖片檔案操作
-        // ============================================================
+		[HttpPost]
+		[ValidateAntiForgeryToken]
+		public async Task<IActionResult> Delete(int[] ids, CancellationToken ct) => this.Saved(await _files.DeleteAsync(ids, ct));
 
-        [HttpGet]
-        public async Task<IActionResult> GetFileDetail(int fileId)
-        {
-            var res = await _frepo.GetFileById(fileId);
-            return Json(new
-            {
-                success = res != null,
-                data = res
-            });
-        }
+		// ---------- 資料夾 ----------
 
-        [HttpPost]
-        public async Task<IActionResult> UpdateFile(ImageMetaDto dto, CancellationToken ct)
-            => Json(await _frepo.UpdateImageMeta(dto, ct));
+		[HttpGet]
+		public async Task<IActionResult> Folders(CancellationToken ct) => Json(await _files.GetFoldersAsync(ct));
 
-        /// <summary>
-        /// 照片資訊即時更新
-        /// </summary>
-        /// <param name="model"></param>
-        /// <returns></returns>
-        [HttpPost]
-        public async Task<IActionResult> UpdateFileMetaField([FromBody] FileMetaUpdateDto model)
-        {
-            try
-            {
-                await _frepo.UpdateFileMetaField(model);
-                return Json(new { success = true });
-            }
-            catch (UserFacingException ex)
-            {
-                // 輸入不合法或找不到檔案：訊息本來就是給使用者看的
-                return Json(new { success = false, message = ex.Message });
-            }
-            catch (Exception ex)
-            {
-                // 其他錯誤只記 log，確保回傳 JSON 而不是 .NET 例外字串
-                _logger.LogError(ex, "即時更新圖片欄位失敗 FileId={FileId}", model?.FileId);
-                return Json(new { success = false, message = SaveFailedMessage });
-            }
-        }
+		[HttpGet]
+		public async Task<IActionResult> FolderForm(int? id, int? parentId, CancellationToken ct)
+			=> await _files.GetFolderFormAsync(id, parentId, ct) is { } form ? PartialView("_FolderForm", form) : NotFound();
 
-        // ============================================================
-        // 批次操作
-        // ============================================================
+		[HttpPost]
+		[ValidateAntiForgeryToken]
+		public async Task<IActionResult> SaveFolder(FolderEditDto form, CancellationToken ct)
+			=> ModelState.IsValid ? this.Saved(await _files.SaveFolderAsync(form, ct)) : this.InvalidForm();
 
-        [HttpPost]
-        public async Task<IActionResult> BatchSetActive([FromBody] BatchActiveRequest req)
-            => Json(await _frepo.BatchSetActive(req));
-
-        [HttpPost]
-        public async Task<IActionResult> BatchDelete([FromBody] List<int> ids)
-        {
-            var result = await _frepo.BatchDelete(ids);
-
-            // 確保即使部分刪除也回傳 200，不要拋例外
-            return Json(result);
-        }
-
-        // === 刪除資料夾（只允許刪除空資料夾） ===
-        [HttpPost]
-        public async Task<IActionResult> DeleteFolder([FromBody] int folderId)
-            => Json(await _frepo.DeleteFolder(folderId));
-    }
+		[HttpPost]
+		[ValidateAntiForgeryToken]
+		public async Task<IActionResult> DeleteFolder(int id, CancellationToken ct) => this.Saved(await _files.DeleteFolderAsync(id, ct));
+	}
 }

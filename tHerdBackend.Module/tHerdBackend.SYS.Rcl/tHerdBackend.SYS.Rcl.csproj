@@ -12,14 +12,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="CloudinaryDotNet" Version="1.27.7" />
-  </ItemGroup>
-
-  <ItemGroup>
     <ProjectReference Include="..\..\tHerdBackend.Share\tHerdBackend.Core\tHerdBackend.Core.csproj" />
     <ProjectReference Include="..\..\tHerdBackend.StyleMain\tHerdBackend.UIKit.Rcl\tHerdBackend.UIKit.Rcl.csproj" />
   </ItemGroup>
-
-
 
 </Project>

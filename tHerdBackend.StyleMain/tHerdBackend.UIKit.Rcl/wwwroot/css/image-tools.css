@@ -54,17 +54,12 @@
     white-space: nowrap;
 }
 
-.image-tile.is-inactive .image-thumb > :is(img, video, i) {
-    opacity: .4;
-}
-
-/* 可以點的圖片：選擇圖片、測試頁 */
-.image-grid > :is(label, button).image-tile {
-    padding: 0;
+/* 可以點的圖片：選擇圖片 */
+.image-grid > label.image-tile {
     cursor: pointer;
 }
 
-.image-grid > :is(label, button).image-tile:hover {
+.image-grid > label.image-tile:hover {
     border-color: var(--admin-primary);
 }
 
@@ -178,24 +173,6 @@
 .image-preview > i {
     font-size: 3rem;
     color: var(--admin-neutral);
-}
-
-.image-facts {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    gap: .25rem .75rem;
-    margin: .75rem 0 0;
-    font-size: .875rem;
-}
-
-.image-facts dt {
-    font-weight: 400;
-    color: var(--admin-neutral);
-}
-
-.image-facts dd {
-    margin: 0;
-    word-break: break-all;
 }
 
 @media (max-width: 575.98px) {
