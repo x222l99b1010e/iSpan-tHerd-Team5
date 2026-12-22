@@ -119,9 +119,54 @@
         <partial name="_OrderItems" model="Model.Order" />
         @if (Model.CanComplete)
         {
-            <p class="text-muted mb-0"><i class="fa-solid fa-circle-info me-1"></i>@(Model.Status == ReturnStatuses.Refunding
-                ? "款項退給會員之後再結案。退回的商品不會自動加回庫存，檢查後請到庫存管理入庫。"
-                : "商品寄出之後再結案。補寄的商品不會自動扣庫存，請到庫存管理減少庫存。")</p>
+            <h6 class="dialog-section">結案</h6>
+            @if (Model.Restock.Count > 0)
+            {
+                <p class="text-muted"><i class="fa-solid fa-circle-info me-1"></i>款項退給會員、退回的商品也檢查過之後再結案。可以再賣的請勾選，結案時會加回庫存；破損、過期或還沒收到的不要勾。</p>
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>退回的商品</th>
+                                <th>規格</th>
+                                <th class="text-end">件數</th>
+                                <th>檢查結果</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (var i = 0; i < Model.Restock.Count; i++)
+                            {
+                                var item = Model.Restock[i];
+                                <tr>
+                                    <td>@item.ProductName</td>
+                                    <td>@(item.SpecCode ?? "－")</td>
+                                    <td class="text-end">@item.MaxQty</td>
+                                    <td>
+                                        <input type="hidden" name="Restock[@i].OrderItemId" value="@item.OrderItemId" />
+                                        <div class="restock">
+                                            <label class="form-check mb-0">
+                                                <input type="checkbox" class="form-check-input" name="Restock[@i].Sellable" value="true" data-restock />
+                                                <span class="form-check-label">可再販售</span>
+                                            </label>
+                                            <span class="restock-qty invisible">
+                                                <input type="number" class="form-control form-control-sm qty-input" name="Restock[@i].Qty" min="1" max="@item.MaxQty" step="1" aria-label="@(item.ProductName)加回庫存的件數" required disabled />
+                                                件加回庫存
+                                            </span>
+                                        </div>
+                                        <span data-valmsg-for="Restock[@i].Qty" data-valmsg-replace="true"></span>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            else
+            {
+                <p class="text-muted mb-0"><i class="fa-solid fa-circle-info me-1"></i>@(Model.Status == ReturnStatuses.Reshipping
+                    ? "商品寄出之後再結案。補寄的商品不會自動扣庫存，請到庫存管理減少庫存。"
+                    : "款項退給會員之後再結案。這張申請沒有要加回庫存的商品。")</p>
+            }
         }
     </div>
     <div class="modal-footer">
@@ -133,7 +178,7 @@
         }
         else if (Model.CanComplete)
         {
-            <button type="submit" class="btn btn-primary" data-confirm="結案後不能再修改，確定已經處理完了？" data-confirm-safe>結案</button>
+            <button type="submit" id="btnComplete" class="btn btn-primary" data-confirm="結案後不能再修改，確定已經處理完了？" data-confirm-safe>結案</button>
         }
     </div>
 </form>

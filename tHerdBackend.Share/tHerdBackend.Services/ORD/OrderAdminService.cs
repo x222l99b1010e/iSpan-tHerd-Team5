@@ -282,7 +282,7 @@ namespace tHerdBackend.Services.ORD
 			return notes;
 		}
 
-		/// <summary>還沒出貨的訂單：商品加回庫存。已經退回的商品要先檢查能不能再賣，由倉管自己入庫</summary>
+		/// <summary>還沒出貨的訂單：商品加回庫存。已經退回的商品要先檢查能不能再賣，在退貨申請結案時加回，或由倉管自己入庫</summary>
 		private async Task<List<string>> CancelAsync(OrdOrder order, OrderState state, int userId, CancellationToken ct)
 		{
 			var notes = new List<string>();
@@ -296,7 +296,7 @@ namespace tHerdBackend.Services.ORD
 			}
 			else
 			{
-				notes.Add("退回的商品沒有加回庫存，檢查後請到庫存管理入庫");
+				notes.Add("取消不會把退回的商品加回庫存。退貨申請結案時沒有加回的，檢查後請到庫存管理入庫");
 			}
 			if (state.IsPaid) notes.Add("這張訂單已經付款，請另外退款並修改付款狀態");
 			return notes;

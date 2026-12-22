@@ -7,7 +7,7 @@ function initOrders(url) {
     // 改了就不能再改回來的狀態，先說明後果再問一次
     const CONFIRM = {
         'payment:refunded': '改成已退款後不能再改付款狀態。系統不會自動退款給顧客，請先確認款項已經退了',
-        'shipping:returned': '改成退回後不能再改配送狀態。商品不會自動加回庫存，檢查後請到庫存管理入庫',
+        'shipping:returned': '改成退回後不能再改配送狀態。商品不會自動加回庫存：有退貨申請的，結案時勾選可再販售；其他的檢查後請到庫存管理入庫',
         'order:cancelled': '取消後不能再改回來。還沒出貨的商品會加回庫存，用掉的優惠券會退還會員；已經付的款項要另外退'
     };
     const textOf = (field, value) => (options[field].find(o => o.value === value) || { text: value }).text;

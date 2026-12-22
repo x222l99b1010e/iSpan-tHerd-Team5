@@ -1341,6 +1341,19 @@ legend.form-label {
     text-align: right;
 }
 
+/* 退貨結案：勾選可再販售，再填加回庫存的件數 */
+.restock,
+.restock-qty {
+    display: flex;
+    align-items: center;
+    gap: .25rem .75rem;
+    white-space: nowrap;
+}
+
+.restock {
+    flex-wrap: wrap;
+}
+
 /* 使用者輸入的多行文字，保留換行 */
 .text-prewrap {
     white-space: pre-wrap;

@@ -1,8 +1,10 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using tHerdBackend.Core.DTOs.Common;
 using tHerdBackend.Core.DTOs.ORD;
 using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Interfaces.ORD;
+using tHerdBackend.Core.Interfaces.SUP;
 using tHerdBackend.Core.Utilities;
 using tHerdBackend.Core.Web_Datatables;
 using tHerdBackend.Infra.DBSetting;
@@ -18,12 +20,16 @@ namespace tHerdBackend.Services.ORD
 
 		private readonly tHerdDBContext _db;
 		private readonly IOrderAdminService _orders;
+		private readonly IStockService _stock;
+		private readonly ILogger<ReturnAdminService> _logger;
 		private OrderCodeBook? _codes;
 
-		public ReturnAdminService(tHerdDBContext db, IOrderAdminService orders)
+		public ReturnAdminService(tHerdDBContext db, IOrderAdminService orders, IStockService stock, ILogger<ReturnAdminService> logger)
 		{
 			_db = db;
 			_orders = orders;
+			_stock = stock;
+			_logger = logger;
 		}
 
 		private async Task<OrderCodeBook> CodesAsync(CancellationToken ct) => _codes ??= await OrderCodeBook.LoadAsync(_db, ct);
@@ -150,8 +156,36 @@ namespace tHerdBackend.Services.ORD
 					Qty = i.Qty,
 					ApprovedQty = i.ApprovedQty,
 					RefundUnitAmount = i.RefundUnitAmount ?? RefundUnitAmount(i.UnitPrice, order.Subtotal, order.DiscountTotal)
-				})
+				}),
+				Restock = await RestockRowsAsync(row, ct)
 			};
+		}
+
+		/// <summary>退款結案時可以加回庫存的商品。還沒出貨的訂單沒有東西退回來；其他申請已經退過的件數要扣掉</summary>
+		private async Task<List<ReturnRestockRowDto>> RestockRowsAsync(OrdReturnRequest request, CancellationToken ct)
+		{
+			if (!OrderState.Is(request.Status, ReturnStatuses.Refunding)) return [];
+
+			var isWholeOrder = IsWholeOrder(request.RefundScope);
+			var items = await _db.OrdOrderItems.AsNoTracking()
+				.Where(i => i.OrderId == request.OrderId && !ShippingStatuses.BeforeShipment.Contains(i.Order.ShippingStatusId))
+				.OrderBy(i => i.OrderItemId)
+				.Select(i => new
+				{
+					i.OrderItemId,
+					i.SkuId,
+					i.Product.ProductName,
+					i.Sku.SpecCode,
+					i.Qty,
+					Approved = i.OrdReturnItems.Where(r => r.ReturnRequestId == request.ReturnRequestId).Sum(r => r.ApprovedQty),
+					ReturnedBefore = i.OrdReturnItems.Where(r => r.ReturnRequestId != request.ReturnRequestId && r.ReturnRequest.Status != ReturnStatuses.Rejected).Sum(r => r.RefundQty)
+				})
+				.ToListAsync(ct);
+			return items
+				.Select(i => new ReturnRestockRowDto(i.OrderItemId, i.SkuId, i.ProductName, i.SpecCode,
+					Math.Min(isWholeOrder ? i.Qty : i.Approved, i.Qty - i.ReturnedBefore)))
+				.Where(i => i.MaxQty > 0)
+				.ToList();
 		}
 
 		/// <summary>退一件該退多少：訂單有折扣時按比例扣掉，四捨五入到元</summary>
@@ -262,30 +296,71 @@ namespace tHerdBackend.Services.ORD
 			return errors;
 		}
 
-		public Task<string> CompleteAsync(int id, int userId, CancellationToken ct = default)
+		public Task<(string Message, List<FieldError> Errors)> CompleteAsync(ReturnCompleteDto form, int userId, CancellationToken ct = default)
 			=> _db.InTransactionAsync(async () =>
 			{
-				var request = await LockAsync(id, ct);
+				var request = await LockAsync(form.ReturnRequestId, ct);
 				var isRefund = OrderState.Is(request.Status, ReturnStatuses.Refunding);
 				if (!isRefund && !OrderState.Is(request.Status, ReturnStatuses.Reshipping)) throw await AlreadyHandledAsync(request, ct);
+
+				var (restock, errors) = CheckRestock(await RestockRowsAsync(request, ct), form);
+				if (errors.Count > 0) return ("", errors);
 
 				request.Status = ReturnStatuses.Done;
 				request.RevisedDate = TaiwanTime.Now;
 				await _db.SaveChangesAsync(ct);
 
-				// 整筆退款才能確定訂單的款項全部退了；只退部分品項時，付款狀態維持已付款
-				if (!isRefund || !IsWholeOrder(request.RefundScope)) return "已結案";
-				var payment = await _db.OrdOrders.Where(o => o.OrderId == request.OrderId).Select(o => o.PaymentStatus).FirstAsync(ct);
-				if (!OrderState.Is(payment, PaymentStatuses.Paid) && !OrderState.Is(payment, PaymentStatuses.Refunding)) return "已結案";
-				await _orders.ChangeStatusAsync(new OrderStatusChangeDto
-				{
-					OrderId = request.OrderId,
-					Field = OrderStatusField.Payment,
-					From = payment,
-					To = PaymentStatuses.Refunded
-				}, userId, ct);
-				return "已結案，訂單付款狀態改成已退款";
+				var message = "已結案";
+				if (isRefund && IsWholeOrder(request.RefundScope) && await MarkRefundedAsync(request.OrderId, userId, ct))
+					message += "，訂單付款狀態改成已退款";
+				if (restock.Count > 0) message += $"。已加回庫存 {await RestockAsync(request, restock, userId, ct)} 件";
+				return (message, errors);
 			}, ct);
+
+		// 整筆退款才能確定訂單的款項全部退了；只退部分品項時，付款狀態維持已付款
+		private async Task<bool> MarkRefundedAsync(int orderId, int userId, CancellationToken ct)
+		{
+			var payment = await _db.OrdOrders.Where(o => o.OrderId == orderId).Select(o => o.PaymentStatus).FirstAsync(ct);
+			if (!OrderState.Is(payment, PaymentStatuses.Paid) && !OrderState.Is(payment, PaymentStatuses.Refunding)) return false;
+			await _orders.ChangeStatusAsync(new OrderStatusChangeDto
+			{
+				OrderId = orderId,
+				Field = OrderStatusField.Payment,
+				From = payment,
+				To = PaymentStatuses.Refunded
+			}, userId, ct);
+			return true;
+		}
+
+		private static (List<(ReturnRestockRowDto Row, int Qty)> Restock, List<FieldError> Errors) CheckRestock(List<ReturnRestockRowDto> rows, ReturnCompleteDto form)
+		{
+			var restock = new List<(ReturnRestockRowDto, int)>();
+			var errors = new List<FieldError>();
+			for (var index = 0; index < form.Restock.Count; index++)
+			{
+				var input = form.Restock[index];
+				if (!input.Sellable) continue;
+				// 用過的從清單拿掉，同一項商品送來兩次也只會加回一次
+				var row = rows.Find(r => r.OrderItemId == input.OrderItemId)
+					?? throw new UserFacingException("退回的商品有變動，請關掉視窗重新打開");
+				rows.Remove(row);
+				if (input.Qty is { } qty && qty >= 1 && qty <= row.MaxQty) restock.Add((row, qty));
+				else errors.Add(new FieldError($"Restock[{index}].Qty", $"請填 1 到 {row.MaxQty}"));
+			}
+			return (restock, errors);
+		}
+
+		private async Task<int> RestockAsync(OrdReturnRequest request, List<(ReturnRestockRowDto Row, int Qty)> restock, int userId, CancellationToken ct)
+		{
+			var no = request.RmaId ?? request.ReturnRequestId.ToString();
+			// 依 SKU 順序鎖，和取消訂單一樣，兩邊同時進行時才不會互等
+			foreach (var (row, qty) in restock.OrderBy(r => r.Row.SkuId))
+			{
+				await _stock.ReturnAsync(row.OrderItemId, row.SkuId, qty, userId, $"退貨申請 {no}", ct);
+				_logger.LogInformation("退貨申請 {ReturnRequestId} 加回庫存：SKU {SkuId} 共 {Qty} 件，處理人 {UserId}", request.ReturnRequestId, row.SkuId, qty, userId);
+			}
+			return restock.Sum(r => r.Qty);
+		}
 
 		private async Task<OrdReturnRequest> LockAsync(int id, CancellationToken ct)
 			=> await _db.OrdReturnRequests

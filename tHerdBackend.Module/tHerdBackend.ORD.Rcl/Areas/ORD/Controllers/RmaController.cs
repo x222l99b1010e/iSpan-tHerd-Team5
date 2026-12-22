@@ -43,7 +43,7 @@ namespace tHerdBackend.ORD.Rcl.Areas.ORD.Controllers
 
 		[HttpPost]
 		[ValidateAntiForgeryToken]
-		public async Task<IActionResult> Complete(int returnRequestId, CancellationToken ct)
-			=> this.Saved(await _returns.CompleteAsync(returnRequestId, _me.UserNumberId, ct));
+		public async Task<IActionResult> Complete(ReturnCompleteDto form, CancellationToken ct)
+			=> ModelState.IsValid ? this.Saved(await _returns.CompleteAsync(form, _me.UserNumberId, ct)) : this.InvalidForm();
 	}
 }

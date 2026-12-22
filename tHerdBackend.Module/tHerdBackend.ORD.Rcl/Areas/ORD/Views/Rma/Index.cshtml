@@ -78,7 +78,10 @@
                     title: `${row.typeText}申請 ${row.rmaId || row.returnRequestId}`,
                     size: 'xl',
                     url: '@Url.Action("Details")?id=' + row.returnRequestId,
-                    onReady: bindReview,
+                    onReady: modal => {
+                        bindReview(modal);
+                        bindRestock(modal);
+                    },
                     onSaved: result => {
                         tHerd.success(result.message);
                         table.ajax.reload(null, false);
@@ -99,6 +102,29 @@
                 modal.addEventListener('input', show);
                 modal.addEventListener('change', show);
                 show();
+            }
+
+            // 勾了可再販售才填件數，預設全部；結案前的確認寫出這次會加回幾件
+            function bindRestock(modal) {
+                const boxes = [...modal.querySelectorAll('[data-restock]')];
+                if (!boxes.length) return;
+                const qtyOf = box => box.closest('td').querySelector('input[type="number"]');
+                const describe = () => {
+                    const qty = boxes.filter(box => box.checked).reduce((sum, box) => sum + (Number(qtyOf(box).value) || 0), 0);
+                    modal.querySelector('#btnComplete').dataset.confirm =
+                        (qty ? `會有 ${qty} 件加回庫存。` : '沒有勾選可再販售的商品，庫存不會增加。') + '結案後不能再修改，確定已經處理完了？';
+                };
+                modal.addEventListener('change', e => {
+                    if (e.target.matches('[data-restock]')) {
+                        const qty = qtyOf(e.target);
+                        qty.disabled = !e.target.checked;
+                        qty.value = e.target.checked ? qty.max : '';
+                        qty.parentElement.classList.toggle('invisible', !e.target.checked);
+                    }
+                    describe();
+                });
+                modal.addEventListener('input', describe);
+                describe();
             }
         });
     </script>

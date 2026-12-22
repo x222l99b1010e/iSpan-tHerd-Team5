@@ -80,41 +80,43 @@ namespace tHerdBackend.Services.SUP
 				return change;
 			}, ct);
 
-		public Task<StockChangeDto> ReturnAsync(int orderItemId, int skuId, int qty, int userId, string? remark, CancellationToken ct = default)
-			=> _db.InTransactionAsync(async () =>
-			{
-				ArgumentOutOfRangeException.ThrowIfNegativeOrZero(qty);
-				var sku = await LockSkuAsync(skuId, ct);
-
-				var returnable = await ReturnableAsync(orderItemId, skuId, ct);
-				var most = returnable.Sum(b => b.Qty);
-				if (most < qty)
-				{
-					throw new UserFacingException(most <= 0
-						? "這筆訂單明細沒有可以退回的出庫紀錄"
-						: $"退貨數量超過已出庫、還沒退回的數量，最多 {most}");
-				}
-
-				var change = await PutBackAsync(sku, returnable, qty, orderItemId, userId, remark, ct);
-				await _db.SaveChangesAsync(ct);
-				return change;
-			}, ct);
+		public Task ReturnAsync(int orderItemId, int skuId, int qty, int userId, string? remark, CancellationToken ct = default)
+			=> PutBackAsync(orderItemId, skuId, qty, allowExpired: false, userId, remark, ct);
 
 		public Task RestoreUnshippedAsync(int orderItemId, int skuId, int qty, int userId, string? remark, CancellationToken ct = default)
+			=> PutBackAsync(orderItemId, skuId, qty, allowExpired: true, userId, remark, ct);
+
+		// 貨已經回來了，超過最大庫存量也要入帳
+		private Task PutBackAsync(int orderItemId, int skuId, int qty, bool allowExpired, int userId, string? remark, CancellationToken ct)
 			=> _db.InTransactionAsync(async () =>
 			{
 				ArgumentOutOfRangeException.ThrowIfNegativeOrZero(qty);
 				var sku = await LockSkuAsync(skuId, ct);
 				var returnable = await ReturnableAsync(orderItemId, skuId, ct);
-				var toBatches = Math.Min(qty, returnable.Sum(b => b.Qty));
-				var change = await PutBackAsync(sku, returnable, toBatches, orderItemId, userId, remark, ct);
-				sku.StockQty += qty - toBatches;
+				var expired = allowExpired ? [] : returnable.Where(r => r.Batch.ExpireDate < TaiwanTime.Today).ToList();
+
+				var change = new StockChangeDto();
+				var remaining = qty;
+				foreach (var (batch, left) in returnable.Except(expired))
+				{
+					var back = Math.Min(left, remaining);
+					if (back == 0) break;
+					Apply(change, sku, batch, back, StockMovementTypes.Return, userId, remark, orderItemId);
+					remaining -= back;
+				}
+				if (remaining > 0 && expired.Count > 0)
+				{
+					var batch = expired[0].Batch;
+					throw new UserFacingException($"SKU「{sku.SkuCode}」出貨的批號 {batch.BatchNumber} 已經在 {batch.ExpireDate:yyyy/MM/dd} 過期，不能加回庫存"
+						+ (qty > remaining ? $"，最多只能加回 {qty - remaining} 件" : ""));
+				}
+				sku.StockQty += remaining;
 				await _db.SaveChangesAsync(ct);
 				return change;
 			}, ct);
 
 		/// <summary>這筆訂單明細從每個批號出庫、還沒退回的數量，依當初出庫的順序</summary>
-		private async Task<List<(int BatchId, int Qty)>> ReturnableAsync(int orderItemId, int skuId, CancellationToken ct)
+		private async Task<List<(SupStockBatch Batch, int Qty)>> ReturnableAsync(int orderItemId, int skuId, CancellationToken ct)
 		{
 			var movements = await _db.SupStockHistories.AsNoTracking()
 				.Where(h => h.OrderItemId == orderItemId && h.StockBatch.SkuId == skuId
@@ -122,26 +124,13 @@ namespace tHerdBackend.Services.SUP
 				.OrderBy(h => h.StockHistoryId)
 				.Select(h => new { BatchId = h.StockBatchId!.Value, Sold = (h.BeforeQty ?? 0) - (h.AfterQty ?? 0) })
 				.ToListAsync(ct);
-			return movements.GroupBy(m => m.BatchId)
+			var left = movements.GroupBy(m => m.BatchId)
 				.Select(g => (BatchId: g.Key, Qty: g.Sum(m => m.Sold)))
 				.Where(b => b.Qty > 0)
 				.ToList();
-		}
-
-		// 貨已經回來了，超過最大庫存量也要入帳
-		private async Task<StockChangeDto> PutBackAsync(ProdProductSku sku, List<(int BatchId, int Qty)> returnable, int qty, int orderItemId, int userId, string? remark, CancellationToken ct)
-		{
-			var ids = returnable.Select(b => b.BatchId).ToList();
+			var ids = left.ConvertAll(b => b.BatchId);
 			var batches = await _db.SupStockBatches.Where(b => ids.Contains(b.StockBatchId)).ToDictionaryAsync(b => b.StockBatchId, ct);
-			var change = new StockChangeDto();
-			foreach (var (batchId, left) in returnable)
-			{
-				var back = Math.Min(left, qty);
-				if (back == 0) break;
-				Apply(change, sku, batches[batchId], back, StockMovementTypes.Return, userId, remark, orderItemId);
-				qty -= back;
-			}
-			return change;
+			return left.ConvertAll(b => (batches[b.BatchId], b.Qty));
 		}
 
 		public Task<StockChangeDto> ChangeBatchAsync(StockBatchMoveDto form, int userId, CancellationToken ct = default)
