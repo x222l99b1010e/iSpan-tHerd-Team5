@@ -76,14 +76,14 @@
             </div>
             <div class="mb-3 col-md-4">
                 <label>新密碼</label>
-                <input type="password" id="pwd1" class="form-control" placeholder="至少8碼，含大小寫與數字" autocomplete="new-password">
+                <input type="password" id="pwd1" class="form-control" placeholder="至少 8 碼，含大小寫、數字、符號" autocomplete="new-password">
             </div>
             <div class="mb-3 col-md-4">
                 <label>確認新密碼</label>
                 <input type="password" id="pwd2" class="form-control" autocomplete="new-password">
             </div>
             <div class="col-12">
-                <small class="text-muted">密碼需至少 8 碼，並同時包含英文大寫、英文小寫與數字。</small>
+                <small class="text-muted">@UserProfileRules.PasswordHint</small>
             </div>
             <div class="col-12 mt-3">
                 <button type="button" id="btnPwd" class="btn btn-outline-primary">變更密碼</button>
@@ -126,7 +126,7 @@
     <script>
         (function(){
           function anti(){ return document.querySelector('#frmMe input[name="__RequestVerificationToken"]')?.value || ''; }
-          function strong(p){ return /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/.test(p); }
+          function strong(p){ return new RegExp(@Json.Serialize(UserProfileRules.PasswordPattern)).test(p); }
 
           // 儲存基本資料（AJAX）
           document.getElementById('frmMe').addEventListener('submit', async (e)=>{
@@ -153,7 +153,7 @@
             const p2 = document.getElementById('pwd2').value.trim();
             if(!oldP || !p1 || !p2){ tHerd.warn('請完整輸入舊密碼與新密碼'); return; }
             if(p1 !== p2){ tHerd.warn('兩次新密碼不一致'); return; }
-            if(!strong(p1)){ tHerd.warn('新密碼需至少 8 碼且含英文大小寫與數字'); return; }
+            if(!strong(p1)){ tHerd.warn(@Json.Serialize(UserProfileRules.PasswordHint)); return; }
 
             const fd = new FormData(); fd.append('oldPassword', oldP); fd.append('newPassword', p1);
             const res = await fetch('/USER/Me/ChangePassword', {

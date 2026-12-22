@@ -20,6 +20,13 @@ namespace tHerdBackend.USER.Rcl.Services
 		/// <summary>會員管理：超級管理員或會員管理員</summary>
 		public const string MemberManagers = SuperAdminRole + "," + MemberAdminRole;
 
+		/// <summary>帳號有多個員工角色時，畫面顯示哪一個：超級管理員優先，其餘依名稱</summary>
+		public static string? PrimaryRole(IEnumerable<string?> roleNames)
+			=> roleNames.Where(n => n != null && n != MemberRole)
+						.OrderByDescending(n => n == SuperAdminRole)
+						.ThenBy(n => n, StringComparer.Ordinal)
+						.FirstOrDefault();
+
 		public const int MaxPageSize = 100;
 		public const int MaxSearchLength = 100;
 

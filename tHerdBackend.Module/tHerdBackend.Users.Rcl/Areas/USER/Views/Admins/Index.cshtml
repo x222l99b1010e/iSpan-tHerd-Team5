@@ -118,7 +118,7 @@
                         </div>
                         <div class="col-md-6">
                             <label class="form-label">Email</label>
-                            <input name="email" id="det_email" type="email" class="form-control" required />
+                            <input name="email" id="det_email" type="email" class="form-control" autocomplete="off" required />
                         </div>
                         <div class="col-md-6">
                             <label class="form-label">電話</label>
@@ -157,18 +157,18 @@
                         <div class="row g-2">
                             <div class="col-md-4">
                                 <label class="form-label">新密碼</label>
-                                <input type="password" id="pwd_new" class="form-control" placeholder="至少8碼，含大小寫與數字">
+                                <input type="password" id="pwd_new" class="form-control" autocomplete="new-password" placeholder="至少 8 碼，含大小寫、數字、符號">
                             </div>
                             <div class="col-md-4">
                                 <label class="form-label">再次輸入新密碼</label>
-                                <input type="password" id="pwd_new2" class="form-control">
+                                <input type="password" id="pwd_new2" class="form-control" autocomplete="new-password">
                             </div>
                             <div class="col-md-4 d-flex align-items-end">
                                 <button type="button" class="btn btn-outline-primary w-100" id="btnChangePwd">變更密碼</button>
                             </div>
                         </div>
                         <div class="form-text mt-1">
-                            密碼需至少 8 碼，並同時包含英文大寫、英文小寫與數字。
+                            @UserProfileRules.PasswordHint
                         </div>
                     </div>
 
@@ -335,6 +335,9 @@
             document.getElementById('det_addr').value = d.address ?? '';
             document.getElementById('det_active').checked = !!d.isActive;
             document.getElementById('det_roleId').value = d.roleId ?? '';
+            // 上一位員工沒送出的密碼不能留到這一位
+            document.getElementById('pwd_new').value = '';
+            document.getElementById('pwd_new2').value = '';
 
             new bootstrap.Modal(document.getElementById('dlgDetails')).show();
           });
@@ -342,6 +345,11 @@
           // 詳細：儲存
           document.getElementById('frmDetails').addEventListener('submit', async (e)=>{
             e.preventDefault();
+            // 「儲存」不含密碼：填了密碼卻按儲存會以為已經改好
+            if(document.getElementById('pwd_new').value || document.getElementById('pwd_new2').value){
+              tHerd.warn('「儲存」不會更改密碼。要改密碼請按「變更密碼」，不改請先清空密碼欄。');
+              return;
+            }
             document.getElementById('det_active_hidden').value = document.getElementById('det_active').checked ? 'true' : 'false';
             const fd = new FormData(e.target);
             const res = await fetch('/USER/Admins/UpdateDetails', {
@@ -359,14 +367,14 @@
           });
 
           // 詳細：變更密碼（前端強度檢查）
-          function isStrong(pwd){ return /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/.test(pwd); }
+          function isStrong(pwd){ return new RegExp(@Json.Serialize(UserProfileRules.PasswordPattern)).test(pwd); }
           document.getElementById('btnChangePwd').addEventListener('click', async ()=>{
             const userId = document.getElementById('det_id').value;
             const p1 = document.getElementById('pwd_new').value;
             const p2 = document.getElementById('pwd_new2').value;
             if(!p1 || !p2){ tHerd.warn('請輸入新密碼並再次確認'); return; }
             if(p1 !== p2){ tHerd.warn('兩次輸入的密碼不一致'); return; }
-            if(!isStrong(p1)){ tHerd.warn('密碼需至少 8 碼，並同時包含英文大寫、英文小寫與數字。'); return; }
+            if(!isStrong(p1)){ tHerd.warn(@Json.Serialize(UserProfileRules.PasswordHint)); return; }
 
             const fd = new FormData(); fd.append('userId', userId); fd.append('newPassword', p1);
             const res = await fetch('/USER/Admins/ChangePassword', {

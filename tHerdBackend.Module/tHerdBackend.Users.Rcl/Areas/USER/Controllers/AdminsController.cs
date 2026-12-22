@@ -134,7 +134,11 @@ namespace tHerdBackend.USER.Rcl.Areas.USER.Controllers
 
 			var primaryRole = roles
 				.GroupBy(x => x.UserId)
-				.ToDictionary(g => g.Key, g => g.OrderBy(x => x.Name).First());
+				.ToDictionary(g => g.Key, g =>
+				{
+					var name = AccountGuard.PrimaryRole(g.Select(x => x.Name));
+					return g.First(x => x.Name == name);
+				});
 
 			var data = page.Select(u => new
 			{
@@ -231,10 +235,12 @@ namespace tHerdBackend.USER.Rcl.Areas.USER.Controllers
 			var u = await FindStaffAsync(id, tracking: false);
 			if (u == null) return NotFound();
 
-			var roleId = await (from ur in _app.UserRoles
-								join r in _app.Roles on ur.RoleId equals r.Id
-								where ur.UserId == id && r.Name != AccountGuard.MemberRole
-								select r.Id).FirstOrDefaultAsync();
+			var roles = await (from ur in _app.UserRoles
+							   join r in _app.Roles on ur.RoleId equals r.Id
+							   where ur.UserId == id && r.Name != AccountGuard.MemberRole
+							   select new { r.Id, r.Name }).ToListAsync();
+			var primaryName = AccountGuard.PrimaryRole(roles.Select(r => r.Name));
+			var roleId = roles.FirstOrDefault(r => r.Name == primaryName)?.Id;
 
 			return Json(new
 			{
@@ -393,10 +399,10 @@ namespace tHerdBackend.USER.Rcl.Areas.USER.Controllers
 		}
 
 		/// <summary>不能對自己做；也不能讓系統沒有啟用中的超級管理員</summary>
-		private async Task<IActionResult?> GuardSelfOrLastSuperAdminAsync(ApplicationUser target, string action)
+		private async Task<IActionResult?> GuardSelfOrLastSuperAdminAsync(ApplicationUser target, string action, string? selfMessage = null)
 		{
 			if (target.Id == _userMgr.GetUserId(User))
-				return Fail($"不能{action}自己的帳號");
+				return Fail(selfMessage ?? $"不能{action}自己的帳號");
 			if (await AccountGuard.IsLastActiveSuperAdminAsync(_app, target.Id))
 				return Fail($"這是最後一位啟用中的超級管理員，不能{action}");
 			return null;
@@ -409,10 +415,11 @@ namespace tHerdBackend.USER.Rcl.Areas.USER.Controllers
 			var current = await _roleMgr.Roles.Where(r => currRoleIds.Contains(r.Id) && r.Name != AccountGuard.MemberRole)
 											  .Select(r => r.Name!).ToListAsync();
 
-			if (current.Count == 1 && current[0] == role.Name) return null; // 沒變
+			// 選的就是畫面上顯示的那個角色：沒有要換，不動角色也不登出
+			if (AccountGuard.PrimaryRole(current) == role.Name) return null;
 
-			if (current.Contains(AccountGuard.SuperAdminRole) && role.Name != AccountGuard.SuperAdminRole
-				&& await GuardSelfOrLastSuperAdminAsync(user, "移除超級管理員角色") is IActionResult deny)
+			if (current.Contains(AccountGuard.SuperAdminRole)
+				&& await GuardSelfOrLastSuperAdminAsync(user, "移除超級管理員角色", "不能移除自己的超級管理員角色") is IActionResult deny)
 				return deny;
 
 			if (current.Count > 0)

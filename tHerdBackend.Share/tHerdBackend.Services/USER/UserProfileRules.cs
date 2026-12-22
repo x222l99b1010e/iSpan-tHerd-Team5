@@ -12,6 +12,10 @@ namespace tHerdBackend.Services.USER
 		public const int MaxPhoneLength = 20;
 		public const int MaxEmailLength = 256;
 
+		/// <summary>密碼規則的說明與樣式，和 Program.cs 的 Identity 密碼設定一致（最後由 Identity 檢查，畫面只先提醒）</summary>
+		public const string PasswordHint = "密碼需至少 8 碼，並同時包含英文大寫、英文小寫、數字與符號（例如 ! @ #）。";
+		public const string PasswordPattern = "^(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^A-Za-z0-9]).{8,}$";
+
 		/// <summary>前台畫面提供的性別選項</summary>
 		public static readonly IReadOnlySet<string> Genders = new HashSet<string> { "男", "女", "不透露" };
 

@@ -102,7 +102,7 @@ namespace tHerdBackend.USER.Rcl.Areas.USER.Controllers
 			return Json(new { ok = true });
 		}
 
-		// 自己改密碼（需要舊密碼；新密碼強度檢查）
+		// 自己改密碼（需要舊密碼；新密碼強度由 Identity 的密碼規則檢查）
 		[HttpPost]
 		[ValidateAntiForgeryToken]
 		public async Task<IActionResult> ChangePassword(
@@ -113,10 +113,6 @@ namespace tHerdBackend.USER.Rcl.Areas.USER.Controllers
 				return BadRequest(new { ok = false, message = "請輸入舊密碼與新密碼" });
 			if (newPassword.Length > 100)
 				return BadRequest(new { ok = false, message = "新密碼最多 100 字" });
-
-			var strong = System.Text.RegularExpressions.Regex.IsMatch(newPassword, @"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$");
-			if (!strong)
-				return BadRequest(new { ok = false, message = "新密碼需至少 8 碼且含英文大小寫與數字" });
 
 			var user = await _userMgr.FindByIdAsync(_me.Id);
 			if (user == null) return BadRequest(new { ok = false, message = "使用者不存在" });
