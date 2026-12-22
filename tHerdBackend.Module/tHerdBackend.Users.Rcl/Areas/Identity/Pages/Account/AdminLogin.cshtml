@@ -1,21 +1,9 @@
 ﻿@page
-@using Microsoft.Extensions.Hosting
 @model AdminLoginModel
-@inject Microsoft.Extensions.Configuration.IConfiguration Config
-@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment Env
 
 @{
     ViewData["Title"] = "員工登入";
     ViewData["BareLayout"] = true; // 本頁自己排版
-    // 從 secrets.json 讀取（並 Trim 避免尾端空白）
-    var superEmail = (Config["SuperAdminAccount"] ?? "").Trim();
-    var superPwd = (Config["SuperAdminPassword"] ?? "").Trim();
-
-    var modEmail = (Config["ModuleAdminAccount"] ?? "").Trim();
-    var modPwd = (Config["ModuleAdminPassword"] ?? "").Trim();
-
-    var chienEmail = (Config["ChienAccount"] ?? "").Trim();
-    var chienPwd = (Config["ChienPassword"] ?? "").Trim();
 }
 
 @section Styles {
@@ -257,87 +245,6 @@
             to { left: 200%; }
         }
 
-       .quick-dock {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100px;
-            z-index: 50;
-
-            display: flex;
-            align-items: center;
-            padding: 0 20px;
-
-            color: #fff;
-            overflow: hidden;
-        }
-
-        /* 波浪 SVG */
-        .quick-dock svg {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 200%;   /* 做成 2 倍寬，方便流動 */
-            height: 100px;
-            z-index: -1;
-            animation: waveMove 8s linear infinite;
-        }
-
-        /* 波浪動畫 */
-        @@keyframes waveMove {
-            from { transform: translateX(0); }
-            to   { transform: translateX(-50%); }
-        }
-
-        /* 按鈕樣式 */
-        .dock-buttons button {
-            background: transparent;
-            border: none;
-            color: white;
-            font-weight: bold;
-            margin-right: 12px;
-            cursor: pointer;
-        }
-
-
-        /* 按鈕 */
-
-#btnQuickSuper,
-#btnQuickMod,
-#btnQuickChien {
-    border: none !important;       /* 移除邊框 */
-    box-shadow: none !important;   /* 移除外框陰影 */
-    background: transparent;       /* 背景透明 */
-    color: #fff;                   /* 白色字 */
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.3s ease;     /* 平滑過渡 */
-}
-
-/* 滑鼠移上去：發光效果 */
-#btnQuickSuper:hover,
-#btnQuickMod:hover,
-#btnQuickChien:hover {
-    color: #fff;
-    text-shadow: 
-        0 0 5px rgba(255,255,255,0.8),
-        0 0 10px rgba(255,255,255,0.6),
-        0 0 20px rgba(255,255,255,0.4);
-    transform: scale(1.1);
-}
-
-/* 點擊（active）：縮小一點 + 高亮 */
-#btnQuickSuper:active,
-#btnQuickMod:active,
-#btnQuickChien:active {
-    transform: scale(0.95);
-    text-shadow: 
-        0 0 8px rgba(255,255,255,1),
-        0 0 15px rgba(255,255,255,0.9),
-        0 0 30px rgba(255,255,255,0.8);
-}
-
         /* === 光球 === */
 .floating-ball {
     position: absolute;
@@ -366,16 +273,6 @@
     100% { transform: translateY(-160px) translateX(10px) scale(0.6); opacity: 0; }
 }
 
-/* === 按鈕樣式 === */
-.dock-buttons button {
-    background: transparent;
-    border: none;
-    color: white;
-    font-weight: bold;
-    margin-right: 12px;
-    cursor: pointer;
-    z-index: 10;
-}
 .login-card-header {
     background: transparent; /* 不要漸層，純透明 */
     border: none;
@@ -473,68 +370,6 @@
 </div>
 
 
-@if (Env.IsDevelopment())  // ← 只在開發環境顯示（想永遠顯示就移除這行條件）
-{
-    <div id="quickLoginDock" class="quick-dock">
-        <div id="quickLoginData"
-             data-super-email="@superEmail" data-super-pwd="@superPwd"
-             data-mod-email="@modEmail" data-mod-pwd="@modPwd"
-             data-chien-email="@chienEmail" data-chien-pwd="@chienPwd">
-        </div>
-        <svg viewBox="0 0 1000 100" preserveAspectRatio="none">
-            <path d="M0,40 C150,80 350,0 500,40 C650,80 850,0 1000,40 L1000,0 L0,0 Z"
-                  fill="rgba(255,255,255,0.15)"/>
-        </svg>
-
-        <div class="dock-buttons">
-            <button type="button" id="btnQuickSuper">超級管理員</button>
-            <button type="button" id="btnQuickMod">權限管理</button>
-            <button type="button" id="btnQuickChien">簡郡逸</button>
-        </div>
-    </div>
-}
-
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
-    <script>
-        (function () {
-          function fillAndSubmit(email, pwd) {
-            if (!email || !pwd) { alert('未設定測試帳密或 secrets.json 未載入'); return; }
-            const emailInput = document.getElementById('Input_Email');
-            const pwdInput   = document.getElementById('Input_Password');
-            const submitBtn  = document.getElementById('login-submit');
-
-            emailInput.value = (email || '').trim();
-            pwdInput.value   = (pwd   || '').trim();
-            submitBtn.click();
-          }
-
-          const el = document.getElementById('quickLoginData');
-          if (!el) return;
-
-          const data = el.dataset;
-
-          document.getElementById('btnQuickSuper')?.addEventListener('click', () =>
-            fillAndSubmit(data.superEmail, data.superPwd));
-
-          document.getElementById('btnQuickMod')?.addEventListener('click', () =>
-            fillAndSubmit(data.modEmail, data.modPwd));
-
-          document.getElementById('btnQuickChien')?.addEventListener('click', () =>
-            fillAndSubmit(data.chienEmail, data.chienPwd));
-        })();
-
-        (function(){
-          function placeDock() {
-            const dock = document.getElementById('quickLoginDock');
-            if (!dock) return;
-            // 抓到頁面上的 footer，取實際高度
-            const footer = document.querySelector('footer');
-            const fh = footer ? footer.getBoundingClientRect().height : 0;
-            dock.style.bottom = (fh + 10) + 'px'; // footer 高度 + 10px 間距
-          }
-          window.addEventListener('load', placeDock);
-          window.addEventListener('resize', placeDock);
-        })();
-    </script>
 }
