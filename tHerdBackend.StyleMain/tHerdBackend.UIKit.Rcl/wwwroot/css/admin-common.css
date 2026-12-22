@@ -19,7 +19,7 @@
        bg-info       進行中        處理中、退款中
      分類、類型、標籤這類「不是狀態」的資訊：
        單一個註記（主圖、精選、常用）用 badge-tag（主色）；
-       一次好幾個的標籤、關鍵字用 .tag-list 包 .tag-chip（淺色，不和狀態搶眼），清單用 tHerd.cell.tags；
+       一次好幾個的標籤、關鍵字用 .tag-list 包 .tag-chip（淡主色底、深主色字：有顏色但不和實色的狀態搶眼），清單用 tHerd.cell.tags；
        需要一眼分出類別時（例如廣告的類型）用 badge-cat-*，每個類別固定一色，
        這組顏色刻意避開上面的狀態色，不會跟狀態混在一起。
 
@@ -407,10 +407,10 @@ body .form-check-input:indeterminate {
     text-overflow: ellipsis;
     white-space: nowrap;
     padding: .125rem .625rem;
-    border: 1px solid var(--admin-neutral-border);
+    border: 1px solid var(--admin-primary-soft-border);
     border-radius: 50rem;
-    background-color: #fff;
-    color: var(--admin-neutral-text);
+    background-color: #d9ecef;
+    color: var(--admin-primary-active);
     font-size: .8125rem;
     line-height: 1.5;
 }
