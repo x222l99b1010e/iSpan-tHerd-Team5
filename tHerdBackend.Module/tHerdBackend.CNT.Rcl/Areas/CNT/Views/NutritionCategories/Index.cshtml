@@ -1,91 +1,108 @@
-@model NutritionCategoriesVM
 @{
-    ViewData["Title"] = "分類管理";
-    var blocks = new[]
+    ViewData["Title"] = "營養分析的分類";
+    ViewData["MenuController"] = "Nutritions";
+    var lists = new[]
     {
-        (Type: "food", Title: "食品分類", UsedLabel: "食材數", MaxLength: 100, Rows: Model.FoodCategories,
-            Note: "幫「食材」分類（例如穀物類、肉類）。食材清單和食材表單的「食品分類」用的是這一份。"),
-        (Type: "analyte", Title: "營養素分類", UsedLabel: "營養素數", MaxLength: 50, Rows: Model.AnalyteCategories,
-            Note: "幫「營養素」分類（例如礦物質、維生素A）。營養素管理，以及食材營養數值的分組，用的是這一份。")
+        (Type: NutritionCategoryEditDto.Food, Title: "食品分類", Used: "食材", Rows: (List<NutritionCategoryRowDto>)ViewData["Food"]!,
+            Note: "幫「食材」分類，例如穀物類、肉類。食材清單和食材表單的「食品分類」用的是這一份。"),
+        (Type: NutritionCategoryEditDto.Analyte, Title: "營養素分類", Used: "營養素", Rows: (List<NutritionCategoryRowDto>)ViewData["Analyte"]!,
+            Note: "幫「營養素」分類，例如礦物質、維生素A。營養素管理，以及食材營養數值的分組，用的是這一份。")
     };
 }
 
-@section Styles {
-    <style>
-        /* 兩份清單上下排列、整張展開，只捲整個頁面 */
-        body .card-body.category-list:has(> table.table-list) {
-            max-height: none;
-            overflow: visible;
-        }
-    </style>
-}
-
-<div class="mb-3">
-    <a asp-controller="Nutritions" asp-action="Index" class="btn btn-outline-secondary"><i class="fa-solid fa-arrow-left me-1"></i>返回食材列表</a>
+<div class="page-actions">
+    <a asp-controller="Nutritions" asp-action="Index" class="btn btn-outline-secondary"><i class="fa-solid fa-arrow-left me-1"></i>食材清單</a>
 </div>
 
-<div class="alert alert-info">
-    <i class="fa-solid fa-circle-info me-1"></i>
-    這一頁是<strong>兩份各自獨立</strong>的分類清單，只是放在同一頁管理，彼此沒有對應關係。
-</div>
+<p class="text-muted">這一頁是兩份各自獨立的分類清單，只是放在同一頁管理，彼此沒有對應關係。</p>
 
-@foreach (var (block, index) in blocks.Select((block, index) => (block, index)))
+@foreach (var list in lists)
 {
-    <div class="card mb-5">
-        <div class="card-header">
-            <h6 class="m-0">@(index + 1). @block.Title</h6>
-            <div class="small text-muted mt-1">@block.Note</div>
+    <div class="card mb-4" data-type="@list.Type" data-title="@list.Title">
+        <div class="card-header list-head">
+            <div>
+                <h6 class="m-0">@list.Title</h6>
+                <div class="small text-muted mt-1">@list.Note</div>
+            </div>
+            <div class="list-actions">
+                <button type="button" class="btn btn-primary" data-form><i class="fa-solid fa-plus me-1"></i>新增@(list.Title)</button>
+            </div>
         </div>
-        <div class="card-body category-list">
-            <form asp-action="Save" method="post" class="input-group mb-3">
-                <input type="hidden" name="type" value="@block.Type" />
-                <input type="hidden" name="id" value="0" />
-                <input type="text" name="name" class="form-control" maxlength="@block.MaxLength" required placeholder="新的@(block.Title)名稱" aria-label="新的@(block.Title)名稱" />
-                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-plus me-1"></i>新增</button>
-            </form>
-
+        <div class="card-body">
             <table class="table table-list align-middle mb-0">
                 <thead>
                     <tr>
-                        <th data-help="改名後按該列的「儲存」，使用這個分類的資料會一起顯示新名稱。">名稱</th>
-                        <th data-help="目前有幾筆資料使用這個分類；大於 0 就不能刪除。">@block.UsedLabel</th>
+                        <th>名稱</th>
+                        <th class="text-end" data-help="有在用的分類不能刪除。">使用的@(list.Used)</th>
                         <th>操作</th>
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var row in block.Rows)
+                    @foreach (var row in list.Rows)
                     {
-                        var formId = $"{block.Type}-{row.Id}";
-                        <tr>
-                            <td>
-                                <input type="text" name="name" value="@row.Name" form="@formId" class="form-control form-control-sm" maxlength="@block.MaxLength" required aria-label="分類名稱" />
-                            </td>
-                            <td>@row.UsedCount.ToString("N0")</td>
+                        <tr data-id="@row.Id" data-name="@row.Name">
+                            <td>@row.Name</td>
+                            <td class="text-end">@row.UsedCount.ToString("N0")</td>
                             <td>
                                 <div class="table-actions">
-                                    <form asp-action="Save" method="post" id="@formId" class="d-inline">
-                                        <input type="hidden" name="type" value="@block.Type" />
-                                        <input type="hidden" name="id" value="@row.Id" />
-                                        <button type="submit" class="btn btn-sm btn-outline-primary"><i class="fa-solid fa-floppy-disk me-1"></i>儲存</button>
-                                    </form>
-                                    @if (row.UsedCount == 0)
-                                    {
-                                        <form asp-action="Delete" method="post" class="d-inline" data-confirm="確定要刪除「@row.Name」？">
-                                            <input type="hidden" name="type" value="@block.Type" />
-                                            <input type="hidden" name="id" value="@row.Id" />
-                                            <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fa-solid fa-trash-can me-1"></i>刪除</button>
-                                        </form>
-                                    }
-                                    else
-                                    {
-                                        <button type="button" class="btn btn-sm btn-outline-danger" disabled title="使用中，不能刪除"><i class="fa-solid fa-trash-can me-1"></i>刪除</button>
-                                    }
+                                    <button type="button" class="btn btn-sm btn-outline-primary" data-form><i class="fa-solid fa-pen-to-square me-1"></i>改名</button>
+                                    <button type="button" class="btn btn-sm btn-outline-danger" data-remove><i class="fa-solid fa-trash-can me-1"></i>刪除</button>
                                 </div>
                             </td>
                         </tr>
+                    }
+                    @if (list.Rows.Count == 0)
+                    {
+                        <tr><td colspan="3" class="text-center text-muted py-4">還沒有分類</td></tr>
                     }
                 </tbody>
             </table>
         </div>
     </div>
+}
+
+<template id="categoryForm">
+    <form asp-action="Save" method="post" novalidate>
+        <div class="modal-body">
+            <input type="hidden" name="Type" />
+            <input type="hidden" name="Id" value="0" />
+            <label for="categoryName" class="form-label required">分類名稱</label>
+            <input type="text" id="categoryName" name="Name" class="form-control" data-val="true" data-val-required="請填分類名稱" />
+            <span class="field-validation-valid" data-valmsg-for="Name" data-valmsg-replace="true"></span>
+        </div>
+        <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+            <button type="submit" class="btn btn-primary">儲存</button>
+        </div>
+    </form>
+</template>
+
+@section Scripts {
+    <script>
+        document.querySelectorAll('[data-type]').forEach(card => card.addEventListener('click', async e => {
+            const button = e.target.closest('button');
+            if (!button) return;
+            const row = button.closest('tr');
+            const { type, title } = card.dataset;
+
+            if (button.hasAttribute('data-form')) {
+                tHerd.dialog({
+                    title: (row ? '修改' : '新增') + title,
+                    template: '#categoryForm',
+                    onReady: modal => {
+                        const fields = modal.querySelector('form').elements;
+                        fields.Type.value = type;
+                        if (!row) return;
+                        fields.Id.value = row.dataset.id;
+                        fields.Name.value = row.dataset.name;
+                    },
+                    onSaved: () => location.reload()
+                });
+            } else if (button.hasAttribute('data-remove')) {
+                const ok = await tHerd.confirm({ title: `刪除${title}「${row.dataset.name}」？`, text: '刪除後不能復原', confirmText: '刪除', danger: true });
+                const result = ok && await tHerd.post('@Url.Action("Delete")', { type, id: row.dataset.id }, { button });
+                if (result) location.reload();
+            }
+        }));
+    </script>
 }

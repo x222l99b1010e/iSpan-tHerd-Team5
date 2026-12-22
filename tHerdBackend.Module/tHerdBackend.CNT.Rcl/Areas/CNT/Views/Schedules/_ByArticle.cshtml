@@ -1,0 +1,24 @@
+@model List<ScheduleRowDto>
+@if (Model.Count == 0)
+{
+    <p class="text-muted mb-0">沒有排程，狀態要自己改。</p>
+}
+else
+{
+    <ul class="schedule-list">
+        @foreach (var schedule in Model)
+        {
+            <li data-schedule="@schedule.ScheduleId">
+                <span>@schedule.ScheduledDate.ToString("yyyy/MM/dd HH:mm") @ScheduleCodes.ActionText(schedule.ActionType)</span>
+                <partial name="_Status" model="schedule.Status" />
+                <span class="table-actions ms-auto">
+                    @if (schedule.CanEdit)
+                    {
+                        <button type="button" class="btn btn-sm btn-outline-primary" data-edit>修改</button>
+                    }
+                    <button type="button" class="btn btn-sm btn-outline-danger" data-remove>刪除</button>
+                </span>
+            </li>
+        }
+    </ul>
+}

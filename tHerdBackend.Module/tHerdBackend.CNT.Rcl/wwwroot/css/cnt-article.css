@@ -1,0 +1,87 @@
+/* 文章的內容區塊：編輯頁與預覽視窗共用 */
+.article-block {
+    overflow-wrap: break-word;
+    line-height: 1.75;
+}
+
+.article-block + .article-block {
+    margin-top: 1.25rem;
+}
+
+.article-block > :last-child {
+    margin-bottom: 0;
+}
+
+.article-block :is(img, video, iframe) {
+    max-width: 100%;
+    height: auto;
+    border-radius: .375rem;
+}
+
+.article-block table {
+    max-width: 100%;
+}
+
+.article-block :is(td, th) {
+    padding: .375rem .625rem;
+    border: 1px solid var(--admin-neutral-border);
+}
+
+/* 編輯頁的區塊清單 */
+.block-list {
+    display: grid;
+    gap: 1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.block-item {
+    min-width: 0;
+    border: 1px solid var(--admin-neutral-border);
+    border-radius: .5rem;
+    background: #fff;
+}
+
+.block-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+    padding: .5rem .75rem;
+    border-bottom: 1px solid var(--admin-neutral-border);
+    background: var(--admin-neutral-soft);
+    border-radius: .5rem .5rem 0 0;
+}
+
+.block-handle {
+    padding: .25rem .375rem;
+    color: var(--admin-neutral);
+    cursor: grab;
+}
+
+/* 太長的內容先收起來，完整的樣子看預覽 */
+.block-item > .article-block {
+    max-height: 22rem;
+    overflow: auto;
+    padding: 1rem;
+}
+
+.block-item > .article-block img {
+    max-height: 12rem;
+}
+
+.schedule-list {
+    display: grid;
+    gap: .75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.schedule-list li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .25rem .5rem;
+}

@@ -53,7 +53,7 @@ namespace tHerdBackend.Admin
 			builder.Services.AddScoped<ModuleAccessService>();
 
 			// 內容排程：到期的發布、下架排程由背景服務執行
-			builder.Services.AddHostedService<tHerdBackend.CNT.Rcl.Areas.CNT.Services.ScheduleWorker>();
+			builder.Services.AddHostedService<tHerdBackend.Services.CNT.ArticleScheduleWorker>();
 
             // 註冊資料存取 (Infrastructure: Dapper + EF Core)
             builder.Services.AddFlexInfra(dataConnection);

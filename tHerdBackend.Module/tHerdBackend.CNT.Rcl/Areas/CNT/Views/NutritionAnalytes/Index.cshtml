@@ -1,109 +1,76 @@
-@model AnalyteIndexVM
-
+@model List<NutritionOptionDto>
 @{
     ViewData["Title"] = "營養素管理";
+    ViewData["MenuController"] = "Nutritions";
 }
 
-<div class="card">
+<div class="card mb-4">
     <div class="card-header list-head">
-        <h6 class="m-0">營養素列表</h6>
+        <h6 class="m-0">營養素清單</h6>
         <div class="list-actions">
-            <a asp-controller="Nutritions" asp-action="Index" class="btn btn-outline-secondary">
-                <i class="fa-solid fa-arrow-left me-1"></i>返回食材列表
-            </a>
-            <a asp-action="Create" class="btn btn-primary">
-                <i class="fa-solid fa-plus me-1"></i>新增營養素
-            </a>
+            <a asp-controller="Nutritions" asp-action="Index" class="btn btn-outline-secondary"><i class="fa-solid fa-arrow-left me-1"></i>食材清單</a>
+            <button type="button" id="btnBulkRemove" class="btn btn-outline-danger"><i class="fa-solid fa-trash-can me-1"></i>刪除勾選</button>
+            <button type="button" id="btnCreate" class="btn btn-primary"><i class="fa-solid fa-plus me-1"></i>新增營養素</button>
         </div>
     </div>
-    <div class="card-body list-controls">
-        <form asp-action="Index" method="get">
-            <input type="hidden" name="sortField" value="@Model.SortField" />
-            <input type="hidden" name="sortOrder" value="@Model.SortOrder" />
-            <input type="hidden" name="pageSize" value="@Model.Items.PageSize" />
-            <div class="list-toolbar list-filter">
-                <div class="list-fields">
-                    <div class="list-field">
-                        <label for="keyword" data-help="比對營養素名稱。">關鍵字</label>
-                        <input type="search" id="keyword" name="keyword" value="@Model.Keyword" maxlength="100" class="form-control" placeholder="營養素名稱" />
-                    </div>
-                    <div class="list-field">
-                        <label for="categoryId" data-help="營養素屬於哪一類（例如礦物質、維生素A）。分類在「分類管理」維護。">營養素分類</label>
-                        <select id="categoryId" name="categoryId" class="form-select" onchange="this.form.submit()">
-                            <option value="">全部</option>
-                            @foreach (var option in Model.Categories)
-                            {
-                                <option value="@option.Value" selected="@(option.Value == Model.CategoryId?.ToString())">@option.Text</option>
-                            }
-                        </select>
-                    </div>
-                    <div class="list-field">
-                        <label for="popular" data-help="在營養素的編輯頁勾選「常用」的項目。前台目前還沒有使用這個標記。">常用營養素</label>
-                        <select id="popular" name="popular" class="form-select" onchange="this.form.submit()">
-                            <option value="">全部</option>
-                            <option value="yes" selected="@(Model.Popular == "yes")">常用</option>
-                            <option value="no" selected="@(Model.Popular == "no")">非常用</option>
-                        </select>
-                    </div>
-                </div>
-                <div class="list-buttons">
-                    <button type="submit" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass me-1"></i>查詢</button>
-                    <a asp-action="Index" asp-route-pageSize="@Model.Items.PageSize" class="btn btn-outline-secondary" data-list-clear><i class="fa-solid fa-xmark me-1"></i>清除篩選</a>
-                </div>
+    <div class="card-body list-wait">
+        <div class="list-toolbar">
+            <div class="input-group">
+                <label class="input-group-text" for="keyword">關鍵字</label>
+                <input type="text" id="keyword" class="form-control" placeholder="營養素名稱" maxlength="100">
             </div>
-        </form>
-    </div>
-    <div class="card-body">
-        <table class="table table-list align-middle mb-0">
+            <div class="input-group">
+                <label class="input-group-text" for="categoryId">分類</label>
+                <select id="categoryId" class="form-select" asp-items="@(new SelectList(Model, "Id", "Name"))">
+                    <option value="">全部</option>
+                </select>
+            </div>
+            <div class="input-group">
+                <label class="input-group-text" for="popular">常用</label>
+                <select id="popular" class="form-select">
+                    <option value="">全部</option>
+                    <option value="true">常用</option>
+                    <option value="false">一般</option>
+                </select>
+            </div>
+            <button type="button" id="btnSearch" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass me-1"></i>查詢</button>
+        </div>
+
+        <table id="analyteTable" class="grid-select w-100">
             <thead>
                 <tr>
-                    <th>@ListQuery.SortHeader(Context, "營養素名稱", "AnalyteName", Model.SortField, Model.SortOrder)</th>
-                    <th>@ListQuery.SortHeader(Context, "分類", "Category", Model.SortField, Model.SortOrder)</th>
+                    <th><input type="checkbox" data-check-all class="form-check-input" aria-label="全選這一頁" /></th>
+                    <th>營養素</th>
+                    <th>分類</th>
                     <th>預設單位</th>
-                    <th>@ListQuery.SortHeader(Context, "常用", "IsPopular", Model.SortField, Model.SortOrder)</th>
-                    <th data-help="有幾個食材的營養數值用到這個營養素；大於 0 就不能刪除。">使用筆數</th>
+                    <th data-help="在編輯視窗勾選。前台目前還沒有使用這個標記。">常用</th>
+                    <th data-help="有幾個食材的營養數值用到它；有在用的不能刪除。">使用的食材</th>
                     <th>操作</th>
                 </tr>
             </thead>
-            <tbody>
-                @foreach (var item in Model.Items)
-                {
-                    <tr id="row-@item.AnalyteId">
-                        <td class="cell-truncate">@item.AnalyteName</td>
-                        <td><span class="badge badge-tag">@item.CategoryName</span></td>
-                        <td>@(string.IsNullOrEmpty(item.DefaultUnit) ? "—" : item.DefaultUnit)</td>
-                        <td>
-                            <span class="badge @(item.IsPopular ? "bg-success" : "bg-secondary")">@(item.IsPopular ? "常用" : "一般")</span>
-                        </td>
-                        <td>@item.UsedCount.ToString("N0")</td>
-                        <td>
-                            <div class="table-actions">
-                                <a asp-action="Edit" asp-route-id="@item.AnalyteId" class="btn btn-sm btn-outline-primary"><i class="fa-solid fa-pen-to-square me-1"></i>編輯</a>
-                                @if (item.UsedCount == 0)
-                                {
-                                    <form asp-action="Delete" asp-route-id="@item.AnalyteId" method="post" class="d-inline"
-                                          data-confirm="確定要刪除「@item.AnalyteName」？">
-                                        <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fa-solid fa-trash-can me-1"></i>刪除</button>
-                                    </form>
-                                }
-                                else
-                                {
-                                    <button type="button" class="btn btn-sm btn-outline-danger" disabled title="有營養數值在使用，不能刪除"><i class="fa-solid fa-trash-can me-1"></i>刪除</button>
-                                }
-                            </div>
-                        </td>
-                    </tr>
-                }
-                @if (Model.Items.TotalItemCount == 0)
-                {
-                    <tr><td colspan="6" class="text-center text-muted py-4">找不到符合的資料</td></tr>
-                }
-            </tbody>
         </table>
-
-        <div class="d-flex justify-content-center">
-            @await Html.PartialAsync("_Pager", (Model.Items.PageNumber, Model.Items.PageCount, Model.Items.TotalItemCount, "page"),
-                new ViewDataDictionary(ViewData) { ["PageSizeParam"] = "pageSize", ["PageSize"] = Model.Items.PageSize, ["PageSizes"] = new[] { 10, 20, 50, 100 } })
-        </div>
     </div>
 </div>
+
+@section Scripts {
+    <script src="~/_content/tHerdBackend.UIKit.Rcl/js/crud-list.js" asp-append-version="true"></script>
+    <script>
+        $(function () {
+            tHerd.crudList('#analyteTable', {
+                noun: '營養素',
+                key: 'analyteId',
+                label: 'analyteName',
+                url: { list: '@Url.Action("List")', form: '@Url.Action("Form")', remove: '@Url.Action("Delete")' },
+                fields: { keyword: '#keyword', categoryId: '#categoryId', popular: '#popular' },
+                order: [[2, 'asc']],
+                columns: [
+                    { data: 'analyteName', className: 'cell-wrap', render: tHerd.cell.text },
+                    { data: 'categoryName', render: tHerd.cell.text },
+                    { data: 'defaultUnit', orderable: false, render: tHerd.cell.text },
+                    { data: 'isPopular', render: popular => popular ? '<span class="badge badge-tag">常用</span>' : '' },
+                    { data: 'usedCount', className: 'text-end', render: (count, type) => type === 'display' ? count.toLocaleString('zh-TW') : count }
+                ]
+            });
+        });
+    </script>
+}

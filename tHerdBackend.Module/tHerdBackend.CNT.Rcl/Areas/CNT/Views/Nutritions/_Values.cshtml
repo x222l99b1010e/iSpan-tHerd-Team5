@@ -1,0 +1,97 @@
+@model FoodValuesDto
+@using System.Globalization
+@{
+    // 輸入框的值不能有千分位；沒有資料就留白
+    string Number(decimal? value) => value?.ToString("0.######", CultureInfo.InvariantCulture) ?? "";
+
+    const string Value100Help = "每 100 公克食材含有多少，單位看該營養素的單位。沒有檢驗資料就留白；確定是零才填 0。";
+    const string CountHelp = "這個數值是分析幾個樣本得到的，填 0 以上的整數。不知道就留白。";
+    const string StdDevHelp = "多個樣本之間數值的分散程度，越大代表樣本之間差異越大。不知道就留白。";
+    const string ServingHelp = "一單位食材裡含有多少，一單位的重量寫在下方表格的標題。沒有重量資料就留白。";
+}
+
+@if (Model.Missing.Count > 0)
+{
+    <form class="card mb-4" id="addValue" novalidate>
+        <div class="card-header"><h6 class="m-0">加入營養素</h6></div>
+        <div class="card-body">
+            <div class="row g-3 align-items-end">
+                <div class="col-lg-4">
+                    <label class="form-label" for="addAnalyte" data-help="只列出這個食材還沒有的營養素。清單裡沒有時，到「營養素管理」新增。">營養素</label>
+                    <select id="addAnalyte" name="AnalyteId" class="form-select" asp-items="@(new SelectList(Model.Missing, "Id", "Name"))">
+                        <option value=""></option>
+                    </select>
+                </div>
+                <div class="col-6 col-lg">
+                    <label class="form-label" for="addPer100g" data-help="@Value100Help">每 100 克含量</label>
+                    <input id="addPer100g" name="ValuePer100g" type="number" min="0" step="any" class="form-control" />
+                </div>
+                <div class="col-6 col-lg">
+                    <label class="form-label" for="addCount" data-help="@CountHelp">樣本數</label>
+                    <input id="addCount" name="SampleCount" type="number" min="0" step="1" class="form-control" />
+                </div>
+                <div class="col-6 col-lg">
+                    <label class="form-label" for="addStdDev" data-help="@StdDevHelp">標準差</label>
+                    <input id="addStdDev" name="StdDev" type="number" min="0" step="any" class="form-control" />
+                </div>
+                <div class="col-6 col-lg">
+                    <label class="form-label" for="addServing" data-help="@ServingHelp">每單位含量</label>
+                    <input id="addServing" name="ValuePerServing" type="number" min="0" step="any" class="form-control" />
+                </div>
+                <div class="col-lg-auto">
+                    <button type="submit" class="btn btn-outline-primary"><i class="fa-solid fa-plus me-1"></i>加入</button>
+                </div>
+            </div>
+        </div>
+    </form>
+}
+
+<div class="card mb-4">
+    <div class="card-header list-head">
+        <div>
+            <h6 class="m-0">營養數值（@Model.Count 項，留白代表沒有資料）</h6>
+            <div class="text-muted small">一單位重量：@(Model.UnitWeight ?? "沒有資料")</div>
+        </div>
+        <div class="list-actions">
+            <span id="changedHint" class="text-muted small align-self-center" aria-live="polite"></span>
+            <button type="button" id="btnSaveValues" class="btn btn-primary" disabled><i class="fa-solid fa-floppy-disk me-1"></i>儲存營養數值</button>
+        </div>
+    </div>
+    <div class="card-body">
+        <table class="table table-list align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>營養素</th>
+                    <th data-help="g 公克、mg 毫克、ug 微克、kcal 大卡、I.U. 國際單位。加入營養素時帶入它的預設單位。">單位</th>
+                    <th data-help="@Value100Help">每 100 克含量</th>
+                    <th data-help="@CountHelp">樣本數</th>
+                    <th data-help="@StdDevHelp">標準差</th>
+                    <th data-help="@ServingHelp">每單位含量</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var group in Model.Groups)
+                {
+                    <tr><th colspan="7" scope="colgroup">@group.CategoryName</th></tr>
+                    @foreach (var row in group.Rows)
+                    {
+                        <tr data-value="@row.MeasurementId" data-version="@row.Version" data-name="@row.AnalyteName">
+                            <td>@row.AnalyteName</td>
+                            <td>@(string.IsNullOrEmpty(row.Unit) ? "－" : row.Unit)</td>
+                            <td><input type="number" min="0" step="any" class="form-control form-control-sm" name="ValuePer100g" value="@Number(row.ValuePer100g)" aria-label="@row.AnalyteName 每 100 克含量" /></td>
+                            <td><input type="number" min="0" step="1" class="form-control form-control-sm" name="SampleCount" value="@row.SampleCount" aria-label="@row.AnalyteName 樣本數" /></td>
+                            <td><input type="number" min="0" step="any" class="form-control form-control-sm" name="StdDev" value="@Number(row.StdDev)" aria-label="@row.AnalyteName 標準差" /></td>
+                            <td><input type="number" min="0" step="any" class="form-control form-control-sm" name="ValuePerServing" value="@Number(row.ValuePerServing)" aria-label="@row.AnalyteName 每單位含量" /></td>
+                            <td><button type="button" class="btn btn-sm btn-outline-danger" data-remove><i class="fa-solid fa-trash-can me-1"></i>刪除</button></td>
+                        </tr>
+                    }
+                }
+                @if (Model.Count == 0)
+                {
+                    <tr><td colspan="7" class="text-center text-muted py-4">這個食材還沒有營養數值，用上面的欄位加入</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

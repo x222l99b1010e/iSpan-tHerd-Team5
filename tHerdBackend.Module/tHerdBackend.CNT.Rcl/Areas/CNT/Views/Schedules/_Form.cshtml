@@ -1,0 +1,49 @@
+@model ScheduleFormDto
+<form asp-action="Save" method="post" novalidate>
+    <div class="modal-body">
+        <input type="hidden" asp-for="ScheduleId" />
+        <input type="hidden" asp-for="Version" />
+        <div class="mb-3">
+            <label asp-for="PageId" class="form-label required"></label>
+            @if (Model.Title != null)
+            {
+                <input type="hidden" asp-for="PageId" />
+                <div>@Model.Title</div>
+            }
+            else
+            {
+                <select asp-for="PageId" class="form-select">
+                    <option value=""></option>
+                    @foreach (var article in Model.Articles)
+                    {
+                        <option value="@article.PageId">@article.Label</option>
+                    }
+                </select>
+            }
+            <span asp-validation-for="PageId"></span>
+        </div>
+        <div class="mb-3">
+            <label asp-for="ActionType" class="form-label required"></label>
+            <select asp-for="ActionType" class="form-select">
+                @if (string.IsNullOrEmpty(Model.ActionType))
+                {
+                    <option value="">請選擇</option>
+                }
+                @foreach (var (value, text) in ScheduleCodes.Actions)
+                {
+                    <option value="@value">@text</option>
+                }
+            </select>
+            <span asp-validation-for="ActionType"></span>
+        </div>
+        <div>
+            <label asp-for="ScheduledDate" class="form-label required" data-help="台灣時間。時間到了大約 15 秒內會執行。"></label>
+            <input asp-for="ScheduledDate" class="form-control" type="datetime-local" asp-format="{0:yyyy-MM-ddTHH:mm}" />
+            <span asp-validation-for="ScheduledDate"></span>
+        </div>
+    </div>
+    <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+        <button type="submit" class="btn btn-primary">儲存</button>
+    </div>
+</form>

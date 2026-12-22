@@ -1,0 +1,38 @@
+@model TagFormDto
+<form asp-action="Save" method="post" novalidate>
+    <div class="modal-body">
+        <input type="hidden" asp-for="TagId" />
+        <input type="hidden" asp-for="Version" />
+        <div class="mb-3">
+            <label asp-for="TagName" class="form-label required"></label>
+            <input asp-for="TagName" class="form-control" />
+            <span asp-validation-for="TagName"></span>
+        </div>
+        <div class="form-check form-switch">
+            <input asp-for="IsActive" class="form-check-input" role="switch" />
+            <label asp-for="IsActive" class="form-check-label" data-help="停用後，編輯文章時不能再選用；已經用在文章和商品上的不受影響，前台仍會顯示。"></label>
+        </div>
+        @if (Model.TagId != 0)
+        {
+            <h6 class="dialog-section">使用這個標籤的內容</h6>
+            <p class="mb-2">@Model.ArticleCount 篇文章、@Model.ProductCount 個商品</p>
+            @if (Model.Articles.Count > 0)
+            {
+                <ul class="mb-0">
+                    @foreach (var article in Model.Articles)
+                    {
+                        <li>@article.Title（@ArticleCodes.StatusText(article.Status)）</li>
+                    }
+                </ul>
+                @if (Model.ArticleCount > Model.Articles.Count)
+                {
+                    <p class="text-muted mt-2 mb-0">只列出最新的 @Model.Articles.Count 篇，其他的可以在「文章管理」用標籤篩選。</p>
+                }
+            }
+        }
+    </div>
+    <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+        <button type="submit" class="btn btn-primary">儲存</button>
+    </div>
+</form>

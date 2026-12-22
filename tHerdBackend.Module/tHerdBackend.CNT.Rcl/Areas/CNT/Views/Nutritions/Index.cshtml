@@ -1,111 +1,97 @@
-@model NutritionIndexVM
-
+@model List<NutritionOptionDto>
 @{
     ViewData["Title"] = "營養分析管理";
+    var dataTypes = (List<NutritionOptionDto>)ViewData["DataTypes"]!;
 }
 
-<div class="card">
+<div class="card mb-4">
     <div class="card-header list-head">
-        <h6 class="m-0">食材列表</h6>
+        <h6 class="m-0" data-help="前台「營養分析」查得到的食材。">食材清單</h6>
         <div class="list-actions">
-            <a asp-controller="NutritionAnalytes" asp-action="Index" class="btn btn-outline-secondary">
-                <i class="fa-solid fa-flask me-1"></i>營養素管理
-            </a>
-            <a asp-controller="NutritionCategories" asp-action="Index" class="btn btn-outline-secondary">
-                <i class="fa-solid fa-folder-tree me-1"></i>分類管理
-            </a>
-            <a asp-action="Create" class="btn btn-primary">
-                <i class="fa-solid fa-plus me-1"></i>新增食材
-            </a>
+            <a asp-controller="NutritionAnalytes" asp-action="Index" class="btn btn-outline-secondary"><i class="fa-solid fa-flask me-1"></i>營養素管理</a>
+            <a asp-controller="NutritionCategories" asp-action="Index" class="btn btn-outline-secondary"><i class="fa-solid fa-folder-tree me-1"></i>分類管理</a>
+            <button type="button" id="btnCreate" class="btn btn-primary"><i class="fa-solid fa-plus me-1"></i>新增食材</button>
         </div>
     </div>
-    <div class="card-body list-controls">
-        <form asp-action="Index" method="get">
-            <input type="hidden" name="sortField" value="@Model.SortField" />
-            <input type="hidden" name="sortOrder" value="@Model.SortOrder" />
-            <input type="hidden" name="pageSize" value="@Model.Items.PageSize" />
-            <div class="list-toolbar list-filter">
-                <div class="list-fields">
-                    <div class="list-field list-field-wide">
-                        <label for="keyword" data-help="比對樣品名稱、俗名、英文名稱和整合編號，任一個包含輸入的字就會列出。">關鍵字</label>
-                        <input type="search" id="keyword" name="keyword" value="@Model.Keyword" maxlength="100" class="form-control" placeholder="名稱、俗名、英文名或整合編號" />
-                    </div>
-                    <div class="list-field">
-                        <label for="categoryId" data-help="食材屬於哪一類（例如穀物類、肉類）。分類清單在右上角的「分類管理」維護。">食品分類</label>
-                        <select id="categoryId" name="categoryId" class="form-select" onchange="this.form.submit()">
-                            <option value="">全部</option>
-                            @foreach (var option in Model.Categories)
-                            {
-                                <option value="@option.Value" selected="@(option.Value == Model.CategoryId?.ToString())">@option.Text</option>
-                            }
-                        </select>
-                    </div>
-                    <div class="list-field">
-                        <label for="dataTypeId" data-help="樣品基本資料：一般的食材資料。樣品平均值：同一類的多個樣品平均起來的代表值（名稱帶「平均值」，例如「秈米平均值」）。">資料類別</label>
-                        <select id="dataTypeId" name="dataTypeId" class="form-select" onchange="this.form.submit()">
-                            <option value="">全部</option>
-                            @foreach (var option in Model.DataTypes)
-                            {
-                                <option value="@option.Value" selected="@(option.Value == Model.DataTypeId?.ToString())">@option.Text</option>
-                            }
-                        </select>
-                    </div>
-                </div>
-                <div class="list-buttons">
-                    <button type="submit" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass me-1"></i>查詢</button>
-                    <a asp-action="Index" asp-route-pageSize="@Model.Items.PageSize" class="btn btn-outline-secondary" data-list-clear><i class="fa-solid fa-xmark me-1"></i>清除篩選</a>
-                </div>
+    <div class="card-body list-wait">
+        <div class="list-toolbar">
+            <div class="input-group">
+                <label class="input-group-text" for="keyword">關鍵字</label>
+                <input type="text" id="keyword" class="form-control" placeholder="名稱、俗名、英文、編號" maxlength="100">
             </div>
-        </form>
-    </div>
-    <div class="card-body">
-        <table class="table table-list align-middle mb-0">
+            <div class="input-group">
+                <label class="input-group-text" for="categoryId">食品分類</label>
+                <select id="categoryId" class="form-select" asp-items="@(new SelectList(Model, "Id", "Name"))">
+                    <option value="">全部</option>
+                </select>
+            </div>
+            <div class="input-group">
+                <label class="input-group-text" for="dataTypeId">資料類別</label>
+                <select id="dataTypeId" class="form-select" asp-items="@(new SelectList(dataTypes, "Id", "Name"))">
+                    <option value="">全部</option>
+                </select>
+            </div>
+            <button type="button" id="btnSearch" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass me-1"></i>查詢</button>
+        </div>
+
+        <table id="foodTable" class="w-100">
             <thead>
                 <tr>
-                    <th>@ListQuery.SortHeader(Context, "整合編號", "IntegrationCode", Model.SortField, Model.SortOrder)</th>
-                    <th>@ListQuery.SortHeader(Context, "樣品名稱／俗名", "SampleName", Model.SortField, Model.SortOrder)</th>
-                    <th>@ListQuery.SortHeader(Context, "食品分類", "Category", Model.SortField, Model.SortOrder)</th>
-                    <th>資料類別</th>
-                    <th data-help="左邊是有填數值的營養項目數，右邊是這個食材列出的全部項目數。沒填的代表沒有資料，不是 0。">有值項目</th>
-                    <th>@ListQuery.SortHeader(Context, "更新時間", "Updated", Model.SortField, Model.SortOrder)</th>
+                    <th data-help="食材的識別碼，來自原始資料庫。">整合編號</th>
+                    <th>樣品名稱</th>
+                    <th>食品分類</th>
+                    <th data-help="樣品基本資料：一般的食材資料。樣品平均值：同一類的多個樣品平均起來的代表值。">資料類別</th>
+                    <th data-help="有填含量的營養素數量／全部營養素數量。">營養數值</th>
+                    <th>最近異動</th>
                     <th>操作</th>
                 </tr>
             </thead>
-            <tbody>
-                @foreach (var item in Model.Items)
-                {
-                    <tr id="row-@item.SampleId">
-                        <td><span class="text-muted">@item.IntegrationCode</span></td>
-                        <td class="cell-truncate" title="@item.SampleName @item.AliasName">
-                            @item.SampleName
-                            @if (!string.IsNullOrEmpty(item.AliasName))
-                            {
-                                <span class="text-muted ms-2">@item.AliasName</span>
-                            }
-                        </td>
-                        <td><span class="badge badge-tag">@item.CategoryName</span></td>
-                        <td>@item.DataTypeName</td>
-                        <td>@item.FilledCount <span class="text-muted">／@item.MeasurementCount</span></td>
-                        <td><span class="text-muted">@item.UpdatedDate.ToString("yyyy-MM-dd")</span></td>
-                        <td>
-                            <div class="table-actions">
-                                <a asp-action="Edit" asp-route-id="@item.SampleId" class="btn btn-sm btn-outline-primary"><i class="fa-solid fa-pen-to-square me-1"></i>編輯</a>
-                                <a asp-action="Details" asp-route-id="@item.SampleId" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-eye me-1"></i>檢視</a>
-                                <a asp-action="Delete" asp-route-id="@item.SampleId" class="btn btn-sm btn-outline-danger"><i class="fa-solid fa-trash-can me-1"></i>刪除</a>
-                            </div>
-                        </td>
-                    </tr>
-                }
-                @if (Model.Items.TotalItemCount == 0)
-                {
-                    <tr><td colspan="7" class="text-center text-muted py-4">找不到符合的資料</td></tr>
-                }
-            </tbody>
         </table>
-
-        <div class="d-flex justify-content-center">
-            @await Html.PartialAsync("_Pager", (Model.Items.PageNumber, Model.Items.PageCount, Model.Items.TotalItemCount, "page"),
-                new ViewDataDictionary(ViewData) { ["PageSizeParam"] = "pageSize", ["PageSize"] = Model.Items.PageSize, ["PageSizes"] = new[] { 10, 20, 50, 100 } })
-        </div>
     </div>
 </div>
+
+@section Scripts {
+    <script>
+        $(function () {
+            const table = tHerd.queryTable('#foodTable', '@Url.Action("List")', { keyword: '#keyword', categoryId: '#categoryId', dataTypeId: '#dataTypeId' }, {
+                order: [[0, 'asc']],
+                columns: [
+                    { data: 'integrationCode', render: tHerd.cell.text },
+                    {
+                        data: 'sampleName', className: 'cell-wrap',
+                        render: (name, type, row) => tHerd.cell.text(name, type) + (type === 'display' && row.aliasName ? `<div class="small text-muted">${tHerd.escapeHtml(row.aliasName)}</div>` : '')
+                    },
+                    { data: 'categoryName', render: tHerd.cell.text },
+                    { data: 'dataTypeName', orderable: false, render: tHerd.cell.text },
+                    { data: 'filledCount', orderable: false, className: 'text-end', render: (count, type, row) => `${count}／${row.valueCount}` },
+                    { data: 'changedDate', render: tHerd.cell.dateTime },
+                    { data: null, orderable: false, render: tHerd.cell.buttons(['edit', 'details', 'remove']) }
+                ]
+            });
+            const openEdit = url => location.assign(url + '?returnUrl=' + encodeURIComponent(location.pathname + location.search));
+
+            tHerd.rowActions('#foodTable', {
+                edit: row => openEdit('@Url.Action("Edit")/' + row.sampleId),
+                details: row => tHerd.dialog({ title: row.sampleName, size: 'xl', url: '@Url.Action("Details")?id=' + row.sampleId }),
+                remove: async (row, button) => {
+                    const ok = await tHerd.confirm({
+                        title: `刪除食材「${row.sampleName}」？`,
+                        text: `它的 ${row.valueCount} 筆營養數值會一起刪除，刪除後不能復原`,
+                        confirmText: '刪除',
+                        danger: true
+                    });
+                    const result = ok && await tHerd.post('@Url.Action("Delete")', { id: row.sampleId }, { button });
+                    if (!result) return;
+                    tHerd.done(result.message);
+                    table.ajax.reload(null, false);
+                }
+            });
+            document.getElementById('btnCreate').addEventListener('click', () => tHerd.dialog({
+                title: '新增食材',
+                size: 'lg',
+                url: '@Url.Action("Create")',
+                onSaved: result => openEdit(result.url)
+            }));
+        });
+    </script>
+}

@@ -1,157 +1,60 @@
-﻿@using X.PagedList
-@model X.PagedList.IPagedList<tHerdBackend.CNT.Rcl.Areas.CNT.ViewModels.TagListVM>
-
-@section Styles {
-    <link rel="stylesheet" href="~/_content/tHerdBackend.CNT.Rcl/css/backtotop.css" asp-append-version="true" />
-}
-
 @{
     ViewData["Title"] = "標籤管理";
 }
 
-<!-- 查詢表單 -->
-@{
-    // 目前生效的排序（表頭排序連結、查詢表單都要帶著）
-    string? sortField = ViewBag.SortField; string? sortOrder = ViewBag.SortOrder;
-}
-<div class="card">
+<div class="card mb-4">
     <div class="card-header list-head">
-        <h6 class="m-0">標籤列表</h6>
+        <h6 class="m-0" data-help="文章和商品共用同一份標籤，文章頁的相關商品就是用標籤找出來的。">標籤清單</h6>
         <div class="list-actions">
-            <a asp-action="Create" class="btn btn-primary">
-                <i class="fa-solid fa-plus me-1"></i>新增標籤
-            </a>
+            <button type="button" id="btnBulkRemove" class="btn btn-outline-danger"><i class="fa-solid fa-trash-can me-1"></i>刪除勾選</button>
+            <button type="button" id="btnCreate" class="btn btn-primary"><i class="fa-solid fa-plus me-1"></i>新增標籤</button>
         </div>
     </div>
-    <div class="card-body list-controls">
-        <form asp-action="Index" method="get">
-            <input type="hidden" name="sortField" value="@sortField" />
-            <input type="hidden" name="sortOrder" value="@sortOrder" />
-            <input type="hidden" name="pageSize" value="@Model.PageSize" />
-            <div class="list-toolbar list-filter">
-                <div class="list-fields">
-                    <div class="list-field">
-                        <label for="keyword">關鍵字</label>
-                        <input type="text" id="keyword" name="keyword" value="@ViewBag.Keyword" class="form-control" placeholder="輸入標籤名稱..." />
-                    </div>
-                    <div class="list-field">
-                        <label for="status">狀態</label>
-                        <select id="status" name="status" class="form-select" onchange="this.form.submit()">
-                            <option value="" selected="@(String.IsNullOrEmpty(ViewBag.Status))">全部</option>
-                            <option value="active" selected="@(ViewBag.Status == "active")">啟用</option>
-                            <option value="inactive" selected="@(ViewBag.Status == "inactive")">停用</option>
-                        </select>
-                    </div>
-                </div>
-                <div class="list-buttons">
-                    <button type="submit" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass me-1"></i>查詢</button>
-                    <a asp-action="Index" asp-route-pageSize="@Model.PageSize" class="btn btn-outline-secondary" data-list-clear><i class="fa-solid fa-xmark me-1"></i>清除篩選</a>
-                </div>
+    <div class="card-body list-wait">
+        <div class="list-toolbar">
+            <div class="input-group">
+                <label class="input-group-text" for="keyword">關鍵字</label>
+                <input type="text" id="keyword" class="form-control" placeholder="標籤名稱" maxlength="100">
             </div>
-        </form>
+            <button type="button" id="btnSearch" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass me-1"></i>查詢</button>
+        </div>
+        <partial name="_ListTabs" model='("tab", TagFilter.All, TagFilter.Tabs.AsEnumerable())' />
 
-        <!-- 篩選條件列 -->
-        @if (!string.IsNullOrEmpty(ViewBag.Keyword) || !string.IsNullOrEmpty(ViewBag.StatusName))
-        {
-            <div class="alert alert-info border rounded p-2 mb-2 d-flex align-items-center flex-wrap">
-                <span class="fw-bold me-2">篩選條件：</span>
-
-                @* 關鍵字 *@
-                @if (!string.IsNullOrEmpty(ViewBag.Keyword))
-                {
-                    <span class="badge badge-tag d-flex align-items-center me-2">
-                        關鍵字：「@ViewBag.Keyword」
-                        <a href="@ListQuery.With(Context, ("keyword", null), ("page", null))"
-                           class="btn-close btn-close-white ms-2"
-                           title="移除關鍵字"></a>
-                    </span>
-                }
-
-                @* 狀態 *@
-                @if (!string.IsNullOrEmpty(ViewBag.StatusName))
-                {
-                    <span class="badge badge-tag d-flex align-items-center me-2">
-                        狀態：@ViewBag.StatusName
-                        <a href="@ListQuery.With(Context, ("status", null), ("page", null))"
-                           class="btn-close btn-close-white ms-2"
-                           title="移除狀態"></a>
-                    </span>
-                }
-
-                <a asp-action="Index" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-xmark me-1"></i>清除全部</a>
-            </div>
-        }
-    </div>
-    <div class="card-body">
-        <!-- 標籤列表 -->
-        <table class="table table-list align-middle mb-0">
+        <table id="tagTable" class="grid-select w-100">
             <thead>
                 <tr>
-                    <th>@ListQuery.SortHeader(Context, "ID", "TagId", sortField, sortOrder)</th>
-                    <th>@ListQuery.SortHeader(Context, "標籤名稱", "TagName", sortField, sortOrder)</th>
-                    <th>@ListQuery.SortHeader(Context, "狀態", "IsActive", sortField, sortOrder)</th>
-                    <th>@ListQuery.SortHeader(Context, "最後修改日期", "RevisedDate", sortField, sortOrder)</th>
+                    <th><input type="checkbox" data-check-all class="form-check-input" aria-label="全選這一頁" /></th>
+                    <th>標籤</th>
+                    <th>文章</th>
+                    <th>商品</th>
+                    <th data-help="停用後，編輯文章時不能再選用；已經用在文章和商品上的不受影響，前台仍會顯示。">啟用</th>
+                    <th>最近異動</th>
                     <th>操作</th>
                 </tr>
             </thead>
-            <tbody>
-                @foreach (var item in Model)
-                {
-                    <tr id="row-@item.TagId">
-                        <td><span class="text-muted">#@item.TagId</span></td>
-                        <td>
-                            <span class="badge badge-tag"><i class="fa-solid fa-tag me-1"></i>@item.TagName</span>
-                        </td>
-                        <td>
-                            <span class="badge @(item.IsActive ? "bg-success" : "bg-secondary")">
-                                @(item.IsActive ? "啟用" : "停用")
-                            </span>
-                        </td>
-                        <td>
-                            <span class="text-muted">
-                                @item.RevisedDate?.ToString("yyyy-MM-dd HH:mm")
-                            </span>
-                        </td>
-                        <td>
-                            <div class="table-actions">
-                            <a asp-action="Edit" asp-route-id="@item.TagId" class="btn btn-sm btn-outline-primary"><i class="fa-solid fa-pen-to-square me-1"></i>編輯</a>
-                            <a asp-action="Details" asp-route-id="@item.TagId" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-eye me-1"></i>檢視</a>
-                            <a asp-action="Delete" asp-route-id="@item.TagId" class="btn btn-sm btn-outline-danger"><i class="fa-solid fa-trash-can me-1"></i>刪除</a>
-                            </div>
-                        </td>
-                    </tr>
-                }
-            </tbody>
         </table>
-
-        <!-- 回頂部 -->
-        <button onclick="scrollToTop()" id="btnTop"
-                class="btn rounded-circle shadow-lg"
-                data-bs-toggle="tooltip" data-bs-placement="left" title="回到頂部">
-            <i class="bi bi-arrow-up-short fs-2"></i>
-        </button>
-
-        <!-- 分頁控制 -->
-        <div class="d-flex justify-content-center">
-            @await Html.PartialAsync("_Pager", (Model.PageNumber, Model.PageCount, Model.TotalItemCount, "page"),
-                new ViewDataDictionary(ViewData) { ["PageSizeParam"] = "pageSize", ["PageSize"] = Model.PageSize, ["PageSizes"] = new[] { 5, 10, 20, 50, 100 } })
-        </div>
     </div>
 </div>
 
 @section Scripts {
+    <script src="~/_content/tHerdBackend.UIKit.Rcl/js/crud-list.js" asp-append-version="true"></script>
     <script>
-        function scrollToTop() {
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-        }
-
-        window.addEventListener("scroll", function () {
-            let btn = document.getElementById("btnTop");
-            if (document.documentElement.scrollTop > 200) {
-                btn.classList.add("show");
-            } else {
-                btn.classList.remove("show");
-            }
+        $(function () {
+            tHerd.crudList('#tagTable', {
+                noun: '標籤',
+                key: 'tagId',
+                label: 'tagName',
+                url: { list: '@Url.Action("List")', form: '@Url.Action("Form")', setActive: '@Url.Action("SetActive")', remove: '@Url.Action("Delete")' },
+                fields: { tab: '#tab', keyword: '#keyword' },
+                order: [[1, 'asc']],
+                columns: [
+                    { data: 'tagName', className: 'cell-wrap', render: tHerd.cell.text },
+                    { data: 'articles', className: 'text-end' },
+                    { data: 'products', className: 'text-end' },
+                    { data: 'isActive', orderable: false, className: 'text-center', render: tHerd.cell.toggle('tagName') },
+                    { data: 'revisedDate', render: (date, type, row) => tHerd.cell.dateTime(date, type) + (type === 'display' && row.reviser ? `<div class="small text-muted">${tHerd.escapeHtml(row.reviser)}</div>` : '') }
+                ]
+            });
         });
     </script>
 }

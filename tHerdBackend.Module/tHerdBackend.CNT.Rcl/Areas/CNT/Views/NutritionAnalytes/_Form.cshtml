@@ -1,0 +1,46 @@
+@model AnalyteFormDto
+<form asp-action="Save" method="post" novalidate>
+    <div class="modal-body">
+        <input type="hidden" asp-for="AnalyteId" />
+        <input type="hidden" asp-for="Version" />
+        <div class="mb-3">
+            <label asp-for="AnalyteName" class="form-label required" data-help="例如熱量、鈣、維生素C。同一分類、同一單位不能重複。"></label>
+            <input asp-for="AnalyteName" class="form-control" />
+            <span asp-validation-for="AnalyteName"></span>
+            @if (Model.AnalyteId != 0)
+            {
+                <div class="form-text">前台的常用營養素是照名稱比對的，改名可能讓它從前台的常用清單消失。</div>
+            }
+        </div>
+        <div class="mb-3">
+            <label asp-for="AnalyteCategoryId" class="form-label required" data-help="食材的營養數值會按這個分類分組顯示。"></label>
+            <select asp-for="AnalyteCategoryId" class="form-select" asp-items="@(new SelectList(Model.Categories, "Id", "Name"))">
+                <option value="">請選擇</option>
+            </select>
+            <span asp-validation-for="AnalyteCategoryId"></span>
+        </div>
+        <div class="mb-3">
+            <label asp-for="DefaultUnit" class="form-label" data-help="替食材加入這個營養素時自動帶入的單位。常用：g、mg、ug（微克）、kcal、I.U.（國際單位）。"></label>
+            <input asp-for="DefaultUnit" class="form-control" list="analyteUnits" />
+            <datalist id="analyteUnits">
+                @foreach (var unit in Model.Units)
+                {
+                    <option value="@unit"></option>
+                }
+            </datalist>
+            <span asp-validation-for="DefaultUnit"></span>
+            @if (Model.AnalyteId != 0)
+            {
+                <div class="form-text">已經記錄單位的數值不會跟著改；沒有記錄單位的舊數值會改用新的預設單位。</div>
+            }
+        </div>
+        <div class="form-check">
+            <input asp-for="IsPopular" class="form-check-input" />
+            <label asp-for="IsPopular" class="form-check-label" data-help="清單會標示「常用」，可以用它篩選。前台目前還沒有使用這個標記。"></label>
+        </div>
+    </div>
+    <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+        <button type="submit" class="btn btn-primary">儲存</button>
+    </div>
+</form>
