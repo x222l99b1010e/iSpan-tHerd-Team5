@@ -45,11 +45,70 @@
 }
 
 #calendar .fc-event {
-    border-radius: 6px;
     padding: 2px 6px;
     font-size: .85rem;
     font-weight: 500;
     cursor: pointer;
+    border: 0;
+    border-radius: 6px;
+}
+
+/* 顏色跟著狀態走，和清單的狀態徽章同一個意思；圖例用同一組顏色 */
+.calendar-legend > .is-active::before,
+#calendar .fc-event.is-active {
+    background-color: var(--admin-primary);
+}
+
+.calendar-legend > .is-upcoming::before,
+#calendar .fc-event.is-upcoming {
+    --fc-event-text-color: #3d2b00;
+    background-color: #f6c95c;
+}
+
+.calendar-legend > .is-ended::before,
+#calendar .fc-event.is-ended {
+    background-color: #6b7b80;
+}
+
+.calendar-legend > .is-disabled::before,
+#calendar .fc-event.is-disabled {
+    --fc-event-text-color: #4c5a5f;
+    background-color: #dbe2e4;
+}
+
+.calendar-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem 1.5rem;
+    margin-bottom: 1rem;
+}
+
+.calendar-tools > .input-group {
+    width: auto;
+}
+
+.calendar-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem 1rem;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+}
+
+.calendar-legend > li {
+    display: flex;
+    align-items: center;
+    gap: .375rem;
+}
+
+.calendar-legend > li::before {
+    width: .875rem;
+    height: .875rem;
+    border-radius: 3px;
+    content: "";
 }
 
 #calendar .fc-event:hover {

@@ -1,229 +1,36 @@
-﻿@using tHerdBackend.MKT.Rcl.Areas.MKT.ViewModels
-@addTagHelper Microsoft.AspNetCore.Mvc.TagHelpers.ScriptTagHelper, Microsoft.AspNetCore.Mvc.TagHelpers
-@addTagHelper Microsoft.AspNetCore.Mvc.TagHelpers.LinkTagHelper, Microsoft.AspNetCore.Mvc.TagHelpers
 @{
-    ViewData["Title"] = "活動管理";
+    ViewData["Title"] = "促銷活動管理";
 }
+
 @section Styles {
-    <link href="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.css" integrity="sha384-39yVKLsD9lMelmY+ij49KZgE+Mfk6hjdUPNE8yKHqdMPceLXzhlCJAK81xlD5jDj" crossorigin="anonymous" rel="stylesheet" />
-    <link rel="stylesheet" href="~/_content/tHerdBackend.UIKit.Rcl/css/admin-calendar.css" asp-append-version="true" />
+    <partial name="_MktStyles" />
 }
 
-<div class="container-fluid px-0">
-    <div class="card">
-        <div class="card-header list-head">
-            <h6 class="m-0">活動清單</h6>
-            @await Html.PartialAsync("~/Areas/MKT/Views/Partial/_ViewSwitch.cshtml")
-            <div class="list-actions">
-                <button id="openCreateCampaign" type="button" class="btn btn-primary"><i class="fa-solid fa-plus me-1"></i>新增活動</button>
-            </div>
-        </div>
-        @await Html.PartialAsync("~/Areas/MKT/Views/Partial/_ListCard.cshtml", new[] { "活動", "活動期間", "優惠券", "狀態", "操作" })
-    </div>
-</div>
-
-<!-- Modals -->
-@Html.Partial("~/Areas/MKT/Views/Partial/_EditModal.cshtml")
-@Html.Partial("~/Areas/MKT/Views/Partial/_CreateCampaignModal.cshtml")
-
-@* 用後台版型已載入的 jQuery／Bootstrap，腳本放在 Scripts 區段才會在它們之後執行 *@
-<div id="mktAntiForgery">@Html.AntiForgeryToken()</div>
+<partial name="_MktPage" model='("活動", "活動名稱、描述", new (string, string?)[] { ("活動", null), ("活動期間", null), ("優惠券", "活動底下的優惠券張數，包含停用的。"), ("狀態", null), ("操作", null) }.AsEnumerable(), Array.Empty<(string, string, string)>().AsEnumerable())' />
 
 @section Scripts {
-<script src="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.js" integrity="sha384-5/vsv56401Wf+RP3yE5/aIKW4wutk4nLY3HjueTXN0rA+DmweMtrYaN6RSjdv31b" crossorigin="anonymous"></script>
-<script src="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/locales/zh-tw.js" integrity="sha384-bjklIZcU0I9JZkUpuuVEnm4Tk03+Bv9FftQ/0DaxslEmoQAZu09FTfGi/yOSO+wu" crossorigin="anonymous"></script>
-<script src="~/_content/tHerdBackend.MKT.Rcl/js/mkt-list.js" asp-append-version="true"></script>
-
-<script>
-    // 這頁的 POST 都帶防偽 token（後端 AutoValidateAntiforgeryToken）
-    $.ajaxPrefilter(function (options, originalOptions, xhr) {
-        if ((options.type || 'GET').toUpperCase() !== 'GET') {
-            xhr.setRequestHeader('RequestVerificationToken', $('#mktAntiForgery input[name="__RequestVerificationToken"]').val());
-        }
-    });
-
-    $(function () {
-        const esc = tHerd.escapeHtml;
-
-        function openEditCampaign(id) {
-            $.ajax({ url: '/MKT/Campaigns/GetEventById/' + encodeURIComponent(id), dataType: 'json', timeout: 10000 })
-                .done(function (data) {
-                    $("#editId").val(data.id);
-                    $("#editTitle").val(data.title);
-                    $("#editType").val(data.type);
-                    $("#editDescription").val(data.description);
-                    $("#editStart").val(data.startDate?.split('T')[0] || '');
-                    $("#editEnd").val(data.endDate?.split('T')[0] || '');
-                    $("#editStatus").val(data.status);
-                    $("#editCreator").val(data.creator);
-                    $("#editImgId").val(data.imgId || '');
-                    $(".editProductType").prop("checked", false);
-                    if (data.productType) {
-                        data.productType.split(',').forEach(pt => {
-                            $(".editProductType").filter(function () { return this.value === pt; }).prop("checked", true);
-                        });
-                    }
-                    $("#editIsActive").prop("checked", data.isActive);
-                    bootstrap.Modal.getOrCreateInstance(document.getElementById('editModal')).show();
-                })
-                .fail(function () {
-                    Swal.fire("錯誤", "取得活動資料失敗", "error");
-                });
-        }
-
-        mktList.init({
-            label: '活動',
-            listUrl: '@Url.Action("GetList", "Campaigns", new { area = "MKT" })',
-            viewKey: 'mktCampaignView',
-            onEdit: openEditCampaign,
-            calendar: {
-                events: '@Url.Action("GetEvents", "Campaigns", new { area = "MKT" })', // 後端回傳需包含 color 屬性
-                eventDisplay: 'block',
-                eventDidMount: info => { info.el.title = info.event.title; }
-            },
-            columns: [
-                {
-                    data: null,
-                    name: 'name',
-                    className: 'cell-wrap',
-                    render: (data, type, row) => `${esc(row.name)}<div class="small text-muted">${esc(row.description)}</div>`
-                },
-                mktList.columns.period,
-                { data: 'couponCount', name: 'coupons', render: count => `${Number(count)} 張` },
-                mktList.columns.state,
-                mktList.columns.edit
-            ]
-        });
-
-        // 開啟新增 Modal
-        $("#openCreateCampaign").on("click", function () {
-            $("#createCampaignModal").modal("show");
-        });
-
-        // CRUD (保持原邏輯不變)
-        $("#createSubmitBtn").on("click", function (e) {
-            e.preventDefault();
-            var startDate = $("input[name='StartDate']").val();
-            var creator = parseInt($("input[name='Creator']").val());
-            var imgId = $("input[name='ImgId']").val();
-            imgId = imgId ? parseInt(imgId) : null;
-
-            if (!startDate || !creator) {
-                Swal.fire("錯誤", "必填欄位未填寫", "error");
-                return;
-            }
-
-            var status = $("select[name='Status']").val();
-            var isActive = status === 'cInactive' ? false : $("#createIsActive").prop("checked");
-
-            var data = {
-                CampaignName: $("input[name='CampaignName']").val(),
-                CampaignType: $("select[name='CampaignType']").val(),
-                CampaignDescription: $("input[name='CampaignDescription']").val(),
-                ProductType: $("input[name='ProductType']:checked").map(function () { return this.value; }).get().join(","),
-                StartDate: startDate,
-                EndDate: $("input[name='EndDate']").val() || null,
-                IsActive: status === 'cInactive' ? false : $("#createIsActive").prop("checked"),
-                Status: $("#createStatus").val(),
-                Creator: parseInt($("#createCampaignForm input[name='Creator']").val()) || null,
-                ImgId: imgId
-            };
-
-            $.ajax({
-                url: '/MKT/Campaigns/CreateCampaign',
-                type: 'POST',
-                contentType: 'application/json',
-                data: JSON.stringify(data),
-                success: function (res) {
-                    if (res.success) {
-                        Swal.fire("成功", "活動已新增！", "success").then(() => {
-                            $("#createCampaignModal").modal("hide");
-                            $("#createCampaignForm")[0].reset();
-                            window.dispatchEvent(new Event('mkt:changed'));
-                        });
-                    } else {
-                        Swal.fire({ title: '錯誤', text: '操作失敗：' + res.message, icon: 'error' });
-                    }
-                },
-                error: function (xhr) {
-                    Swal.fire({ title: '錯誤', text: '操作失敗：' + (xhr.responseJSON?.message || ('HTTP ' + xhr.status)), icon: 'error' });
-                }
+    <partial name="_MktScripts" />
+    <script>
+        $(function () {
+            initMktPage({
+                name: '活動',
+                viewKey: 'mktCampaignView',
+                url: { list: '@Url.Action("List")', events: '@Url.Action("Events")', form: '@Url.Action("Form")', remove: '@Url.Action("Delete")' },
+                columns: [
+                    {
+                        data: 'name', className: 'cell-wrap',
+                        render: (name, type, row) => type !== 'display' ? name
+                            : tHerd.escapeHtml(name) + (row.description ? `<div class="small text-muted">${tHerd.escapeHtml(row.description)}</div>` : '')
+                    },
+                    mktColumns.period,
+                    { data: 'couponCount', render: count => count + ' 張' },
+                    mktColumns.state
+                ],
+                actions: [{
+                    action: 'coupons', text: '優惠券', icon: 'ticket',
+                    run: row => location.assign('@Url.Action("Index", "Coupons")?tab=@MktStates.All&keyword=' + encodeURIComponent(row.name))
+                }]
             });
         });
-
-        $("#saveBtn").on("click", function (e) {
-            e.preventDefault();
-            var data = {
-                CampaignId: parseInt($("#editId").val()),
-                CampaignName: $("#editTitle").val(),
-                CampaignType: $("#editType").val(),
-                CampaignDescription: $("#editDescription").val(),
-                ProductType: $(".editProductType:checked").length > 0
-                    ? $(".editProductType:checked").map(function () { return this.value; }).get().join(",")
-                    : null,
-                StartDate: $("#editStart").val() || null,
-                EndDate: $("#editEnd").val() || null,
-                IsActive: $("#editIsActive").is(":checked"),
-                Status: $("#editStatus").val(),
-                Creator: parseInt($("#editCreator").val()) || null,
-                ImgId: parseInt($("#editImgId").val()) || null
-            };
-
-            $.ajax({
-                url: '/MKT/Campaigns/UpdateCampaign',
-                type: 'POST',
-                contentType: 'application/json',
-                data: JSON.stringify(data),
-                success: function (res) {
-                    if (res.success) {
-                        Swal.fire("成功", "活動已更新！", "success").then(() => {
-                            $("#editModal").modal("hide");
-                            window.dispatchEvent(new Event('mkt:changed'));
-                        });
-                    } else {
-                        Swal.fire({ title: '錯誤', text: '操作失敗：' + res.message, icon: 'error' });
-                    }
-                },
-                error: function (xhr) {
-                    Swal.fire({ title: '錯誤', text: '操作失敗：' + (xhr.responseJSON?.message || ('HTTP ' + xhr.status)), icon: 'error' });
-                }
-            });
-        });
-
-        $("#deleteBtn").on("click", function () {
-            var campaignId = $("#editId").val();
-            if (!campaignId) return;
-
-            Swal.fire({
-                title: '確定刪除活動？',
-                icon: 'warning',
-                showCancelButton: true,
-                confirmButtonText: '刪除',
-                cancelButtonText: '取消'
-            }).then((result) => {
-                if (result.isConfirmed) {
-                    $.ajax({
-                        url: '/MKT/Campaigns/DeleteCampaign/' + campaignId,
-                        type: 'POST',
-                        success: function (res) {
-                            if (res.success) {
-                                Swal.fire({ title: '完成', text: res.message || '活動已刪除', icon: 'success' }).then(() => {
-                                    $("#editModal").modal("hide");
-                                    window.dispatchEvent(new Event('mkt:changed'));
-                                });
-                            } else {
-                                Swal.fire({ title: '錯誤', text: '刪除失敗：' + res.message, icon: 'error' });
-                            }
-                        },
-                        error: function (xhr) { Swal.fire({ title: '錯誤', text: '刪除失敗：' + (xhr.responseJSON?.message || ('HTTP ' + xhr.status)), icon: 'error' }); }
-                    });
-                }
-            });
-        });
-
-        $("#backBtn").on("click", function () {
-            $("#editModal").modal("hide");
-        });
-    });
-</script>
+    </script>
 }

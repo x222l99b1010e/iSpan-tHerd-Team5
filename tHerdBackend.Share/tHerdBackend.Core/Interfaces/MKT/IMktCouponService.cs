@@ -6,11 +6,6 @@ namespace tHerdBackend.Core.Interfaces.MKT
     public interface IMktCouponService
     {
         /// <summary>
-        /// 取得所有啟用中的優惠券
-        /// </summary>
-        List<MktCouponDto> GetAllActiveCoupons();
-
-        /// <summary>
         /// 取得所有啟用中的優惠券，並包含會員是否已領取
         /// </summary>
         List<MktCouponDto> GetAllActiveCouponsWithMemberStatus(int memberId);

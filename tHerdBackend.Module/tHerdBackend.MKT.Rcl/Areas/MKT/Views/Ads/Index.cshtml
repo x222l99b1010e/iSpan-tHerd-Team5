@@ -1,108 +1,53 @@
-﻿@using tHerdBackend.MKT.Rcl.Areas.MKT.ViewModels
-@addTagHelper Microsoft.AspNetCore.Mvc.TagHelpers.ScriptTagHelper, Microsoft.AspNetCore.Mvc.TagHelpers
-@addTagHelper Microsoft.AspNetCore.Mvc.TagHelpers.LinkTagHelper, Microsoft.AspNetCore.Mvc.TagHelpers
 @{
     ViewData["Title"] = "廣告管理";
 }
+
 @section Styles {
-    <link href="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.css" integrity="sha384-39yVKLsD9lMelmY+ij49KZgE+Mfk6hjdUPNE8yKHqdMPceLXzhlCJAK81xlD5jDj" crossorigin="anonymous" rel="stylesheet" />
-    <link rel="stylesheet" href="~/_content/tHerdBackend.UIKit.Rcl/css/admin-calendar.css" asp-append-version="true" />
+    <partial name="_MktStyles" />
     <style>
-        .ad-thumb { width: 6rem; height: 3.25rem; object-fit: cover; border-radius: .5rem; flex: 0 0 auto; }
+        .ad-thumb { width: 6rem; height: 3.25rem; flex: none; object-fit: cover; border-radius: .5rem; }
     </style>
 }
 
-<div class="container-fluid px-0">
-    <div class="card">
-        <div class="card-header list-head">
-            <h6 class="m-0">廣告清單</h6>
-            @await Html.PartialAsync("~/Areas/MKT/Views/Partial/_ViewSwitch.cshtml")
-            <div class="list-actions">
-                <button id="btnCreateAd" type="button" class="btn btn-primary"><i class="fa-solid fa-plus me-1"></i>新增廣告</button>
-            </div>
-        </div>
-        @await Html.PartialAsync("~/Areas/MKT/Views/Partial/_ListCard.cshtml", new[] { "廣告", "版位", "上架期間", "狀態", "操作" })
-    </div>
-</div>
+<partial name="_MktPage" model='("廣告", "標題、內容", new (string, string?)[] { ("廣告", null), ("種類", null), ("顯示期間", null), ("狀態", null), ("操作", null) }.AsEnumerable(), Array.Empty<(string, string, string)>().AsEnumerable())' />
 
-<div id="adModalContainer"></div>
-@Html.AntiForgeryToken()
-
-@* 用後台版型已載入的 jQuery／Bootstrap，腳本放在 Scripts 區段才會在它們之後執行 *@
 @section Scripts {
-<script src="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.js" integrity="sha384-5/vsv56401Wf+RP3yE5/aIKW4wutk4nLY3HjueTXN0rA+DmweMtrYaN6RSjdv31b" crossorigin="anonymous"></script>
-<script src="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/locales/zh-tw.js" integrity="sha384-bjklIZcU0I9JZkUpuuVEnm4Tk03+Bv9FftQ/0DaxslEmoQAZu09FTfGi/yOSO+wu" crossorigin="anonymous"></script>
-<script src="~/_content/tHerdBackend.MKT.Rcl/js/mkt-list.js" asp-append-version="true"></script>
+    <partial name="_ImageTools" />
+    <partial name="_MktScripts" />
+    <script>
+        $(function () {
+            const TYPES = @Json.Serialize(AdTypes.All.ToDictionary(t => t.Value, t => t.Text));
+            const COLORS = { @AdTypes.Carousel: 'indigo', @AdTypes.Popup: 'orange', @AdTypes.Marquee: 'teal' };
 
-<script>
-    $(function () {
-        const esc = tHerd.escapeHtml;
-        const AD_TYPES = {
-            Carousel: ['badge-cat-indigo', '輪播'],
-            Popup: ['badge-cat-orange', '彈窗'],
-            Marquee: ['badge-cat-teal', '跑馬燈']
-        };
-
-        // 🟣 編輯視窗是伺服器組好的部分頁；拿到的不是編輯視窗（例如找不到資料的錯誤頁）就不要塞進畫面
-        function openEditAd(id) {
-            const failed = () => Swal.fire('錯誤', '無法載入廣告資料，請稍後再試。', 'error');
-            $.ajax({ url: '/MKT/Ads/Edit/' + encodeURIComponent(id), dataType: 'html', timeout: 10000 })
-                .done(function (html) {
-                    if (!html.includes('id="editAdModal"')) return failed();
-                    $('#adModalContainer').html(html);
-                    $('#editAdModal').modal('show');
-                })
-                .fail(failed);
-        }
-
-        // 圖片網址只接受 http(s) 或站內路徑
-        function adTitle(row) {
-            const url = /^(https?:\/\/|\/(?![\/\\]))/i.test(row.imageUrl || '') ? row.imageUrl : '';
-            const thumb = url
-                ? `<img class="ad-thumb border" src="${esc(url)}" alt="" loading="lazy">`
-                : '<span class="ad-thumb border d-inline-flex align-items-center justify-content-center text-muted"><i class="fa-solid fa-image"></i></span>';
-            const link = row.link ? `<div class="small text-muted text-break">連結：${esc(row.link)}</div>` : '';
-            return `<div class="d-flex align-items-center gap-3">${thumb}<div>${esc(row.name)}${link}</div></div>`;
-        }
-
-        mktList.init({
-            label: '廣告',
-            listUrl: '@Url.Action("GetList", "Ads", new { area = "MKT" })',
-            viewKey: 'mktAdView',
-            onEdit: openEditAd,
-            calendar: {
-                events: '/MKT/Ads/GetEvents'
-            },
-            columns: [
-                { data: null, name: 'name', className: 'cell-wrap', render: (data, type, row) => adTitle(row) },
-                {
-                    data: 'type',
-                    name: 'type',
-                    render: kind => {
-                        const [color, text] = AD_TYPES[kind] ?? ['bg-secondary', kind];
-                        return `<span class="badge ${color}">${esc(text)}</span>`;
-                    }
-                },
-                mktList.columns.period,
-                mktList.columns.state,
-                mktList.columns.edit
-            ]
+            initMktPage({
+                name: '廣告',
+                viewKey: 'mktAdView',
+                url: { list: '@Url.Action("List")', events: '@Url.Action("Events")', form: '@Url.Action("Form")', remove: '@Url.Action("Delete")' },
+                columns: [
+                    {
+                        data: 'name', className: 'cell-wrap',
+                        render: (name, type, row) => {
+                            if (type !== 'display') return name;
+                            // 圖片網址只接受 http(s) 與站內路徑
+                            const url = /^(https?:\/\/|\/(?!\/))/i.test(row.imageUrl || '') ? row.imageUrl : '';
+                            const image = url ? `<img class="ad-thumb border" src="${tHerd.escapeHtml(url)}" alt="" loading="lazy">` : '';
+                            const link = row.link ? `<div class="small text-muted text-break">${tHerd.escapeHtml(row.link)}</div>` : '';
+                            return `<div class="d-flex align-items-center gap-3">${image}<div>${tHerd.escapeHtml(name)}${link}</div></div>`;
+                        }
+                    },
+                    { data: 'type', render: kind => `<span class="badge badge-cat-${COLORS[kind] || 'indigo'}">${tHerd.escapeHtml(TYPES[kind] || kind)}</span>` },
+                    mktColumns.period,
+                    mktColumns.state
+                ],
+                onForm: modal => {
+                    const form = modal.querySelector('form');
+                    // 每一種廣告只顯示用得到的欄位
+                    const show = () => modal.querySelectorAll('[data-for]').forEach(part =>
+                        part.classList.toggle('d-none', !part.dataset.for.split(' ').includes(form.elements.AdType.value)));
+                    form.addEventListener('change', show);
+                    show();
+                }
+            });
         });
-
-        // 新增廣告按鈕
-        $('#btnCreateAd').on('click', async () => {
-            try {
-                const res = await fetch('/MKT/Ads/Create');
-                if (!res.ok) throw new Error(`伺服器回應 ${res.status}`);
-                const html = await res.text();
-                $('#adModalContainer').html(html);
-                const $modal = $('#createAdModal');
-                $modal.modal('show');
-            } catch (err) {
-                Swal.fire({ icon: 'error', title: '載入失敗', text: err.message });
-            }
-        });
-
-    });
-</script>
+    </script>
 }

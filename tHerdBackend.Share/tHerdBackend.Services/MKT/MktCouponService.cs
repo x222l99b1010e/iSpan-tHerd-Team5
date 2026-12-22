@@ -18,34 +18,6 @@ namespace tHerdBackend.Infra.Services.MKT
             _db = db;
         }
 
-        public List<MktCouponDto> GetAllActiveCoupons()
-        {
-            return _db.MktCoupons
-                .Where(c => c.IsActive && c.LeftQty > 0)
-                .OrderByDescending(c => c.CreatedDate)
-                .Select(c => new MktCouponDto
-                {
-                    CouponId = c.CouponId,
-                    CampaignId = c.CampaignId,
-                    RuleId = c.RuleId,
-                    CouponName = c.CouponName,
-                    CouponCode = c.CouponCode,
-                    Status = c.Status,
-                    StartDate = c.StartDate,
-                    EndDate = c.EndDate,
-                    DiscountAmount = c.DiscountAmount,
-                    DiscountPercent = c.DiscountPercent,
-                    TotQty = c.TotQty,
-                    LeftQty = c.LeftQty,
-                    UserLimit = c.UserLimit,
-                    ValidHours = c.ValidHours,
-                    IsActive = c.IsActive,
-                    Creator = c.Creator,
-                    CreatedDate = c.CreatedDate
-                })
-                .ToList();
-        }
-
         // 有領取資格限制的券（規則和前台 CouponList.vue 的篩選一致，以後端為準）
         private const string BirthdayCouponName = "會員生日禮優惠";
         private const string SilverRankCouponName = "(白銀)會員分級優惠券";
@@ -65,18 +37,16 @@ namespace tHerdBackend.Infra.Services.MKT
                 || (couponCode ?? string.Empty).StartsWith(GameCouponCodePrefix, StringComparison.OrdinalIgnoreCase);
         }
 
-        private static DateTime TaiwanNow()
-            => TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow, "Taipei Standard Time");
-
         public string? ReceiveCoupon(int couponId, int memberId)
         {
-            // 1️⃣ 先檢查券本身能不能領（和資料庫觸發程序 TRG_CouponWallet_Insert 的條件一致，先擋下來才能回中文訊息）
+            // 1️⃣ 先檢查券本身能不能領。資料庫觸發程序 TRG_CouponWallet_Insert 會再擋一次，
+            // 它目前只比日期：當天才開始的券，在觸發程序改掉之前要到隔天才領得到
             var coupon = _db.MktCoupons.AsNoTracking().FirstOrDefault(c => c.CouponId == couponId && c.IsActive);
             if (coupon == null) return "優惠券不存在或已停用";
             if (coupon.Status != "pActive") return "優惠券目前無法領取";
-            var today = TaiwanTime.Today; // 觸發程序用資料庫的 GETDATE() 日期比較
-            if (coupon.StartDate > today) return "優惠券尚未開放領取";
-            if (coupon.EndDate.HasValue && coupon.EndDate.Value < today) return "優惠券已過期";
+            var now = TaiwanTime.Now;
+            if (coupon.StartDate > now) return "優惠券尚未開放領取";
+            if (coupon.EndDate < now) return "優惠券已過期";
             if (coupon.LeftQty <= 0) return "優惠券已被領完";
 
             // 2️⃣ 生日券、會員等級券、遊戲獎勵券要符合資格
@@ -101,7 +71,7 @@ namespace tHerdBackend.Infra.Services.MKT
             {
                 CouponId = couponId,
                 UserNumberId = memberId,
-                ClaimedDate = DateTime.Now,
+                ClaimedDate = now,
                 Status = "unuse"
             });
 
@@ -135,7 +105,7 @@ namespace tHerdBackend.Infra.Services.MKT
                 .FirstOrDefault();
             if (member == null) return "找不到會員資料";
 
-            var today = TaiwanNow().Date;
+            var today = TaiwanTime.Today;
 
             // 生日券：生日當月才能領
             if (isBirthday && (member.BirthDate == null || member.BirthDate.Value.Month != today.Month))
@@ -167,14 +137,14 @@ namespace tHerdBackend.Infra.Services.MKT
 
         public List<MktCouponDto> GetAllActiveCouponsWithMemberStatus(int memberId)
         {
-            var today = DateTime.Now;
+            var now = TaiwanTime.Now;
 
             var coupons = _db.MktCoupons
                 .Where(c =>
                     c.IsActive &&
                     c.LeftQty > 0 &&
-                    c.StartDate <= today &&
-                    (c.EndDate == null || c.EndDate >= today)
+                    c.StartDate <= now &&
+                    (c.EndDate == null || c.EndDate >= now)
                 )
                 .Select(c => new MktCouponDto
                 {
