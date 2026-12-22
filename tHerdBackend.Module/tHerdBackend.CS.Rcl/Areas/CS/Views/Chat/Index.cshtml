@@ -1,137 +1,38 @@
-﻿@{
-    ViewData["Title"] = "即時客服聊天室";
+@{
+    ViewData["Title"] = "即時客服";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/_content/tHerdBackend.CS.Rcl/css/cs-common.css" asp-append-version="true" />
 }
 
 <div class="card mb-4">
     <div class="card-header list-head">
-        <h6 class="m-0">聊天室</h6>
-        <span id="connectionStatus" class="small text-muted">連線中...</span>
+        <h6 class="m-0" data-help="客戶在前台打開客服視窗後會出現在左邊。對話不會存進系統，只留在這個分頁，關掉就沒有了；要留下紀錄請客戶改填客服表單。">客戶對話</h6>
+        <div class="list-actions align-items-center">
+            <span id="chatStatus" role="status">連線中…</span>
+            <button type="button" id="btnReconnect" class="btn btn-outline-secondary d-none"><i class="fa-solid fa-rotate me-1"></i>立即重新連線</button>
+        </div>
     </div>
     <div class="card-body">
-        <!-- 要回覆的聊天室（收到會員或訪客的訊息時自動加入清單） -->
-        <div class="list-toolbar">
-            <div class="input-group">
-                <label class="input-group-text" for="roomSelect">回覆對象</label>
-                <select id="roomSelect" class="form-select">
-                    <option value="">（尚無聊天室）</option>
-                </select>
+        <div class="chat" id="chat" data-hub="@ViewData["HubUrl"]" data-token="@Url.Action("HubToken")" data-staff="@ViewData["StaffId"]">
+            <div class="chat-rooms">
+                <div class="chat-head">對話</div>
+                <div class="chat-list" id="chatList"></div>
+            </div>
+            <div class="chat-room">
+                <div class="chat-head" id="chatName">請選擇左邊的對話</div>
+                <div class="talk" id="chatTalk" aria-live="polite"></div>
+                <form class="chat-form" id="chatForm">
+                    <textarea id="chatInput" class="form-control" rows="2" maxlength="1000" placeholder="輸入訊息，Enter 送出、Shift+Enter 換行" aria-label="訊息" disabled></textarea>
+                    <button type="submit" id="chatSend" class="btn btn-primary" disabled><i class="fa-solid fa-paper-plane me-1"></i>送出</button>
+                </form>
             </div>
         </div>
-
-        <!-- 聊天框 -->
-        <div id="chatArea" class="border rounded p-3 bg-white" style="height:400px; overflow-y:auto;">
-        </div>
-
-        <!-- 輸入框 -->
-        <div class="input-group mt-3">
-            <input id="msg" class="form-control" maxlength="1000" placeholder="輸入訊息..." />
-            <button id="sendBtn" class="btn btn-primary">送出</button>
-        </div>
-        @Html.AntiForgeryToken()
     </div>
 </div>
 
 @section Scripts {
     <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/7.0.5/signalr.min.js" integrity="sha384-s8+CNpBuEeVEfTVqWZOkbtyTlUIgveOeQBMAJvBBl3XZTo5T1kpo9dp/JR93eT6V" crossorigin="anonymous"></script>
-    <script>
-        const hubBase = "https://localhost:7103";
-        const tokenUrl = "@Url.Action("HubToken", "Chat", new { area = "CS" })";
-        const chatArea = document.getElementById("chatArea");
-        const status = document.getElementById("connectionStatus");
-        const msgInput = document.getElementById("msg");
-        const roomSelect = document.getElementById("roomSelect");
-        const knownRooms = new Set();
-
-        // 向後台取一張以目前登入員工身分簽的 token（Hub 依角色判斷是客服）
-        async function getHubToken() {
-            const af = document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
-            const resp = await fetch(tokenUrl, { method: 'POST', headers: { 'RequestVerificationToken': af } });
-            const data = await resp.json().catch(() => ({}));
-            if (!resp.ok || !data.token) throw new Error(data.message || '無法取得連線憑證');
-            return data.token;
-        }
-
-        function addRoom(room) {
-            if (!room || knownRooms.has(room)) return;
-            knownRooms.add(room);
-            const opt = document.createElement("option");
-            opt.value = room;
-            opt.textContent = room;
-            roomSelect.appendChild(opt);
-            if (!roomSelect.value) roomSelect.value = room;
-        }
-
-        // 訊息一律用 textContent 顯示，不當 HTML
-        function appendMessage(sender, message, room) {
-            const div = document.createElement("div");
-            if (room) {
-                const tag = document.createElement("span");
-                tag.className = "badge bg-light text-dark border me-1";
-                tag.textContent = room;
-                div.appendChild(tag);
-            }
-            const who = document.createElement("b");
-            who.textContent = `${sender}：`;
-            div.appendChild(who);
-            div.appendChild(document.createTextNode(" " + message));
-            chatArea.appendChild(div);
-            chatArea.scrollTop = chatArea.scrollHeight;
-        }
-
-        let connection = null;
-
-        async function startConnection() {
-            try {
-                await getHubToken(); // 先確認後台設定，取不到時直接顯示原因
-            } catch (err) {
-                status.textContent = "" + err.message;
-                return;
-            }
-
-            connection = new signalR.HubConnectionBuilder()
-                .withUrl(`${hubBase}/chatHub`, { accessTokenFactory: getHubToken }) // 每次（含自動重連）都取新的 token
-                .withAutomaticReconnect()
-                .build();
-
-            connection.on("ReceiveMessage", (sender, message, room) => {
-                addRoom(room);
-                appendMessage(sender, message, room);
-            });
-
-            try {
-                await connection.start();
-                status.textContent = "已連線";
-                await connection.invoke("JoinChat", null);
-            } catch (err) {
-                console.error("❌ 連線失敗：", err);
-                status.textContent = "連線失敗";
-                setTimeout(startConnection, 5000);
-            }
-        }
-
-        async function send() {
-            const msg = msgInput.value.trim();
-            if (!msg) return;
-            if (!roomSelect.value) {
-                tHerd.warn("請先選擇回覆對象");
-                return;
-            }
-            if (!connection || connection.state !== signalR.HubConnectionState.Connected) {
-                tHerd.warn("尚未連線，請稍候再試");
-                return;
-            }
-            await connection.invoke("SendMessage", roomSelect.value, msg);
-            msgInput.value = "";
-        }
-
-        document.getElementById("sendBtn").addEventListener("click", send);
-        msgInput.addEventListener("keydown", async (e) => {
-            if (e.isComposing) return;        // 輸入法組字中不送
-            if (e.key !== "Enter") return;
-            e.preventDefault();
-            await send();
-        });
-
-        startConnection();
-    </script>
+    <script src="~/_content/tHerdBackend.CS.Rcl/js/cs-chat.js" asp-append-version="true"></script>
 }
