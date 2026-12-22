@@ -1,0 +1,97 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace tHerdBackend.Core.DTOs.ORD
+{
+	/// <summary>退換貨申請的查詢條件。Tab 是狀態代碼，或 all、todo（待處理：待審核與審核中）</summary>
+	public class ReturnFilter
+	{
+		public const string AllTab = "all";
+		public const string TodoTab = "todo";
+
+		public string? Tab { get; set; }
+		public string? Keyword { get; set; }
+		public string? Type { get; set; }
+	}
+
+	public class ReturnRowDto
+	{
+		public int ReturnRequestId { get; set; }
+		public string? RmaId { get; set; }
+		public string OrderNo { get; set; } = string.Empty;
+		public string? MemberName { get; set; }
+		public string TypeText { get; set; } = string.Empty;
+		public string ScopeText { get; set; } = string.Empty;
+		public string Status { get; set; } = string.Empty;
+		public string StatusText { get; set; } = string.Empty;
+		public DateTime CreatedDate { get; set; }
+	}
+
+	/// <summary>申請明細視窗</summary>
+	public class ReturnDetailsDto
+	{
+		public int ReturnRequestId { get; set; }
+		public string? RmaId { get; set; }
+		public string RequestType { get; set; } = string.Empty;
+		public string TypeText { get; set; } = string.Empty;
+		public string ScopeText { get; set; } = string.Empty;
+
+		/// <summary>整筆訂單的申請沒有逐項明細</summary>
+		public bool IsWholeOrder { get; set; }
+
+		public string Status { get; set; } = string.Empty;
+		public string StatusText { get; set; } = string.Empty;
+		public string ReasonText { get; set; } = string.Empty;
+		public string? AttachmentUrl { get; set; }
+		public DateTime CreatedDate { get; set; }
+		public string? Reviewer { get; set; }
+		public DateTime? ReviewedDate { get; set; }
+		public string? ReviewComment { get; set; }
+
+		/// <summary>核准的處理方式（refund／reship），還沒核准或看不出來時是 null</summary>
+		public string? Handling { get; set; }
+
+		public OrderDetailsDto Order { get; set; } = null!;
+		public List<ReturnItemRowDto> Items { get; set; } = new();
+
+		public bool CanReview => Status is ReturnStatuses.Pending or ReturnStatuses.Review;
+		public bool CanComplete => Status is ReturnStatuses.Refunding or ReturnStatuses.Reshipping;
+	}
+
+	public class ReturnItemRowDto
+	{
+		public int RmaItemId { get; set; }
+		public string ProductName { get; set; } = string.Empty;
+		public string? SpecCode { get; set; }
+		public int OrderedQty { get; set; }
+		public int Qty { get; set; }
+		public int ApprovedQty { get; set; }
+
+		/// <summary>核准前是試算值，核准後是當時記下的金額</summary>
+		public decimal RefundUnitAmount { get; set; }
+	}
+
+	/// <summary>審核表單</summary>
+	public class ReturnReviewDto
+	{
+		public int ReturnRequestId { get; set; }
+
+		public bool Approve { get; set; }
+
+		/// <summary>核准後的處理方式：refund 或 reship</summary>
+		public string? Handling { get; set; }
+
+		public List<ReturnReviewItemDto> Items { get; set; } = new();
+
+		[Display(Name = "審核意見")]
+		[StringLength(500, ErrorMessage = "審核意見最多 500 字")]
+		public string? Comment { get; set; }
+	}
+
+	public class ReturnReviewItemDto
+	{
+		public int RmaItemId { get; set; }
+
+		/// <summary>駁回時不用填，所以由服務檢查</summary>
+		public int? ApprovedQty { get; set; }
+	}
+}

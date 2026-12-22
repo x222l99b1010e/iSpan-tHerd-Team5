@@ -3,6 +3,7 @@ using tHerdBackend.Core.DTOs.SUP.Stock;
 using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Interfaces.SUP;
 using tHerdBackend.Core.Utilities;
+using tHerdBackend.Infra.DBSetting;
 using tHerdBackend.Infra.Models;
 
 namespace tHerdBackend.Services.SUP
@@ -16,7 +17,7 @@ namespace tHerdBackend.Services.SUP
 		public StockService(tHerdDBContext db) => _db = db;
 
 		public Task<StockChangeDto> StockInAsync(StockInDto input, int userId, CancellationToken ct = default)
-			=> InTransactionAsync(async () =>
+			=> _db.InTransactionAsync(async () =>
 			{
 				ArgumentOutOfRangeException.ThrowIfNegativeOrZero(input.Qty);
 				// 先鎖流水號再鎖 SKU，匯入也是同樣順序，兩邊同時進行時才不會互等
@@ -50,7 +51,7 @@ namespace tHerdBackend.Services.SUP
 			=> DeductAsync(skuId, qty, StockMovementTypes.Sale, userId, remark, orderItemId, ct);
 
 		private Task<StockChangeDto> DeductAsync(int skuId, int qty, string type, int userId, string? remark, int? orderItemId, CancellationToken ct)
-			=> InTransactionAsync(async () =>
+			=> _db.InTransactionAsync(async () =>
 			{
 				ArgumentOutOfRangeException.ThrowIfNegativeOrZero(qty);
 				var sku = await LockSkuAsync(skuId, ct);
@@ -80,22 +81,12 @@ namespace tHerdBackend.Services.SUP
 			}, ct);
 
 		public Task<StockChangeDto> ReturnAsync(int orderItemId, int skuId, int qty, int userId, string? remark, CancellationToken ct = default)
-			=> InTransactionAsync(async () =>
+			=> _db.InTransactionAsync(async () =>
 			{
 				ArgumentOutOfRangeException.ThrowIfNegativeOrZero(qty);
 				var sku = await LockSkuAsync(skuId, ct);
 
-				// 依當初出庫的順序，算出每個批號還有多少沒退
-				var movements = await _db.SupStockHistories.AsNoTracking()
-					.Where(h => h.OrderItemId == orderItemId && h.StockBatch.SkuId == skuId
-						&& (h.ChangeType == StockMovementTypes.Sale || h.ChangeType == StockMovementTypes.Return))
-					.OrderBy(h => h.StockHistoryId)
-					.Select(h => new { BatchId = h.StockBatchId!.Value, Sold = (h.BeforeQty ?? 0) - (h.AfterQty ?? 0) })
-					.ToListAsync(ct);
-				var returnable = movements.GroupBy(m => m.BatchId)
-					.Select(g => (BatchId: g.Key, Qty: g.Sum(m => m.Sold)))
-					.Where(b => b.Qty > 0)
-					.ToList();
+				var returnable = await ReturnableAsync(orderItemId, skuId, ct);
 				var most = returnable.Sum(b => b.Qty);
 				if (most < qty)
 				{
@@ -104,25 +95,57 @@ namespace tHerdBackend.Services.SUP
 						: $"退貨數量超過已出庫、還沒退回的數量，最多 {most}");
 				}
 
-				var ids = returnable.Select(b => b.BatchId).ToList();
-				var batches = await _db.SupStockBatches.Where(b => ids.Contains(b.StockBatchId)).ToDictionaryAsync(b => b.StockBatchId, ct);
-
-				// 貨已經退回來了，超過最大庫存量也要入帳
-				var change = new StockChangeDto();
-				var remaining = qty;
-				foreach (var (batchId, left) in returnable)
-				{
-					var back = Math.Min(left, remaining);
-					Apply(change, sku, batches[batchId], back, StockMovementTypes.Return, userId, remark, orderItemId);
-					remaining -= back;
-					if (remaining == 0) break;
-				}
+				var change = await PutBackAsync(sku, returnable, qty, orderItemId, userId, remark, ct);
 				await _db.SaveChangesAsync(ct);
 				return change;
 			}, ct);
 
+		public Task RestoreUnshippedAsync(int orderItemId, int skuId, int qty, int userId, string? remark, CancellationToken ct = default)
+			=> _db.InTransactionAsync(async () =>
+			{
+				ArgumentOutOfRangeException.ThrowIfNegativeOrZero(qty);
+				var sku = await LockSkuAsync(skuId, ct);
+				var returnable = await ReturnableAsync(orderItemId, skuId, ct);
+				var toBatches = Math.Min(qty, returnable.Sum(b => b.Qty));
+				var change = await PutBackAsync(sku, returnable, toBatches, orderItemId, userId, remark, ct);
+				sku.StockQty += qty - toBatches;
+				await _db.SaveChangesAsync(ct);
+				return change;
+			}, ct);
+
+		/// <summary>這筆訂單明細從每個批號出庫、還沒退回的數量，依當初出庫的順序</summary>
+		private async Task<List<(int BatchId, int Qty)>> ReturnableAsync(int orderItemId, int skuId, CancellationToken ct)
+		{
+			var movements = await _db.SupStockHistories.AsNoTracking()
+				.Where(h => h.OrderItemId == orderItemId && h.StockBatch.SkuId == skuId
+					&& (h.ChangeType == StockMovementTypes.Sale || h.ChangeType == StockMovementTypes.Return))
+				.OrderBy(h => h.StockHistoryId)
+				.Select(h => new { BatchId = h.StockBatchId!.Value, Sold = (h.BeforeQty ?? 0) - (h.AfterQty ?? 0) })
+				.ToListAsync(ct);
+			return movements.GroupBy(m => m.BatchId)
+				.Select(g => (BatchId: g.Key, Qty: g.Sum(m => m.Sold)))
+				.Where(b => b.Qty > 0)
+				.ToList();
+		}
+
+		// 貨已經回來了，超過最大庫存量也要入帳
+		private async Task<StockChangeDto> PutBackAsync(ProdProductSku sku, List<(int BatchId, int Qty)> returnable, int qty, int orderItemId, int userId, string? remark, CancellationToken ct)
+		{
+			var ids = returnable.Select(b => b.BatchId).ToList();
+			var batches = await _db.SupStockBatches.Where(b => ids.Contains(b.StockBatchId)).ToDictionaryAsync(b => b.StockBatchId, ct);
+			var change = new StockChangeDto();
+			foreach (var (batchId, left) in returnable)
+			{
+				var back = Math.Min(left, qty);
+				if (back == 0) break;
+				Apply(change, sku, batches[batchId], back, StockMovementTypes.Return, userId, remark, orderItemId);
+				qty -= back;
+			}
+			return change;
+		}
+
 		public Task<StockChangeDto> ChangeBatchAsync(StockBatchMoveDto form, int userId, CancellationToken ct = default)
-			=> InTransactionAsync(async () =>
+			=> _db.InTransactionAsync(async () =>
 			{
 				const string notFound = "找不到這個批號，請重新整理";
 				var qty = form.Qty ?? 0;
@@ -165,7 +188,7 @@ namespace tHerdBackend.Services.SUP
 					.ToListAsync(ct))
 				.ToDictionary(s => s.SkuCode, StringComparer.OrdinalIgnoreCase);
 
-			await InTransactionAsync(async () =>
+			await _db.InTransactionAsync(async () =>
 			{
 				await LockBatchNumbersAsync(ct);
 				var problems = new List<string>();
@@ -229,24 +252,6 @@ namespace tHerdBackend.Services.SUP
 		#endregion
 
 		#region 交易、鎖與寫入
-
-		private async Task<T> InTransactionAsync<T>(Func<Task<T>> work, CancellationToken ct)
-		{
-			if (_db.Database.CurrentTransaction != null) return await work();
-
-			await using var transaction = await _db.Database.BeginTransactionAsync(ct);
-			try
-			{
-				var result = await work();
-				await transaction.CommitAsync(ct);
-				return result;
-			}
-			catch
-			{
-				_db.ChangeTracker.Clear();
-				throw;
-			}
-		}
 
 		/// <summary>鎖住 SKU（同一個 SKU 的異動排隊執行）後讀最新資料</summary>
 		private async Task<ProdProductSku> LockSkuAsync(int skuId, CancellationToken ct)

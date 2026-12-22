@@ -1,550 +1,105 @@
-﻿@using tHerdBackend.ORD.Rcl.Areas.ORD.ViewModels
-@model ReturnListPageVM
 @{
     ViewData["Title"] = "售後申請審核";
 }
 
-@section Styles {
-    <style>
-        /* Modal 內兩張明細表—全部置中 */
-        #rmaDetailModal table th,
-        #rmaDetailModal table td {
-            text-align: center;
-            vertical-align: middle;
-        }
-
-        /* 明細：商品、規格欄靠左 */
-        #rmaDetailModal table tbody td:nth-child(1),
-        #rmaDetailModal table tbody td:nth-child(2) {
-            text-align: left;
-        }
-
-        /* === Outline Segmented Buttons（預設邊框＋文字，hover/active 變實心） === */
-        .seg-group {
-            display: flex;
-            flex-wrap: wrap;
-            gap: .5rem;
-        }
-
-        .seg-btn {
-            --clr: var(--admin-primary); /* 預設主色，會被各狀態覆蓋 */
-            display: inline-block;
-            padding: .5rem 1rem;
-            border: 1px solid var(--clr);
-            color: var(--clr);
-            background: transparent;
-            border-radius: .5rem;
-            text-decoration: none;
-            font-weight: 600;
-            line-height: 1.2;
-            transition: all .18s ease;
-        }
-
-            .seg-btn:hover,
-            .seg-btn:focus,
-            .seg-btn.active {
-                background: var(--clr);
-                color: #fff;
-                text-decoration: none;
-                box-shadow: 0 2px 4px rgba(0,0,0,.08);
-            }
-
-        /* 各狀態色（只設定 --clr，其它互動統一套上面規則） */
-        .seg-all {
-            --clr: var(--admin-neutral);
-        }
-
-        .seg-pending {
-            --clr: #8a5a00;
-        }
-
-        .seg-review,
-        .seg-refunding,
-        .seg-reshipping {
-            --clr: var(--admin-info);
-        }
-
-        .seg-done {
-            --clr: var(--admin-success);
-        }
-
-        .seg-rejected {
-            --clr: var(--admin-danger);
-        }
-    </style>
-}
-
-@functions {
-    // 狀態中文對應
-    string GetStatusText(string? status) => (status ?? "").ToLowerInvariant() switch
-    {
-        "pending" => "待審核",
-        "review" => "審核中",
-        "refunding" => "退款中",
-        "reshipping" => "補寄中",
-        "done" => "處理完成",
-        "rejected" => "駁回",
-        _ => status ?? ""
-    };
-
-    // 類型中文對應
-    string GetTypeText(string? type) => (type ?? "").ToLowerInvariant() switch
-    {
-        "refund" => "退款",
-        "reship" => "補寄",
-        _ => type ?? ""
-    };
-
-    // 範圍中文對應
-    string GetScopeText(string? scope) => (scope ?? "").ToLowerInvariant() switch
-    {
-        "order" => "整筆",
-        "items" => "品項",
-        _ => scope ?? ""
-    };
-
-    // 狀態 → badge 顏色（規範見 admin-common.css：等待處理=黃、進行中=藍、完成=綠、駁回=紅）
-    string GetStatusBadgeClass(string? status) => (status ?? "").ToLowerInvariant() switch
-    {
-        "pending" => "badge bg-warning",
-        "review" or "refunding" or "reshipping" => "badge bg-info",
-        "done" => "badge bg-success",
-        "rejected" => "badge bg-danger",
-        _ => "badge bg-secondary"
-    };
-}
-
 <div class="card mb-4">
     <div class="card-header list-head">
-        <h6 class="m-0">申請列表</h6>
+        <h6 class="m-0">申請清單</h6>
     </div>
-    <div class="card-body">
-
-        <!-- 查詢列（版面規範見 admin-common.css） -->
-        <form method="get">
-            <input type="hidden" name="group" value="@Model.Group" />
-            <input type="hidden" name="page" value="1" />
-
-            <input type="hidden" name="pageSize" value="@Model.PageSize" />
-            <div class="list-toolbar">
-                <div class="input-group">
-                    <label class="input-group-text" for="kwRma">訂單號</label>
-                    <input type="text" id="kwRma" name="keyword" value="@Model.Keyword" class="form-control" placeholder="輸入訂單號">
-                </div>
-                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass me-1"></i>查詢</button>
-                <a asp-action="Index" asp-route-pageSize="@Model.PageSize" class="btn btn-outline-secondary" data-list-clear><i class="fa-solid fa-xmark me-1"></i>清除篩選</a>
+    <div class="card-body list-wait">
+        <div class="list-toolbar">
+            <div class="input-group">
+                <label class="input-group-text" for="keyword">關鍵字</label>
+                <input type="text" id="keyword" class="form-control" placeholder="申請編號、訂單編號" maxlength="50">
             </div>
-        </form>
-
-        <!-- 狀態群組（Outline Segmented Buttons） -->
-        <div class="seg-group mb-3">
-            @{
-                var statusMapping = new Dictionary<string, string> {
-                        { "all", "全部" }, { "pending", "待審核" }, { "review", "審核中" },
-                        { "refunding", "退款中" }, { "reshipping", "補寄中" },
-                        { "done", "處理完成" }, { "rejected", "駁回" }
-                        };
-            }
-            @foreach (var tab in Model.Tabs)
-            {
-                var key = tab.Key;                           
-                var label = statusMapping.ContainsKey(key) ? statusMapping[key] : key;
-                var active = Model.Group == key ? "active" : "";
-                <a class="seg-btn seg-@key @active"
-                   href="@Url.Action("Index", new { group = key, page = 1, pageSize = Model.PageSize, keyword = Model.Keyword })">
-                    @label (@tab.Value)
-                </a>
-            }
+            <div class="input-group">
+                <label class="input-group-text" for="type">類型</label>
+                <select id="type" class="form-select">
+                    <option value="">全部</option>
+                    <option value="@ReturnCodes.Refund">退款</option>
+                    <option value="@ReturnCodes.Reship">補寄</option>
+                </select>
+            </div>
+            <button type="button" id="btnSearch" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass me-1"></i>查詢</button>
         </div>
+        <partial name="_ListTabs" model='("tab", ReturnFilter.TodoTab, new[] {
+            (ReturnFilter.TodoTab, "待處理"), (ReturnStatuses.Refunding, "退款中"), (ReturnStatuses.Reshipping, "補寄中"),
+            (ReturnStatuses.Done, "處理完成"), (ReturnStatuses.Rejected, "駁回"), (ReturnFilter.AllTab, "全部") }.AsEnumerable())' />
 
-
-        <!-- 列表 -->
-        <table id="rmaTable" class="dt-loading table align-middle">
-            <thead class="table-light">
+        <table id="returnTable" class="w-100">
+            <thead>
                 <tr>
-                    <th style="width:80px">#</th>
-                    <th>訂單號</th>
+                    <th>申請編號</th>
+                    <th>訂單編號</th>
+                    <th>會員</th>
                     <th>類型</th>
                     <th>範圍</th>
                     <th>狀態</th>
-                    <th>建立時間</th>
-                    <th style="width:120px">操作</th>
+                    <th>申請時間</th>
+                    <th>操作</th>
                 </tr>
             </thead>
-            <tbody>
-                @foreach (var r in Model.RmaList)
-                {
-                    <tr>
-                        <td>
-                            <a class="cell-link" href="javascript:void(0)" onclick="openRmaDetail(@r.ReturnRequestId)">
-                                #@r.ReturnRequestId
-                            </a>
-                        </td>
-                        <td>@r.OrderNo</td>
-                        <td>@GetTypeText(r.TypeName)</td>
-                        <td>@GetScopeText(r.ScopeName)</td>
-                        <td><span class="@GetStatusBadgeClass(r.StatusName)">@GetStatusText(r.StatusName)</span></td>
-                        <td>@r.CreatedDate.ToString("yyyy/MM/dd HH:mm")</td>
-                        <td>
-                            <button class="btn btn-sm btn-outline-secondary" onclick="openRmaDetail(@r.ReturnRequestId)"><i class="fa-solid fa-eye me-1"></i>查看明細</button>
-                        </td>
-                    </tr>
-                }
-            </tbody>
         </table>
-
-        @await Html.PartialAsync("_Pager", (Model.Page, Model.Pages, Model.Total, "page"),
-                new ViewDataDictionary(ViewData) { ["PageSizeParam"] = "pageSize", ["PageSize"] = Model.PageSize, ["PageSizes"] = new[] { 10, 25, 50, 100 } })
-    </div>
-</div>
-
-<!-- 明細 Modal -->
-<div class="modal fade" id="rmaDetailModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-xl modal-dialog-scrollable">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">退貨申請明細</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-
-            <div class="modal-body">
-                <h6 class="fw-bold">商品明細</h6>
-                <table class="table align-middle mb-2">
-                    <thead class="table-light">
-                        <tr>
-                            <th>商品</th>
-                            <th>規格</th>
-                            <th>單價</th>
-                            <th>數量</th>
-                            <th>小計</th>
-                        </tr>
-                    </thead>
-                    <tbody id="orderItemsBody"></tbody>
-                </table>
-
-                <div class="text-end mb-3">
-                    優惠券：<span id="coupon">-</span><br />
-                    優惠折扣：<span id="discount">0</span><br />
-                    運費：<span id="shippingFee">0</span><br />
-                    <strong>總金額：<span id="orderTotal">0</span></strong>
-                </div>
-
-                <h6 class="fw-bold">退貨申請</h6>
-                <div class="mb-2">
-                    <span class="badge bg-info" id="statusName">-</span>
-                    建立：<span id="createdDate">-</span><br />
-                    原因：<span id="reasonText">-</span>
-                </div>
-
-                <table class="table align-middle">
-                    <thead class="table-light">
-                        <tr>
-                            <th>商品</th>
-                            <th>規格</th>
-                            <th>原始數量</th>
-                            <th>申請</th>
-                            <th>核可</th>
-                            <th>退款</th>
-                            <th>補寄</th>
-                            <th>退貨單價</th>
-                        </tr>
-                    </thead>
-                    <tbody id="rmaItemsBody"></tbody>
-                </table>
-            </div>
-
-            <div class="modal-footer">
-                <button type="button" class="btn btn-primary" id="btnApproveRefund">批准退款</button>
-                <button type="button" class="btn btn-primary" id="btnApproveReship">批准補寄</button>
-                <button type="button" class="btn btn-outline-danger" id="btnReject">駁回</button>
-                <button type="button" class="btn btn-outline-primary" id="btnComplete">結單</button>
-                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">關閉</button>
-            </div>
-        </div>
     </div>
 </div>
 
 @section Scripts {
-
     <script>
-        // RMA Modal 相關變數
-        let currentRmaId = 0;
-
-        // DataTable 初始化
-        $(document).ready(function() {
-        $('#rmaTable').DataTable({
-            "order": [[ 5, "desc" ]], 
-            "pageLength": @Model.PageSize,
-            "lengthMenu": [[10, 25, 50, 100], [10, 25, 50, 100]],
-            "searching": false,
-            "paging": false,
-            "info": false,
-            "columnDefs": [
-                { "orderable": false, "targets": [0, 6] },
-                { "type": "date", "targets": 5 } 
-            ]
-        });
-
-            // 綁定 Modal 按鈕事件
-            $('#btnApproveRefund').click(function() {
-                approveRefund(currentRmaId);
-            });
-
-            $('#btnApproveReship').click(function() {
-                approveReship(currentRmaId);
-            });
-
-            $('#btnReject').click(function() {
-                rejectRma(currentRmaId);
-            });
-
-            $('#btnComplete').click(function() {
-                completeRma(currentRmaId);
-            });
-        });
-
-        // 關鍵字輸入框自動回列表（清空時）
         $(function () {
-          const $kw = $('input[name="keyword"]');
-          const $form = $kw.closest('form');
+            // 等待處理用黃、進行中用藍、完成用綠、駁回用紅（規範見 admin-common.css）
+            const colors = { pending: 'warning', review: 'warning', refunding: 'info', reshipping: 'info', done: 'success', rejected: 'danger' };
 
-          let hadValue = ($kw.val() || '').trim().length > 0;
-
-          $kw.on('input', function () {
-            const v = ($(this).val() || '').trim();
-
-            // 從「有值」變成「空」→ 自動回到全部列表
-            if (v === '' && hadValue) {
-                $form.trigger('submit');
-            }
-
-            hadValue = v.length > 0;
-          });
-
-          // 按 ESC 清空並回到全部列表
-          $kw.on('keydown', function (e) {
-            if (e.key === 'Escape') {
-              $(this).val('');
-              $form.trigger('submit');
-            }
-          });
-        });
-
-        // 開啟 RMA 明細 Modal
-        function openRmaDetail(id) {
-            currentRmaId = id;
-
-            $.ajax({
-                url: '/ORD/Rma/GetReturnDetail',
-                type: 'GET',
-                data: { id: id },
-                success: function(response) {
-                    if (response.ok) {
-                        const rma = response.rma;
-
-                        // 填入基本資訊
-                        $('#statusName').text(rma.statusName).attr('class', 'badge ' + rmaBadgeClass(rma.originalStatus));
-                        $('#createdDate').text(rma.createdDate);
-                        $('#reasonText').text(rma.reasonText);
-
-
-                        // 填入訂單摘要
-                        $('#coupon').text(rma.orderSummary.coupon);
-                        $('#discount').text('$' + rma.orderSummary.discount);
-                        $('#shippingFee').text('$' + rma.orderSummary.shippingFee);
-                        $('#orderTotal').text('$' + rma.orderSummary.total);
-
-                        // 填入訂單品項
-                        let orderItemsHtml = '';
-                        rma.orderItems.forEach(function(item) {
-                            orderItemsHtml += `
-                                <tr>
-                                    <td>${tHerd.escapeHtml(item.productName)}</td>
-                                    <td>${tHerd.escapeHtml(item.skuSpec)}</td>
-                                    <td>$${item.unitPrice}</td>
-                                    <td>${item.qty}</td>
-                                    <td>$${item.subTotal}</td>
-                                </tr>
-                            `;
-                        });
-                        $('#orderItemsBody').html(orderItemsHtml);
-
-                        // 填入 RMA 品項
-                        let rmaItemsHtml = '';
-                        rma.rmaItems.forEach(function(item) {
-                            rmaItemsHtml += `
-                                <tr>
-                                    <td>${tHerd.escapeHtml(item.productName)}</td>
-                                    <td>${tHerd.escapeHtml(item.skuSpec)}</td>
-                                    <td>${item.originalQty}</td>
-                                    <td>${item.qty}</td>
-                                    <td>${item.approvedQty}</td>
-                                    <td>${item.refundQty}</td>
-                                    <td>${item.reshipQty}</td>
-                                    <td>${item.refundUnitAmount == null ? '-' : '$' + item.refundUnitAmount}</td>
-                                </tr>
-                            `;
-                        });
-                        $('#rmaItemsBody').html(rmaItemsHtml);
-
-                        // 根據狀態顯示對應按鈕
-                        updateModalButtons(rma.statusName);
-
-                        // 顯示 Modal
-                        $('#rmaDetailModal').modal('show');
-                    } else {
-                        Swal.fire({ title: '錯誤', text: response.message, icon: 'error' });
+            const table = tHerd.queryTable('#returnTable', '@Url.Action("List")', { tab: '#tab', keyword: '#keyword', type: '#type' }, {
+                order: [[6, 'desc']],
+                columns: [
+                    { data: 'rmaId', orderable: false, render: (id, type, row) => tHerd.cell.text(id || row.returnRequestId, type) },
+                    { data: 'orderNo', render: tHerd.cell.text },
+                    { data: 'memberName', orderable: false, render: tHerd.cell.text },
+                    { data: 'typeText', orderable: false, render: tHerd.cell.text },
+                    { data: 'scopeText', orderable: false, render: tHerd.cell.text },
+                    {
+                        data: 'statusText', orderable: false,
+                        render: (text, type, row) => `<span class="badge bg-${colors[row.status] || 'secondary'}">${tHerd.escapeHtml(text)}</span>`
+                    },
+                    { data: 'createdDate', render: tHerd.cell.dateTime },
+                    {
+                        data: 'status', orderable: false,
+                        render: (status, type) => {
+                            const waiting = status === 'pending' || status === 'review';
+                            return tHerd.cell.buttons([waiting ? { action: 'open', text: '審核', icon: 'clipboard-check', kind: 'primary' }
+                                : { action: 'open', text: '詳細', icon: 'circle-info' }])(status, type);
+                        }
                     }
-                },
-                error: function() {
-                    Swal.fire('錯誤', '載入明細失敗', 'error');
-                }
+                ]
             });
-        }
 
-        // 狀態 → badge 顏色（與列表相同，規範見 admin-common.css）
-        function rmaBadgeClass(status) {
-            switch ((status || '').toLowerCase()) {
-                case 'pending': return 'bg-warning';
-                case 'review':
-                case 'refunding':
-                case 'reshipping': return 'bg-info';
-                case 'done': return 'bg-success';
-                case 'rejected': return 'bg-danger';
-                default: return 'bg-secondary';
-            }
-        }
-
-        // 依狀態顯示 Modal 的操作按鈕；已結單或駁回的不顯示任何操作
-        function updateModalButtons(statusName) {
-            // 先隱藏所有按鈕
-            $('#btnApproveRefund').hide();
-            $('#btnApproveReship').hide();
-            $('#btnReject').hide();
-            $('#btnComplete').hide();
-
-            // 根據狀態顯示對應按鈕
-            if (statusName === '待審核' || statusName === '審核中' || statusName === 'pending' || statusName === 'review') {
-                $('#btnApproveRefund').show();
-                $('#btnApproveReship').show();
-                $('#btnReject').show();
-            } else if (statusName === '退款中' || statusName === '補寄中' || statusName === 'refunding' || statusName === 'reshipping') {
-                $('#btnComplete').show();
-            }
-        }
-
-        function showPostError() {
-            Swal.fire('錯誤', '操作失敗，請稍後再試', 'error');
-        }
-
-        // 批准退款操作
-        function approveRefund(id) {
-            Swal.fire({
-                title: '確認批准退款？',
-                icon: 'question',
-                showCancelButton: true,
-                confirmButtonText: '確定',
-                cancelButtonText: '取消',
-            }).then((result) => {
-                if (result.isConfirmed) {
-                    $.post('/ORD/Rma/Approve', { id: id, nextStatus: 'refunding' }, function(response) {
-                        if (response.ok) {
-                            Swal.fire({ title: '成功', text: response.message, icon: 'success' }).then(() => {
-                                $('#rmaDetailModal').modal('hide');
-                                location.reload();
-                            });
-                        } else {
-                            Swal.fire({ title: '錯誤', text: response.message, icon: 'error' });
-                        }
-                    }).fail(showPostError);
-                }
+            tHerd.rowActions('#returnTable', {
+                open: row => tHerd.dialog({
+                    title: `${row.typeText}申請 ${row.rmaId || row.returnRequestId}`,
+                    size: 'xl',
+                    url: '@Url.Action("Details")?id=' + row.returnRequestId,
+                    onReady: bindReview,
+                    onSaved: result => {
+                        tHerd.success(result.message);
+                        table.ajax.reload(null, false);
+                    }
+                })
             });
-        }
 
-        // 批准補寄操作
-        function approveReship(id) {
-            Swal.fire({
-                title: '確認批准補寄？',
-                icon: 'question',
-                showCancelButton: true,
-                confirmButtonText: '確定',
-                cancelButtonText: '取消',
-            }).then((result) => {
-                if (result.isConfirmed) {
-                    $.post('/ORD/Rma/Approve', { id: id, nextStatus: 'reshipping' }, function(response) {
-                        if (response.ok) {
-                            Swal.fire({ title: '成功', text: response.message, icon: 'success' }).then(() => {
-                                $('#rmaDetailModal').modal('hide');
-                                location.reload();
-                            });
-                        } else {
-                            Swal.fire({ title: '錯誤', text: response.message, icon: 'error' });
-                        }
-                    }).fail(showPostError);
-                }
-            });
-        }
-
-        // 駁回（原因可留空）— 在 Bootstrap Modal 內開啟 Swal
-        function rejectRma(id) {
-          Swal.fire({
-            title: '駁回原因（可留空）',
-            input: 'textarea',
-            inputPlaceholder: '請輸入駁回原因',
-            target: '#rmaDetailModal',              // ← 讓 Swal 在同一個 Modal 裡，避免焦點衝突
-            showCancelButton: true,
-            confirmButtonText: '確定駁回',
-            cancelButtonText: '取消',
-            customClass: { confirmButton: 'swal-danger' },
-            didOpen: () => {                         // 保證聚焦可輸入
-              const ta = Swal.getInput();
-              if (ta) {
-                ta.removeAttribute('readonly');      // 萬一被瀏覽器/外部樣式加了 readonly
-                setTimeout(() => ta.focus(), 0);
-              }
+            // 核可數量或處理方式改了，重算應退金額
+            function bindReview(modal) {
+                const total = modal.querySelector('#refundTotal');
+                if (!total) return;
+                const inputs = [...modal.querySelectorAll('[data-refund-unit]')];
+                const show = () => {
+                    const refund = modal.querySelector('[name="Handling"]:checked').value === '@ReturnCodes.Refund';
+                    modal.querySelectorAll('[data-refund]').forEach(part => part.classList.toggle('d-none', !refund));
+                    total.textContent = tHerd.money(inputs.reduce((sum, input) => sum + (Number(input.value) || 0) * Number(input.dataset.refundUnit), 0));
+                };
+                modal.addEventListener('input', show);
+                modal.addEventListener('change', show);
+                show();
             }
-            // 不要加 inputValidator，保持可留空
-          }).then((result) => {
-            if (result.isConfirmed) {
-              const reason = (result.value || '').trim();
-              $.post('/ORD/Rma/Reject', { id: id, reason: reason || null }, function (response) {
-                if (response.ok) {
-                  Swal.fire({ title: '成功', text: response.message, icon: 'success' }).then(() => {
-                    $('#rmaDetailModal').modal('hide');
-                    location.reload();
-                  });
-                } else {
-                  Swal.fire({ title: '錯誤', text: response.message, icon: 'error' });
-                }
-              }).fail(showPostError);
-            }
-          });
-        }
-
-
-        // 結單操作
-        function completeRma(id) {
-            Swal.fire({
-                title: '確認結單？',
-                text: '結單後將無法再修改',
-                icon: 'warning',
-                showCancelButton: true,
-                confirmButtonText: '確定結單',
-                cancelButtonText: '取消',
-            }).then((result) => {
-                if (result.isConfirmed) {
-                    $.post('/ORD/Rma/Complete', { id: id }, function(response) {
-                        if (response.ok) {
-                            Swal.fire({ title: '成功', text: response.message, icon: 'success' }).then(() => {
-                                $('#rmaDetailModal').modal('hide');
-                                location.reload();
-                            });
-                        } else {
-                            Swal.fire({ title: '錯誤', text: response.message, icon: 'error' });
-                        }
-                    }).fail(showPostError);
-                }
-            });
-        }
+        });
     </script>
 }

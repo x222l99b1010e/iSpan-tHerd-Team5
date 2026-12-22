@@ -1,742 +1,92 @@
-﻿@model tHerdBackend.ORD.Rcl.Areas.ORD.ViewModels.OrderListVM
+@model OrderStatusOptions
 @{
     ViewData["Title"] = "訂單管理";
 }
 
-@section Styles {
-    <style>
-        /* 點訂單編號展開的明細 */
-        .order-detail-card {
-            padding: 1rem;
-            margin-bottom: 1rem;
-            background: #fff;
-            border: 1px solid var(--grid-card-border);
-            border-radius: .5rem;
-        }
-
-        .order-summary {
-            margin-top: 1rem;
-            text-align: right;
-        }
-
-        /* 批次更改狀態的彈窗 */
-        .rcl-bulk .swal2-html-container {
-            padding: 0 1rem !important;
-            max-height: 70vh;
-            overflow: auto;
-        }
-
-        .rcl-bulk select {
-            width: 100%;
-            max-width: 100%;
-            box-sizing: border-box;
-        }
-
-        .rcl-bulk label {
-            display: flex;
-            align-items: center;
-            gap: .5rem;
-        }
-
-        .rcl-bulk .swal2-actions {
-            gap: .5rem;
-        }
-
-        .rcl-bulk.swal2-popup {
-            width: min(92vw,520px) !important;
-            box-sizing: border-box;
-            overflow-x: hidden !important;
-        }
-
-        .rcl-bulk-html {
-            padding: 0 1rem !important;
-            max-height: 70vh;
-            overflow-y: auto;
-            overflow-x: hidden !important;
-        }
-
-            .rcl-bulk-html select, .rcl-bulk-html .form-select {
-                display: block;
-                width: 100% !important;
-                max-width: 100% !important;
-                min-width: 0 !important;
-                box-sizing: border-box;
-            }
-    </style>
-}
-
 <div class="card mb-4">
     <div class="card-header list-head">
-        <h6 class="m-0">訂單清單查詢</h6>
+        <h6 class="m-0">訂單清單</h6>
         <div class="list-actions">
-            <button type="button" id="bulkPrint" class="btn btn-outline-secondary"><i class="fa-solid fa-print me-1"></i>列印出貨單</button>
-            <button type="button" id="bulkUpdate" class="btn btn-primary"><i class="fa-solid fa-pen-to-square me-1"></i>批量更改狀態</button>
+            <button type="button" id="btnPrint" class="btn btn-outline-secondary"><i class="fa-solid fa-print me-1"></i>列印出貨單</button>
+            <button type="button" id="btnBulk" class="btn btn-primary"><i class="fa-solid fa-pen-to-square me-1"></i>批次修改狀態</button>
         </div>
     </div>
-
-    <div class="card-body">
-
-        <!-- 篩選（即時跳轉版） -->
-        <form id="searchForm" asp-action="Index" method="get">
-            <input type="hidden" id="hfStartDate" name="StartDate" value="@(Model.SearchParams.StartDate?.ToString("yyyy-MM-dd"))" />
-            <input type="hidden" id="hfEndDate" name="EndDate" value="@(Model.SearchParams.EndDate?.ToString("yyyy-MM-dd"))" />
-            <input type="hidden" name="PageSize" value="@Model.SearchParams.PageSize" />
-            @* 查詢列版面規範見 admin-common.css；下拉選單一改就會自動查詢 *@
-            <div class="list-toolbar list-filter">
-                <div class="list-fields">
+    <div class="card-body list-wait">
+        <div class="list-toolbar list-filter">
+            <div class="list-fields">
+                <div class="list-field">
+                    <label for="keyword">關鍵字</label>
+                    <input type="text" id="keyword" class="form-control" placeholder="訂單編號、收件人、電話" maxlength="100">
+                </div>
+                @foreach (var (id, label, options) in new[] { ("payment", "付款狀態", Model.Payment), ("shipping", "配送狀態", Model.Shipping), ("order", "訂單狀態", Model.Order) })
+                {
                     <div class="list-field">
-                        <label for="kwOrder">關鍵字</label>
-                        <input type="text" id="kwOrder" class="form-control" name="Keyword" placeholder="訂單編號/收件人/電話" value="@Model.SearchParams.Keyword" />
-                    </div>
-                    <div class="list-field">
-                        <label for="paymentStatus">付款狀態</label>
-                        <select id="paymentStatus" class="form-select" name="PaymentStatus">
+                        <label for="@id">@label</label>
+                        <select id="@id" class="form-select">
                             <option value="">全部</option>
-                            @foreach (var option in Model.PaymentStatusOptions)
+                            @foreach (var option in options)
                             {
-                                <option value="@option.Value" selected="@(option.Value == Model.SearchParams.PaymentStatus)">@option.Text</option>
+                                <option value="@option.Value">@option.Text</option>
                             }
                         </select>
                     </div>
-                    <div class="list-field">
-                        <label for="shippingStatus">配送狀態</label>
-                        <select id="shippingStatus" class="form-select" name="ShippingStatusId">
-                            <option value="">全部</option>
-                            @foreach (var option in Model.ShippingStatusOptions)
-                            {
-                                <option value="@option.Value" selected="@(option.Value == Model.SearchParams.ShippingStatusId)">@option.Text</option>
-                            }
-                        </select>
-                    </div>
-                    <div class="list-field">
-                        <label for="orderStatus">訂單狀態</label>
-                        <select id="orderStatus" class="form-select" name="OrderStatusId">
-                            <option value="">全部</option>
-                            @foreach (var option in Model.OrderStatusOptions)
-                            {
-                                <option value="@option.Value" selected="@(option.Value == Model.SearchParams.OrderStatusId)">@option.Text</option>
-                            }
-                        </select>
-                    </div>
-                    <div class="list-field list-field-period">
-                        <span class="list-label">建立日期</span>
-                        <div class="list-period">
-                            <div class="list-range">
-                                <input type="date" id="dtFrom" class="form-control" aria-label="建立日期起">
-                                <span>~</span>
-                                <input type="date" id="dtTo" class="form-control" aria-label="建立日期迄">
-                            </div>
-                            <div class="list-range list-quick">
-                                <span class="list-or">或</span>
-                                <select id="quickRange" class="form-select" aria-label="快速區間">
-                                    <option value="">快速選擇區間</option>
-                                    <option value="1">近 1 個月</option>
-                                    <option value="3">近 3 個月</option>
-                                    <option value="6">近 6 個月</option>
-                                    <option value="9">近 9 個月</option>
-                                    <option value="12">近 1 年</option>
-                                </select>
-                            </div>
+                }
+                <div class="list-field list-field-period">
+                    <span class="list-label">建立日期</span>
+                    <div class="list-period">
+                        <div class="list-range">
+                            <input type="date" id="from" class="form-control" aria-label="建立日期起">
+                            <span>~</span>
+                            <input type="date" id="to" class="form-control" aria-label="建立日期迄">
+                        </div>
+                        <div class="list-range list-quick">
+                            <span class="list-or">或</span>
+                            <select id="quickRange" class="form-select" aria-label="快速選擇區間">
+                                <option value="">快速選擇區間</option>
+                                <option value="1">近 1 個月</option>
+                                <option value="3">近 3 個月</option>
+                                <option value="6">近 6 個月</option>
+                                <option value="12">近 1 年</option>
+                            </select>
                         </div>
                     </div>
                 </div>
-                <div class="list-buttons">
-                    <button type="submit" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass me-1"></i>查詢</button>
-                    <a asp-action="Index" asp-route-PageSize="@Model.SearchParams.PageSize" class="btn btn-outline-secondary" data-list-clear><i class="fa-solid fa-xmark me-1"></i>清除篩選</a>
-                </div>
             </div>
-        </form>
-
-        <!-- 主表格（移除操作欄） -->
-        <div class="table-responsive">
-            <table id="ordersTable" class="dt-loading table grid-select" width="100%">
-                <thead>
-                    <tr>
-                        <th class="no-sort"><input type="checkbox" id="selectAll" /></th>
-                        <th>訂單編號</th>
-                        <th>會員姓名</th>
-                        <th>付款狀態</th>
-                        <th>配送狀態</th>
-                        <th>訂單狀態</th>
-                        <th>總金額</th>
-                        <th>建立時間</th>
-                        <th>前台顯示</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var order in Model.Orders)
-                    {
-                        <tr data-id="@order.OrderId">
-                            <td><input type="checkbox" class="row-check" value="@order.OrderId" /></td>
-                            <td class="cell-link order-toggle">@order.OrderNo</td>
-                            <td>@order.UserName</td>
-                            <td>
-                                <select class="form-select form-select-sm status-dropdown" data-id="@order.OrderId" data-field="PaymentStatus">
-                                    @foreach (var option in Model.PaymentStatusOptions)
-                                    {
-                                        <option value="@option.Value" selected="@(option.Value == order.PaymentStatus)">@option.Text</option>
-                                    }
-                                </select>
-                            </td>
-                            <td>
-                                <select class="form-select form-select-sm status-dropdown" data-id="@order.OrderId" data-field="ShippingStatusId">
-                                    @foreach (var option in Model.ShippingStatusOptions)
-                                    {
-                                        <option value="@option.Value" selected="@(option.Value == order.ShippingStatusId)">@option.Text</option>
-                                    }
-                                </select>
-                            </td>
-                            <td>
-                                <select class="form-select form-select-sm status-dropdown" data-id="@order.OrderId" data-field="OrderStatusId">
-                                    @foreach (var option in Model.OrderStatusOptions)
-                                    {
-                                        <option value="@option.Value" selected="@(option.Value == order.OrderStatusId)">@option.Text</option>
-                                    }
-                                </select>
-                            </td>
-                            <td>@order.TotalAmount.ToString("C0")</td>
-                            <td>@order.CreatedDate.ToString("yyyy-MM-dd HH:mm")</td>
-                            <td>
-                                <div class="form-check form-switch">
-                                    <input class="form-check-input toggle-visible" type="checkbox" data-id="@order.OrderId" @(order.IsVisibleToMember ? "checked" : "")>
-                                </div>
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
+            <div class="list-buttons">
+                <button type="button" id="btnSearch" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass me-1"></i>查詢</button>
+            </div>
         </div>
 
-        @await Html.PartialAsync("_Pager", (Model.Pagination.CurrentPage, Model.Pagination.TotalPages, Model.Pagination.TotalCount, "PageNumber"),
-                new ViewDataDictionary(ViewData) { ["PageSizeParam"] = "PageSize", ["PageSize"] = Model.SearchParams.PageSize, ["PageSizes"] = new[] { 10, 25, 50, 100 } })
+        <table id="orderTable" class="grid-select w-100">
+            <thead>
+                <tr>
+                    <th><input type="checkbox" id="checkAll" class="form-check-input" aria-label="全選這一頁" /></th>
+                    <th>訂單編號</th>
+                    <th>會員</th>
+                    <th>付款狀態</th>
+                    <th>配送狀態</th>
+                    <th>訂單狀態</th>
+                    <th>總金額</th>
+                    <th>建立時間</th>
+                    <th data-help="關掉後，會員在前台的訂單紀錄看不到這張訂單。">前台顯示</th>
+                </tr>
+            </thead>
+        </table>
     </div>
 </div>
 
+<script type="application/json" id="statusOptions">@Json.Serialize(Model)</script>
+
 @section Scripts {
-
-    @* 修改訂單的 POST 都要帶防偽 token（後台 cookie 是 SameSite=None，沒有 token 會被外部網頁代送） *@
-    @Html.AntiForgeryToken()
+    <script src="~/_content/tHerdBackend.ORD.Rcl/js/orders.js" asp-append-version="true"></script>
     <script>
-        // 只在同網站的請求帶防偽 token；跨網站（例如 CDN 語系檔）帶自訂標頭會被 CORS 擋下
-        $.ajaxPrefilter(function (options, originalOptions, xhr) {
-            if (!options.crossDomain) xhr.setRequestHeader('RequestVerificationToken', $('input[name="__RequestVerificationToken"]').val());
-        });
-
-    </script>
-
-    <!-- 準備狀態選項的 JavaScript 變數 -->
-    <script>
-        var shippingStatusOptions = [
-            @foreach (var option in Model.ShippingStatusOptions)
-            {
-                    <text>{ value: "@option.Value", text: "@Html.Raw(Html.Encode(option.Text))" },</text>
-            }
-        ];
-
-        var orderStatusOptions = [
-            @foreach (var option in Model.OrderStatusOptions)
-            {
-                    <text>{ value: "@option.Value", text: "@Html.Raw(Html.Encode(option.Text))" },</text>
-            }
-        ];
-    </script>
-
-    <script>
-        $(document).ready(function() {
-
-            // ===== DataTables 初始化 =====
-            var table = $('#ordersTable').DataTable({
-                paging: false,
-                searching: false,
-                ordering: true,
-                info: false,
-                order: [[7, "desc"]],
-                columnDefs: [
-                    { orderable: false, targets: [0, 8] },
-                    {
-                        targets: [3, 4, 5],
-                        render: function (data, type) {
-                            if (type === 'sort' || type === 'type') {
-                                var $el = $('<div>').html(data);
-                                return $el.find("option:selected").text();
-                            }
-                            return data;
-                        }
-                    },
-                    {
-                        targets: 6,
-                        render: function (data, type) {
-                            if (type === 'sort' || type === 'type') {
-                                return parseFloat(String(data).replace(/[^\d.-]/g, '')) || 0;
-                            }
-                            return data;
-                        }
-                    }
-                ]
-            });
-
-            // ===== 記錄下拉選單原始值 =====
-            $('.status-dropdown').each(function() {
-                var $this = $(this);
-                $this.data('original-value', $this.val());
-            });
-
-            // ===== 下拉選單狀態更改事件處理 =====
-            $(document).on('change', '.status-dropdown', function() {
-                var $dropdown = $(this);
-                var orderId = $dropdown.data('id');
-                var field = $dropdown.data('field');
-                var newValue = $dropdown.val();
-                var originalValue = $dropdown.data('original-value');
-
-                if (newValue === originalValue) return;
-
-                $dropdown.prop('disabled', true);
-
-                $.post('/ORD/Orders/UpdateOrderStatus', {
-                    orderId: orderId,
-                    field: field,
-                    value: newValue
-                })
-                .done(function(response) {
-                    if (response.success) {
-                        $dropdown.data('original-value', newValue);
-
-                        // 統一顯示在畫面中間
-                        Swal.fire({
-                            icon: 'success',
-                            title: '狀態更新成功',
-                            text: getFieldDisplayName(field) + ' 已更新',
-                            timer: 2000,
-                            showConfirmButton: false,
-                            position: 'center'
-                        });
-
-                        // 如果產生出貨單號，顯示提示並重新載入明細
-                        if (field === 'ShippingStatusId' && response.trackingNo) {
-                            setTimeout(function() {
-                                Swal.fire({
-                                    icon: 'info',
-                                    title: '出貨單號已產生',
-                                    text: '單號：' + response.trackingNo,
-                                    timer: 4000,
-                                    showConfirmButton: true,
-                                    confirmButtonText: '確定',
-                                    position: 'center'
-                                });
-
-                                // 重新載入已展開的訂單明細以顯示新出貨單號
-                                var $tr = $dropdown.closest('tr');
-                                var row = table.row($tr);
-                                if (row.child.isShown()) {
-                                    row.child('<div class="text-muted">更新中...</div>').show();
-                                    loadDetail($tr, orderId, row);
-                                }
-                            }, 2200);
-                        }
-                    } else {
-                        $dropdown.val(originalValue);
-                        Swal.fire({
-                            icon: 'error',
-                            title: '更新失敗',
-                            text: response.message || '請稍後再試',
-                            confirmButtonText: '確定',
-                            position: 'center'
-                        });
-                    }
-                })
-                .fail(function(xhr, status, error) {
-                    $dropdown.val(originalValue);
-                    Swal.fire({
-                        icon: 'error',
-                        title: '系統錯誤',
-                        text: '無法連接到服務器',
-                        confirmButtonText: '確定',
-                        position: 'center'
-                    });
-                })
-                .always(function() {
-                    $dropdown.prop('disabled', false);
-                });
-            });
-
-            // ===== 搜尋功能 =====
-            var $form = $('#searchForm');
-            var $hfFrom = $('#hfStartDate');
-            var $hfTo = $('#hfEndDate');
-            var $from = $('#dtFrom');
-            var $to = $('#dtTo');
-            var $q = $('#quickRange');
-
-            if ($hfFrom.length && $hfFrom.val()) $from.val($hfFrom.val());
-            if ($hfTo.length && $hfTo.val()) $to.val($hfTo.val());
-
-            function ensurePage1(){
-                var $p = $form.find('input[name="PageNumber"]');
-                if(!$p.length) {
-                    $p = $('<input type="hidden" name="PageNumber" value="1">').appendTo($form);
-                } else {
-                    $p.val('1');
-                }
-            }
-
-            // 日期處理函數
-            function iso(d){
-                if(!d) return '';
-                var z = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
-                return z.toISOString().slice(0,10);
-            }
-
-            function addMonthsSafe(d, m){
-                var x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-                x.setMonth(x.getMonth() + m);
-                return x;
-            }
-
-            function submitWithDates(from, to){
-                $hfFrom.val(from ? iso(from) : '');
-                $hfTo.val(to ? iso(to) : '');
-                ensurePage1();
-                $form[0].submit();
-            }
-
-            // 下拉選單改變立即提交
-            // 快速篩選要先換算日期才能送出，由下面自己處理
-            $form.find('select').not('#quickRange').on('change', function(){
-                ensurePage1();
-                $form[0].submit();
-            });
-
-            // 關鍵字輸入延遲提交
-            var $kw = $form.find('input[name="Keyword"]');
-            var keyTimer = null;
-            $kw.on('input', function(){
-                clearTimeout(keyTimer);
-                keyTimer = setTimeout(function(){
-                    ensurePage1();
-                    $form[0].submit();
-                }, 400);
-            }).on('keypress', function(e){
-                if(e.which === 13) e.preventDefault();
-            });
-            // 剛打完字就按清除時，不要讓延遲中的查詢蓋掉清除
-            $form.find('[data-list-clear]').on('click', function(){ clearTimeout(keyTimer); });
-
-            // 日期改變自動送出查詢
-            $from.on('change', function(){
-                var fromVal = $(this).val();
-                if (fromVal) {
-                    var fromDate = new Date(fromVal + 'T00:00:00');
-                    var toDate = $to.val() ? new Date($to.val() + 'T00:00:00') : fromDate;
-                    $q.val(''); // 清空快速篩選
-                    submitWithDates(fromDate, toDate);
-                } else {
-                    submitWithDates(null, null);
-                }
-            });
-
-            $to.on('change', function(){
-                var toVal = $(this).val();
-                if (toVal) {
-                    var toDate = new Date(toVal + 'T00:00:00');
-                    var fromDate = $from.val() ? new Date($from.val() + 'T00:00:00') : toDate;
-                    $q.val(''); // 清空快速篩選
-                    submitWithDates(fromDate, toDate);
-                } else {
-                    submitWithDates(null, null);
-                }
-            });
-
-            // 快速篩選
-            $q.on('change', function(){
-                var m = parseInt($(this).val(), 10);
-                if (isNaN(m) || m === 0) {
-                    $from.val('');
-                    $to.val('');
-                    submitWithDates(null, null);
-                    return;
-                }
-                var today = new Date();
-                var to = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-                var from = addMonthsSafe(to, -m);
-                $from.val(iso(from));
-                $to.val(iso(to));
-                submitWithDates(from, to);
-            });
-
-            // ===== 前台顯示切換 =====
-            $(document).on("change", ".toggle-visible", function () {
-                var $checkbox = $(this);
-                var id = $checkbox.data("id");
-                var visible = $checkbox.is(":checked");
-
-                $.post("/ORD/Orders/ToggleVisible", {
-                    orderId: id,
-                    visible: visible
-                }).done(function (res) {
-                    if (res.success) {
-                        Swal.fire({
-                            icon: 'success',
-                            title: visible ? '已設為顯示' : '已設為隱藏',
-                            showConfirmButton: false,
-                            timer: 1200,
-                            position: 'center'
-                        });
-                    } else {
-                        $checkbox.prop("checked", !visible);
-                        Swal.fire({
-                            icon: 'error',
-                            title: '更新失敗',
-                            text: res.message || '請稍後再試',
-                            position: 'center'
-                        });
-                    }
-                }).fail(function() {
-                    $checkbox.prop("checked", !visible);
-                    Swal.fire({
-                        icon: 'error',
-                        title: '系統錯誤',
-                        text: '無法更新狀態',
-                        position: 'center'
-                    });
-                });
-            });
-
-            // ===== 批量更改狀態 =====
-            $("#bulkUpdate").on("click", function () {
-                var ids = getSelectedOrders();
-                if (ids.length === 0) {
-                    Swal.fire({
-                        title: "請先選擇訂單",
-                        icon: "warning",
-                        position: 'center'
-                    });
-                    return;
-                }
-
-                var shippingHtml = '<option value="" selected disabled>請選擇</option>';
-                for (var i = 0; i < shippingStatusOptions.length; i++) {
-                    shippingHtml += '<option value="' + shippingStatusOptions[i].value + '">' + shippingStatusOptions[i].text + '</option>';
-                }
-
-                var orderHtml = '<option value="" selected disabled>請選擇</option>';
-                for (var j = 0; j < orderStatusOptions.length; j++) {
-                    orderHtml += '<option value="' + orderStatusOptions[j].value + '">' + orderStatusOptions[j].text + '</option>';
-                }
-
-                Swal.fire({
-                    title: "批量更改狀態",
-                    position: 'center',
-                    html: '<div>' +
-                        '<label class="mb-2">' +
-                        '<input type="radio" name="bulkType" value="shipping" checked>' +
-                        '<span class="ms-2">配送狀態</span>' +
-                        '</label>' +
-                        '<select id="bulkShipping" class="form-select">' + shippingHtml + '</select>' +
-                        '<div class="my-3"></div>' +
-                        '<label class="mb-2">' +
-                        '<input type="radio" name="bulkType" value="order">' +
-                        '<span class="ms-2">訂單狀態</span>' +
-                        '</label>' +
-                        '<select id="bulkOrder" class="form-select" disabled>' + orderHtml + '</select>' +
-                        '</div>',
-                    didOpen: function() {
-                        $("input[name='bulkType']").on("change", function () {
-                            var isShip = $(this).val() === "shipping";
-                            $("#bulkShipping").prop("disabled", !isShip).val("");
-                            $("#bulkOrder").prop("disabled", isShip).val("");
-                        });
-                    },
-                    preConfirm: function() {
-                        var type = $("input[name='bulkType']:checked").val();
-                        var shipping = $("#bulkShipping").prop("disabled") ? "" : $("#bulkShipping").val();
-                        var order = $("#bulkOrder").prop("disabled") ? "" : $("#bulkOrder").val();
-
-                        if (type === "shipping" && !shipping) {
-                            Swal.showValidationMessage("請先選擇「配送狀態」");
-                            return false;
-                        }
-                        if (type === "order" && !order) {
-                            Swal.showValidationMessage("請先選擇「訂單狀態」");
-                            return false;
-                        }
-
-                        return {
-                            type: type,
-                            shippingStatus: shipping || null,
-                            orderStatus: order || null
-                        };
-                    },
-                    showCancelButton: true,
-                    confirmButtonText: "更新",
-                    cancelButtonText: "取消"
-                }).then(function(result) {
-                    if (!result.isConfirmed) return;
-
-                    $.post('/ORD/Orders/BulkUpdateOrders', {
-                        orderIds: ids,
-                        shippingStatusId: result.value.type === "shipping" ? result.value.shippingStatus : null,
-                        orderStatusId: result.value.type === "order" ? result.value.orderStatus : null
-                    }).done(function (res) {
-                        if (res.success) {
-                            Swal.fire({
-                                title: "更新成功",
-                                icon: "success",
-                                position: 'center'
-                            }).then(function() {
-                                location.reload();
-                            });
-                        } else {
-                            Swal.fire({
-                                title: "更新失敗",
-                                text: res.message || "",
-                                icon: "error",
-                                position: 'center'
-                            });
-                        }
-                    }).fail(function() {
-                        Swal.fire({
-                            title: "系統錯誤",
-                            text: "無法更新狀態",
-                            icon: "error",
-                            position: 'center'
-                        });
-                    });
-                });
-            });
-
-            // ===== 批量列印 =====
-            $("#bulkPrint").on("click", function () {
-                var ids = getSelectedOrders();
-                if (ids.length === 0) {
-                    Swal.fire({
-                        title: "請先選擇訂單",
-                        icon: "warning",
-                        position: 'center'
-                    });
-                    return;
-                }
-                window.open('/ORD/Orders/PrintOrders?ids=' + ids.join(","));
-            });
-
-            // ===== 勾選功能 =====
-            $('#ordersTable').on('change', '.row-check', function(){
-                $(this).closest('tr').toggleClass('is-selected', this.checked);
-            });
-
-            $('#selectAll').on('click', function(){
-                var checked = this.checked;
-                $('.row-check').each(function(){
-                    this.checked = checked;
-                }).trigger('change');
-            });
-
-            // ===== 點訂單編號展開明細 =====
-            $('#ordersTable tbody').on('click', 'td.order-toggle', function () {
-                var $tr = $(this).closest('tr');
-                var row = table.row($tr);
-                var orderId = $tr.data('id');
-
-                if (row.child.isShown()) {
-                    row.child.hide();
-                    $tr.removeClass('shown');
-                } else {
-                    row.child('<div class="text-muted">載入中...</div>').show();
-                    $tr.addClass('shown');
-                    loadDetail($tr, orderId, row);
-                }
-            });
-
-            // ===== 載入訂單明細 =====
-            function loadDetail($tr, orderId, row){
-            $.getJSON('/ORD/Orders/GetOrderDetails', { orderId: orderId })
-                .done(function (data) {
-                    if (!data || data.error) {
-                        row.child('<div class="text-danger">查無訂單資料</div>').show();
-                        return;
-                    }
-                    var o = data.order || {};
-                    var items = data.items || [];
-
-                    // 根據配送狀態和出貨單號決定顯示內容
-                    var trackingDisplay;
-                    if (o.trackingNumber && o.trackingNumber.trim() !== '') {
-                        // 有出貨單號就顯示
-                        trackingDisplay = o.trackingNumber;
-                    } else if (o.shippingStatusId === '已出貨' || o.shippingStatusId === 'shipped') {
-                        // 狀態是已出貨但沒有單號
-                        trackingDisplay = '處理中，請稍候';
-                    } else {
-                        // 未出貨狀態
-                        trackingDisplay = '（出貨後顯示配送單號）';
-                    }
-
-                    var html = '<div class="order-detail-card">' +
-                        '<h6>收件資訊</h6>' +
-                        '<p><strong>收件人：</strong>' + tHerd.escapeHtml(o.receiverName || '-') + '</p>' +
-                        '<p><strong>電話：</strong>' + tHerd.escapeHtml(o.receiverPhone || '-') + '</p>' +
-                        '<p><strong>地址：</strong>' + tHerd.escapeHtml(o.receiverAddress || '-') + '</p>' +
-                        '<p><strong>配送方式：</strong>' + tHerd.escapeHtml(o.shippingMethod || '-') + '</p>' +
-                        '<p><strong>出貨單號：</strong>' + tHerd.escapeHtml(trackingDisplay) + '</p>' +
-                        '</div>' +
-                        '<h6>商品明細</h6>' +
-                        '<table class="table table-sm">' +
-                        '<thead><tr><th>商品</th><th>規格</th><th>單價</th><th>數量</th><th>庫存</th><th>小計</th></tr></thead>' +
-                        '<tbody>';
-
-                    for (var i = 0; i < items.length; i++) {
-                        var item = items[i];
-                        var stockClass = (item.qty > item.stockQty) ? "text-danger fw-bold" : "text-success";
-                        html += '<tr>' +
-                            '<td>' + tHerd.escapeHtml(item.productName) + '</td>' +
-                            '<td>' + tHerd.escapeHtml(item.skuSpec) + '</td>' +
-                            '<td>' + 'NT$' + Number(item.unitPrice).toLocaleString() + '</td>' +
-                            '<td>' + item.qty + '</td>' +
-                            '<td class="' + stockClass + '">' + item.stockQty + '</td>' +
-                            '<td>' + 'NT$' + Number(item.subtotal).toLocaleString() + '</td>' +
-                            '</tr>';
-                    }
-
-                    html += '</tbody></table>' +
-                        '<div class="order-summary">' +
-                        '<p><strong>優惠券：</strong>' + tHerd.escapeHtml(o.couponName || '-') + '</p>'+
-                        '<p><strong>優惠折扣：</strong>' + 'NT$' + Number(o.discountTotal || 0).toLocaleString() + '</p>' +
-                        '<p><strong>運費：</strong>' + 'NT$' + Number(o.shippingFee || 0).toLocaleString() + '</p>' +
-                        '<p><strong>總金額：</strong>' + 'NT$' + Number(o.totalAmount || 0).toLocaleString() + '</p>' +
-                        '</div>';
-
-                    row.child(html).show();
-                })
-                .fail(function(xhr, status, error) {
-                    console.error('載入明細失敗:', error);
-                    row.child('<div class="text-danger">載入失敗：' + error + '</div>').show();
-                });
-        }
-        
-
-            // ===== 取得勾選的訂單 =====
-            function getSelectedOrders() {
-                var selected = [];
-                $(".row-check:checked").each(function() {
-                    selected.push($(this).val());
-                });
-                return selected;
-            }
-
-            // ===== 輔助函數 =====
-            function getFieldDisplayName(field) {
-                switch(field) {
-                    case 'PaymentStatus': return '付款狀態';
-                    case 'ShippingStatusId': return '配送狀態';
-                    case 'OrderStatusId': return '訂單狀態';
-                    default: return '狀態';
-                }
-            }
-
-            // ===== 分頁功能 =====
-
-
-
+        initOrders({
+            list: '@Url.Action("List")',
+            details: '@Url.Action("Details")',
+            change: '@Url.Action("ChangeStatus")',
+            bulk: '@Url.Action("Bulk")',
+            visible: '@Url.Action("ToggleVisible")',
+            print: '@Url.Action("Print")'
         });
     </script>
 }

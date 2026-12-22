@@ -1,0 +1,45 @@
+@model OrderDetailsDto
+<div class="modal-body">
+    <dl class="info-list">
+        <dt>狀態</dt>
+        <dd>
+            <span class="badge badge-tag">付款：@Model.PaymentText</span>
+            <span class="badge badge-tag">配送：@Model.ShippingText</span>
+            <span class="badge badge-tag">訂單：@Model.OrderText</span>
+        </dd>
+        <dt>會員</dt>
+        <dd>@(Model.MemberName ?? "－")</dd>
+        <dt>收件人</dt>
+        <dd>@Model.ReceiverName　@Model.ReceiverPhone</dd>
+        <dt>地址</dt>
+        <dd>@Model.ReceiverAddress</dd>
+        <dt>配送方式</dt>
+        <dd>@(Model.ShippingMethod ?? "－")</dd>
+        <dt>出貨單號</dt>
+        <dd>@(Model.TrackingNumber ?? "配送狀態改成已出貨時自動產生")</dd>
+        <dt>時間</dt>
+        <dd>
+            建立 @Model.CreatedDate.ToString("yyyy/MM/dd HH:mm")
+            @if (Model.DeliveredDate is { } delivered)
+            {
+                <text>　送達 @delivered.ToString("yyyy/MM/dd HH:mm")</text>
+            }
+            @if (Model.CompletedDate is { } completed)
+            {
+                <text>　完成 @completed.ToString("yyyy/MM/dd HH:mm")</text>
+            }
+        </dd>
+        @if (Model.Returns.Count > 0)
+        {
+            <dt>退換貨</dt>
+            <dd>
+                <a asp-controller="Rma" asp-action="Index" asp-route-keyword="@Model.OrderNo" asp-route-tab="@ReturnFilter.AllTab">@string.Join("、", Model.Returns.Select(r => r.StatusText))</a>
+            </dd>
+        }
+    </dl>
+    <h6 class="dialog-section">商品</h6>
+    <partial name="_OrderItems" model="Model" />
+</div>
+<div class="modal-footer">
+    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">關閉</button>
+</div>

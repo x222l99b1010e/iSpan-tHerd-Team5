@@ -1,0 +1,83 @@
+namespace tHerdBackend.Core.DTOs.ORD
+{
+	/// <summary>訂單狀態（SYS_Code ORD/07）</summary>
+	public static class OrderStatuses
+	{
+		public const string CodeId = "07";
+		public const string Pending = "pending";
+		public const string Confirmed = "confirmed";
+		public const string Processing = "processing";
+		public const string Completed = "completed";
+		public const string Returning = "rmaing";
+		public const string Cancelled = "cancelled";
+
+		/// <summary>照處理流程排，畫面的選單用這個順序</summary>
+		public static readonly string[] All = [Pending, Confirmed, Processing, Completed, Returning, Cancelled];
+	}
+
+	/// <summary>付款狀態（SYS_Code ORD/04）</summary>
+	public static class PaymentStatuses
+	{
+		public const string CodeId = "04";
+		public const string Pending = "pending";
+		public const string Auth = "auth";
+		public const string Paid = "paid";
+		public const string Failed = "failed";
+		public const string Refunding = "refunding";
+		public const string Refunded = "refunded";
+
+		public static readonly string[] All = [Pending, Auth, Paid, Failed, Refunding, Refunded];
+	}
+
+	/// <summary>配送狀態（SYS_Code ORD/05）</summary>
+	public static class ShippingStatuses
+	{
+		public const string CodeId = "05";
+		public const string Unshipped = "unshipped";
+		public const string Pending = "pending";
+		public const string Picking = "picking";
+		public const string Packed = "packed";
+		public const string Shipped = "shipped";
+		public const string Shipping = "shipping";
+		public const string Delivered = "delivered";
+		public const string Returned = "returned";
+
+		public static readonly string[] All = [Unshipped, Pending, Picking, Packed, Shipped, Shipping, Delivered, Returned];
+
+		/// <summary>貨還在倉庫</summary>
+		public static readonly string[] BeforeShipment = [Unshipped, Pending, Picking, Packed];
+	}
+
+	/// <summary>退換貨申請的狀態（SYS_Code ORD/06）</summary>
+	public static class ReturnStatuses
+	{
+		public const string CodeId = "06";
+		public const string Pending = "pending";
+		public const string Review = "review";
+		public const string Refunding = "refunding";
+		public const string Reshipping = "reshipping";
+		public const string Done = "done";
+		public const string Rejected = "rejected";
+
+		public static readonly string[] All = [Pending, Review, Refunding, Reshipping, Done, Rejected];
+	}
+
+	/// <summary>退換貨申請的類型（SYS_Code ORD/08）、範圍（10）與原因（09）</summary>
+	public static class ReturnCodes
+	{
+		public const string TypeCodeId = "08";
+		public const string Refund = "refund";
+		public const string Reship = "reship";
+
+		public const string ReasonCodeId = "09";
+
+		public const string ScopeCodeId = "10";
+		public const string ScopeItems = "items";
+	}
+
+	/// <summary>訂單的三種狀態欄位</summary>
+	public enum OrderStatusField { Payment, Shipping, Order }
+
+	/// <summary>狀態選項：代碼與中文</summary>
+	public record StatusOption(string Value, string Text);
+}

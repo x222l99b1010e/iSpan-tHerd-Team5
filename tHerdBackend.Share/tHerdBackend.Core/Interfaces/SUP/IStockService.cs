@@ -21,6 +21,12 @@ namespace tHerdBackend.Core.Interfaces.SUP
 		/// <summary>退貨入庫，退回這筆訂單明細當初出庫的批號</summary>
 		Task<StockChangeDto> ReturnAsync(int orderItemId, int skuId, int qty, int userId, string? remark, CancellationToken ct = default);
 
+		/// <summary>
+		/// 取消還沒出貨的訂單，把賣掉的數量加回來。有出庫紀錄的退回原本的批號；
+		/// 前台結帳只扣 SKU 庫存、沒有指定批號，那一部分就只加回 SKU 庫存
+		/// </summary>
+		Task RestoreUnshippedAsync(int orderItemId, int skuId, int qty, int userId, string? remark, CancellationToken ct = default);
+
 		/// <summary>只調整一個批號：增加、減少或到期報廢</summary>
 		Task<StockChangeDto> ChangeBatchAsync(StockBatchMoveDto form, int userId, CancellationToken ct = default);
 

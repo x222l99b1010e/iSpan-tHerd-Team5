@@ -1,0 +1,36 @@
+@model OrderBulkStatusDto
+@{
+    var options = (OrderStatusOptions)ViewData["Options"]!;
+}
+<form asp-action="Bulk" method="post" novalidate>
+    <div class="modal-body">
+        <p>已勾選 <strong id="bulkCount"></strong> 張訂單。不能改成所選狀態的訂單會略過，並列出原因。</p>
+        <div class="mb-3">
+            <span class="form-label d-block">要改哪一個狀態</span>
+            <div class="form-check form-check-inline">
+                <input type="radio" class="form-check-input" asp-for="Field" value="@OrderStatusField.Shipping" id="bulkShipping" />
+                <label class="form-check-label" for="bulkShipping">配送狀態</label>
+            </div>
+            <div class="form-check form-check-inline">
+                <input type="radio" class="form-check-input" asp-for="Field" value="@OrderStatusField.Order" id="bulkOrder" />
+                <label class="form-check-label" for="bulkOrder">訂單狀態</label>
+            </div>
+        </div>
+        <label asp-for="To" class="form-label required"></label>
+        <select asp-for="To" class="form-select">
+            <option value="">請選擇</option>
+            @foreach (var (field, items) in new[] { (OrderStatusField.Shipping, options.Shipping), (OrderStatusField.Order, options.Order) })
+            {
+                foreach (var option in items)
+                {
+                    <option value="@option.Value" data-field="@field">@option.Text</option>
+                }
+            }
+        </select>
+        <span asp-validation-for="To"></span>
+    </div>
+    <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+        <button type="submit" class="btn btn-primary">修改</button>
+    </div>
+</form>

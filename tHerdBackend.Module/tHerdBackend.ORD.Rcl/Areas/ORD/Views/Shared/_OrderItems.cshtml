@@ -1,0 +1,53 @@
+@model OrderDetailsDto
+@* 訂單的商品與金額，訂單明細與退換貨審核共用 *@
+<div class="table-responsive">
+    <table class="table align-middle mb-2">
+        <thead>
+            <tr>
+                <th>商品</th>
+                <th>規格</th>
+                <th class="text-end">單價</th>
+                <th class="text-end">數量</th>
+                @if (Model.IsBeforeShipment && !Model.IsCancelled)
+                {
+                    <th class="text-end" data-help="這個 SKU 現在的庫存。下單時已經先扣掉這張訂單的數量。">剩餘庫存</th>
+                }
+                <th class="text-end">小計</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in Model.Items)
+            {
+                <tr>
+                    <td>@item.ProductName</td>
+                    <td>@(item.SpecCode ?? "－")</td>
+                    <td class="text-end text-nowrap">@item.UnitPrice.ToMoney()</td>
+                    <td class="text-end">@item.Qty</td>
+                    @if (Model.IsBeforeShipment && !Model.IsCancelled)
+                    {
+                        <td class="text-end">@item.StockQty</td>
+                    }
+                    <td class="text-end text-nowrap">@item.Subtotal.ToMoney()</td>
+                </tr>
+            }
+            @if (Model.Items.Count == 0)
+            {
+                <tr><td colspan="6" class="text-center text-muted">這張訂單沒有商品明細</td></tr>
+            }
+        </tbody>
+    </table>
+</div>
+<dl class="amount-list">
+    <dt>商品小計</dt>
+    <dd>@Model.Subtotal.ToMoney()</dd>
+    <dt>優惠折扣@(Model.CouponName == null ? "" : $"（{Model.CouponName}）")</dt>
+    <dd>@((-Model.DiscountTotal).ToMoney())</dd>
+    <dt>運費</dt>
+    <dd>@Model.ShippingFee.ToMoney()</dd>
+    <dt class="amount-total">總金額</dt>
+    <dd class="amount-total">@Model.Total.ToMoney()</dd>
+</dl>
+@if (Model.Items.Count > 0 && !Model.ItemsMatchSubtotal)
+{
+    <p class="text-muted small mb-0"><i class="fa-solid fa-circle-info me-1"></i>這張訂單的明細加總（@Model.Items.Sum(i => i.Subtotal).ToMoney()）和商品小計不同，以商品小計為準。</p>
+}

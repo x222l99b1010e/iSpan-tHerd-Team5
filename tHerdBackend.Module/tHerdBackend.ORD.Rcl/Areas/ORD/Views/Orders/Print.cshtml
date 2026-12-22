@@ -1,0 +1,149 @@
+@model List<OrderDetailsDto>
+@{
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="utf-8" />
+    <title>出貨單</title>
+    <style>
+        body {
+            margin: 20px;
+            font-family: "Microsoft JhengHei", Arial, sans-serif;
+        }
+
+        h1 {
+            margin: 0 0 20px;
+            font-size: 1.5rem;
+            text-align: center;
+        }
+
+        .sheet + .sheet {
+            break-before: page;
+            padding-top: 20px;
+        }
+
+        .info {
+            display: grid;
+            grid-template-columns: max-content 1fr max-content 1fr;
+            gap: 6px 12px;
+            margin: 0;
+        }
+
+        .info dt {
+            font-weight: 700;
+        }
+
+        .info dd {
+            margin: 0;
+        }
+
+        .info .wide {
+            grid-column: 2 / -1;
+        }
+
+        .cancelled {
+            margin: 0 0 16px;
+            padding: 8px;
+            border: 2px solid #000;
+            font-size: 1.25rem;
+            font-weight: 700;
+            text-align: center;
+        }
+
+        table {
+            width: 100%;
+            margin-top: 16px;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            padding: 6px;
+            border: 1px solid #000;
+        }
+
+        th {
+            background: #f2f2f2;
+        }
+
+        .number {
+            text-align: right;
+            white-space: nowrap;
+        }
+
+        .summary {
+            margin-top: 16px;
+            text-align: right;
+        }
+
+        .summary p {
+            margin: 2px 0;
+        }
+
+        @@page {
+            margin: 15mm;
+        }
+    </style>
+</head>
+<body>
+    @foreach (var order in Model)
+    {
+        <section class="sheet">
+            <h1>tHerd 出貨單</h1>
+            @if (order.IsCancelled)
+            {
+                <p class="cancelled">這張訂單已取消，請勿出貨</p>
+            }
+            <dl class="info">
+                <dt>訂單編號</dt>
+                <dd>@order.OrderNo</dd>
+                <dt>訂單日期</dt>
+                <dd>@order.CreatedDate.ToString("yyyy/MM/dd")</dd>
+                <dt>出貨單號</dt>
+                <dd>@(order.TrackingNumber ?? "還沒出貨")</dd>
+                <dt>配送方式</dt>
+                <dd>@(order.ShippingMethod ?? "－")</dd>
+                <dt>收件人</dt>
+                <dd>@order.ReceiverName</dd>
+                <dt>電話</dt>
+                <dd>@order.ReceiverPhone</dd>
+                <dt>地址</dt>
+                <dd class="wide">@order.ReceiverAddress</dd>
+            </dl>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>商品名稱</th>
+                        <th>規格</th>
+                        <th>單價</th>
+                        <th>數量</th>
+                        <th>小計</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in order.Items)
+                    {
+                        <tr>
+                            <td>@item.ProductName</td>
+                            <td>@item.SpecCode</td>
+                            <td class="number">@item.UnitPrice.ToMoney()</td>
+                            <td class="number">@item.Qty</td>
+                            <td class="number">@item.Subtotal.ToMoney()</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+
+            <div class="summary">
+                <p>商品小計：@order.Subtotal.ToMoney()</p>
+                <p>優惠折扣：@order.DiscountTotal.ToMoney()@(order.CouponName == null ? "" : $"（{order.CouponName}）")</p>
+                <p>運費：@order.ShippingFee.ToMoney()</p>
+                <p><strong>總金額：@order.Total.ToMoney()</strong></p>
+            </div>
+        </section>
+    }
+    <script>window.addEventListener('load', () => window.print());</script>
+</body>
+</html>
