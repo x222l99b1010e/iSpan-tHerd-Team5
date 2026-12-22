@@ -29,7 +29,8 @@ namespace tHerdBackend.Infra.Helpers
             _logger = logger;
         }
 
-        protected sealed record UploadOutcome(bool Success, string Message);
+        /// <param name="FileIds">存好的檔案編號，選擇圖片視窗上傳後直接幫使用者勾選</param>
+        protected sealed record UploadOutcome(bool Success, string Message, IReadOnlyList<int>? FileIds = null);
 
         /// <summary>
         /// 上傳檔案。表單欄位：Meta[i].File、Meta[i].AltText、Meta[i].Caption。
@@ -111,13 +112,14 @@ namespace tHerdBackend.Infra.Helpers
             if (!success)
                 return new UploadOutcome(false, string.IsNullOrWhiteSpace(message) ? UploadFailedMessage : message);
 
-            var saved = json.TryGetProperty("data", out var d) && d.ValueKind == JsonValueKind.Array ? d.GetArrayLength() : 0;
-            if (saved == 0)
+            var ids = json.TryGetProperty("data", out var d) && d.ValueKind == JsonValueKind.Array
+                ? d.EnumerateArray().Select(f => f.GetProperty("FileId").GetInt32()).ToList()
+                : new List<int>();
+            if (ids.Count == 0)
                 return new UploadOutcome(false, UploadFailedMessage);
-            if (saved < uploadDto.Meta.Count)
-                return new UploadOutcome(true, $"成功上傳 {saved} 個檔案，另有 {uploadDto.Meta.Count - saved} 個失敗");
 
-            return new UploadOutcome(true, $"成功上傳 {saved} 個檔案");
+            var failed = uploadDto.Meta.Count - ids.Count;
+            return new UploadOutcome(true, $"成功上傳 {ids.Count} 個檔案" + (failed > 0 ? $"，另有 {failed} 個失敗" : ""), ids);
         }
 
         private async Task<UploadOutcome> UploadToLocalAsync(AssetFileUploadDto uploadDto, string moduleId, string progId, CancellationToken ct)
@@ -131,7 +133,7 @@ namespace tHerdBackend.Infra.Helpers
 
             Directory.CreateDirectory(targetDir);
 
-            var saved = 0;
+            var ids = new List<int>();
             foreach (var meta in uploadDto.Meta)
             {
                 var ext = AssetUploadRules.GetExtension(meta.File.FileName);
@@ -143,8 +145,7 @@ namespace tHerdBackend.Infra.Helpers
                     await using (var stream = new FileStream(filePath, FileMode.CreateNew))
                         await meta.File.CopyToAsync(stream, ct);
 
-                    await _fileService.AddLocalFileAsync(uploadDto, meta, $"/uploads/{moduleId}/{progId}/{fileName}", ct);
-                    saved++;
+                    ids.Add(await _fileService.AddLocalFileAsync(uploadDto, meta, $"/uploads/{moduleId}/{progId}/{fileName}", ct));
                 }
                 catch
                 {
@@ -154,7 +155,7 @@ namespace tHerdBackend.Infra.Helpers
                 }
             }
 
-            return new UploadOutcome(true, $"成功上傳 {saved} 個檔案");
+            return new UploadOutcome(true, $"成功上傳 {ids.Count} 個檔案", ids);
         }
     }
 }

@@ -162,12 +162,6 @@
     </div>
 </div>
 
-@* 編輯圖片頁面 *@
-@await Component.InvokeAsync("UpdateImage", new { 
-    title = "圖片資訊", 
-    file = new SysAssetFileDto()
-})
-
 <div class="modal fade" id="previewModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-xl">
         <div class="modal-content bg-dark">
@@ -179,6 +173,7 @@
 </div>
 
 @section Scripts {
+    <partial name="_ImageTools" />
     @* jsTree *@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jstree/3.3.12/jstree.min.js" integrity="sha384-rCrHshtE6GZUAsykqKBcqaLf4HE5eClDpD23L6y6S2qMwMeirMo1sp8YWDAMnBPT" crossorigin="anonymous"></script>
 
@@ -769,25 +764,8 @@
                 return; // 不執行後面的圖片編輯邏輯
             }
 
-            // 檔案：開啟圖片資訊
-            try {
-                const res = await fetch(`${window.location.origin}/SYS/Images/GetFileDetail?fileId=${id}`);
-                const raw = await res.json();
-
-                if (!res.ok || raw.success === false) {
-                    throw new Error(raw.message || "伺服器回傳錯誤");
-                }
-
-                const data = raw.data || raw;
-                await openImageModal(data, "#imgMetaModal");
-            } catch (err) {
-                console.error("❌ 載入圖片資訊錯誤:", err);
-                Swal.fire({
-                    icon: "error",
-                    title: "載入失敗",
-                    text: "無法載入圖片資訊，請稍後再試。"
-                });
-            }
+            // 檔案：開啟圖片資訊，存檔後更新清單
+            if (await tHerd.images.edit(id)) table.ajax.reload(null, false);
         });
 
         // 刪除
@@ -1053,20 +1031,6 @@
                     title: '系統錯誤',
                     text: '無法連線至伺服器或伺服器發生未預期錯誤。'
                 });
-            }
-        });
-
-        // === 當圖片資訊視窗關閉時，自動刷新 DataTable ===
-        document.getElementById('imgMetaModal').addEventListener('hidden.bs.modal', function () {
-            if (window.table) {
-                table.ajax.reload(null, false); // false = 保留目前頁碼
-            }
-        });
-
-        // === 全域事件：收到圖片更新 → 自動刷新 DataTable ===
-        window.document.addEventListener("imageMetaUpdated", async () => {
-            if (window.table) {
-                await table.ajax.reload(null, false);
             }
         });
     </script>

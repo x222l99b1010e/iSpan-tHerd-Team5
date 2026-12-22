@@ -1,80 +1,63 @@
-﻿@using tHerdBackend.Core.DTOs
-@using System.Linq
-@model List<SysAssetFileDto>
 @{
     ViewData["Title"] = "上傳測試";
 }
-
-@{
-    const string updateApiUrl = "/SYS/Images/UpdateFile";
-    const string deleteApiUrl = "/SYS/Images/DeleteFile";
-}
-
 
 <div class="card mb-4">
     <div class="card-header list-head">
         <h6 class="m-0">已上傳的檔案</h6>
         <div class="list-actions">
-            <button type="button"
-                    class="btn btn-primary"
-                    data-bs-toggle="modal"
-                    data-bs-target="#uploadImageModal">
-                <i class="bi bi-upload me-1"></i>檔案上傳
-            </button>
+            <button type="button" class="btn btn-primary" id="btnUpload"><i class="fa-solid fa-upload me-1"></i>上傳檔案</button>
         </div>
     </div>
     <div class="card-body">
-        <!-- 檔案清單容器（Partial 可被 AJAX 刷新）；預設先留空，讓 JS 初次載入時顯示全域遮罩 -->
-        <div id="fileListContainer"></div>
+        <div class="image-grid" id="files"></div>
+        <button type="button" class="btn btn-outline-secondary mt-3 d-none" id="btnMore">顯示更多</button>
     </div>
 </div>
 
-<!-- 上傳模組（Modal） -->
-@await Component.InvokeAsync("UploadImageModal", new {
-    moduleId = ViewContext.RouteData.Values["area"],
-    progId = ViewContext.RouteData.Values["controller"],
-    modalId = "uploadImageModal"
-})
-
-<!-- 編輯圖片 -->
-@await Component.InvokeAsync("UpdateImage", new { 
-    title = "圖片資訊",
-    file = new SysAssetFileDto()
-})
-
 @section Scripts {
+    <partial name="_ImageTools" />
     <script>
-        document.addEventListener("DOMContentLoaded", async function () {
-            // 初始化上傳模組
-            UploadImageModal.init("uploadImageModal");
+        (function () {
+            const target = { moduleId: 'SYS', progId: 'UploadTest' };
+            const grid = document.getElementById('files');
+            const more = document.getElementById('btnMore');
+            let page = 0;
 
-            // === 顯示全域遮罩 ===
-            if (typeof showGlobalLoading === "function") {
-                showGlobalLoading("載入中，請稍候...");
+            function tile(file) {
+                const node = document.createElement('button');
+                node.type = 'button';
+                node.className = 'image-tile' + (file.isActive ? '' : ' is-inactive');
+                const name = document.createElement('span');
+                name.className = 'image-name';
+                name.textContent = name.title = tHerd.images.nameOf(file);
+                node.append(tHerd.images.thumb(file), name);
+                node.addEventListener('click', async () => {
+                    const updated = await tHerd.images.edit(file.fileId);
+                    if (updated) node.replaceWith(tile(updated));
+                });
+                return node;
             }
 
-            try {
-                // 呼叫初次載入函式（由 update-image.js 提供）
-                if (typeof refreshFileList === "function") {
-                    await refreshFileList();
-                } else {
-                    console.warn("⚠️ 找不到 refreshFileList()");
-                }
-            } catch (err) {
-                console.error("❌ 初次載入失敗：", err);
-                Swal.fire("錯誤", "載入圖片列表時發生問題", "error");
-            } finally {
-                // === 隱藏全域遮罩 ===
-                if (typeof hideGlobalLoading === "function") {
-                    hideGlobalLoading();
-                }
+            async function load(nextPage) {
+                const query = new URLSearchParams({ ...target, pageIndex: nextPage });
+                const response = await fetch('@Url.Action("GetFilesByProg", "UploadTest", new { area = "SYS" })?' + query);
+                if (!response.ok) return tHerd.error('檔案讀取失敗，請重新整理頁面再試');
+
+                const result = await response.json();
+                page = nextPage;
+                if (page === 1) grid.replaceChildren();
+                grid.append(...result.items.map(tile));
+                if (!result.total) grid.innerHTML = '<div class="image-empty">還沒有檔案</div>';
+                more.classList.toggle('d-none', page * result.pageSize >= result.total);
             }
 
-            // Debug：確認全域遮罩存在
-            const loader = document.getElementById("globalLoading");
-            if (!loader) {
-                console.warn("⚠️ 找不到 #globalLoading，請確認 _GlobalLoadingPartial 有正確載入。");
-            }
-        });
+            more.addEventListener('click', () => load(page + 1));
+            document.getElementById('btnUpload').addEventListener('click', async () => {
+                const ids = await tHerd.images.upload(target);
+                if (ids.length) load(1);
+            });
+            load(1);
+        })();
     </script>
 }

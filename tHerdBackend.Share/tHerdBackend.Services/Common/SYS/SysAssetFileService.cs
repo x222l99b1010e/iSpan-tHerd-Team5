@@ -16,7 +16,6 @@ namespace tHerdBackend.Services.Common.SYS
         public const int MaxFolderNameLength = 100; // 資料夾名稱（欄位上限 200，留餘裕）
         public const int MaxPageLength = 200;       // 資料夾列表每頁筆數
         public const int MaxKeywordLength = 100;
-        public const int MaxImageSide = 20000;      // 圖片寬、高的合理上限
 
         private readonly ISysAssetFileRepository _frepo;
 
@@ -50,7 +49,6 @@ namespace tHerdBackend.Services.Common.SYS
 
         public Task<PagedResult<SysAssetFileDto>> GetPagedFilesAsync(ImageFilterQueryDto query, CancellationToken ct = default)
         {
-            query ??= new ImageFilterQueryDto();
             query.PageIndex = Math.Max(1, query.PageIndex);
             query.PageSize = Math.Clamp(query.PageSize, 1, ImageFilterQueryDto.MaxPageSize);
             if (query.Keyword != null && query.Keyword.Length > MaxKeywordLength)
@@ -58,22 +56,17 @@ namespace tHerdBackend.Services.Common.SYS
             return _frepo.GetPagedFilesAsync(query, ct);
         }
 
-        public Task<List<SysAssetFileDto>> GetFilesByProg(string moduleId, string progId, CancellationToken ct = default)
-            => _frepo.GetFilesByProg(moduleId, progId, ct);
-
         public Task<SysAssetFileDto?> GetFileById(int id, CancellationToken ct = default)
             => _frepo.GetFileById(id, ct);
 
-        public async Task AddLocalFileAsync(AssetFileUploadDto uploadDto, AssetFileDetailsDto meta, string fileUrl, CancellationToken ct = default)
-            => await _frepo.AddLocalFileAsync(uploadDto, meta, fileUrl, ct);
+        public Task<int> AddLocalFileAsync(AssetFileUploadDto uploadDto, AssetFileDetailsDto meta, string fileUrl, CancellationToken ct = default)
+            => _frepo.AddLocalFileAsync(uploadDto, meta, fileUrl, ct);
 
         public Task<object> AddFilesAsync(AssetFileUploadDto uploadDto, CancellationToken ct = default)
             => _frepo.AddFilesAsync(uploadDto, ct);
 
-        public Task<object> UpdateImageMeta(SysAssetFileDto dto, CancellationToken ct = default)
+        public Task<object> UpdateImageMeta(ImageMetaDto dto, CancellationToken ct = default)
         {
-            if (dto == null)
-                return Task.FromResult(Fail("空的輸入資料"));
             if (dto.FileId <= 0)
                 return Task.FromResult(Fail("檔案編號無效"));
 
@@ -83,9 +76,6 @@ namespace tHerdBackend.Services.Common.SYS
             var metaError = AssetUploadRules.CheckMeta(dto.AltText, dto.Caption);
             if (metaError != null)
                 return Task.FromResult(Fail(metaError));
-
-            if (dto.Width is < 0 or > MaxImageSide || dto.Height is < 0 or > MaxImageSide)
-                return Task.FromResult(Fail($"寬、高需介於 0 到 {MaxImageSide}"));
 
             return _frepo.UpdateImageMeta(dto, ct);
         }

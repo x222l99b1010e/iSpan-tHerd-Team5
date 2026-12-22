@@ -62,7 +62,7 @@ namespace tHerdBackend.Infra.Repository.SYS
         };
 
         #region === 本地上傳（自動建立 Folder 結構） ===
-        public async Task AddLocalFileAsync(
+        public async Task<int> AddLocalFileAsync(
             AssetFileUploadDto uploadDto,
             AssetFileDetailsDto meta,
             string fileUrl,
@@ -125,8 +125,9 @@ namespace tHerdBackend.Infra.Repository.SYS
                 FolderId = uploadDto.FolderId,
             };
 
-            await _db.SysAssetFiles.AddAsync(entity, ct);
+            _db.SysAssetFiles.Add(entity);
             await _db.SaveChangesAsync(ct);
+            return entity.FileId;
         }
 
         /// <summary>
@@ -697,75 +698,43 @@ namespace tHerdBackend.Infra.Repository.SYS
         }
         #endregion
 
-        #region === 圖片管理後臺查詢 ===
+        #region === 檔案查詢 ===
         /// <summary>
-        /// 後台圖片管理：用於分頁顯示圖片列表
+        /// 「模組／程式」資料夾底下的檔案（例如 PROD / Products），新的在前
         /// </summary>
         public async Task<PagedResult<SysAssetFileDto>> GetPagedFilesAsync(ImageFilterQueryDto query, CancellationToken ct = default)
         {
-            var q = _db.SysAssetFiles.Where(f => !f.IsDeleted).AsQueryable();
+            var folderId = await _db.SysFolders
+                .Where(f => f.FolderName == query.ProgId && f.Parent.FolderName == query.ModuleId && f.Parent.ParentId == null)
+                .Select(f => (int?)f.FolderId)
+                .FirstOrDefaultAsync(ct);
 
+            var result = new PagedResult<SysAssetFileDto> { PageIndex = query.PageIndex, PageSize = query.PageSize };
+            if (folderId == null) return result;
+
+            var files = _db.SysAssetFiles.AsNoTracking().Where(f => f.FolderId == folderId && !f.IsDeleted);
+            if (query.ActiveOnly)
+                files = files.Where(f => f.IsActive);
             if (!string.IsNullOrWhiteSpace(query.Keyword))
-            {
-                q = q.Where(f =>
-                    f.AltText.Contains(query.Keyword) ||
-                    f.Caption.Contains(query.Keyword));
-            }
+                files = files.Where(f => f.AltText.Contains(query.Keyword)
+                                      || f.Caption.Contains(query.Keyword)
+                                      || f.FileKey.Contains(query.Keyword));
 
-            var totalCount = await q.CountAsync(ct);
+            result.TotalCount = await files.CountAsync(ct);
 
-            var items = await q
-                .OrderByDescending(f => f.CreatedDate)
+            // 先排序取出這一頁的編號再讀內容：文字欄位宣告得很寬，帶著整列排序會先等一大塊記憶體（實測 6,889 筆要 25 秒）
+            var ids = await files.OrderByDescending(f => f.FileId)
+                .Select(f => f.FileId)
                 .Skip((query.PageIndex - 1) * query.PageSize)
                 .Take(query.PageSize)
-                .Select(ToDto)
                 .ToListAsync(ct);
 
-            return new PagedResult<SysAssetFileDto>
-            {
-                TotalCount = totalCount,
-                PageIndex = query.PageIndex,
-                PageSize = query.PageSize,
-                Items = items
-            };
-        }
-        #endregion
-
-        #region === 其他查詢功能 ===
-        /// <summary>
-        /// 依模組與程式代號取得該資料夾底下的所有檔案
-        /// 例如：moduleId = "PROD", progId = "ProductEdit"
-        /// </summary>
-        public async Task<List<SysAssetFileDto>> GetFilesByProg(string moduleId, string progId, CancellationToken ct = default)
-        {
-            // === 1️ 找到對應的模組資料夾 ===
-            var moduleFolder = await _db.SysFolders
-                .FirstOrDefaultAsync(f => f.ParentId == null && f.FolderName == moduleId, ct);
-
-            if (moduleFolder == null)
-            {
-                // 模組不存在，直接回傳空集合
-                return new List<SysAssetFileDto>();
-            }
-
-            // === 2️ 找到對應的程式資料夾（模組底下） ===
-            var progFolder = await _db.SysFolders
-                .FirstOrDefaultAsync(f => f.ParentId == moduleFolder.FolderId && f.FolderName == progId, ct);
-
-            if (progFolder == null)
-            {
-                // 程式資料夾不存在
-                return new List<SysAssetFileDto>();
-            }
-
-            // === 3️ 取得該資料夾底下的檔案 ===
-            var files = await _db.SysAssetFiles
-                .Where(f => f.FolderId == progFolder.FolderId && !f.IsDeleted)
+            var rows = await _db.SysAssetFiles.AsNoTracking()
+                .Where(f => ids.Contains(f.FileId))
                 .Select(ToDto)
                 .ToListAsync(ct);
-
-            // 排序放在取回之後做：欄位宣告得很寬，資料庫排序要先等一大塊記憶體（實測 6,889 筆要 25 秒，不排序只要 0.3 秒）
-            return files.OrderByDescending(f => f.CreatedDate).ToList();
+            result.Items = rows.OrderByDescending(f => f.FileId).ToList();
+            return result;
         }
 
         /// <summary>
@@ -1092,10 +1061,9 @@ namespace tHerdBackend.Infra.Repository.SYS
 
         #region 修改 / 刪除圖片屬性
         /// <summary>
-        /// 更新圖片的 AltText / Caption / 寬高 / 啟用狀態
-        /// 對應「圖片資訊」Modal 的儲存（欄位長度、寬高範圍已由 Service 檢查）
+        /// 「圖片資訊」視窗的儲存（欄位長度已由 Service 檢查）。寬高是上傳時量到的，不提供修改
         /// </summary>
-        public async Task<object> UpdateImageMeta(SysAssetFileDto dto, CancellationToken ct = default)
+        public async Task<object> UpdateImageMeta(ImageMetaDto dto, CancellationToken ct = default)
         {
             try
             {
@@ -1114,8 +1082,6 @@ namespace tHerdBackend.Infra.Repository.SYS
                 file.AltText = dto.AltText;
                 file.Caption = dto.Caption;
                 file.IsActive = dto.IsActive;
-                file.Width = dto.Width;
-                file.Height = dto.Height;
 
                 await _db.SaveChangesAsync(ct);
 

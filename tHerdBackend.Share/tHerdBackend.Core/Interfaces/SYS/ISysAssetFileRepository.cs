@@ -1,5 +1,4 @@
-﻿using Microsoft.AspNetCore.Mvc;
-using tHerdBackend.Core.DTOs;
+﻿using tHerdBackend.Core.DTOs;
 using tHerdBackend.Core.DTOs.Common;
 using tHerdBackend.Core.DTOs.SYS;
 
@@ -10,7 +9,7 @@ namespace tHerdBackend.Core.Interfaces.SYS
         // ============================================================
         //  上傳（Cloudinary、本地）與軟刪除
         // ============================================================
-        Task AddLocalFileAsync(AssetFileUploadDto uploadDto, AssetFileDetailsDto meta, string fileUrl, CancellationToken ct = default);
+        Task<int> AddLocalFileAsync(AssetFileUploadDto uploadDto, AssetFileDetailsDto meta, string fileUrl, CancellationToken ct = default);
         Task<object> AddFilesAsync(AssetFileUploadDto uploadDto, CancellationToken ct = default);
         Task<object> DeleteImage(int fileId, CancellationToken ct = default);
 
@@ -18,9 +17,8 @@ namespace tHerdBackend.Core.Interfaces.SYS
         //  檔案查詢 / 更新
         // ============================================================
         Task<PagedResult<SysAssetFileDto>> GetPagedFilesAsync(ImageFilterQueryDto query, CancellationToken ct = default);
-        Task<List<SysAssetFileDto>> GetFilesByProg(string moduleId, string progId, CancellationToken ct = default);
         Task<SysAssetFileDto?> GetFileById(int id, CancellationToken ct = default);
-        Task<object> UpdateImageMeta(SysAssetFileDto dto, CancellationToken ct = default);
+        Task<object> UpdateImageMeta(ImageMetaDto dto, CancellationToken ct = default);
         Task<bool> UpdateFileMetaField(FileMetaUpdateDto model);
         Task<object> BatchSetActive(BatchActiveRequest req);
 

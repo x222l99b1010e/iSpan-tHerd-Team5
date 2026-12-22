@@ -1,0 +1,126 @@
+@using tHerdBackend.Core.DTOs.SYS
+@*
+    共用圖片工具：選擇圖片、上傳檔案、圖片資訊三個視窗。
+    放在頁面的 Scripts 區段最前面，之後用 tHerd.images.pick / upload / edit 開啟（說明見 image-tools.js）。
+*@
+<link rel="stylesheet" href="~/_content/tHerdBackend.UIKit.Rcl/css/image-tools.css" asp-append-version="true" />
+
+<div id="imageTools"
+     data-detail-url="@Url.Action("GetFileDetail", "Images", new { area = "SYS" })"
+     data-update-url="@Url.Action("UpdateFile", "Images", new { area = "SYS" })"
+     data-list-url="@Url.Action("GetFilesByProg", "UploadTest", new { area = "SYS" })"
+     data-upload-url="@Url.Action("SaveFiles", "UploadTest", new { area = "SYS" })"
+     data-max-files="@AssetUploadRules.MaxFilesPerRequest">
+
+    <div class="modal fade" id="imagePicker" tabindex="-1" aria-labelledby="imagePickerTitle" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="imagePickerTitle">選擇圖片</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="關閉"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="list-toolbar">
+                        <div class="input-group">
+                            <label class="input-group-text" for="imagePickerKeyword">關鍵字</label>
+                            <input type="search" id="imagePickerKeyword" class="form-control" placeholder="替代文字、說明或檔名" maxlength="100" />
+                        </div>
+                        <button type="button" class="btn btn-primary" data-picker="search"><i class="fa-solid fa-magnifying-glass me-1"></i>查詢</button>
+                        <button type="button" class="btn btn-outline-secondary" data-picker="clear"><i class="fa-solid fa-xmark me-1"></i>清除篩選</button>
+                        <button type="button" class="btn btn-outline-primary ms-auto" data-picker="upload"><i class="fa-solid fa-upload me-1"></i>上傳新圖片</button>
+                    </div>
+                    <div class="image-grid" data-picker="grid"></div>
+                </div>
+                <div class="modal-footer justify-content-between">
+                    <div class="d-flex align-items-center gap-2">
+                        <button type="button" class="btn btn-sm btn-outline-secondary" data-picker="prev">上一頁</button>
+                        <span data-picker="page" class="text-nowrap"></span>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" data-picker="next">下一頁</button>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+                        <button type="button" class="btn btn-primary" data-picker="confirm"></button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="imageUploader" tabindex="-1" aria-labelledby="imageUploaderTitle" aria-hidden="true" data-bs-backdrop="static">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="imageUploaderTitle">上傳檔案</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="關閉"></button>
+                </div>
+                <div class="modal-body">
+                    <fieldset class="mb-3">
+                        <legend class="form-label fw-semibold fs-6">存放位置</legend>
+                        <div class="form-check form-check-inline">
+                            <input class="form-check-input" type="radio" name="uploadTarget" id="uploadCloud" value="true" checked />
+                            <label class="form-check-label" for="uploadCloud">雲端（Cloudinary）</label>
+                        </div>
+                        <div class="form-check form-check-inline">
+                            <input class="form-check-input" type="radio" name="uploadTarget" id="uploadLocal" value="false" />
+                            <label class="form-check-label" for="uploadLocal">這台主機</label>
+                        </div>
+                    </fieldset>
+
+                    <label class="upload-drop" data-uploader="drop">
+                        <input type="file" class="visually-hidden" multiple accept="image/*,video/mp4,video/webm,video/quicktime,.pdf" data-uploader="input" />
+                        <i class="fa-solid fa-cloud-arrow-up fa-2x" aria-hidden="true"></i>
+                        <span>把檔案拖到這裡，或點這裡選擇檔案</span>
+                        <small>一次最多 @AssetUploadRules.MaxFilesPerRequest 個；圖片 @(AssetUploadRules.MaxImageBytes / 1024 / 1024) MB、影片 @(AssetUploadRules.MaxVideoBytes / 1024 / 1024) MB 以內</small>
+                    </label>
+                    <div data-uploader="list"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-primary" data-uploader="confirm"></button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="imageEditor" tabindex="-1" aria-labelledby="imageEditorTitle" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <form class="modal-content" data-editor="form">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="imageEditorTitle">圖片資訊</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="關閉"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-4">
+                        <div class="col-md-5">
+                            <div class="image-preview" data-editor="preview"></div>
+                            <a target="_blank" rel="noopener" class="d-inline-block mt-2" data-editor="open">開新分頁看原始大小</a>
+                            <dl class="image-facts" data-editor="facts"></dl>
+                        </div>
+                        <div class="col-md-7">
+                            <input type="hidden" name="FileId" />
+                            <div class="mb-3">
+                                <label class="form-label" for="imageAlt" data-help="圖片無法顯示時代替圖片的文字，也會唸給使用螢幕報讀的顧客聽，搜尋引擎同樣看這裡。">替代文字</label>
+                                <input type="text" class="form-control" id="imageAlt" name="AltText" maxlength="@AssetUploadRules.MaxAltTextLength" />
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label" for="imageCaption">說明</label>
+                                <textarea class="form-control" id="imageCaption" name="Caption" rows="4" maxlength="@AssetUploadRules.MaxCaptionLength"></textarea>
+                            </div>
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" role="switch" id="imageActive" name="IsActive" value="true" />
+                                <label class="form-check-label" for="imageActive">啟用</label>
+                            </div>
+                            <div class="form-text">停用後不能再被選用；已經用在商品或頁面上的不受影響。</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk me-1"></i>儲存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script src="~/_content/tHerdBackend.UIKit.Rcl/js/image-tools.js" asp-append-version="true"></script>

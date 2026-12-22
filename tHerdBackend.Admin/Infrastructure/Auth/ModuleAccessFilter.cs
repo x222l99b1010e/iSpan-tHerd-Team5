@@ -20,7 +20,7 @@ namespace tHerdBackend.Admin.Infrastructure.Auth
 		// 都要有 SYS 模組；新增端點預設也是要 SYS 模組，真的要共用才加進來
 		private static readonly HashSet<string> SharedSysActions = new(StringComparer.OrdinalIgnoreCase)
 		{
-			"Images/RenderFileListPartial", "Images/GetFileDetail", "Images/UpdateFile", "Images/DeleteFile",
+			"Images/GetFileDetail", "Images/UpdateFile",
 			"UploadTest/SaveFiles", "UploadTest/GetFilesByProg"
 		};
 

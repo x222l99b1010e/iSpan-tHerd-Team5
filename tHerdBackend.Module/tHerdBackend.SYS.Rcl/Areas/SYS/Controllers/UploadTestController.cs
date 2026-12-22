@@ -15,15 +15,9 @@ namespace tHerdBackend.SYS.Rcl.Areas.SYS.Controllers
     [Route("SYS/[controller]/[action]")]
     public class UploadTestController : BaseUploadController
     {
-        private const string MODULE_ID = "SYS";
-        private const string PROG_ID = "UploadTest";
-
-        private readonly ILogger<UploadTestController> _logger;
-
         public UploadTestController(ISysAssetFileService frepo, IWebHostEnvironment env, ILogger<UploadTestController> logger)
             : base(frepo, env, logger)
         {
-            _logger = logger;
         }
 
         /// <summary>
@@ -43,42 +37,28 @@ namespace tHerdBackend.SYS.Rcl.Areas.SYS.Controllers
             if (!outcome.Success)
                 return BadRequest(new { success = false, message = outcome.Message });
 
-            return Json(new { success = true, message = outcome.Message });
+            return Json(new { success = true, message = outcome.Message, fileIds = outcome.FileIds });
         }
 
-        /// <summary>
-        /// 測試頁：顯示測試資料夾的檔案
-        /// </summary>
+        /// <summary>測試頁：上傳並列出測試資料夾的檔案</summary>
         [HttpGet]
-        public async Task<IActionResult> Index()
-        {
-            var files = await _fileService.GetFilesByProg(MODULE_ID, PROG_ID);
-            return View(files);
-        }
+        public IActionResult Index() => View();
 
+        /// <summary>某個模組、程式底下的檔案，分頁回傳（選擇圖片視窗與測試頁用）</summary>
         [HttpGet]
-        public async Task<IActionResult> GetFilesByProg(string? moduleId, string? progId, bool json = false)
+        public async Task<IActionResult> GetFilesByProg([FromQuery] ImageFilterQueryDto query, CancellationToken ct)
         {
-            moduleId = string.IsNullOrWhiteSpace(moduleId) ? MODULE_ID : moduleId;
-            progId = string.IsNullOrWhiteSpace(progId) ? PROG_ID : progId;
+            if (AssetUploadRules.CheckSegments(query.ModuleId, query.ProgId) is { } error)
+                return BadRequest(new { success = false, message = error });
 
-            if (AssetUploadRules.CheckSegments(moduleId, progId) != null)
-                return BadRequest("模組或程式代號不正確");
-
-            try
+            var page = await _fileService.GetPagedFilesAsync(query, ct);
+            return Json(new
             {
-                var files = await _fileService.GetFilesByProg(moduleId, progId);
-
-                if (json)
-                    return Json(files);
-
-                return PartialView("_FileListPartial", files);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "讀取檔案列表失敗 {ModuleId}/{ProgId}", moduleId, progId);
-                return StatusCode(500, "伺服器內部錯誤，請稍後再試。");
-            }
+                total = page.TotalCount,
+                pageIndex = page.PageIndex,
+                pageSize = page.PageSize,
+                items = page.Items.Select(f => new { f.FileId, f.FileUrl, f.MimeType, f.AltText, f.Caption, f.IsActive })
+            });
         }
     }
 }

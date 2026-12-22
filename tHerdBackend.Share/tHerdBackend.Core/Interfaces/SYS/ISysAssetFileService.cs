@@ -13,12 +13,11 @@ namespace tHerdBackend.Core.Interfaces.SYS
         //  檔案 / 圖片操作
         // ============================================================
 
-        Task AddLocalFileAsync(AssetFileUploadDto uploadDto, AssetFileDetailsDto meta, string fileUrl, CancellationToken ct = default);
+        Task<int> AddLocalFileAsync(AssetFileUploadDto uploadDto, AssetFileDetailsDto meta, string fileUrl, CancellationToken ct = default);
         Task<object> AddFilesAsync(AssetFileUploadDto uploadDto, CancellationToken ct = default);
         Task<PagedResult<SysAssetFileDto>> GetPagedFilesAsync(ImageFilterQueryDto query, CancellationToken ct = default);
-        Task<List<SysAssetFileDto>> GetFilesByProg(string moduleId, string progId, CancellationToken ct = default);
         Task<SysAssetFileDto?> GetFileById(int id, CancellationToken ct = default);
-        Task<object> UpdateImageMeta(SysAssetFileDto dto, CancellationToken ct = default);
+        Task<object> UpdateImageMeta(ImageMetaDto dto, CancellationToken ct = default);
         Task<bool> UpdateFileMetaField(FileMetaUpdateDto model);
         Task<object> DeleteImage(int fileId, CancellationToken ct = default);
         Task<object> BatchDelete(List<int> ids, CancellationToken ct = default);
