@@ -315,7 +315,7 @@ namespace tHerdBackend.Services.SUP
 						if (block.FileId is not { } fileId || !await _db.SysAssetFiles.AnyAsync(f => f.FileId == fileId && !f.IsDeleted, ct))
 							Add(nameof(block.FileId), block.FileId == null ? "請選擇橫幅圖片" : "這張圖片已經從系統檔案刪除，請換一張");
 						block.LinkUrl = string.IsNullOrWhiteSpace(block.LinkUrl) ? null : block.LinkUrl.Trim();
-						if (block.LinkUrl != null && !IsSafeLink(block.LinkUrl))
+						if (block.LinkUrl != null && (block.LinkUrl.Length > MaxLinkLength || !SafeLink.IsAllowed(block.LinkUrl)))
 							Add(nameof(block.LinkUrl), $"請填 http://、https:// 開頭的網址或站內路徑（例如 /products），最多 {MaxLinkLength} 字");
 						break;
 
@@ -333,11 +333,6 @@ namespace tHerdBackend.Services.SUP
 			}
 			return errors;
 		}
-
-		private static bool IsSafeLink(string url)
-			=> url.Length <= MaxLinkLength
-				&& ((url.StartsWith('/') && !url.StartsWith("//"))
-					|| (Uri.TryCreate(url, UriKind.Absolute, out var absolute) && (absolute.Scheme == Uri.UriSchemeHttp || absolute.Scheme == Uri.UriSchemeHttps)));
 
 		/// <summary>只屬於這個版本的重點說明與文章。早期複製版本時會共用同一筆內容，那些不能改也不能刪</summary>
 		private async Task<List<LayoutItem>> OwnItemsAsync(int brandId, int layoutId, List<LayoutItem> items, CancellationToken ct)

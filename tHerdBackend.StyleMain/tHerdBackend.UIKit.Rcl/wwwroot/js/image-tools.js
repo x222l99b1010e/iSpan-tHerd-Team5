@@ -3,6 +3,7 @@
 //   tHerd.images.upload({ moduleId, progId })            上傳   → 新檔案編號陣列；取消為空陣列
 //   tHerd.images.edit(fileId)                            圖片資訊 → 存檔後的檔案；取消為 null
 // tHerd.images.thumb(file) 產生縮圖，影片與其他檔案會換成對應的樣子
+// 表單裡只要一張圖片時用 Views/Shared/_ImageField，按鈕由這支腳本接手
 (function () {
     'use strict';
 
@@ -364,6 +365,20 @@
     // 關閉視窗時停掉影片
     document.getElementById('imageEditor').addEventListener('hidden.bs.modal', function () {
         part('editor', 'preview').replaceChildren();
+    });
+
+    // 單張圖片欄位（_ImageField）：對話框是後來才載入的，所以在 document 上接
+    document.addEventListener('click', function (e) {
+        var button = e.target.closest('[data-image-pick]');
+        if (!button) return;
+        var field = button.closest('.image-field');
+        pick({ moduleId: field.dataset.moduleId, progId: field.dataset.progId, single: true }).then(function (files) {
+            if (!files.length) return;
+            var input = field.querySelector('input');
+            input.value = files[0].fileId;
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+            field.querySelector('.image-field-preview').replaceChildren(thumb(files[0]));
+        });
     });
 
     tHerd.images = { pick: pick, upload: upload, edit: edit, thumb: thumb, nameOf: nameOf };

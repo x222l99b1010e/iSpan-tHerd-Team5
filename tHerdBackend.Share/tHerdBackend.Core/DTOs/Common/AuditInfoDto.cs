@@ -11,6 +11,10 @@ namespace tHerdBackend.Core.DTOs.Common
 		public DateTime? RevisedDate { get; set; }
 
 		public string Creator => Person(CreatorId, CreatorName);
+
+		/// <summary>早期資料沒有寫建檔時間，存的是 0001/01/01</summary>
+		public string Created => CreatedDate == default ? "沒有紀錄" : $"{Creator} {CreatedDate:yyyy/MM/dd HH:mm}";
+
 		public string Reviser => Person(ReviserId, ReviserName);
 
 		/// <summary>有姓名時顯示「姓名（編號）」；帳號已經不在時只剩編號</summary>

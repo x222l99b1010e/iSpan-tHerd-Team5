@@ -915,7 +915,7 @@
     });
 
     // ---------- 欄位說明 ----------
-    // 標籤或表頭加 data-help="說明文字"，後面自動補一個問號按鈕：點一下顯示，點別處或按 Esc 收起。
+    // 標籤或表頭加 data-help="說明文字"，後面自動補一個問號按鈕：點一下顯示，點別處或按 Esc 收起；空字串不補。
     // 按鈕放在標籤裡面不會誤觸欄位（點按鈕不會觸發 label）
     function addHelpButton(holder) {
         var button = document.createElement('button');
@@ -946,7 +946,7 @@
 
     // 之後才加進畫面的內容（例如從 <template> 複製的），加進去時呼叫一次 tHerd.help(那一塊)
     tHerd.help = function (scope) {
-        if (window.bootstrap && bootstrap.Popover) scope.querySelectorAll('[data-help]').forEach(addHelpButton);
+        if (window.bootstrap && bootstrap.Popover) scope.querySelectorAll('[data-help]:not([data-help=""])').forEach(addHelpButton);
     };
     tHerd.help(document);
 

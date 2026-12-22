@@ -640,6 +640,11 @@ body div.dt-container .dt-input {
     border: 1.5px solid var(--admin-field-border);
 }
 
+/* 只能看的欄位和停用的一樣用灰底，才分得出能不能改；日期選擇器的欄位是點開月曆填的，不算 */
+.form-control[readonly]:not(.flatpickr-input) {
+    background-color: var(--bs-secondary-bg);
+}
+
 body .form-control:focus,
 body .form-select:focus,
 body div.dt-container .dt-input:focus {

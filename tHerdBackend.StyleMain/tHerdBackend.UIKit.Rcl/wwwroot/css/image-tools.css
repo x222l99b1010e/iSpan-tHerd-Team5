@@ -203,3 +203,16 @@
         grid-template-columns: 4.5rem 1fr auto;
     }
 }
+
+/* 表單裡的單張圖片（_ImageField） */
+.image-field-preview {
+    margin-bottom: .5rem;
+    overflow: hidden;
+    border: 1px solid var(--grid-card-border);
+    border-radius: .5rem;
+}
+
+.image-field-preview > .image-thumb {
+    height: 11rem;
+    aspect-ratio: auto;
+}

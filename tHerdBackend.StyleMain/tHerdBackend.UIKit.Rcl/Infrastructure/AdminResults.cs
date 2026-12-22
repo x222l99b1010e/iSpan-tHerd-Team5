@@ -14,6 +14,13 @@ namespace tHerdBackend.UIKit.Rcl.Infrastructure
 		public static JsonResult Saved(this Controller controller, string message)
 			=> controller.Json(new { success = true, message });
 
+		/// <summary>服務檢查完的結果：有欄位錯誤就標在表單上，沒有才算存檔成功</summary>
+		public static IActionResult Saved(this Controller controller, (string Message, List<FieldError> Errors) result)
+		{
+			foreach (var error in result.Errors) controller.ModelState.AddModelError(error.Field, error.Message);
+			return controller.ModelState.IsValid ? controller.Saved(result.Message) : controller.InvalidForm();
+		}
+
 		/// <summary>表單檢查沒過：前端把訊息標在欄位下方，視窗與已填的內容都留著</summary>
 		public static IActionResult InvalidForm(this Controller controller)
 		{
