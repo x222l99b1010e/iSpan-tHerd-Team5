@@ -91,11 +91,14 @@
     outline-offset: 2px;
 }
 
-.image-grid > .image-empty {
-    grid-column: 1 / -1;
+.image-empty {
     padding: 3rem 1rem;
     color: var(--admin-neutral);
     text-align: center;
+}
+
+.image-grid > .image-empty {
+    grid-column: 1 / -1;
 }
 
 /* 圖片下方的操作（商品編輯頁） */

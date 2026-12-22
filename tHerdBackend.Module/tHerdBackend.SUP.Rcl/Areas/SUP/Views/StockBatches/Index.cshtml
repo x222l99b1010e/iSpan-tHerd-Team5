@@ -96,7 +96,7 @@
             };
             const levels = { danger: ['bg-danger', '低於安全庫存'], low: ['bg-warning', '該補貨'] };
 
-            const table = stockTable('#stockTable', url.list, {
+            const table = tHerd.queryTable('#stockTable', url.list, {
                 keyword: '#keyword', supplierId: '#supplierId', level: '#level', expire: '#expire', from: '#from', to: '#to'
             }, {
                 order: [[10, 'desc']],

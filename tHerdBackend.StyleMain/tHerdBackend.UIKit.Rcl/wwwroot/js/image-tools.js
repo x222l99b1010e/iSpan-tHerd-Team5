@@ -1,5 +1,5 @@
 // 共用圖片工具（視窗在 Views/Shared/_ImageTools，頁面的 Scripts 區段引用）。三個函式都回傳 Promise：
-//   tHerd.images.pick({ moduleId, progId, excludeIds })  選圖片 → 選到的檔案陣列；取消為空陣列
+//   tHerd.images.pick({ moduleId, progId, excludeIds, single })  選圖片 → 選到的檔案陣列；取消為空陣列。single 只能選一張
 //   tHerd.images.upload({ moduleId, progId })            上傳   → 新檔案編號陣列；取消為空陣列
 //   tHerd.images.edit(fileId)                            圖片資訊 → 存檔後的檔案；取消為 null
 // tHerd.images.thumb(file) 產生縮圖，影片與其他檔案會換成對應的樣子
@@ -79,7 +79,7 @@
     };
 
     function updatePickerButtons() {
-        part('picker', 'confirm').textContent = picker.chosen.size ? '加入 ' + picker.chosen.size + ' 張' : '加入';
+        part('picker', 'confirm').textContent = picker.options.single ? '使用這張' : picker.chosen.size ? '加入 ' + picker.chosen.size + ' 張' : '加入';
         part('picker', 'confirm').disabled = picker.chosen.size === 0;
         part('picker', 'prev').disabled = picker.page <= 1;
         part('picker', 'next').disabled = picker.page >= picker.pageCount;
@@ -90,11 +90,13 @@
         var tile = element('label', 'image-tile');
         tile.title = nameOf(file);
         var box = element('input', 'form-check-input');
-        box.type = 'checkbox';
+        box.type = picker.options.single ? 'radio' : 'checkbox';
+        box.name = 'pickedImage';
         box.disabled = used;
         box.checked = picker.chosen.has(file.fileId);
         box.setAttribute('aria-label', nameOf(file));
         box.addEventListener('change', function () {
+            if (picker.options.single) picker.chosen.clear();
             if (box.checked) picker.chosen.set(file.fileId, file);
             else picker.chosen.delete(file.fileId);
             updatePickerButtons();
@@ -162,9 +164,12 @@
             if (ids.length) {
                 document.getElementById('imagePickerKeyword').value = '';
                 loadPicker(1).then(function (items) {
-                    items.forEach(function (file) {
-                        if (ids.indexOf(file.fileId) !== -1) picker.chosen.set(file.fileId, file);
-                    });
+                    var uploaded = items.filter(function (file) { return ids.indexOf(file.fileId) !== -1; });
+                    if (picker.options.single) {
+                        uploaded = uploaded.slice(0, 1);
+                        picker.chosen.clear();
+                    }
+                    uploaded.forEach(function (file) { picker.chosen.set(file.fileId, file); });
                     part('picker', 'grid').replaceChildren.apply(part('picker', 'grid'), items.map(pickerTile));
                     updatePickerButtons();
                 });

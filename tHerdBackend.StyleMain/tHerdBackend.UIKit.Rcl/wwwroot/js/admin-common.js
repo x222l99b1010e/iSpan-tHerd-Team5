@@ -227,11 +227,13 @@
         if (!errors || !errors.length) return false;
 
         var first = null;
+        var firstSlot = null;
         var placed = errors.filter(function (error) {
             var slot = form.querySelector('[data-valmsg-for="' + CSS.escape(error.field) + '"]');
             if (!slot) return false;
             slot.textContent = error.message;
             slot.classList.add('field-validation-error');
+            firstSlot = firstSlot || slot;
             var field = form.elements[error.field];
             if (field && field.classList) {
                 field.classList.add('input-validation-error');
@@ -240,6 +242,7 @@
             return true;
         });
         if (first) first.focus();
+        else if (firstSlot) firstSlot.scrollIntoView({ block: 'center' });
         return placed.length === errors.length;
     }
 
@@ -283,6 +286,7 @@
 
     // ---------- 對話框 ----------
     // tHerd.dialog({ title, url 或 template, size, onReady(內容), onSaved(結果) })
+    // tHerd.dialog({ …, onApply(表單) })：不送後端，按下送出鈕只把內容交給頁面；回傳 false 就不關閉
     //   url       後端回傳的內容（partial）；template 是頁面上的 <template> 選擇器
     //   size      'lg'、'xl'，不給就是一般寬度
     // 內容用 .modal-body、.modal-footer 排版，有 <form> 時把兩者包在表單裡。
@@ -364,6 +368,12 @@
         form.addEventListener('submit', function (e) {
             e.preventDefault();
             if (window.jQuery && window.jQuery.validator && !window.jQuery(form).valid()) return;
+            if (options.onApply) {
+                if (options.onApply(form) === false) return;
+                dirty = false;
+                instance.hide();
+                return;
+            }
             // onSubmit 可以在送出前多問一次或改用別的方式送出；回傳 false 就不送
             Promise.resolve(options.onSubmit ? options.onSubmit(form) : true).then(function (go) {
                 if (go === false) return;
@@ -376,6 +386,23 @@
             });
         });
     }
+
+    // 對話框裡再開對話框（例如編輯文章時選圖片）：Bootstrap 的層級全都一樣，誰在上面要看 HTML 的先後，
+    // 這裡讓後開的一律在最上面；關掉後，下面那個還開著，頁面維持不能捲動
+    document.addEventListener('show.bs.modal', function (e) {
+        var opened = document.querySelectorAll('.modal.show').length;
+        e.target.style.zIndex = opened ? 1055 + opened * 10 : '';
+        // 遮罩在這個事件之後才加進頁面
+        if (opened) Promise.resolve().then(function () {
+            var backdrops = document.querySelectorAll('.modal-backdrop');
+            if (backdrops.length > opened) backdrops[backdrops.length - 1].style.zIndex = 1050 + opened * 10;
+        });
+    });
+    document.addEventListener('hidden.bs.modal', function () {
+        if (!document.querySelector('.modal.show')) return;
+        document.body.classList.add('modal-open');
+        document.body.style.overflow = 'hidden';
+    });
 
     function toFormData(data) {
         if (data instanceof FormData) return data;
@@ -588,6 +615,31 @@
         return (selected || field.options[0] || { value: '' }).value;
     }
 
+    // 帶查詢區、伺服器分頁的清單。欄位的 name 就是送給後端的參數；
+    // 按 #btnSearch 或在文字欄按 Enter 重新查，條件跟著記在網址。
+    //   tHerd.queryTable('#表格', 網址, { keyword: '#keyword', … }, { order, columns })
+    tHerd.queryTable = function (tableSelector, url, fields, options) {
+        var names = Object.keys(fields);
+        var table = window.jQuery(tableSelector).DataTable(Object.assign({
+            serverSide: true,
+            processing: true,
+            searching: false,
+            ajax: {
+                url: url,
+                data: function (d) { names.forEach(function (name) { d[name] = document.querySelector(fields[name]).value; }); }
+            }
+        }, options, tHerd.listState(tableSelector, fields)));
+
+        document.getElementById('btnSearch').addEventListener('click', function () { table.ajax.reload(); });
+        names.forEach(function (name) {
+            var field = document.querySelector(fields[name]);
+            if (field.matches('input[type="text"], input[type="search"]')) {
+                field.addEventListener('keydown', function (e) { if (e.key === 'Enter') table.ajax.reload(); });
+            }
+        });
+        return table;
+    };
+
     // ---------- 清單的儲存格與動作 ----------
     // 欄位的 render：tHerd.cell.text（空的顯示「－」）、tHerd.cell.date、tHerd.cell.dateTime、
     // tHerd.cell.buttons([...])、tHerd.cell.toggle(名稱欄位)。
@@ -619,11 +671,13 @@
             }).join('') + '</div>';
             return function (value, type) { return type === 'display' ? html : ''; };
         },
-        toggle: function (nameField) {
+        // 一列有兩個以上的開關時，第二個起給 action（rowActions 的名稱）與 label（開關代表什麼）
+        toggle: function (nameField, action, label) {
             return function (on, type, row) {
                 if (type !== 'display') return on;
                 return '<div class="form-check form-switch table-switch"><input type="checkbox" role="switch" class="form-check-input"'
-                    + ' data-action="toggle" aria-label="啟用 ' + tHerd.escapeHtml(row[nameField]) + '"' + (on ? ' checked' : '') + '></div>';
+                    + ' data-action="' + (action || 'toggle') + '" aria-label="' + (label || '啟用') + ' ' + tHerd.escapeHtml(row[nameField]) + '"'
+                    + (on ? ' checked' : '') + '></div>';
             };
         }
     };
@@ -691,6 +745,22 @@
         }
         form.dataset.submitting = '1';
         setTimeout(function () { delete form.dataset.submitting; }, 3000);
+    });
+
+    // 整頁的編輯表單加 data-warn-unsaved：改過還沒存就離開時，瀏覽器會先問一次。
+    // 用背景請求存檔的頁面，存好後對表單發 form:saved 事件
+    document.querySelectorAll('form[data-warn-unsaved]').forEach(function (form) {
+        var dirty = false;
+        ['input', 'change'].forEach(function (type) {
+            form.addEventListener(type, function () { dirty = true; });
+        });
+        form.addEventListener('form:saved', function () { dirty = false; });
+        window.addEventListener('submit', function (e) {
+            if (e.target === form && !e.defaultPrevented) dirty = false;
+        });
+        window.addEventListener('beforeunload', function (e) {
+            if (dirty) e.preventDefault();
+        });
     });
 
     // 沒有另外寫訊息的欄位，預設訊息改成中文

@@ -6,6 +6,9 @@ namespace tHerdBackend.Core.Exceptions
 	/// </summary>
 	public class UserFacingException : Exception
 	{
-		public UserFacingException(string message) : base(message) { }
+		public UserFacingException(string message, string? field = null) : base(message) => Field = field;
+
+		/// <summary>表單上哪一欄的問題；後台會把訊息標在該欄位下方</summary>
+		public string? Field { get; }
 	}
 }

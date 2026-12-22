@@ -1,0 +1,80 @@
+// 共用文字編輯器（TinyMCE）：
+//   tHerd.richEditor(textarea, { height, images, samples })
+//     images   { moduleId, progId }：工具列多一顆「圖片」，從圖庫選或上傳後插入
+//     samples  [{ title, html }]：工具列多一顆「範例版型」
+// 內容改動時同步回 textarea，表單照一般欄位取值；放在對話框裡時，關閉對話框會一併清掉
+(function () {
+    'use strict';
+
+    var SAMPLE_CSS = 'body { font-size: 1rem; line-height: 1.6; } img { max-width: 100%; height: auto; }'
+        + '.two-column-container { display: flex; flex-wrap: wrap; gap: 1.5rem; }'
+        + '.two-column-container .column { flex: 1 1 40%; min-width: 0; }';
+
+    // 編輯器自己的小視窗（插入連結、表格）開在對話框外面，不讓對話框把焦點搶回去
+    document.addEventListener('focusin', function (e) {
+        if (e.target.closest && e.target.closest('.tox-tinymce-aux')) e.stopImmediatePropagation();
+    }, true);
+
+    tHerd.richEditor = function (textarea, options) {
+        var o = options || {};
+        if (!window.tinymce) {
+            tHerd.warn('文字編輯器載入失敗，請檢查網路後重新整理');
+            return Promise.resolve(null);
+        }
+
+        return tinymce.init({
+            target: textarea,
+            height: o.height || 420,
+            language: 'zh_TW',
+            branding: false,
+            promotion: false,
+            elementpath: false,
+            plugins: 'link lists table code',
+            menubar: false,
+            toolbar: ['undo redo', 'blocks', 'bold italic underline forecolor', 'alignleft aligncenter alignright', 'bullist numlist',
+                'link table' + (o.images ? ' pickimage' : ''), (o.samples ? 'samples ' : '') + 'code'].join(' | '),
+            block_formats: '段落=p; 大標題=h2; 中標題=h3; 小標題=h4',
+            content_style: SAMPLE_CSS,
+            // 網址一律保留完整，預設會改成相對路徑，換到前台就對不到檔案
+            relative_urls: false,
+            remove_script_host: false,
+            setup: function (editor) {
+                editor.on('input change undo redo', function () {
+                    editor.save();
+                    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+                });
+                if (o.images) addImageButton(editor, o.images);
+                if (o.samples) addSampleButton(editor, o.samples);
+
+                var modal = textarea.closest('.modal');
+                if (modal) modal.addEventListener('hidden.bs.modal', function () { editor.remove(); });
+            }
+        }).then(function (editors) { return editors[0] || null; });
+    };
+
+    function addImageButton(editor, target) {
+        editor.ui.registry.addButton('pickimage', {
+            icon: 'image',
+            tooltip: '插入圖片',
+            onAction: function () {
+                tHerd.images.pick(target).then(function (files) {
+                    editor.focus();
+                    files.forEach(function (file) {
+                        editor.insertContent(editor.dom.createHTML('img', { src: file.fileUrl, alt: file.altText || '' }));
+                    });
+                });
+            }
+        });
+    }
+
+    function addSampleButton(editor, samples) {
+        editor.ui.registry.addMenuButton('samples', {
+            text: '範例版型',
+            fetch: function (callback) {
+                callback(samples.map(function (sample) {
+                    return { type: 'menuitem', text: sample.title, onAction: function () { editor.insertContent(sample.html); } };
+                }));
+            }
+        });
+    }
+})();

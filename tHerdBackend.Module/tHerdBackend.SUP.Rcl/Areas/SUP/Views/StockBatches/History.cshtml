@@ -75,7 +75,7 @@
     <script src="~/_content/tHerdBackend.SUP.Rcl/js/stock.js" asp-append-version="true"></script>
     <script>
         $(function () {
-            const table = stockTable('#historyTable', '@Url.Action("HistoryList")', {
+            const table = tHerd.queryTable('#historyTable', '@Url.Action("HistoryList")', {
                 keyword: '#keyword', supplierId: '#supplierId', type: '#type', from: '#from', to: '#to'
             }, {
                 order: [[1, 'desc']],

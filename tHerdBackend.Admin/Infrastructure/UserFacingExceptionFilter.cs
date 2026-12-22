@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
+using tHerdBackend.Core.DTOs.Common;
 using tHerdBackend.Core.Exceptions;
 
 namespace tHerdBackend.Admin.Infrastructure
@@ -15,7 +16,12 @@ namespace tHerdBackend.Admin.Infrastructure
 			if (context.Exception is not UserFacingException exception) return;
 			if (context.HttpContext.Request.Headers.XRequestedWith != "XMLHttpRequest") return;
 
-			context.Result = new BadRequestObjectResult(new { success = false, message = exception.Message });
+			context.Result = new BadRequestObjectResult(new
+			{
+				success = false,
+				message = exception.Message,
+				errors = exception.Field == null ? null : new[] { new FieldError(exception.Field, exception.Message) }
+			});
 			context.ExceptionHandled = true;
 		}
 	}

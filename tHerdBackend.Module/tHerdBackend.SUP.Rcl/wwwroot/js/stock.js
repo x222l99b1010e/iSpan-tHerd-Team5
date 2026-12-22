@@ -1,22 +1,5 @@
 // 庫存清單與異動紀錄共用
 
-// 帶查詢區的清單：按「查詢」或在關鍵字按 Enter 重新查，條件跟著記在網址
-function stockTable(selector, url, fields, options) {
-    const table = $(selector).DataTable(Object.assign({
-        serverSide: true,
-        processing: true,
-        searching: false,
-        ajax: {
-            url: url,
-            data: d => { Object.keys(fields).forEach(name => { d[name] = document.querySelector(fields[name]).value; }); }
-        }
-    }, options, tHerd.listState(selector, fields)));
-
-    $('#btnSearch').on('click', () => table.ajax.reload());
-    $('#keyword').on('keydown', e => { if (e.key === 'Enter') table.ajax.reload(); });
-    return table;
-}
-
 // 匯出目前查到的全部資料，條件和順序與畫面相同
 function bindStockExport(table, url) {
     $('#exportMenu').on('click', '[data-format]', function () {
