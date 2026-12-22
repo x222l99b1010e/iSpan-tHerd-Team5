@@ -39,22 +39,22 @@ namespace tHerdBackend.Services.ORD
 
 		public async Task<(int Total, int Filtered, List<ReturnRowDto> Rows, Dictionary<string, int> Counts)> GetListAsync(ReturnFilter filter, ListQuery list, CancellationToken ct = default)
 		{
-			var all = _db.OrdReturnRequests.AsNoTracking();
-			var counts = (await all.GroupBy(r => r.Status).Select(g => new { Status = g.Key, Count = g.Count() }).ToListAsync(ct))
-				.ToDictionary(g => g.Status.ToLowerInvariant(), g => g.Count);
-			var total = counts.Values.Sum();
-			var tabs = ReturnStatuses.All.ToDictionary(s => s, s => counts.GetValueOrDefault(s));
-			tabs[ReturnFilter.AllTab] = total;
-			tabs[ReturnFilter.TodoTab] = tabs[ReturnStatuses.Pending] + tabs[ReturnStatuses.Review];
+			var query = _db.OrdReturnRequests.AsNoTracking();
+			var total = await query.CountAsync(ct);
+			if (!string.IsNullOrEmpty(filter.Type)) query = query.Where(r => r.RequestType == filter.Type);
+			var keyword = filter.Keyword?.Trim();
+			if (!string.IsNullOrEmpty(keyword)) query = query.Where(r => r.RmaId.Contains(keyword) || r.Order.OrderNo.Contains(keyword));
 
-			var query = all;
+			var found = (await query.GroupBy(r => r.Status).Select(g => new { Status = g.Key, Count = g.Count() }).ToListAsync(ct))
+				.ToDictionary(g => g.Status.ToLowerInvariant(), g => g.Count);
+			var counts = ReturnStatuses.All.ToDictionary(s => s, s => found.GetValueOrDefault(s));
+			counts[ReturnFilter.AllTab] = found.Values.Sum();
+			counts[ReturnFilter.TodoTab] = counts[ReturnStatuses.Pending] + counts[ReturnStatuses.Review];
+
 			if (filter.Tab == ReturnFilter.TodoTab)
 				query = query.Where(r => r.Status == ReturnStatuses.Pending || r.Status == ReturnStatuses.Review);
 			else if (ReturnStatuses.All.Contains(filter.Tab))
 				query = query.Where(r => r.Status == filter.Tab);
-			if (!string.IsNullOrEmpty(filter.Type)) query = query.Where(r => r.RequestType == filter.Type);
-			var keyword = filter.Keyword?.Trim();
-			if (!string.IsNullOrEmpty(keyword)) query = query.Where(r => r.RmaId.Contains(keyword) || r.Order.OrderNo.Contains(keyword));
 
 			var sorted = list.SortBy == "orderNo"
 				? query.Sort(r => r.Order.OrderNo, list.Descending)
@@ -86,7 +86,7 @@ namespace tHerdBackend.Services.ORD
 				Status = r.Status.ToLowerInvariant(),
 				StatusText = codes.Text(ReturnStatuses.CodeId, r.Status),
 				CreatedDate = r.CreatedDate
-			}), tabs);
+			}), counts);
 		}
 
 		public async Task<ReturnDetailsDto?> GetDetailsAsync(int id, CancellationToken ct = default)

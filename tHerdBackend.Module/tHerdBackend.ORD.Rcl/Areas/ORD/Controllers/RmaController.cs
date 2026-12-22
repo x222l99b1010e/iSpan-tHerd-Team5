@@ -39,12 +39,7 @@ namespace tHerdBackend.ORD.Rcl.Areas.ORD.Controllers
 		[HttpPost]
 		[ValidateAntiForgeryToken]
 		public async Task<IActionResult> Review(ReturnReviewDto form, CancellationToken ct)
-		{
-			if (!ModelState.IsValid) return this.InvalidForm();
-			var (message, errors) = await _returns.ReviewAsync(form, _me.UserNumberId, ct);
-			foreach (var error in errors) ModelState.AddModelError(error.Field, error.Message);
-			return ModelState.IsValid ? this.Saved(message) : this.InvalidForm();
-		}
+			=> ModelState.IsValid ? this.Saved(await _returns.ReviewAsync(form, _me.UserNumberId, ct)) : this.InvalidForm();
 
 		[HttpPost]
 		[ValidateAntiForgeryToken]
