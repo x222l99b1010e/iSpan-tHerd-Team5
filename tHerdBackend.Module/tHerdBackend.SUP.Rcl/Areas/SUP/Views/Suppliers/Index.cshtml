@@ -1,594 +1,94 @@
-﻿@{
+@{
     ViewData["Title"] = "供應商管理";
 }
-@* Suppliers Index *@
-@* 可搜 供應商名/聯絡人名/電話/Email *@
 
-@section Styles {  
-    <!-- Area 專用 CSS -->
-    <link rel="stylesheet" href="~/_content/tHerdBackend.SUP.Rcl/css/supstylesheet.css" asp-append-version="true" />
-    <style>
-    </style>
-}
-
-@* 渲染 DataTable *@
-<div class="card supplier-card">
+<div class="card mb-4">
     <div class="card-header list-head">
-        <h5 class="m-0">供應商資料</h5>
+        <h6 class="m-0">供應商清單</h6>
         <div class="list-actions">
-            <button id="create" class="btn btn-primary"><i class="fa-solid fa-plus me-1"></i>新增供應商</button>
+            <button type="button" id="btnCreate" class="btn btn-primary"><i class="fa-solid fa-plus me-1"></i>新增供應商</button>
         </div>
     </div>
     <div class="card-body list-wait">
         <div class="list-toolbar"></div>
-        <table id="supplierTable" class="display table" style="width:100%">
+        <table id="supplierTable" class="w-100">
             <thead>
                 <tr>
-                    <th></th>
-                    <th></th>
-                    <th></th>
-                    <th></th>
-                    <th></th>
-                    <th></th>
+                    <th>編號</th>
+                    <th>供應商名稱</th>
+                    <th>聯絡人</th>
+                    <th>聯絡電話</th>
+                    <th>Email</th>
+                    <th class="text-center" data-help="停用後，這個供應商名下的品牌不能再採購入庫；已經有的庫存和前台銷售不受影響。">啟用</th>
+                    <th>操作</th>
                 </tr>
             </thead>
-            <tbody></tbody>
         </table>
     </div>
 </div>
 
-<!-- 新增/修改/詳情供應商 Modal -->
-<div id="supplierModal" class="modal fade" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-        <div class="modal-content bg-white container">
-            <!-- Header -->
-            <div class="modal-header">
-                <h5 id="supplierModalTitle" class="modal-title">供應商</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <!-- Body -->
-            <div id="supplierModalContent" class="modal-body p-4">
-                <!-- 透過 AJAX 載入 _SupplierFormPartial.cshtml -->
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Modal: 顯示品牌列表 -->
-<div class="modal fade" id="brandModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">選擇品牌</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body" id="brandListContainer">
-                <p class="text-muted">載入中...</p>
-            </div>
-        </div>
-    </div>
-</div>
-
-<div id="supAntiForgery">@Html.AntiForgeryToken()</div>
-
 @section Scripts {
-
     <script>
-        // 這頁的 jQuery POST 都帶防偽 token（已自行帶 header 的不重複加）
-        $.ajaxPrefilter(function (options) {
-            if ((options.type || 'GET').toUpperCase() === 'GET') return;
-            options.headers = options.headers || {};
-            if (!options.headers['RequestVerificationToken']) {
-                options.headers['RequestVerificationToken'] = $('#supAntiForgery input[name="__RequestVerificationToken"]').val();
-            }
-        });
+        $(function () {
+            const url = {
+                list: '@Url.Action("List")',
+                form: '@Url.Action("Form")',
+                details: '@Url.Action("Details")',
+                toggle: '@Url.Action("ToggleActive")',
+                remove: '@Url.Action("Delete")',
+                brands: '@Url.Action("Index", "Brands")',
+                stock: '@Url.Action("Index", "StockBatches")'
+            };
 
-        $(document).ready(function() {
-            
-            // ======= URL 變數 ======= // 生成正確的 URL（Razor 會替換成 /SUP/Suppliers/...）
-            var indexJsonUrl = '@Url.Action("IndexJson", "Suppliers", new { area = "SUP" })';
-            var createUrl = '@Url.Action("Create", "Suppliers", new { area = "SUP" })';
-            var editUrl = '@Url.Action("Edit", "Suppliers", new { area = "SUP" })';
-            var detailsUrl = '@Url.Action("Details", "Suppliers", new { area = "SUP" })';
-            var deleteUrl = '@Url.Action("DeleteAjax", "Suppliers", new { area = "SUP" })';
-            var toggleActiveUrl = '@Url.Action("ToggleActive", "Suppliers", new { area = "SUP" })';
-            var stockBatchUrl = '@Url.Action("Index", "StockBatches", new { area = "SUP" })';
-
-
-            // 初始化 DataTable
-            var table = $('#supplierTable').DataTable({
+            const table = $('#supplierTable').DataTable(Object.assign({
                 serverSide: true,
                 processing: true,
-                ajax: {
-                    url: indexJsonUrl,
-                    type: 'POST',
-                    dataSrc: 'data'
-                },
+                ajax: url.list,
+                order: [[0, 'desc']],
                 columns: [
+                    { data: 'supplierId' },
+                    { data: 'supplierName', render: tHerd.cell.text },
+                    { data: 'contactName', render: tHerd.cell.text },
+                    { data: 'phone', render: tHerd.cell.text },
+                    { data: 'email', render: tHerd.cell.text },
+                    { data: 'isActive', className: 'text-center', render: tHerd.cell.toggle('supplierName') },
                     {
-                        data: 'sortDate',          // 後端給每筆資料一個排序用時間
-                        title: '#',
-                        orderable: true,
-                        render: function(data, type, row, meta) {
-                            return meta.row + 1 + meta.settings._iDisplayStart; // 顯示序號
-                        }
-                    },
-                    {
-                        data: 'supplierName',
-                        title: '供應商名稱',
-                        render: function(data, type, row) {
-                            if (type !== 'display') return data;
-                            return `${tHerd.escapeHtml(data)} <button class="btn btn-link btn-sm details-btn" data-id="${row.supplierId}" title="詳細資料" data-bs-toggle="tooltip"><i class="fa-solid fa-circle-info" style="color: #15b49f;"></i></button>`;
-                        }
-                    },
-                    { data: 'contactName', title: '聯絡人', render: DataTable.render.text() },
-                    { data: 'phone', title: '聯絡電話', render: DataTable.render.text() },
-                    { data: 'email', title: 'Email', render: DataTable.render.text() },
-                    {
-                        data: 'isActive',
-                        title: '啟用狀態',
-                        render: function(data, type, row) {
-                            var checked = data ? 'checked' : '';
-                            return `
-                                <div class="form-check form-switch">
-                                    <input class="form-check-input toggle-active" type="checkbox" data-id="${row.supplierId}" ${checked}>
-                                </div>
-                            `;
-                        },
-                    },
-                    {
-                        data: 'supplierId',
-                        title: '操作',
-                        orderable: false,   // 禁止排序
-                        render: function(data) {
-                            return `
-                                <div class="table-actions"><button class="btn btn-sm btn-outline-secondary brand-btn" data-id="${data}" title="前往名下品牌"><i class="fa-solid fa-copyright me-1"></i>品牌</button>
-                                <button class="btn btn-sm btn-outline-secondary inventory-btn" data-id="${data}" title="前往名下品牌庫存"><i class="fa-solid fa-boxes-stacked me-1"></i>庫存</button>
-                                <button class="btn btn-sm btn-outline-primary edit-btn" data-id="${data}" title="編輯"><i class="fa-solid fa-pen-to-square me-1"></i>編輯</button>
-                                <button class="btn btn-sm btn-outline-danger delete-btn" data-id="${data}" title="刪除"><i class="fa-solid fa-trash-can me-1"></i>刪除</button></div>
-                            `;
-                        }
+                        data: null, orderable: false,
+                        render: tHerd.cell.buttons([
+                            'edit', 'details',
+                            { action: 'brands', text: '品牌', icon: 'copyright' },
+                            { action: 'stock', text: '庫存', icon: 'boxes-stacked' },
+                            'remove'
+                        ])
                     }
-                ],
-                // fixedHeader: true,
-                scrollY: "500px",     // 表格顯示區域的高度
-                scrollCollapse: true, // 垂直滾動條，當資料少於高度時收合
-                colReorder: true,
-                columnDefs: [
-                    { targets: '_all', type: 'string' } // 所有欄位都設成文字
-                ],
-                initComplete: function (settings, json) {
-                    var api = this.api(); // 取得 DataTable 實例
+                ]
+            }, tHerd.listState('#supplierTable')));
 
-                    // 從 sessionStorage 取初始供應商名稱
-                    var initialSupplierName = sessionStorage.getItem('selectedSupplierName') || '';
+            const refresh = result => {
+                tHerd.toast(result.message);
+                table.ajax.reload(null, false);
+            };
+            const openForm = (title, id) => tHerd.dialog({ title: title, url: url.form + (id ? '?id=' + id : ''), onSaved: refresh });
 
-                    // 取完就清掉，避免刷新又填入
-                    sessionStorage.removeItem('selectedSupplierName');
+            $('#btnCreate').on('click', () => openForm('新增供應商'));
 
-                    // ===== 自動填入搜尋供應商名稱 =====
-                    if (initialSupplierName) {
-                        var searchInput = $('#dt-search-0'); // DataTables 內建的搜尋框
-                        searchInput.val(initialSupplierName).trigger('input');
-
-                        // 使用 DataTable API 搜尋
-                        api.search(initialSupplierName).draw();
-
-                        Swal.fire({
-                            icon: 'info',
-                            title: '已篩選',
-                            text: `目前顯示供應商 "${initialSupplierName}" 的資料`,
-                            timer: 2000,
-                            showConfirmButton: false
-                        });
-                    }
-
-                    // 初始化所有 tooltip
-                    $('[data-bs-toggle="tooltip"]').each(function () {
-                        new bootstrap.Tooltip(this);
-                    });
+            tHerd.rowActions('#supplierTable', {
+                edit: row => openForm('修改供應商', row.supplierId),
+                details: row => tHerd.dialog({ title: '供應商詳細資料', url: url.details + '?id=' + row.supplierId }),
+                brands: row => location.assign(url.brands + '?supplierId=' + row.supplierId),
+                stock: row => location.assign(url.stock + '?supplierId=' + row.supplierId),
+                toggle: (row, input) => tHerd.toggleActive(input, {
+                    url: url.toggle,
+                    data: { id: row.supplierId },
+                    confirm: on => on ? '' : `停用「${row.supplierName}」後，名下的品牌不能再採購入庫`,
+                    done: () => table.ajax.reload(null, false)
+                }),
+                remove: async (row, button) => {
+                    const ok = await tHerd.confirm({ text: `刪除供應商「${row.supplierName}」？刪除後無法復原`, confirmText: '刪除', danger: true });
+                    const result = ok && await tHerd.post(url.remove, { id: row.supplierId }, { button: button });
+                    if (result) refresh(result);
                 }
-
             });
-
-            // 初始化 tooltip
-            var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
-            var tooltipList = tooltipTriggerList.map(function (el) {
-                return new bootstrap.Tooltip(el);
-            });
-
-            // 每次 redraw 都要再初始化 tooltip
-            table.on('draw', function() {
-                var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
-                var tooltipList = tooltipTriggerList.map(function (el) {
-                    return new bootstrap.Tooltip(el);
-                });
-            });
-
-            // ======= 新增供應商 =======
-            // 發送 GET 請求到 /Suppliers/Create
-            $("#create").click(function() {
-                $.get( createUrl,  function(html) {
-                    // 動態設定 Modal 標題
-                    $("#supplierModalTitle").text("新增供應商");
-                    // 將 Partial 載入 Modal
-                    $('#supplierModalContent').html(html);
-                    // 重新解析 jQuery Unobtrusive Validation
-                    $.validator.unobtrusive.parse('#supplierModalContent');
-                    $('#supplierModal').modal('show');
-                });
-            });
-
-            // ======= 編輯供應商 =======
-            $('#supplierTable').on('click', '.edit-btn', function () {
-                var id = $(this).data('id');
-
-                // 用 AJAX 把 Partial View 載入到 Modal 裡
-                $.get(`${editUrl}/${id}`, function (html) {
-                    $("#supplierModalTitle").text("修改供應商"); // 動態設定 Modal 標題
-                    $('#supplierModalContent').html(html);  // 把表單塞進去
-                    $.validator.unobtrusive.parse('#supplierModalContent');
-                    $('#supplierModal').modal('show'); // 顯示 Modal
-                });
-            });
-
-            // 編輯 Modal 內 checkbox
-            $('#supplierModalContent').on('change', 'input[name="IsActive"]', function() {
-                var checkbox = $(this);
-                var supplierName = $('#SupplierName').val();
-                var newStatus = checkbox.prop('checked');
-
-                Swal.fire({
-                    title: newStatus ?
-                        `確定要啟用供應商：<br>"${tHerd.escapeHtml(supplierName)}" 嗎？` :
-                        `確定要停用供應商：<br>"${tHerd.escapeHtml(supplierName)}" 嗎？`,
-                    icon: newStatus ? 'question' : 'warning',
-                    showCancelButton: true,
-                    confirmButtonText: newStatus ? '啟用' : '停用',
-                    cancelButtonText: '取消',
-                    customClass: { confirmButton: newStatus ? '' : 'swal-danger' },
-                    didClose: () => {
-                        // Swal 關閉後才清除焦點（更穩定）
-                        checkbox.blur();
-                        document.activeElement.blur();
-                        document.body.focus();
-                        // 甚至強制 focus 到某個表格外元素
-                        $('#someSafeElement').focus(); // 可設一個隱藏 input 或主容器
-                    }
-                }).then((result) => {
-                    if (!result.isConfirmed) {
-                        // 使用者取消 → 回復舊值
-                        checkbox.prop('checked', !newStatus);
-                    } else {
-                        // 使用者確認 → 更新提示 p
-                        $('#statusMsg').text(`已切換至${newStatus ? '"啟用"' : '"停用"'}狀態，進貨權限將會一同變動`);
-                    }
-                });
-            });
-
-            // ======= 提交表單 (新增/修改) =======
-            $('#supplierModalContent').on('submit', '#supplierForm', function(e) {
-                e.preventDefault();
-                var form = $(this);
-
-                // 手動把 checkbox 值更新到 hidden input
-                var isActive = $('#IsActive').prop('checked');
-                $('input[name="IsActive"][type="hidden"]', form).val(isActive);
-
-                $.post(form.attr('action'), form.serialize())
-                .done(function(res) {
-                    // 判斷回傳結果是否為 JSON
-                    var isJson = res && (typeof res === "object" || res[0] === '{' || res[0] === '[');
-                    var data = isJson ? (typeof res === "string" ? JSON.parse(res) : res) : null;
-
-                    if (data) {
-                        if (data.success) {
-                            $('#supplierModal').modal('hide');
-
-                            Swal.fire({
-                                position: 'center',
-                                icon: 'success',
-                                title: data.isCreate ? '新增成功' : '修改成功',
-                                showConfirmButton: false,
-                                timer: 1200
-                            });
-
-                            // 如果後端回傳 supplier，直接新增一列到 table
-                            if (data.supplier) {
-                                if (data.isCreate) {
-                                    // 新增列
-                                    table.row.add({
-                                        supplierId: data.supplier.SupplierId,
-                                        supplierName: data.supplier.SupplierName,
-                                        contactName: data.supplier.ContactName,
-                                        phone: data.supplier.Phone,
-                                        email: data.supplier.Email,
-                                        isActive: data.supplier.IsActive
-                                    }).draw(false);
-                                } else {
-                                    // 編輯 → 更新對應 row
-                                    var row = table.row(function(idx, d, node) {
-                                        return d.supplierId === data.supplier.SupplierId;
-                                    });
-                                    if (row.any()) {
-                                        row.data({
-                                            supplierId: data.supplier.SupplierId,
-                                            supplierName: data.supplier.SupplierName,
-                                            contactName: data.supplier.ContactName,
-                                            phone: data.supplier.Phone,
-                                            email: data.supplier.Email,
-                                            isActive: data.supplier.IsActive
-                                        }).draw(false);
-                                    } else {
-                                        // fallback 重新載入 table
-                                        table.ajax.reload(null, false);
-                                    }
-                                }
-                            }
-
-
-                        } else if (data.message === "未變更") {
-                            Swal.fire('未變更', '', 'info');
-                        } else {
-                            $('#supplierModalContent').html(res);
-                            $.validator.unobtrusive.parse('#supplierModalContent');
-                        }
-                    }
-                })
-                .fail(function() {
-                    Swal.fire('操作失敗', '', 'error');
-                });
-            });
-
-
-            // ======= 啟用/停用供應商 =======
-            $('#supplierTable').on('change', '.toggle-active', function() {
-                var checkbox = $(this);
-                var id = checkbox.data('id');
-                var rowData = table.row(checkbox.closest('tr')).data();
-                var supplierName = rowData.supplierName;
-                var newStatus = checkbox.prop('checked'); // true = 啟用
-
-                // 回復原本狀態，等待確認
-                checkbox.prop('checked', !newStatus);
-
-                Swal.fire({
-                    title: newStatus ?
-                        `確定要啟用供應商：<br>"${tHerd.escapeHtml(supplierName)}" 嗎？<br>其進貨權限將一同啟用` :
-                        `確定要停用供應商：<br>"${tHerd.escapeHtml(supplierName)}" 嗎？<br>其進貨權限將一同停用`,
-                        icon: newStatus ? 'question' : 'warning',
-                    showCancelButton: true,
-                    confirmButtonText: newStatus ? '啟用' : '停用',
-                    cancelButtonText: '取消',
-                    customClass: { confirmButton: newStatus ? '' : 'swal-danger' },
-                    didClose: () => {
-                        // Swal 關閉後才清除焦點（更穩定）
-                        checkbox.blur();
-                        document.activeElement.blur();
-                        document.body.focus();
-                        // 甚至強制 focus 到某個表格外元素
-                        $('#someSafeElement').focus(); // 可設一個隱藏 input 或主容器
-                    }
-                }).then((result) => {
-                    if(result.isConfirmed){
-                        $.post(`${toggleActiveUrl}/${id}`, { isActive: newStatus })
-                        .done(function(res){
-                            if(res.success){
-                                checkbox.prop('checked', newStatus);
-                                Swal.fire({
-                                    position: 'center',
-                                    icon: 'success',
-                                    title: `供應商已${newStatus ? '啟用' : '停用'}`,
-                                    showConfirmButton: false,
-                                    timer: 1200
-                                });
-                                table.ajax.reload(null, false);
-                            } else {
-                                Swal.fire({ title: '操作失敗', text: res.message || '', icon: 'error' });
-                            }
-                        })
-                        .fail(function(){ Swal.fire('操作失敗', '', 'error'); });
-                    }
-                });
-            });
-
-
-            // ======= 查看詳情i =======
-            $('#supplierTable').on('click', '.details-btn', function() {
-                var id = $(this).data('id');
-
-                // GET 詳細資料 Partial View
-                    $.get(`${detailsUrl}/${id}`, function(html) {
-                    $('#supplierModalTitle').text("供應商詳細資料");
-                    $('#supplierModalContent').html(html);  // 塞進 Modal
-                    $('#supplierModal').modal('show');      // 顯示 Modal
-                });
-            });
-
-            // ======= 刪除供應商 =======
-            $('#supplierTable').on('click', '.delete-btn', function() {
-                var $thisBtn = $(this);
-                var id = $(this).data('id');
-                var rowData = table.row($(this).closest('tr')).data();
-                var supplierName = rowData.supplierName;
-
-                Swal.fire({
-                    title: `確定要刪除供應商："${tHerd.escapeHtml(supplierName)}" 嗎？`,
-                    icon: 'warning',
-                    showCancelButton: true,
-                    customClass: { confirmButton: 'swal-danger' },
-                    confirmButtonText: '刪除',
-                    cancelButtonText: '取消',
-                    didClose: () => {
-                        // Swal 關閉後才清除焦點（更穩定）
-                        $thisBtn.blur();
-                        document.activeElement.blur();
-                        document.body.focus();
-                        // 甚至強制 focus 到某個表格外元素
-                        $('#someSafeElement').focus(); // 可設一個隱藏 input 或主容器
-                    }
-                }).then((result) => {
-                    if (result.isConfirmed) {
-                        $.ajax({
-                            url: `${deleteUrl}/${id}`,
-                            type: 'POST',
-                            success: function(res) {
-                                if (res.success) {
-                                    Swal.fire('刪除成功', '', 'success');
-                                    table.ajax.reload(null, false);
-                                } else {
-                                    Swal.fire({ title: '刪除失敗', text: res.message || '', icon: 'error' });
-                                }
-                            },
-                            error: function(xhr) {
-                                var msg = xhr.responseJSON?.message || '刪除失敗';
-                                Swal.fire({ title: '刪除失敗', text: msg, icon: 'error' });
-                            }
-                        });
-                    }
-                });
-            });
-
-            // ======= 點[庫存]跳轉 =======
-            $('#supplierTable').on('click', '.inventory-btn', function () {
-                var supplierId = $(this).data('id');
-
-                if (!supplierId) {
-                    console.error('❌ supplierId 為空，無法繼續跳轉');
-                    return;
-                }
-
-                // 用 TempData 傳版
-                $.ajax({
-                    url: '/SUP/StockBatches/GetBrandNameBySupplier',
-                    type: 'GET',
-                    data: { supplierId: supplierId },
-                    success: function (brands) {
-
-                        $('#brandListContainer').empty(); // 清空 modal
-
-                        if (!brands || brands.length === 0) {
-                            $('#brandListContainer').html('<p class="text-danger">該供應商名下無品牌</p>');
-                        } else {
-                            brands.forEach(function (b) {
-                                var colors = ['primary', 'info', 'success', 'warning', 'secondary'];
-                                var color = colors[Math.floor(Math.random() * colors.length)];
-
-                                var brandText = b.brandName + (!b.isActive ? " (未啟用)" : "");
-
-                                var btn = $('<button>')
-                                    .addClass(`btn btn-${color} m-1 px-3 py-2 rounded-pill fw-semibold shadow-sm`)
-                                    .text(brandText)
-                                    .css('opacity', '0.7');
-
-                                // 點擊品牌後存 session 並跳轉
-                                btn.on('click', function () {
-                                    sessionStorage.setItem('selectedBrandName', b.brandName);
-                                    window.location.href = '/SUP/StockBatches/Index?supplierId=' + supplierId;
-                                });
-
-                                $('#brandListContainer').append(btn);
-                            });
-                        }
-
-                        // 顯示 Modal
-                        $('#brandModal').modal('show');
-                    },
-                    error: function (xhr, status, error) {
-                        console.error('❌ AJAX 失敗:', status, error);
-                        $('#brandListContainer').html('<p class="text-danger">讀取品牌失敗，請稍後再試。</p>');
-                        $('#brandModal').modal('show');
-                    }
-                });
-            });
-
-            $(function () {
-                // 重新解析 jQuery Validation
-                $.validator.unobtrusive.parse('#supplierForm');
-
-                // 事件委派 - 綁定在表單容器上
-                $('#supplierModalContent').on('click', '#fillNameContact', function () {
-                    const now = new Date();
-                    const hour = now.getHours();
-                    const minute = now.getMinutes();
-
-                    $('#SupplierName').val(`供應商${hour}點`);
-                    $('#ContactName').val(`聯絡人${minute}分`);
-                });
-
-                $('#supplierModalContent').on('click', '#fillEmail', function () {
-                    const now = new Date();
-                    const hh = String(now.getHours()).padStart(2, '0');
-                    const mm = String(now.getMinutes()).padStart(2, '0');
-                    const account = `${hh}${mm}`;
-
-                    const domains = ['@@ispan.com', '@@fuen43.com', '@@gggmail.com', '@@yyymail.com'];
-                    const domain = domains[Math.floor(Math.random() * domains.length)];
-
-                    $('#Email').val(`${account}${domain}`);
-                });
-            });
-
-            // ======= 點[品牌]跳轉 =======
-            $('#supplierTable').on('click', '.brand-btn', function () {
-                var supplierId = $(this).data('id');
-
-                if (!supplierId) {
-                    console.error('❌ supplierId 為空，無法繼續');
-                    return;
-                }
-
-                $.ajax({
-                    url: '/SUP/Brands/GetBrandNameBySupplier',
-                    type: 'GET',
-                    data: { supplierId: supplierId },
-                    success: function (brands) {
-
-                        var container = $('#brandListContainer');
-                        container.empty();
-
-                        if (!brands || brands.length === 0) {
-                            container.append('<p class="text-danger">此供應商目前沒有品牌。</p>');
-                        } else {
-                            brands.forEach(function (b) {
-                                var colors = ['primary', 'info', 'success', 'warning', 'secondary'];
-                                var color = colors[Math.floor(Math.random() * colors.length)];
-
-                                // 如果未啟用，文字後加 (未啟用)
-                                var brandText = b.brandName + (!b.isActive ? " (未啟用)" : "");
-
-                                var btn = $('<button>')
-                                    .addClass(`btn btn-${color} m-1 px-3 py-2 rounded-pill fw-semibold shadow-sm`)
-                                    .text(brandText)
-                                    .css('opacity', '0.7')
-                                    .on('click', function () {
-
-                                        // 存入 sessionStorage
-                                        sessionStorage.setItem('selectedBrandName', b.brandName);
-                                        sessionStorage.setItem('selectedBrandId', b.brandId);
-
-                                        // 關閉 modal
-                                        $('#brandModal').modal('hide');
-
-                                        // 模擬延遲後導向品牌頁
-                                        setTimeout(function () {
-                                            window.location.href = '/SUP/Brands/Index';
-                                        }, 300);
-                                    });
-                                container.append(btn);
-                            });
-                        }
-
-                        $('#brandModal').modal('show'); // 顯示 Modal
-                    },
-                    error: function (xhr, status, error) {
-                        console.error('❌ AJAX 失敗:', status, error);
-                        $('#brandListContainer').html('<p class="text-danger">讀取品牌失敗。</p>');
-                        $('#brandModal').modal('show');
-                    }
-                });
-            });
-
         });
     </script>
 }

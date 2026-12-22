@@ -21,6 +21,7 @@ namespace tHerdBackend.Services.SUP
 			services.AddScoped<IStockBatchService, StockBatchService>();
 
 			services.AddScoped<ILogisticsService, LogisticsService>();
+			services.AddScoped<ILogisticsAdminService, LogisticsAdminService>();
 			services.AddScoped<ILogisticsRateService, LogisticsRateService>();
 
 			services.AddScoped<IBrandService, BrandService>();
@@ -31,11 +32,7 @@ namespace tHerdBackend.Services.SUP
 
 	
 			// 註冊 Repository
-			services.AddScoped<ISupplierRepository, SupplierRepository>();
-
 			services.AddScoped<ILogisticsRepository, LogisticsRepository>();
-			services.AddScoped<ILogisticsRateRepository, LogisticsRateRepository>();
-
 			services.AddScoped<IShippingFeeRepository, ShippingFeeRepository>();
 
 			services.AddScoped<IBrandRepository, BrandRepository>();

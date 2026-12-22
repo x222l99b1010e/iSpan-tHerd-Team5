@@ -1,591 +1,113 @@
-﻿using tHerdBackend.Core.Abstractions;
-using tHerdBackend.Core.DTOs.SUP;
-using tHerdBackend.Core.DTOs.USER;
-using tHerdBackend.Infra.Models;
-using tHerdBackend.SUP.Rcl.Areas.SUP.ViewModels;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
+using tHerdBackend.Core.Abstractions;
 using tHerdBackend.Core.DTOs.SUP.Logistics;
+using tHerdBackend.Core.Interfaces.SUP;
+using tHerdBackend.Core.Web_Datatables;
+using tHerdBackend.UIKit.Rcl.Infrastructure;
 
 namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 {
 	[Area("SUP")]
 	public class LogisticsController : Controller
 	{
-		private readonly tHerdDBContext _context;
+		private readonly ILogisticsAdminService _logistics;
 		private readonly ICurrentUser _me;
-		private readonly ILogger<LogisticsController> _logger;
 
-		private const int MaxPageSize = 100;
-		private const decimal MaxWeight = 99999m;
-		private const decimal MaxFee = 99999m;
-
-		public LogisticsController(
-			tHerdDBContext context,
-			ICurrentUser me,
-			ILogger<LogisticsController> logger)
+		public LogisticsController(ILogisticsAdminService logistics, ICurrentUser me)
 		{
-			_context = context;
+			_logistics = logistics;
 			_me = me;
-			_logger = logger;
 		}
 
-		// 員工編號在登入時就寫進 claim（AppClaimsPrincipalFactory），不用每次查資料庫
-		private int? CurrentUserNumberId => _me.UserNumberId;
-
-		#region index
-		// GET: /SUP/Logistics/Index
 		[HttpGet]
-		public IActionResult Index()
-		{
-			return View();
-		}
+		public IActionResult Index() => View();
 
-		// POST: SUP/Logistics/IndexJson
-		[HttpPost("SUP/Logistics/IndexJson")]
-		public async Task<IActionResult> IndexJson()
-		{
-			// 取得 DataTables POST 參數
-			int.TryParse(Request.Form["draw"].FirstOrDefault(), out var drawNo);
-			var draw = drawNo.ToString();
-			int.TryParse(Request.Form["start"].FirstOrDefault(), out var start);
-			start = Math.Max(start, 0);
-			if (!int.TryParse(Request.Form["length"].FirstOrDefault(), out var length) || length <= 0) length = 10;
-			length = Math.Min(length, MaxPageSize); // 每頁最多 MaxPageSize 筆
-			var searchValue = (Request.Form["search[value]"].FirstOrDefault() ?? "").Trim();
-			if (searchValue.Length > 100) searchValue = searchValue[..100];
-
-			// 排序資訊
-			int.TryParse(Request.Form["order[0][column]"].FirstOrDefault(), out var sortColumnIndex);
-			var sortDirection = Request.Form["order[0][dir]"].FirstOrDefault() == "desc" ? "desc" : "asc";
-
-			// 建立查詢
-			var query = _context.SupLogistics.AsQueryable();
-
-			// 搜尋功能（物流商名稱 / 配送方式）
-			if (!string.IsNullOrEmpty(searchValue))
-			{
-				query = query.Where(l =>
-					EF.Functions.Like(l.LogisticsName, $"%{searchValue}%") ||
-					EF.Functions.Like(l.ShippingMethod, $"%{searchValue}%")
-				);
-			}
-
-			// 總筆數與過濾後筆數
-			var totalRecords = await _context.SupLogistics.CountAsync();
-			var filteredRecords = await query.CountAsync();
-
-			// 排序
-			query = sortColumnIndex switch
-			{
-				0 => sortDirection == "asc"
-						? query.OrderBy(l => l.RevisedDate ?? l.CreatedDate)
-						: query.OrderByDescending(l => l.RevisedDate ?? l.CreatedDate),
-				1 => sortDirection == "asc" ? query.OrderBy(l => l.LogisticsId) : query.OrderByDescending(l => l.LogisticsId),
-				2 => sortDirection == "asc" ? query.OrderBy(l => l.LogisticsName) : query.OrderByDescending(l => l.LogisticsName),
-				3 => sortDirection == "asc" ? query.OrderBy(l => l.ShippingMethod) : query.OrderByDescending(l => l.ShippingMethod),
-				4 => sortDirection == "asc" ? query.OrderBy(l => l.IsActive) : query.OrderByDescending(l => l.IsActive),
-				_ => query.OrderByDescending(l => l.RevisedDate ?? l.CreatedDate)
-			};
-
-			// 分頁與選取欄位
-			var data = await query
-				.Skip(start)
-				.Take(length)
-				.Select(l => new
-				{
-					logisticsId = l.LogisticsId,
-					logisticsName = l.LogisticsName,
-					shippingMethod = l.ShippingMethod,
-					isActive = l.IsActive,
-					sortDate = l.RevisedDate ?? l.CreatedDate
-				})
-				.ToListAsync();
-
-			// 回傳給 DataTables
-			return Json(new
-			{
-				draw,
-				recordsTotal = totalRecords,
-				recordsFiltered = filteredRecords,
-				data
-			});
-		}
-
-		#endregion
-
-		#region 子表、Rate
-		// 子表展開
-		// GET: /SUP/Logistics/GetByLogisticsId
+		/// <summary>清單資料（DataTables 伺服器分頁）</summary>
 		[HttpGet]
-		public async Task<IActionResult> GetByLogisticsId(int id)
+		public async Task<IActionResult> List([FromQuery] DataTableRequest? request, CancellationToken ct)
 		{
-			try
-			{
-				var rates = await _context.SupLogisticsRates
-					.Where(r => r.LogisticsId == id)
-					.OrderBy(r => r.WeightMin)
-					.Select(r => new LogisticsRateDto
-					{
-						LogisticsRateId = r.LogisticsRateId,
-						LogisticsId = r.LogisticsId,
-						WeightMin = r.WeightMin,
-						WeightMax = r.WeightMax,
-						ShippingFee = r.ShippingFee,
-						IsActive = r.IsActive
-					})
-					.ToListAsync();
-
-				return Json(rates);
-			}
-			catch (Exception ex)
-			{
-				_logger.LogError(ex, "查詢運費區間失敗 LogisticsId={LogisticsId}", id);
-				return StatusCode(500, new { message = "查詢運費區間失敗，請稍後再試" });
-			}
+			var list = ListQuery.From(request);
+			var (total, filtered, rows) = await _logistics.GetListAsync(list, ct);
+			return this.ListPage(list, total, filtered, rows);
 		}
 
-
-		// 運費區間規則（和結帳算運費一致）：
-		// 每段涵蓋「上一段上限（不含）～本段上限（含）」，前後段共用邊界；上限 NULL 表示無限大。
-		// 結帳時取「上限 >= 總重」中上限最小的一段，所以區間之間即使有空隙也會歸到下一段。
-
-		// 把 [min, max] 放進現有區間：被完全蓋住的刪除、部分重疊的截斷、新區間落在舊區間中間時把舊區間切成兩段
-		private void ApplyRange(List<SupLogisticsRate> rates, decimal min, decimal? max, int reviserId, int? excludeId = null)
-		{
-			var newMax = max ?? decimal.MaxValue;
-			foreach (var rate in rates.ToList())
-			{
-				if (rate.LogisticsRateId == excludeId && excludeId.HasValue)
-					continue;
-
-				var rMin = rate.WeightMin;
-				var rMax = rate.WeightMax ?? decimal.MaxValue;
-				if (!(rMax > min && rMin < newMax))
-					continue; // 沒有重疊
-
-				if (min <= rMin && newMax >= rMax)
-				{
-					_context.SupLogisticsRates.Remove(rate); // 完全被蓋住
-					rates.Remove(rate);
-					continue;
-				}
-
-				if (min <= rMin)
-				{
-					rate.WeightMin = newMax; // 新區間蓋住舊區間前半段
-				}
-				else if (newMax >= rMax)
-				{
-					rate.WeightMax = min;    // 新區間蓋住舊區間後半段
-				}
-				else
-				{
-					// 新區間在舊區間中間：舊區間切成前後兩段，後段沿用原本運費
-					var upper = new SupLogisticsRate
-					{
-						LogisticsId = rate.LogisticsId,
-						WeightMin = newMax,
-						WeightMax = rate.WeightMax,
-						ShippingFee = rate.ShippingFee,
-						IsActive = rate.IsActive,
-						Reviser = reviserId,
-						RevisedDate = DateTime.Now
-					};
-					_context.SupLogisticsRates.Add(upper);
-					rate.WeightMax = min;
-				}
-				rate.Reviser = reviserId;
-				rate.RevisedDate = DateTime.Now;
-			}
-		}
-
-		private static string? ValidateRange(decimal weightMin, decimal? weightMax, decimal shippingFee)
-		{
-			if (weightMin < 0 || weightMin > MaxWeight)
-				return $"最小重量必須介於 0～{MaxWeight}";
-			if (weightMax.HasValue && (weightMax.Value <= weightMin || weightMax.Value > MaxWeight))
-				return "最大重量必須大於最小重量，且不超過上限";
-			if (shippingFee < 0 || shippingFee > MaxFee)
-				return $"運費必須介於 0～{MaxFee}";
-			return null;
-		}
-
-		// POST: /SUP/Logistics/CreateRate
-		[HttpPost]
-		[ValidateAntiForgeryToken]
-		public async Task<IActionResult> CreateRate(int logisticsId, decimal weightMin, decimal? weightMax, decimal shippingFee, bool isActive = true)
-		{
-			try
-			{
-				var error = ValidateRange(weightMin, weightMax, shippingFee);
-				if (error != null)
-					return Json(new { success = false, message = error });
-
-				if (!await _context.SupLogistics.AnyAsync(l => l.LogisticsId == logisticsId))
-					return Json(new { success = false, message = "找不到物流商" });
-
-				var reviserId = CurrentUserNumberId;
-				if (reviserId == null)
-					return Json(new { success = false, message = "找不到使用者資料" });
-
-				await using var tx = await _context.Database.BeginTransactionAsync();
-
-				var rates = await _context.SupLogisticsRates
-					.Where(r => r.LogisticsId == logisticsId)
-					.OrderBy(r => r.WeightMin)
-					.ToListAsync();
-
-				ApplyRange(rates, weightMin, weightMax, reviserId.Value);
-
-				var newRate = new SupLogisticsRate
-				{
-					LogisticsId = logisticsId,
-					WeightMin = weightMin,
-					WeightMax = weightMax,
-					ShippingFee = shippingFee,
-					IsActive = isActive,
-					Reviser = reviserId.Value,
-					RevisedDate = DateTime.Now
-				};
-				_context.SupLogisticsRates.Add(newRate);
-
-				await _context.SaveChangesAsync();
-				await tx.CommitAsync();
-
-				return Json(new
-				{
-					success = true,
-					rate = new { newRate.LogisticsRateId, newRate.LogisticsId, newRate.WeightMin, newRate.WeightMax, newRate.ShippingFee, newRate.IsActive }
-				});
-			}
-			catch (Exception ex)
-			{
-				_logger.LogError(ex, "新增運費區間失敗 LogisticsId={LogisticsId}", logisticsId);
-				return Json(new { success = false, message = "新增運費區間失敗，請稍後再試" });
-			}
-		}
-
-
-		// GET: /SUP/Logistics/GetLastWeightMax
 		[HttpGet]
-		public IActionResult GetLastWeightMax(int logisticsId)
-		{
-			var last = _context.SupLogisticsRates
-				.Where(r => r.LogisticsId == logisticsId)
-				.OrderByDescending(r => r.WeightMax ?? decimal.MaxValue)
-				.FirstOrDefault();
+		public async Task<IActionResult> Details(int id, CancellationToken ct)
+			=> await _logistics.GetDetailsAsync(id, ct) is { } logistics ? PartialView("_Details", logistics) : NotFound();
 
-			return Json(last?.WeightMax);
-		}
-
-
-		// POST: /SUP/Logistics/DeleteRate
-		[HttpPost]
-		[ValidateAntiForgeryToken]
-		public async Task<IActionResult> DeleteRate(int rateId)
-		{
-			try
-			{
-				var reviserId = CurrentUserNumberId;
-				if (reviserId == null)
-					return Json(new { success = false, message = "找不到使用者資料" });
-
-				// 找出要刪除的區間
-				var rate = await _context.SupLogisticsRates.FirstOrDefaultAsync(r => r.LogisticsRateId == rateId);
-				if (rate == null)
-					return Json(new { success = false, message = "找不到區間資料" });
-
-				var logisticsId = rate.LogisticsId;
-
-				// 取得同物流的所有區間，按 WeightMin 排序
-				var rates = await _context.SupLogisticsRates
-					.Where(r => r.LogisticsId == logisticsId && r.LogisticsRateId != rateId)
-					.OrderBy(r => r.WeightMin)
-					.ToListAsync();
-
-				// 找到被刪除區間的前後區間
-				var prev = rates.LastOrDefault(r => r.WeightMax <= rate.WeightMin);
-				var next = rates.FirstOrDefault(r => r.WeightMin >= rate.WeightMax);
-
-				// 自動整理前後區間，使連貫
-				if (prev != null && next != null)
-				{
-					prev.WeightMax = next.WeightMin; // 前區間的最大重量連到下一區間最小重量
-					prev.Reviser = reviserId.Value;
-					prev.RevisedDate = DateTime.Now;
-				}
-				else if (prev != null && next == null)
-				{
-					prev.WeightMax = null; // 前區間接到無限大
-					prev.Reviser = reviserId.Value;
-					prev.RevisedDate = DateTime.Now;
-				}
-				else if (prev == null && next != null)
-				{
-					next.WeightMin = 0; // 若前面沒有區間，下一區間從 0 開始
-					next.Reviser = reviserId.Value;
-					next.RevisedDate = DateTime.Now;
-				}
-
-				// 刪除目標區間
-				_context.SupLogisticsRates.Remove(rate);
-				await _context.SaveChangesAsync();
-
-				return Json(new { success = true, message = "刪除成功" });
-			}
-			catch (Exception ex)
-			{
-				_logger.LogError(ex, "刪除運費區間失敗 RateId={RateId}", rateId);
-				return Json(new { success = false, message = "刪除失敗，請稍後再試" });
-			}
-		}
-
-		// 切換子表運費區間的啟用狀態
-		// POST: /SUP/Logistics/ToggleRateActive
-		[HttpPost]
-		[ValidateAntiForgeryToken]
-		public async Task<IActionResult> ToggleRateActive(int id, bool isActive)
-		{
-			try
-			{
-				var rate = await _context.SupLogisticsRates.FindAsync(id);
-				if (rate == null)
-					return Json(new { success = false, message = "找不到該運費區間" });
-
-				int currentUserId = _me.UserNumberId;
-
-				rate.IsActive = isActive;
-				rate.Reviser = currentUserId;
-				rate.RevisedDate = DateTime.Now;
-
-				await _context.SaveChangesAsync();
-				return Json(new { success = true, newStatus = isActive });
-			}
-			catch (Exception ex)
-			{
-				_logger.LogError(ex, "切換運費區間狀態失敗 RateId={RateId}", id);
-				return Json(new { success = false, message = "切換狀態失敗，請稍後再試" });
-			}
-		}
-
-		#endregion
-
-		#region 物流商
-
-		// GET: /SUP/Logistics/Create
+		/// <summary>新增（沒有 id）或修改的表單</summary>
 		[HttpGet]
-		public IActionResult Create()
+		public async Task<IActionResult> Form(int? id, CancellationToken ct)
 		{
-			// 空物件給 Partial View 使用
-			var viewModel = new LogisticsContactViewModel();
-			return PartialView("~/Areas/SUP/Views/Logistics/Partials/_LogisticsFormPartial.cshtml", viewModel);
+			var form = id == null ? new LogisticsEditDto() : await _logistics.GetForEditAsync(id.Value, ct);
+			return form == null ? NotFound() : PartialView("_Form", form);
 		}
 
-		// POST: /SUP/Logistics/Create
 		[HttpPost]
 		[ValidateAntiForgeryToken]
-		public async Task<IActionResult> Create(LogisticsContactViewModel vm)
+		public async Task<IActionResult> Save(LogisticsEditDto form, CancellationToken ct)
 		{
-			if (!ModelState.IsValid)
-				return PartialView("~/Areas/SUP/Views/Logistics/Partials/_LogisticsFormPartial.cshtml", vm);
-
-			try
-			{
-				var reviserId = CurrentUserNumberId;
-				if (reviserId == null) return Json(new { success = false, message = "找不到使用者資料" });
-
-				// 只取表單允許的欄位，不直接繫結資料表實體
-				var model = new SupLogistic
-				{
-					LogisticsName = vm.LogisticsName?.Trim(),
-					ShippingMethod = vm.ShippingMethod?.Trim(),
-					IsActive = vm.IsActive,
-					Creator = reviserId.Value,
-					CreatedDate = DateTime.Now,
-					Reviser = reviserId.Value,
-					RevisedDate = DateTime.Now
-				};
-
-				_context.SupLogistics.Add(model);
-				await _context.SaveChangesAsync();
-
-				return Json(new
-				{
-					success = true,
-					isCreate = true,
-					logistics = new { logisticsId = model.LogisticsId, logisticsName = model.LogisticsName, shippingMethod = model.ShippingMethod, isActive = model.IsActive }
-				});
-			}
-			catch (Exception ex)
-			{
-				_logger.LogError(ex, "新增物流商失敗");
-				return Json(new { success = false, message = "新增物流商失敗，請稍後再試" });
-			}
+			if (!ModelState.IsValid) return this.InvalidForm();
+			await _logistics.SaveAsync(form, _me.UserNumberId, ct);
+			return this.Saved(form.LogisticsId == 0
+				? $"物流商「{form.LogisticsName.Trim()}」已新增，目前是停用。設定好運費區間後再啟用"
+				: $"物流商「{form.LogisticsName.Trim()}」已儲存");
 		}
 
+		[HttpPost]
+		[ValidateAntiForgeryToken]
+		public async Task<IActionResult> ToggleActive(int id, bool isActive, CancellationToken ct)
+		{
+			await _logistics.SetActiveAsync(id, isActive, _me.UserNumberId, ct);
+			return this.Saved(isActive ? "物流商已啟用" : "物流商已停用");
+		}
 
-		// GET: /SUP/Logistics/Edit/1000
+		[HttpPost]
+		[ValidateAntiForgeryToken]
+		public async Task<IActionResult> Delete(int id, CancellationToken ct)
+		{
+			await _logistics.DeleteAsync(id, ct);
+			return this.Saved("物流商已刪除");
+		}
+
+		/// <summary>清單展開後的運費區間</summary>
 		[HttpGet]
-		public async Task<IActionResult> Edit(int id)
-		{
-			var log = await _context.SupLogistics.FindAsync(id);
-			if (log == null) return NotFound();
+		public async Task<IActionResult> Rates(int id, CancellationToken ct)
+			=> PartialView("_Rates", await _logistics.GetRatesAsync(id, ct));
 
-			var vm = new LogisticsContactViewModel
-			{
-				LogisticsId = log.LogisticsId,
-				LogisticsName = log.LogisticsName,
-				ShippingMethod = log.ShippingMethod,
-				IsActive = log.IsActive,
-			};
-
-			ViewBag.FormAction = "Edit";
-			return PartialView("~/Areas/SUP/Views/Logistics/Partials/_LogisticsFormPartial.cshtml", vm);
-		}
-
-
-		// POST: /SUP/Logistics/Edit/1000
-		[HttpPost]
-		[ValidateAntiForgeryToken]
-		public async Task<IActionResult> Edit(LogisticsContactViewModel vm)
-		{
-			if (!ModelState.IsValid)
-				return PartialView("~/Areas/SUP/Views/Logistics/Partials/_LogisticsFormPartial.cshtml", vm);
-
-			try
-			{
-				var logEntity = await _context.SupLogistics.FindAsync(vm.LogisticsId);
-				if (logEntity == null)
-					return Json(new { success = false, message = "找不到該物流商" });
-
-				int currentUserId = _me.UserNumberId;
-
-				// 更新欄位
-				logEntity.LogisticsName = vm.LogisticsName;
-				logEntity.ShippingMethod = vm.ShippingMethod;
-				logEntity.IsActive = vm.IsActive;
-				logEntity.Reviser = currentUserId;
-				logEntity.RevisedDate = DateTime.Now;
-
-
-				_context.Update(logEntity);
-				await _context.SaveChangesAsync();
-
-				return Json(new
-				{
-					success = true,
-					isCreate = false,
-					logistics = new
-					{
-						logisticsId = logEntity.LogisticsId,
-						logisticsName = logEntity.LogisticsName,
-						shippingMethod = logEntity.ShippingMethod,
-						isActive = logEntity.IsActive
-					}
-				});
-			}
-			catch (Exception ex)
-			{
-				_logger.LogError(ex, "修改物流商失敗 LogisticsId={LogisticsId}", vm?.LogisticsId);
-				return Json(new { success = false, message = "修改物流商失敗，請稍後再試" });
-			}
-		}
-
-		// GET: /SUP/Logistics/Details/1000
 		[HttpGet]
-		public async Task<IActionResult> Details(int id)
-		{
-			var log = await _context.SupLogistics
-				.AsNoTracking()
-				.FirstOrDefaultAsync(l => l.LogisticsId == id);
+		public async Task<IActionResult> RateForm(int id, CancellationToken ct)
+			=> PartialView("_RateForm", await _logistics.NewRateAsync(id, ct));
 
-			if (log == null) return NotFound();
-
-			// 將 SupLogistic 轉成 ViewModel
-			var vm = new LogisticsContactViewModel
-			{
-
-				LogisticsId = log.LogisticsId,
-				LogisticsName = log.LogisticsName,
-				ShippingMethod = log.ShippingMethod,
-				IsActive = log.IsActive,
-				Creator = log.Creator,
-				CreatedDate = log.CreatedDate,
-				Reviser = log.Reviser,
-				RevisedDate = log.RevisedDate
-			};
-
-			return PartialView("~/Areas/SUP/Views/Logistics/Partials/_LogisticsInfoPartial.cshtml", vm);
-
-		}
-
-		// POST: /SUP/Logistics/Delete
+		/// <summary>存檔前先告訴使用者，現有的區間會跟著怎麼變</summary>
 		[HttpPost]
 		[ValidateAntiForgeryToken]
-		public async Task<IActionResult> Delete(int id)
-		{
-			try
-			{
-				var logEntity = await _context.SupLogistics.FindAsync(id);
-				if (logEntity == null)
-					return Json(new { success = false, message = "找不到該物流商" });
-				
-				// 先檢查是否存在子資料（運費分段）
-				bool hasRates = await _context.SupLogisticsRates.AnyAsync(r => r.LogisticsId == id);
-				if (hasRates)
-				{
-					return Json(new
-					{
-						success = false,
-						message = "該物流商仍有運費分段資料，請先刪除或轉移後再刪除物流商。"
-					});
-				}
+		public async Task<IActionResult> PreviewRate(LogisticsRateEditDto form, CancellationToken ct)
+			=> ModelState.IsValid ? Json(new { success = true, changes = await _logistics.PreviewRateAsync(form, ct) }) : this.InvalidForm();
 
-				_context.SupLogistics.Remove(logEntity);
-				await _context.SaveChangesAsync();
-				return Json(new { success = true, message = "刪除成功" });
-			}
-			catch (DbUpdateException dbEx)
-			{
-				// 外鍵違反（例如已有訂單使用這個物流商）
-				_logger.LogWarning(dbEx, "刪除物流商失敗（仍被參照）LogisticsId={LogisticsId}", id);
-				return Json(new { success = false, message = "這個物流商仍被其他資料使用，不能刪除，請改用停用" });
-			}
-			catch (Exception ex)
-			{
-				_logger.LogError(ex, "刪除物流商失敗 LogisticsId={LogisticsId}", id);
-				return Json(new { success = false, message = "刪除失敗，請稍後再試" });
-			}
-		}
-
-		// 切換物流商啟用狀態
-		// POST: /SUP/Logistics/ToggleActive
 		[HttpPost]
 		[ValidateAntiForgeryToken]
-		public async Task<IActionResult> ToggleActive(int id, bool isActive)
+		public async Task<IActionResult> AddRate(LogisticsRateEditDto form, CancellationToken ct)
 		{
-			try
-			{
-				var logEntity = await _context.SupLogistics.FindAsync(id);
-				if (logEntity == null)
-					return Json(new { success = false, message = "找不到該物流商" });
-
-				logEntity.IsActive = isActive;
-				logEntity.Reviser = _me.UserNumberId;
-				logEntity.RevisedDate = DateTime.Now;
-
-				await _context.SaveChangesAsync();
-				return Json(new { success = true, newStatus = isActive });
-			}
-			catch (Exception ex)
-			{
-				_logger.LogError(ex, "切換物流商狀態失敗 LogisticsId={LogisticsId}", id);
-				return Json(new { success = false, message = "切換狀態失敗，請稍後再試" });
-			}
+			if (!ModelState.IsValid) return this.InvalidForm();
+			await _logistics.AddRateAsync(form, _me.UserNumberId, ct);
+			return this.Saved("運費區間已新增");
 		}
 
-		#endregion
+		[HttpPost]
+		[ValidateAntiForgeryToken]
+		public async Task<IActionResult> ToggleRate(int id, bool isActive, CancellationToken ct)
+		{
+			await _logistics.SetRateActiveAsync(id, isActive, _me.UserNumberId, ct);
+			return this.Saved(isActive ? "這段運費已啟用" : "這段運費已停用");
+		}
+
+		[HttpPost]
+		[ValidateAntiForgeryToken]
+		public async Task<IActionResult> DeleteRate(int id, CancellationToken ct)
+		{
+			await _logistics.DeleteRateAsync(id, _me.UserNumberId, ct);
+			return this.Saved("這段運費已刪除");
+		}
 	}
 }

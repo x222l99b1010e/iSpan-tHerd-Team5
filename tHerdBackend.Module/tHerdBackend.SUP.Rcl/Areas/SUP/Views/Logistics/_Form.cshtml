@@ -1,0 +1,21 @@
+@model LogisticsEditDto
+<form asp-action="Save" method="post" novalidate>
+    <div class="modal-body">
+        <input type="hidden" asp-for="LogisticsId" />
+        <input type="hidden" asp-for="Version" />
+        <div class="mb-3">
+            <label asp-for="LogisticsName" class="form-label required"></label>
+            <input asp-for="LogisticsName" class="form-control" placeholder="例如 黑貓宅急便" />
+            <span asp-validation-for="LogisticsName"></span>
+        </div>
+        <div>
+            <label asp-for="ShippingMethod" class="form-label required" data-help="同一家物流商可以有好幾種配送方式，每一種各自設定運費，例如「宅配到府」和「低溫宅配」。"></label>
+            <input asp-for="ShippingMethod" class="form-control" placeholder="例如 低溫宅配" />
+            <span asp-validation-for="ShippingMethod"></span>
+        </div>
+    </div>
+    <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+        <button type="submit" class="btn btn-primary">儲存</button>
+    </div>
+</form>

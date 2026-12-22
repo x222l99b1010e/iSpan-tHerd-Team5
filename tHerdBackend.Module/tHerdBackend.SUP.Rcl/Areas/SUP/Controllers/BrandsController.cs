@@ -194,14 +194,13 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 			var dto = new BrandDto();
 
 			// 取得所有供應商
-			var suppliers = await _supplierService.GetAllSuppliersAsync();
+			var suppliers = await _supplierService.GetOptionsAsync();
 
 			// 將供應商做成下拉選單，未啟用的加 disabled 屬性
 			ViewBag.Suppliers = suppliers.Select(s => new SelectListItem
 			{
 				Value = s.SupplierId.ToString(),
-				Text = s.SupplierName,
-				Disabled = !s.IsActive
+				Text = s.Label
 			}).ToList();
 
 			return PartialView("~/Areas/SUP/Views/Brands/Partials/_BrandFormPartial.cshtml", dto);
