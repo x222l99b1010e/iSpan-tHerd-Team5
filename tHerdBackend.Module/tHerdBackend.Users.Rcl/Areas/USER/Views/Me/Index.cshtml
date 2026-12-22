@@ -1,179 +1,132 @@
-﻿@*
-    For more information on enabling MVC for empty projects, visit https://go.microsoft.com/fwlink/?LinkID=397860
-*@
-@model tHerdBackend.Core.DTOs.USER.MeProfileVm
+@model MeProfileVm
 @{
     ViewData["Title"] = "個人資料";
-}
-@section PageTitle {
-    個人資料
 }
 
 <div class="card shadow">
     <div class="card-body">
         <form id="frmMe" method="post">
-            @Html.AntiForgeryToken()
-            <input type="hidden" name="id" value="@Model.Id" />  @* 非必需，後端用 _me *@
-
-            <div class="row g-2">
-                <div class="mb-3 col-md-3">
-                    <label>員編</label>
-                    <input class="form-control" value="@Model.UserNumberId" disabled />
+            <div class="row g-3">
+                <div class="col-md-3">
+                    <label class="form-label" for="me_number">員編</label>
+                    <input id="me_number" class="form-control" value="@Model.UserNumberId" disabled />
                 </div>
-                <div class="mb-3 col-md-3">
-                    <label>姓</label>
-                    <input name="lastName" class="form-control" value="@Model.LastName" required />
+                <div class="col-md-3">
+                    <label class="form-label" for="me_lastName">姓</label>
+                    <input name="lastName" id="me_lastName" class="form-control" value="@Model.LastName" maxlength="@UserProfileRules.MaxNameLength" required />
                 </div>
-                <div class="mb-3 col-md-3">
-                    <label>名</label>
-                    <input name="firstName" class="form-control" value="@Model.FirstName" required />
+                <div class="col-md-3">
+                    <label class="form-label" for="me_firstName">名</label>
+                    <input name="firstName" id="me_firstName" class="form-control" value="@Model.FirstName" maxlength="@UserProfileRules.MaxNameLength" required />
                 </div>
-                @{
-                    var genderItems = new List<SelectListItem>
-                                {
-                                new("N/A", "N/A"),
-                                new("男",  "Male"),
-                                new("女",  "Female"),
-                                };
-                }
-                <div class="mb-3 col-md-3">
-                    <label>性別</label>
-                    <select asp-for="Gender" class="form-control" asp-items="genderItems"></select>
+                <div class="col-md-3">
+                    <label class="form-label" for="me_gender">性別</label>
+                    <select name="gender" id="me_gender" class="form-select" data-value="@Model.Gender">
+                        @foreach (var gender in UserProfileRules.Genders)
+                        {
+                            <option value="@gender">@gender</option>
+                        }
+                    </select>
                 </div>
-                <div class="mb-3 col-md-6">
-                    <label>Email</label>
-                    <input name="email" type="email" class="form-control" value="@Model.Email" required />
+                <div class="col-md-6">
+                    <label class="form-label" for="me_email" data-help="Email 就是登入帳號。改掉之後要用新的 Email 登入，其他裝置會被登出。">Email</label>
+                    <input name="email" id="me_email" type="email" class="form-control" value="@Model.Email" maxlength="@UserProfileRules.MaxEmailLength" autocomplete="username" required />
                 </div>
-                <div class="mb-3 col-md-6">
-                    <label>電話</label>
-                    <input name="phoneNumber" class="form-control" value="@Model.PhoneNumber" />
+                <div class="col-md-6">
+                    <label class="form-label" for="me_phone">電話</label>
+                    <input name="phoneNumber" id="me_phone" class="form-control" value="@Model.PhoneNumber" maxlength="@UserProfileRules.MaxPhoneLength" />
                 </div>
-                <div class="mb-3 col-md-6">
-                    <label>生日</label>
-                    <input name="birthDate" type="date" class="form-control"
-                           value="@(Model.BirthDate?.ToString("yyyy-MM-dd"))" />
+                <div class="col-md-6" id="me_passwordBox" hidden>
+                    <label class="form-label" for="me_password">目前密碼（修改 Email 時需要）</label>
+                    <input name="currentPassword" id="me_password" type="password" class="form-control" autocomplete="current-password" />
                 </div>
-                <div class="mb-3 col-md-6">
-                    <label>地址</label>
-                    <input name="address" class="form-control" value="@Model.Address" />
+                <div class="col-md-6">
+                    <label class="form-label" for="me_birth">生日</label>
+                    <input name="birthDate" id="me_birth" type="date" class="form-control" value="@(Model.BirthDate?.ToString("yyyy-MM-dd"))" />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="me_address">地址</label>
+                    <input name="address" id="me_address" class="form-control" value="@Model.Address" maxlength="@UserProfileRules.MaxAddressLength" />
                 </div>
             </div>
-
-            <div class="d-flex gap-2">
-                <button type="submit" class="btn btn-primary">儲存基本資料</button>
-                <a class="btn btn-outline-secondary" href="javascript:history.back()">返回</a>
-            </div>
+            <button type="submit" class="btn btn-primary mt-3">儲存基本資料</button>
         </form>
 
         <hr class="my-4" />
 
-        <h6 class="mb-2">變更密碼</h6>
-        <form id="frmPwd" method="post" class="row">
-            @Html.AntiForgeryToken()
-            <div class="mb-3 col-md-4">
-                <label>舊密碼</label>
-                <input type="password" name="oldPassword" class="form-control" autocomplete="current-password">
+        <h6>變更密碼</h6>
+        <form id="frmPwd" method="post">
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label class="form-label" for="pwd_old">舊密碼</label>
+                    <input type="password" name="oldPassword" id="pwd_old" class="form-control" autocomplete="current-password" required />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label" for="pwd_new">新密碼</label>
+                    <input type="password" name="newPassword" id="pwd_new" class="form-control" autocomplete="new-password" required />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label" for="pwd_new2">確認新密碼</label>
+                    <input type="password" id="pwd_new2" class="form-control" autocomplete="new-password" required />
+                </div>
             </div>
-            <div class="mb-3 col-md-4">
-                <label>新密碼</label>
-                <input type="password" id="pwd1" class="form-control" placeholder="至少 8 碼，含大小寫、數字、符號" autocomplete="new-password">
-            </div>
-            <div class="mb-3 col-md-4">
-                <label>確認新密碼</label>
-                <input type="password" id="pwd2" class="form-control" autocomplete="new-password">
-            </div>
-            <div class="col-12">
-                <small class="text-muted">@UserProfileRules.PasswordHint</small>
-            </div>
-            <div class="col-12 mt-3">
-                <button type="button" id="btnPwd" class="btn btn-outline-primary">變更密碼</button>
-            </div>
+            <div class="form-text">@UserProfileRules.PasswordHint</div>
+            <button type="submit" class="btn btn-outline-primary mt-3">變更密碼</button>
         </form>
 
         <hr class="my-4" />
 
-        <h6 class="mb-2">雙因素驗證（2FA）</h6>
+        <h6>雙因素驗證</h6>
         <p>
             目前狀態：
-            <strong class="@(Model.TwoFactorEnabled ? "text-success" : "text-danger")">
-                @(Model.TwoFactorEnabled ? "已啟用" : "未啟用")
-            </strong>
+            <span class="badge @(Model.TwoFactorEnabled ? "bg-success" : "bg-secondary")">@(Model.TwoFactorEnabled ? "已啟用" : "未啟用")</span>
+            <span class="text-muted ms-2">啟用後，登入除了密碼還要輸入手機驗證器 App 上的驗證碼。</span>
         </p>
-
         @if (Model.TwoFactorEnabled)
         {
-            <!-- 已啟用：導到管理頁（可停用、重設金鑰、看復原碼） -->
-            <a class="btn btn-outline-secondary"
-               asp-area="Identity"
-               asp-page="/Account/Manage/TwoFactorAuthentication">
-                管理雙因素驗證
-            </a>
+            <a class="btn btn-outline-secondary" asp-area="Identity" asp-page="/Account/Manage/TwoFactorAuthentication">管理雙因素驗證</a>
         }
         else
         {
-            <!-- 未啟用：導到啟用流程（顯示 QR Code、驗證一次性碼） -->
-            <a class="btn btn-primary"
-               asp-area="Identity"
-               asp-page="/Account/Manage/EnableAuthenticator">
-                啟用雙因素驗證
-            </a>
-
+            <a class="btn btn-primary" asp-area="Identity" asp-page="/Account/Manage/EnableAuthenticator">啟用雙因素驗證</a>
         }
     </div>
 </div>
 
 @section Scripts {
     <script>
-        (function(){
-          function anti(){ return document.querySelector('#frmMe input[name="__RequestVerificationToken"]')?.value || ''; }
-          function strong(p){ return new RegExp(@Json.Serialize(UserProfileRules.PasswordPattern)).test(p); }
+        (() => {
+            const el = id => document.getElementById(id);
+            const passwordPattern = new RegExp(@Json.Serialize(UserProfileRules.PasswordPattern));
+            let savedEmail = el('me_email').value;
 
-          // 儲存基本資料（AJAX）
-          document.getElementById('frmMe').addEventListener('submit', async (e)=>{
-            e.preventDefault();
-            const fd = new FormData(e.target);
-            const res = await fetch('/USER/Me/UpdateProfile', {
-              method:'POST', body: fd,
-              headers: { 'RequestVerificationToken': anti() },
-              credentials: 'same-origin'
-            });
-            const j = await res.json().catch(()=>({ ok:false }));
-            if(res.ok && j.ok){
-              tHerd.success('已儲存');
-              // 後端有 RefreshSignInAsync()，下次回到頁面右上角名字會跟著更新
-            }else{
-              tHerd.error(j.message || '儲存失敗');
+            tHerd.selectValue(el('me_gender'), el('me_gender').dataset.value);
+
+            function togglePassword() {
+                const changed = el('me_email').value.trim().toLowerCase() !== savedEmail.trim().toLowerCase();
+                el('me_passwordBox').hidden = !changed;
+                el('me_password').required = changed;
+                if (!changed) el('me_password').value = '';
             }
-          });
+            el('me_email').addEventListener('input', togglePassword);
 
-          // 變更密碼（AJAX）
-          document.getElementById('btnPwd').addEventListener('click', async ()=>{
-            const oldP = document.querySelector('#frmPwd [name="oldPassword"]').value.trim();
-            const p1 = document.getElementById('pwd1').value.trim();
-            const p2 = document.getElementById('pwd2').value.trim();
-            if(!oldP || !p1 || !p2){ tHerd.warn('請完整輸入舊密碼與新密碼'); return; }
-            if(p1 !== p2){ tHerd.warn('兩次新密碼不一致'); return; }
-            if(!strong(p1)){ tHerd.warn(@Json.Serialize(UserProfileRules.PasswordHint)); return; }
-
-            const fd = new FormData(); fd.append('oldPassword', oldP); fd.append('newPassword', p1);
-            const res = await fetch('/USER/Me/ChangePassword', {
-              method:'POST', body: fd,
-              headers: { 'RequestVerificationToken': anti() },
-              credentials: 'same-origin'
+            el('frmMe').addEventListener('submit', async e => {
+                e.preventDefault();
+                if (!await tHerd.post('/USER/Me/UpdateProfile', new FormData(e.target), { button: e.submitter })) return;
+                savedEmail = el('me_email').value;
+                togglePassword();
+                tHerd.success('已儲存');
             });
-            const j = await res.json().catch(()=>({ ok:false }));
-            if(res.ok && j.ok){
-              document.querySelector('#frmPwd [name="oldPassword"]').value='';
-              document.getElementById('pwd1').value='';
-              document.getElementById('pwd2').value='';
-              tHerd.success('密碼已更新');
-            }else{
-              tHerd.error(j.message || '變更密碼失敗');
-            }
-          });
 
-        //雙因素驗證
+            el('frmPwd').addEventListener('submit', async e => {
+                e.preventDefault();
+                const form = e.target;
+                if (el('pwd_new').value !== el('pwd_new2').value) { tHerd.warn('兩次輸入的新密碼不一致'); return; }
+                if (!passwordPattern.test(el('pwd_new').value)) { tHerd.warn(@Json.Serialize(UserProfileRules.PasswordHint)); return; }
+                if (!await tHerd.post('/USER/Me/ChangePassword', new FormData(form), { button: e.submitter })) return;
+                form.reset();
+                tHerd.success('密碼已更新');
+            });
         })();
     </script>
 }
-

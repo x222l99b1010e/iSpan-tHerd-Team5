@@ -1,460 +1,431 @@
-﻿using tHerdBackend.Core.Utilities;
-using tHerdBackend.Core.Abstractions;
-using tHerdBackend.Core.Abstractions.Security;
-using tHerdBackend.Core.DTOs.USER;
-using tHerdBackend.Core.Web_Datatables;
-using tHerdBackend.Infra.Models;
-using tHerdBackend.Services.USER;
-using tHerdBackend.USER.Rcl.Services;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using tHerdBackend.Core.Abstractions;
+using tHerdBackend.Core.Abstractions.Security;
+using tHerdBackend.Core.DTOs.USER;
+using tHerdBackend.Core.Utilities;
+using tHerdBackend.Core.Web_Datatables;
+using tHerdBackend.Infra.Models;
+using tHerdBackend.Services.USER;
+using tHerdBackend.USER.Rcl.Services;
 
-/// <summary>
-/// 會員管理：只能操作「只有 Member 角色」的帳號；開放超級管理員與會員管理員
-/// </summary>
-[Area("USER")]
-[Controller]
-[Authorize(Roles = AccountGuard.MemberManagers)]
-public class MembersController : Controller
+namespace tHerdBackend.USER.Rcl.Areas.USER.Controllers
 {
-	private readonly tHerdDBContext _db;
-	private readonly UserManager<ApplicationUser> _userMgr;
-	private readonly RoleManager<ApplicationRole> _roleMgr;
-	private readonly IRefreshTokenService _refreshTokens;
-	private readonly ICurrentUser _me;
-	private readonly ILogger<MembersController> _logger;
-
-	private const string DEFAULT_MEMBER_RANK = "MR001";
-	private const int MaxBlockReasonLength = 100; // USER_BlockHistory.Reason nvarchar(100)
-	private const int MaxBlockScopeLength = 50;   // USER_BlockHistory.Scope nvarchar(50)
-
-	// 黑名單的開始／結束日是台灣日期，「今天」也要用台灣時間算（UTC 在早上 8 點前還是前一天）
-	private static DateOnly TodayTw() => DateOnly.FromDateTime(
-		TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow, "Taipei Standard Time"));
-
-	public MembersController(
-		tHerdDBContext db,
-		UserManager<ApplicationUser> userMgr,
-		RoleManager<ApplicationRole> roleMgr,
-		IRefreshTokenService refreshTokens,
-		ICurrentUser me,
-		ILogger<MembersController> logger)
+	/// <summary>
+	/// 會員管理：只能操作「只有 Member 角色」的帳號。有 USER 模組的員工都能用（模組權限由全站篩選器檢查）
+	/// </summary>
+	[Area("USER")]
+	public class MembersController : Controller
 	{
-		_db = db;
-		_userMgr = userMgr;
-		_roleMgr = roleMgr;
-		_refreshTokens = refreshTokens;
-		_me = me;
-		_logger = logger;
-	}
+		private const string BlockActive = "Active";
+		private const string BlockClosed = "Closed";
+		private const int MaxBlockReasonLength = 100; // USER_BlockHistory.Reason nvarchar(100)
+		private const int MaxBlockScopeLength = 50;   // USER_BlockHistory.Scope nvarchar(50)
 
-	public IActionResult Index() => View();
+		private readonly tHerdDBContext _db;
+		private readonly UserManager<ApplicationUser> _userMgr;
+		private readonly IRefreshTokenService _refreshTokens;
+		private readonly ICurrentUser _me;
+		private readonly ILogger<MembersController> _logger;
 
-	// 會員清單（只有 Member 角色）
-	[HttpGet]
-	public async Task<IActionResult> Users([FromQuery] DataTableRequest? dt)
-	{
-		var draw = dt?.Draw ?? 0;
-		var start = Math.Max(0, dt?.Start ?? 0);
-		var length = AccountGuard.ClampPageSize(dt?.Length);
-		var kw = AccountGuard.ClampSearch(string.IsNullOrWhiteSpace(dt?.Search?.Value)
-			? Request.Query["search[value]"].ToString()
-			: dt!.Search!.Value);
-
-		var baseQ = MembersOnly(_db.AspNetUsers.AsNoTracking());
-		var recordsTotal = await baseQ.CountAsync();
-
-		if (!string.IsNullOrEmpty(kw))
+		public MembersController(
+			tHerdDBContext db,
+			UserManager<ApplicationUser> userMgr,
+			IRefreshTokenService refreshTokens,
+			ICurrentUser me,
+			ILogger<MembersController> logger)
 		{
-			baseQ = baseQ.Where(u =>
-				((u.LastName ?? "") + " " + (u.FirstName ?? "")).Contains(kw) ||
-				(u.Email ?? "").Contains(kw) ||
-				(u.PhoneNumber ?? "").Contains(kw));
+			_db = db;
+			_userMgr = userMgr;
+			_refreshTokens = refreshTokens;
+			_me = me;
+			_logger = logger;
 		}
 
-		var recordsFiltered = await baseQ.CountAsync();
+		[HttpGet]
+		public IActionResult Index() => View();
 
-		// 帶出黑名單旗標（只算今天生效中的紀錄；已結束或還沒開始的不算黑名單）
-		var today = TodayTw();
-		IQueryable<MemberWithFlag> qWithFlag = baseQ.Select(u => new MemberWithFlag
+		// 會員清單（只有 Member 角色）
+		[HttpGet]
+		public async Task<IActionResult> Users([FromQuery] DataTableRequest? dt)
 		{
-			U = u,
-			HasBlack = _db.UserBlockHistories.Any(b => b.UserNumberId == u.UserNumberId
-				&& b.Status == "Active" && b.StartDate <= today && (b.EndDate == null || b.EndDate >= today))
-		});
+			var list = ListQuery.From(dt);
+			var members = MembersOnly(_db.AspNetUsers.AsNoTracking());
+			var recordsTotal = await members.CountAsync();
 
-		string? orderColIdxStr = Request.Query["order[0][column]"];
-		bool desc = string.Equals(Request.Query["order[0][dir]"], "desc", StringComparison.OrdinalIgnoreCase);
-
-		IOrderedQueryable<MemberWithFlag> ordered;
-		if (int.TryParse(orderColIdxStr, out var orderIdx))
-		{
-			var colKey = Request.Query[$"columns[{orderIdx}][data]"].ToString();
-			ordered = colKey switch
+			if (list.Keyword != null)
 			{
-				"number" => desc ? qWithFlag.OrderByDescending(x => x.U.UserNumberId).ThenByDescending(x => x.U.LastName)
-								 : qWithFlag.OrderBy(x => x.U.UserNumberId).ThenBy(x => x.U.LastName),
-				"lastName" => desc ? qWithFlag.OrderByDescending(x => x.U.LastName).ThenByDescending(x => x.U.FirstName)
-								   : qWithFlag.OrderBy(x => x.U.LastName).ThenBy(x => x.U.FirstName),
-				"firstName" => desc ? qWithFlag.OrderByDescending(x => x.U.FirstName) : qWithFlag.OrderBy(x => x.U.FirstName),
-				"email" => desc ? qWithFlag.OrderByDescending(x => x.U.Email) : qWithFlag.OrderBy(x => x.U.Email),
-				"phoneNumber" => desc ? qWithFlag.OrderByDescending(x => x.U.PhoneNumber) : qWithFlag.OrderBy(x => x.U.PhoneNumber),
-				"isActive" => desc ? qWithFlag.OrderByDescending(x => x.U.IsActive) : qWithFlag.OrderBy(x => x.U.IsActive),
-				"blackStatus" => desc ? qWithFlag.OrderByDescending(x => x.HasBlack) : qWithFlag.OrderBy(x => x.HasBlack),
-				"createdDate" => desc ? qWithFlag.OrderByDescending(x => x.U.CreatedDate) : qWithFlag.OrderBy(x => x.U.CreatedDate),
-				_ => qWithFlag.OrderByDescending(x => x.U.CreatedDate)
-			};
-		}
-		else
-		{
-			ordered = qWithFlag.OrderByDescending(x => x.U.CreatedDate);
-		}
-
-		var page = await ordered
-			.Skip(start).Take(length)
-			.Select(x => new
-			{
-				x.U.Id,
-				x.U.UserNumberId,
-				x.U.LastName,
-				x.U.FirstName,
-				x.U.Email,
-				x.U.PhoneNumber,
-				x.U.IsActive,
-				x.U.CreatedDate,
-				x.HasBlack
-			})
-			.ToListAsync();
-
-		var data = page.Select(u => new
-		{
-			id = u.Id,
-			number = u.UserNumberId,
-			lastName = u.LastName,
-			firstName = u.FirstName,
-			email = u.Email,
-			phoneNumber = u.PhoneNumber,
-			isActive = u.IsActive,
-			blackStatus = u.HasBlack ? "黑名單" : "白名單",
-			createdDate = u.CreatedDate.ToString("yyyy-MM-dd HH:mm")
-		});
-
-		return Json(new { draw, recordsTotal, recordsFiltered, data });
-	}
-
-	// 取得詳細（含等級與目前生效中的黑名單）
-	[HttpGet]
-	public async Task<IActionResult> Details(string id)
-	{
-		var u = await MembersOnly(_db.AspNetUsers.AsNoTracking()).FirstOrDefaultAsync(x => x.Id == id);
-		if (u == null) return NotFound();
-
-		// 還沒結束的紀錄（含還沒開始的）都帶出來給畫面編輯，勾選狀態才不會在存檔時把預定的紀錄結束掉；
-		// isEffective 才是「今天生效中」，與列表的黑名單判斷相同
-		var today = TodayTw();
-		var blk = await _db.UserBlockHistories
-			.Where(b => b.UserNumberId == u.UserNumberId
-				&& b.Status == "Active" && (b.EndDate == null || b.EndDate >= today))
-			.OrderByDescending(b => b.StartDate).ThenByDescending(b => b.BlockHistoryId)
-			.FirstOrDefaultAsync();
-
-		return Json(new
-		{
-			id = u.Id,
-			number = u.UserNumberId,
-			lastName = u.LastName,
-			firstName = u.FirstName,
-			email = u.Email,
-			phoneNumber = u.PhoneNumber,
-			gender = u.Gender ?? "N/A",
-			birthDate = u.BirthDate?.ToString("yyyy-MM-dd"),
-			address = u.Address,
-			isActive = u.IsActive,
-			rank = u.MemberRankId ?? DEFAULT_MEMBER_RANK,
-			isBlacklisted = blk != null,
-			isEffective = blk != null && blk.StartDate <= today,
-			block = blk == null ? null : new
-			{
-				reason = blk.Reason,
-				scope = blk.Scope,
-				startDate = blk.StartDate.ToString("yyyy-MM-dd"),
-				endDate = blk.EndDate?.ToString("yyyy-MM-dd"),
-				status = blk.Status
+				var (kw, name, number) = (list.Keyword, list.NameKeyword!, list.NumberKeyword);
+				members = members.Where(u =>
+					(u.LastName + u.FirstName).Contains(name) ||
+					(u.Email ?? "").Contains(kw) ||
+					(u.PhoneNumber ?? "").Contains(kw) ||
+					u.UserNumberId == number);
 			}
-		});
-	}
 
-	// 儲存詳細（基本資料 + 黑名單）：全部檢查完才寫入，會員資料與黑名單同一次存檔
-	[HttpPost]
-	[ValidateAntiForgeryToken]
-	public async Task<IActionResult> UpdateDetails(
-		[FromForm] string id,
-		[FromForm] string lastName,
-		[FromForm] string firstName,
-		[FromForm] string email,
-		[FromForm] string? phoneNumber,
-		[FromForm] string? gender,
-		[FromForm] DateTime? birthDate,
-		[FromForm] string? address,
-		[FromForm] bool isActive,
-		[FromForm] bool isBlacklisted,
-		[FromForm] string? block_reason,
-		[FromForm] string? block_scope,
-		[FromForm] DateTime? block_startDate,
-		[FromForm] DateTime? block_endDate
-	)
-	{
-		var user = await MembersOnly(_db.AspNetUsers).FirstOrDefaultAsync(x => x.Id == id);
-		if (user == null) return NotFound(new { ok = false, message = "找不到會員" });
+			var recordsFiltered = await members.CountAsync();
 
-		if (UserProfileRules.CheckProfile(lastName, firstName, phoneNumber, address, gender, user.Gender, birthDate, TaiwanTime.Today) is string err)
-			return Fail(err);
-		if (UserProfileRules.CheckEmail(email) is string emailErr) return Fail(emailErr);
+			// 黑名單只算今天生效中的紀錄；已結束或還沒開始的不算
+			var today = Today();
+			var rows = members.Select(u => new
+			{
+				u.Id,
+				u.UserNumberId,
+				u.LastName,
+				u.FirstName,
+				u.Email,
+				u.PhoneNumber,
+				u.IsActive,
+				u.CreatedDate,
+				IsBlocked = _db.UserBlockHistories.Any(b => b.UserNumberId == u.UserNumberId
+					&& b.Status == BlockActive && b.StartDate <= today && (b.EndDate == null || b.EndDate >= today))
+			});
 
-		var newEmail = email.Trim();
-		var normalizedEmail = _userMgr.NormalizeEmail(newEmail);
-		if (await _db.AspNetUsers.AnyAsync(u => u.NormalizedEmail == normalizedEmail && u.Id != user.Id))
-			return Fail("Email 已被其他帳號使用");
+			var ordered = list.SortBy switch
+			{
+				"number" => rows.Sort(x => x.UserNumberId, list.Descending),
+				"lastName" => rows.Sort(x => x.LastName, list.Descending).ThenBy(x => x.FirstName),
+				"firstName" => rows.Sort(x => x.FirstName, list.Descending),
+				"email" => rows.Sort(x => x.Email, list.Descending),
+				"phoneNumber" => rows.Sort(x => x.PhoneNumber, list.Descending),
+				"isActive" => rows.Sort(x => x.IsActive, list.Descending),
+				"isBlocked" => rows.Sort(x => x.IsBlocked, list.Descending),
+				"createdDate" => rows.Sort(x => x.CreatedDate, list.Descending),
+				_ => rows.OrderByDescending(x => x.CreatedDate)
+			};
 
-		// 黑名單欄位先檢查
-		var today = TodayTw();
-		DateOnly blockStart = today;
-		DateOnly? blockEnd = null;
-		if (isBlacklisted)
-		{
-			if (string.IsNullOrWhiteSpace(block_reason)) return Fail("請輸入黑名單原因");
-			if (block_reason.Trim().Length > MaxBlockReasonLength) return Fail($"黑名單原因最多 {MaxBlockReasonLength} 字");
-			if (block_scope != null && block_scope.Trim().Length > MaxBlockScopeLength) return Fail($"黑名單範圍最多 {MaxBlockScopeLength} 字");
-			blockStart = block_startDate.HasValue ? DateOnly.FromDateTime(block_startDate.Value) : today;
-			blockEnd = block_endDate.HasValue ? DateOnly.FromDateTime(block_endDate.Value) : null;
-			if (blockEnd.HasValue && blockEnd.Value < blockStart) return Fail("黑名單結束日不可早於開始日");
+			var page = await ordered.ThenBy(x => x.UserNumberId).Skip(list.Start).Take(list.Length).ToListAsync();
+
+			var data = page.Select(u => new
+			{
+				id = u.Id,
+				number = u.UserNumberId,
+				lastName = u.LastName,
+				firstName = u.FirstName,
+				email = u.Email,
+				phoneNumber = u.PhoneNumber,
+				isActive = u.IsActive,
+				isBlocked = u.IsBlocked,
+				createdDate = u.CreatedDate.ToString("yyyy-MM-dd HH:mm")
+			});
+
+			return Json(new { draw = list.Draw, recordsTotal, recordsFiltered, data });
 		}
 
-		var reviser = _me.UserNumberId;
-		var now = DateTime.UtcNow;
-		var emailChanged = !string.Equals(user.Email, newEmail, StringComparison.OrdinalIgnoreCase);
-		var deactivated = user.IsActive && !isActive;
-
-		user.LastName = lastName.Trim();
-		user.FirstName = firstName.Trim();
-		if (!string.IsNullOrWhiteSpace(gender)) user.Gender = gender.Trim();
-		user.BirthDate = birthDate;
-		user.Address = string.IsNullOrWhiteSpace(address) ? null : address.Trim();
-		user.IsActive = isActive;
-		user.Email = newEmail;
-		user.UserName = newEmail;
-		user.NormalizedEmail = normalizedEmail;
-		user.NormalizedUserName = _userMgr.NormalizeName(newEmail);
-		user.PhoneNumber = string.IsNullOrWhiteSpace(phoneNumber) ? null : phoneNumber.Trim();
-		user.RevisedDate = now;
-		user.Reviser = reviser;
-		user.ConcurrencyStamp = Guid.NewGuid().ToString();
-		if (emailChanged || deactivated)
-			user.SecurityStamp = Guid.NewGuid().ToString(); // 讓既有登入失效
-
-		// 黑名單：勾選 => 新增或更新目前那筆；取消 => 結束所有未結束的紀錄
-		if (isBlacklisted)
+		// 取得詳細（含等級與還沒結束的黑名單）
+		[HttpGet]
+		public async Task<IActionResult> Details(string id)
 		{
-			var hist = await _db.UserBlockHistories
-				.Where(b => b.UserNumberId == user.UserNumberId && b.Status == "Active" && (b.EndDate == null || b.EndDate >= today))
-				.OrderByDescending(b => b.StartDate).ThenByDescending(b => b.BlockHistoryId)
+			var u = await MembersOnly(_db.AspNetUsers.AsNoTracking()).FirstOrDefaultAsync(x => x.Id == id);
+			if (u == null) return NotFound();
+
+			var rankName = await _db.UserMemberRanks.AsNoTracking()
+				.Where(r => r.MemberRankId == u.MemberRankId)
+				.Select(r => r.RankName)
 				.FirstOrDefaultAsync();
 
-			if (hist == null)
+			// 還沒開始的紀錄也帶出來，勾選狀態才不會在存檔時把預定的紀錄結束掉
+			var block = await CurrentBlockAsync(u.UserNumberId, tracking: false);
+
+			return Json(new
 			{
-				_db.UserBlockHistories.Add(new UserBlockHistory
+				id = u.Id,
+				number = u.UserNumberId,
+				lastName = u.LastName,
+				firstName = u.FirstName,
+				email = u.Email,
+				phoneNumber = u.PhoneNumber,
+				gender = u.Gender,
+				birthDate = u.BirthDate?.ToString("yyyy-MM-dd"),
+				address = u.Address,
+				isActive = u.IsActive,
+				rank = rankName ?? u.MemberRankId,
+				version = u.ConcurrencyStamp,
+				block = block == null ? null : new
 				{
-					UserNumberId = user.UserNumberId,
-					Reason = block_reason!.Trim(),
-					Scope = string.IsNullOrWhiteSpace(block_scope) ? null : block_scope.Trim(),
-					StartDate = blockStart,
-					EndDate = blockEnd,
-					Status = "Active",
-					Creator = reviser,
-					RevisedDate = now
-				});
+					reason = block.Reason,
+					scope = block.Scope,
+					startDate = block.StartDate.ToString("yyyy-MM-dd"),
+					endDate = block.EndDate?.ToString("yyyy-MM-dd")
+				}
+			});
+		}
+
+		// 儲存詳細（基本資料 + 黑名單）：全部檢查完才寫入，會員資料與黑名單同一次存檔
+		[HttpPost]
+		public async Task<IActionResult> UpdateDetails(
+			[FromForm] string id,
+			[FromForm] string? version,
+			[FromForm] string lastName,
+			[FromForm] string firstName,
+			[FromForm] string email,
+			[FromForm] string? phoneNumber,
+			[FromForm] string? gender,
+			[FromForm] DateTime? birthDate,
+			[FromForm] string? address,
+			[FromForm] bool isActive,
+			[FromForm] bool isBlacklisted,
+			[FromForm] string? blockReason,
+			[FromForm] string? blockScope,
+			[FromForm] DateOnly? blockStartDate,
+			[FromForm] DateOnly? blockEndDate)
+		{
+			var user = await MembersOnly(_db.AspNetUsers).FirstOrDefaultAsync(x => x.Id == id);
+			if (user == null) return MemberNotFound();
+			if (user.ConcurrencyStamp != version)
+				return Fail("這位會員的資料剛被別人改過，請關閉視窗重新開啟再修改");
+
+			var today = Today();
+			var error = UserProfileRules.CheckProfile(lastName, firstName, phoneNumber, address, gender, user.Gender, birthDate, TaiwanTime.Today)
+				?? UserProfileRules.CheckEmail(email)
+				?? (isBlacklisted ? CheckBlock(blockReason, blockScope, blockStartDate ?? today, blockEndDate) : null)
+				?? await CheckAccountNameAsync(user.Id, email.Trim());
+			if (error != null) return Fail(error);
+
+			var newEmail = email.Trim();
+			var emailChanged = !string.Equals(user.Email, newEmail, StringComparison.OrdinalIgnoreCase);
+			var deactivated = user.IsActive && !isActive;
+			var now = TaiwanTime.Now;
+
+			user.LastName = lastName.Trim();
+			user.FirstName = firstName.Trim();
+			if (!string.IsNullOrWhiteSpace(gender)) user.Gender = gender.Trim();
+			user.BirthDate = birthDate;
+			user.Address = string.IsNullOrWhiteSpace(address) ? null : address.Trim();
+			user.IsActive = isActive;
+			if (isActive) user.ActivationDate ??= now;
+			user.Email = newEmail;
+			user.UserName = newEmail;
+			user.NormalizedEmail = _userMgr.NormalizeEmail(newEmail);
+			user.NormalizedUserName = _userMgr.NormalizeName(newEmail);
+			user.PhoneNumber = string.IsNullOrWhiteSpace(phoneNumber) ? null : phoneNumber.Trim();
+			user.RevisedDate = now;
+			user.Reviser = _me.UserNumberId;
+			user.ConcurrencyStamp = Guid.NewGuid().ToString();
+			if (emailChanged || deactivated)
+				user.SecurityStamp = Guid.NewGuid().ToString(); // 讓既有登入失效
+
+			if (isBlacklisted)
+				await SaveBlockAsync(user.UserNumberId, blockReason!, blockScope, blockStartDate ?? today, blockEndDate, now);
+			else
+				await CloseBlocksAsync(user.UserNumberId, today, now);
+
+			await _db.SaveChangesAsync();
+
+			if (emailChanged || deactivated)
+				await _refreshTokens.RevokeAllForUserAsync(user.Id, "member updated by admin");
+
+			Audit(deactivated ? "停用" : "修改詳細資料", user.UserNumberId);
+			return Json(new { ok = true });
+		}
+
+		// 新增會員：一般會員等級、Member 角色、隨機密碼（只顯示一次，由管理員轉交）
+		[HttpPost]
+		public async Task<IActionResult> Create([FromForm] string email,
+												[FromForm] string lastName,
+												[FromForm] string firstName,
+												[FromForm] string? phone)
+		{
+			var error = UserProfileRules.CheckEmail(email)
+				?? UserProfileRules.CheckName(lastName, firstName)
+				?? UserProfileRules.CheckPhone(phone);
+			if (error != null) return Fail(error);
+
+			var now = TaiwanTime.Now;
+			var user = new ApplicationUser
+			{
+				UserNumberId = 0, // 由資料庫序列產生
+				UserName = email.Trim(),
+				Email = email.Trim(),
+				LastName = lastName.Trim(),
+				FirstName = firstName.Trim(),
+				PhoneNumber = string.IsNullOrWhiteSpace(phone) ? null : phone.Trim(),
+				Gender = UserProfileRules.DefaultGender,
+				IsActive = true,
+				CreatedDate = now,
+				ActivationDate = now,
+				EmailConfirmed = true,
+				Creator = _me.UserNumberId
+			};
+
+			var tempPassword = GenerateMailPassword.GenerateTempPassword(12);
+			var createRes = await _userMgr.CreateAsync(user, tempPassword);
+			if (!createRes.Succeeded) return Fail(createRes);
+
+			var addRoleRes = await _userMgr.AddToRoleAsync(user, RoleNames.Member);
+			if (!addRoleRes.Succeeded)
+			{
+				await _userMgr.DeleteAsync(user); // 沒有角色的帳號不留
+				return Fail(addRoleRes);
+			}
+
+			Audit("新增會員", user.UserNumberId);
+			return Json(new { ok = true, tempPassword });
+		}
+
+		// 就地欄位（姓/名/Email/電話/啟用）
+		[HttpPost]
+		public async Task<IActionResult> UpdateField([FromForm] string userId, [FromForm] string field, [FromForm] string? value)
+		{
+			var user = await FindMemberAsync(userId);
+			if (user == null) return MemberNotFound();
+
+			var invalidateSessions = false;
+			switch (field)
+			{
+				case "lastName":
+					if (UserProfileRules.CheckName(value, user.FirstName) is string lastNameError) return Fail(lastNameError);
+					user.LastName = value!.Trim();
+					break;
+				case "firstName":
+					if (UserProfileRules.CheckName(user.LastName, value) is string firstNameError) return Fail(firstNameError);
+					user.FirstName = value!.Trim();
+					break;
+				case "email":
+					if (UserProfileRules.CheckEmail(value) is string emailError) return Fail(emailError);
+					var email = value!.Trim();
+					invalidateSessions = !string.Equals(user.Email, email, StringComparison.OrdinalIgnoreCase);
+					user.Email = email;
+					user.UserName = email;
+					break;
+				case "phoneNumber":
+					if (UserProfileRules.CheckPhone(value) is string phoneError) return Fail(phoneError);
+					user.PhoneNumber = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+					break;
+				case "isActive":
+					var active = value == "true";
+					invalidateSessions = user.IsActive && !active;
+					user.IsActive = active;
+					if (active) user.ActivationDate ??= TaiwanTime.Now;
+					break;
+				default:
+					return Fail("不允許的欄位");
+			}
+
+			user.Reviser = _me.UserNumberId;
+			user.RevisedDate = TaiwanTime.Now;
+			var res = await _userMgr.UpdateAsync(user);
+			if (!res.Succeeded) return Fail(res);
+
+			if (invalidateSessions)
+				await AccountGuard.InvalidateSessionsAsync(_userMgr, _refreshTokens, user, "member updated by admin");
+
+			Audit($"修改 {field}", user.UserNumberId);
+			return Json(new { ok = true });
+		}
+
+		// 重設密碼：產生隨機密碼（只顯示一次），並撤銷該會員所有登入
+		[HttpPost]
+		public async Task<IActionResult> ResetPassword([FromForm] string userId)
+		{
+			var user = await FindMemberAsync(userId);
+			if (user == null) return MemberNotFound();
+
+			var tempPassword = GenerateMailPassword.GenerateTempPassword(12);
+			var token = await _userMgr.GeneratePasswordResetTokenAsync(user);
+			var res = await _userMgr.ResetPasswordAsync(user, token, tempPassword); // 會更新 SecurityStamp
+			if (!res.Succeeded) return Fail(res);
+
+			await _refreshTokens.RevokeAllForUserAsync(user.Id, "password reset by admin");
+			Audit("重設密碼", user.UserNumberId);
+			return Json(new { ok = true, tempPassword });
+		}
+
+		// 黑名單的開始、結束日是台灣日期
+		private static DateOnly Today() => DateOnly.FromDateTime(TaiwanTime.Today);
+
+		private static string? CheckBlock(string? reason, string? scope, DateOnly start, DateOnly? end)
+		{
+			if (string.IsNullOrWhiteSpace(reason)) return "請輸入黑名單原因";
+			if (reason.Trim().Length > MaxBlockReasonLength) return $"黑名單原因最多 {MaxBlockReasonLength} 字";
+			if (scope?.Trim().Length > MaxBlockScopeLength) return $"黑名單範圍最多 {MaxBlockScopeLength} 字";
+			if (end < start) return "黑名單結束日不可早於開始日";
+			return null;
+		}
+
+		/// <summary>Email 就是登入帳號：能不能用、有沒有重複，和新增帳號套用同一套 Identity 規則</summary>
+		private async Task<string?> CheckAccountNameAsync(string userId, string email)
+		{
+			var candidate = new ApplicationUser { Id = userId, UserName = email, Email = email };
+			foreach (var validator in _userMgr.UserValidators)
+			{
+				var result = await validator.ValidateAsync(_userMgr, candidate);
+				if (!result.Succeeded) return AccountGuard.Describe(result);
+			}
+			return null;
+		}
+
+		/// <summary>還沒結束的黑名單紀錄（包含還沒開始的），一次只會編輯最新那一筆</summary>
+		private Task<UserBlockHistory?> CurrentBlockAsync(int userNumberId, bool tracking)
+		{
+			var today = Today();
+			var blocks = tracking ? _db.UserBlockHistories : _db.UserBlockHistories.AsNoTracking();
+			return blocks
+				.Where(b => b.UserNumberId == userNumberId && b.Status == BlockActive && (b.EndDate == null || b.EndDate >= today))
+				.OrderByDescending(b => b.StartDate).ThenByDescending(b => b.BlockHistoryId)
+				.FirstOrDefaultAsync();
+		}
+
+		private async Task SaveBlockAsync(int userNumberId, string reason, string? scope, DateOnly start, DateOnly? end, DateTime now)
+		{
+			var block = await CurrentBlockAsync(userNumberId, tracking: true);
+			if (block == null)
+			{
+				block = new UserBlockHistory { UserNumberId = userNumberId, Status = BlockActive, Creator = _me.UserNumberId };
+				_db.UserBlockHistories.Add(block);
 			}
 			else
 			{
-				hist.Reason = block_reason!.Trim();
-				hist.Scope = string.IsNullOrWhiteSpace(block_scope) ? null : block_scope.Trim();
-				hist.StartDate = blockStart;
-				hist.EndDate = blockEnd;
-				hist.Status = "Active";
-				hist.Reviser = reviser;
-				hist.RevisedDate = now;
+				block.Reviser = _me.UserNumberId;
 			}
+			block.Reason = reason.Trim();
+			block.Scope = string.IsNullOrWhiteSpace(scope) ? null : scope.Trim();
+			block.StartDate = start;
+			block.EndDate = end;
+			block.RevisedDate = now;
 		}
-		else
+
+		/// <summary>取消黑名單：到今天為止；還沒開始的結束日不能早於開始日，就停在開始日那天</summary>
+		private async Task CloseBlocksAsync(int userNumberId, DateOnly today, DateTime now)
 		{
-			var actives = await _db.UserBlockHistories
-				.Where(b => b.UserNumberId == user.UserNumberId && (b.EndDate == null || b.Status == "Active"))
+			var active = await _db.UserBlockHistories
+				.Where(b => b.UserNumberId == userNumberId && b.Status == BlockActive)
 				.ToListAsync();
-			foreach (var a in actives)
+			foreach (var block in active)
 			{
-				a.EndDate = a.EndDate ?? today;
-				a.Status = "Closed";
-				a.Reviser = reviser;
-				a.RevisedDate = now;
+				var lastDay = block.StartDate > today ? block.StartDate : today;
+				if (block.EndDate == null || block.EndDate > lastDay) block.EndDate = lastDay;
+				block.Status = BlockClosed;
+				block.Reviser = _me.UserNumberId;
+				block.RevisedDate = now;
 			}
 		}
 
-		await _db.SaveChangesAsync();
+		/// <summary>只有 Member 角色的帳號（有任何員工角色的不在這裡管理）</summary>
+		private static IQueryable<AspNetUser> MembersOnly(IQueryable<AspNetUser> users)
+			=> users.Where(u => u.Roles.Any(r => r.Name == RoleNames.Member)
+							 && u.Roles.All(r => r.Name == RoleNames.Member));
 
-		if (emailChanged || deactivated)
-			await _refreshTokens.RevokeAllForUserAsync(user.Id, "member updated by admin");
-
-		return Json(new { ok = true });
-	}
-
-	// 新增會員：等級 MR001、Member 角色、隨機密碼（只顯示一次，由管理員轉交）
-	[HttpPost]
-	[ValidateAntiForgeryToken]
-	public async Task<IActionResult> Create([FromForm] string email,
-											[FromForm] string lastName,
-											[FromForm] string firstName,
-											[FromForm] string? phone)
-	{
-		if (UserProfileRules.CheckEmail(email) is string e1) return Fail(e1);
-		if (UserProfileRules.CheckName(lastName, firstName) is string e2) return Fail(e2);
-		if (UserProfileRules.CheckPhone(phone) is string e3) return Fail(e3);
-
-		var trimmedEmail = email.Trim();
-		if (await _userMgr.FindByEmailAsync(trimmedEmail) != null) return Fail("Email 已存在");
-
-		if (!await _roleMgr.RoleExistsAsync(AccountGuard.MemberRole))
-			return Fail("系統尚未建立 Member 角色");
-
-		var user = new ApplicationUser
+		private async Task<ApplicationUser?> FindMemberAsync(string? userId)
 		{
-			Id = Guid.NewGuid().ToString(),
-			UserNumberId = 0, // 由資料庫序列產生
-			UserName = trimmedEmail,
-			NormalizedUserName = _userMgr.NormalizeName(trimmedEmail),
-			Email = trimmedEmail,
-			NormalizedEmail = _userMgr.NormalizeEmail(trimmedEmail),
-			LastName = lastName.Trim(),
-			FirstName = firstName.Trim(),
-			PhoneNumber = string.IsNullOrWhiteSpace(phone) ? null : phone.Trim(),
-			Gender = "N/A",
-			MemberRankId = DEFAULT_MEMBER_RANK,
-			IsActive = true,
-			CreatedDate = DateTime.UtcNow,
-			ActivationDate = DateTime.UtcNow,
-			EmailConfirmed = true,
-			SecurityStamp = Guid.NewGuid().ToString()
-		};
-
-		var tempPassword = GenerateMailPassword.GenerateTempPassword(12);
-		var createRes = await _userMgr.CreateAsync(user, tempPassword);
-		if (!createRes.Succeeded) return Fail(createRes);
-
-		var addRoleRes = await _userMgr.AddToRoleAsync(user, AccountGuard.MemberRole);
-		if (!addRoleRes.Succeeded)
-		{
-			await _userMgr.DeleteAsync(user); // 沒有角色的帳號不留
-			return Fail(addRoleRes);
+			if (string.IsNullOrWhiteSpace(userId)) return null;
+			var isMember = await MembersOnly(_db.AspNetUsers.AsNoTracking()).AnyAsync(u => u.Id == userId);
+			return isMember ? await _userMgr.FindByIdAsync(userId) : null;
 		}
 
-		return Json(new { ok = true, tempPassword });
-	}
+		private void Audit(string action, int target)
+			=> _logger.LogInformation("會員管理：{Operator} 對 {Target} {Action}", _me.UserNumberId, target, action);
 
-	// 就地欄位（姓/名/Email/Phone/啟用）
-	[HttpPost]
-	[ValidateAntiForgeryToken]
-	public async Task<IActionResult> UpdateField([FromForm] string userId, [FromForm] string field, [FromForm] string? value)
-	{
-		var u = await FindMemberAsync(userId);
-		if (u == null) return NotFound(new { ok = false, message = "找不到會員" });
+		private NotFoundObjectResult MemberNotFound() => NotFound(new { ok = false, message = "找不到會員" });
 
-		var invalidateSessions = false;
-		switch (field)
+		private BadRequestObjectResult Fail(string message) => BadRequest(new { ok = false, message });
+
+		private BadRequestObjectResult Fail(IdentityResult result)
 		{
-			case "lastName":
-				if (UserProfileRules.CheckName(value, u.FirstName) is string e1) return Fail(e1);
-				u.LastName = value!.Trim();
-				break;
-			case "firstName":
-				if (UserProfileRules.CheckName(u.LastName, value) is string e2) return Fail(e2);
-				u.FirstName = value!.Trim();
-				break;
-			case "email":
-				if (UserProfileRules.CheckEmail(value) is string e3) return Fail(e3);
-				var email = value!.Trim();
-				u.Email = email; u.UserName = email;
-				u.NormalizedEmail = _userMgr.NormalizeEmail(email);
-				u.NormalizedUserName = _userMgr.NormalizeName(email);
-				invalidateSessions = true;
-				break;
-			case "phoneNumber":
-				if (UserProfileRules.CheckPhone(value) is string e4) return Fail(e4);
-				u.PhoneNumber = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-				break;
-			case "isActive":
-				var active = value == "true" || value == "1" || value?.ToLowerInvariant() == "on";
-				invalidateSessions = u.IsActive && !active;
-				u.IsActive = active;
-				if (u.IsActive && u.ActivationDate == null) u.ActivationDate = DateTime.UtcNow;
-				break;
-			default:
-				return Fail("不允許的欄位");
+			_logger.LogWarning("會員帳號更新失敗：{Errors}", string.Join("; ", result.Errors.Select(e => e.Code)));
+			return BadRequest(new { ok = false, message = AccountGuard.Describe(result) });
 		}
-
-		u.RevisedDate = DateTime.UtcNow;
-		var res = await _userMgr.UpdateAsync(u);
-		if (!res.Succeeded) return Fail(res);
-
-		if (invalidateSessions)
-			await AccountGuard.InvalidateSessionsAsync(_userMgr, _refreshTokens, u, "member updated by admin");
-
-		return Json(new { ok = true });
-	}
-
-	// 重設密碼：產生隨機密碼（只顯示一次），並撤銷該會員所有登入
-	[HttpPost]
-	[ValidateAntiForgeryToken]
-	public async Task<IActionResult> ResetPassword([FromForm] string userId)
-	{
-		var user = await FindMemberAsync(userId);
-		if (user == null) return NotFound(new { ok = false, message = "找不到會員" });
-
-		var tempPassword = GenerateMailPassword.GenerateTempPassword(12);
-		var token = await _userMgr.GeneratePasswordResetTokenAsync(user);
-		var res = await _userMgr.ResetPasswordAsync(user, token, tempPassword); // 會更新 SecurityStamp
-		if (!res.Succeeded) return Fail(res);
-
-		await _refreshTokens.RevokeAllForUserAsync(user.Id, "password reset by admin");
-		return Json(new { ok = true, tempPassword });
-	}
-
-	// ===== helpers =====
-
-	/// <summary>只有 Member 角色的帳號（有任何員工角色的不在這裡管理）</summary>
-	private static IQueryable<AspNetUser> MembersOnly(IQueryable<AspNetUser> users)
-		=> users.Where(u => u.Roles.Any(r => r.Name == AccountGuard.MemberRole)
-						 && u.Roles.All(r => r.Name == AccountGuard.MemberRole));
-
-	private async Task<ApplicationUser?> FindMemberAsync(string? userId)
-	{
-		if (string.IsNullOrWhiteSpace(userId)) return null;
-		var isMember = await MembersOnly(_db.AspNetUsers.AsNoTracking()).AnyAsync(u => u.Id == userId);
-		return isMember ? await _userMgr.FindByIdAsync(userId) : null;
-	}
-
-	private BadRequestObjectResult Fail(string message) => BadRequest(new { ok = false, message });
-
-	private BadRequestObjectResult Fail(IdentityResult result)
-	{
-		_logger.LogWarning("會員帳號更新失敗：{Errors}", string.Join("; ", result.Errors.Select(e => e.Code)));
-		return BadRequest(new { ok = false, message = string.Join("；", result.Errors.Select(e => e.Description)) });
-	}
-
-	private sealed class MemberWithFlag
-	{
-		public AspNetUser U { get; set; } = default!;
-		public bool HasBlack { get; set; }
 	}
 }

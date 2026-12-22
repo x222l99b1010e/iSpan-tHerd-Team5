@@ -3,12 +3,12 @@ using System.Text.RegularExpressions;
 namespace tHerdBackend.Services.USER
 {
 	/// <summary>
-	/// 會員、員工個人資料的欄位規則（長度依 AspNetUsers 欄位）；前台、後台共用
+	/// 會員、員工個人資料的欄位規則（長度是 AspNetUsers 欄位的字數）；前台、後台共用
 	/// </summary>
 	public static class UserProfileRules
 	{
-		public const int MaxNameLength = 40;
-		public const int MaxAddressLength = 200;
+		public const int MaxNameLength = 20;
+		public const int MaxAddressLength = 100;
 		public const int MaxPhoneLength = 20;
 		public const int MaxEmailLength = 256;
 
@@ -16,8 +16,9 @@ namespace tHerdBackend.Services.USER
 		public const string PasswordHint = "密碼需至少 8 碼，並同時包含英文大寫、英文小寫、數字與符號（例如 ! @ #）。";
 		public const string PasswordPattern = "^(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^A-Za-z0-9]).{8,}$";
 
-		/// <summary>前台畫面提供的性別選項</summary>
-		public static readonly IReadOnlySet<string> Genders = new HashSet<string> { "男", "女", "不透露" };
+		/// <summary>性別選項：畫面的下拉與後端檢查都用這一份</summary>
+		public static readonly IReadOnlyList<string> Genders = new[] { "男", "女", "不透露" };
+		public const string DefaultGender = "不透露";
 
 		private static readonly Regex PhonePattern = new(@"^[0-9+\-\s()#]{1,20}$", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
 
@@ -53,7 +54,7 @@ namespace tHerdBackend.Services.USER
 		{
 			if (string.IsNullOrWhiteSpace(gender)) return null;
 			var g = gender.Trim();
-			return Genders.Contains(g) || g == current ? null : "性別只能是 男、女、不透露";
+			return Genders.Contains(g) || g == current ? null : $"性別只能是 {string.Join("、", Genders)}";
 		}
 
 		public static string? CheckBirthDate(DateTime? birthDate, DateTime today)

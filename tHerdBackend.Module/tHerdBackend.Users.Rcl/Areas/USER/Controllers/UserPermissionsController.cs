@@ -1,13 +1,16 @@
-﻿using tHerdBackend.Core.Abstractions;
-using tHerdBackend.Core.DTOs.USER;
-using tHerdBackend.Core.Web_Datatables;
-using tHerdBackend.Infra.Models;
-using tHerdBackend.USER.Rcl.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using tHerdBackend.Core.Abstractions;
+using tHerdBackend.Core.Abstractions.Security;
+using tHerdBackend.Core.DTOs.USER;
+using tHerdBackend.Core.Utilities;
+using tHerdBackend.Core.Web_Datatables;
+using tHerdBackend.Infra.Models;
+using tHerdBackend.Services.USER;
+using tHerdBackend.USER.Rcl.Services;
 
 namespace tHerdBackend.USER.Rcl.Areas.USER.Controllers
 {
@@ -15,8 +18,7 @@ namespace tHerdBackend.USER.Rcl.Areas.USER.Controllers
 	/// 角色與模組權限：只開放超級管理員
 	/// </summary>
 	[Area("USER")]
-	[Controller]
-	[Authorize(Roles = AccountGuard.SuperAdminOnly)]
+	[Authorize(Roles = RoleNames.SuperAdmin)]
 	public class UserPermissionsController : Controller
 	{
 		private const int MaxRoleNameLength = 50;
@@ -42,61 +44,38 @@ namespace tHerdBackend.USER.Rcl.Areas.USER.Controllers
 			_logger = logger;
 		}
 
+		[HttpGet]
 		public IActionResult Index() => View();
 
-		// DataTables 角色清單（排除 Member）
+		// 角色清單（排除 Member）
 		[HttpGet]
 		public async Task<IActionResult> Roles([FromQuery] DataTableRequest? dt)
 		{
-			var draw = dt?.Draw ?? 0;
-			var start = Math.Max(0, dt?.Start ?? 0);
-			var length = AccountGuard.ClampPageSize(dt?.Length);
-			var kw = AccountGuard.ClampSearch(string.IsNullOrWhiteSpace(dt?.Search?.Value)
-				? Request.Query["search[value]"].ToString()
-				: dt!.Search!.Value);
-
-			// 來源：Identity Roles（排除 Member）
-			var q = _app.Roles.AsNoTracking().Where(r => r.Name != "Member");
+			var list = ListQuery.From(dt);
+			var q = _app.Roles.AsNoTracking().Where(r => r.Name != RoleNames.Member);
 			var recordsTotal = await q.CountAsync();
 
-			if (!string.IsNullOrEmpty(kw))
-				q = q.Where(r => r.Name!.Contains(kw) || (r.Description ?? "").Contains(kw));
+			if (list.Keyword != null)
+				q = q.Where(r => r.Name!.Contains(list.Keyword) || (r.Description ?? "").Contains(list.Keyword));
 
 			var recordsFiltered = await q.CountAsync();
 
-			// ---- 排序 fallback（優先用 columns[x][data] 名稱）----
-			// DataTables 會送：order[0][column]=<idx>、order[0][dir]=asc/desc、columns[idx][data]=<欄位名>
-			string? orderColIdxStr = Request.Query["order[0][column]"];
-			string? orderDir = Request.Query["order[0][dir]"];
-			bool desc = string.Equals(orderDir, "desc", StringComparison.OrdinalIgnoreCase);
-
-			IOrderedQueryable<ApplicationRole> ordered;
-			if (int.TryParse(orderColIdxStr, out var orderIdx))
+			var ordered = list.SortBy switch
 			{
-				var colDataKey = Request.Query[$"columns[{orderIdx}][data]"].ToString(); // e.g. "name" / "description" / "createdDate"
-				ordered = colDataKey switch
-				{
-					"name" => (desc ? q.OrderByDescending(r => r.Name) : q.OrderBy(r => r.Name)),
-					"description" => (desc ? q.OrderByDescending(r => r.Description) : q.OrderBy(r => r.Description)),
-					"createdDate" => (desc ? q.OrderByDescending(r => r.CreatedDate) : q.OrderBy(r => r.CreatedDate)),
-					_ => q.OrderByDescending(r => r.CreatedDate)
-				};
-			}
-			else
-			{
-				// 如果沒有帶排序參數，就用預設：建立時間 DESC
-				ordered = q.OrderByDescending(r => r.CreatedDate);
-			}
+				"name" => q.Sort(r => r.Name, list.Descending),
+				"description" => q.Sort(r => r.Description, list.Descending),
+				"createdDate" => q.Sort(r => r.CreatedDate, list.Descending),
+				_ => q.OrderByDescending(r => r.CreatedDate)
+			};
 
-			// 先把頁面資料拉出來（只用 _app）
-			var page = await ordered
-				.Skip(start).Take(length)
+			var page = await ordered.ThenBy(r => r.Id)
+				.Skip(list.Start).Take(list.Length)
 				.Select(r => new { r.Id, r.Name, r.Description, r.CreatedDate })
 				.ToListAsync();
 
-			// 再用 _db 算該頁面角色的 moduleCount（獨立查詢，不混 DbContext）
+			// 角色在 Identity 的 DbContext、模組對應在業務的 DbContext，分兩次查
 			var roleIds = page.Select(p => p.Id).ToList();
-			var moduleCounts = await _db.UserRoleModules
+			var moduleCounts = await _db.UserRoleModules.AsNoTracking()
 				.Where(x => roleIds.Contains(x.AdminRoleId))
 				.GroupBy(x => x.AdminRoleId)
 				.Select(g => new { RoleId = g.Key, Count = g.Count() })
@@ -108,133 +87,110 @@ namespace tHerdBackend.USER.Rcl.Areas.USER.Controllers
 				name = r.Name,
 				description = r.Description,
 				createdDate = r.CreatedDate.ToString("yyyy-MM-dd HH:mm"),
-				moduleCount = moduleCounts.TryGetValue(r.Id, out var c) ? c : 0
+				moduleCount = moduleCounts.GetValueOrDefault(r.Id),
+				isSuperAdmin = r.Name == RoleNames.SuperAdmin
 			});
 
-			return Json(new { draw, recordsTotal, recordsFiltered, data });
+			return Json(new { draw = list.Draw, recordsTotal, recordsFiltered, data });
 		}
+
 		// 新增角色
 		[HttpPost]
-		[ValidateAntiForgeryToken]
 		public async Task<IActionResult> CreateRole([FromForm] string name, [FromForm] string? description)
 		{
-			if (string.IsNullOrWhiteSpace(name))
-				return BadRequest(new { ok = false, message = "角色名稱必填" });
-			if (name.Trim().Length > MaxRoleNameLength)
-				return BadRequest(new { ok = false, message = $"角色名稱最多 {MaxRoleNameLength} 字" });
-			if (description != null && description.Trim().Length > MaxRoleDescriptionLength)
-				return BadRequest(new { ok = false, message = $"描述最多 {MaxRoleDescriptionLength} 字" });
+			var roleName = name?.Trim();
+			var roleDescription = description?.Trim();
+			if (string.IsNullOrEmpty(roleName)) return Fail("角色名稱必填");
+			if (roleName.Length > MaxRoleNameLength) return Fail($"角色名稱最多 {MaxRoleNameLength} 字");
+			if (roleDescription?.Length > MaxRoleDescriptionLength) return Fail($"描述最多 {MaxRoleDescriptionLength} 字");
 
-			if (await _roleMgr.RoleExistsAsync(name.Trim()))
-				return BadRequest(new { ok = false, message = "角色名稱已存在" });
-
-			var role = new ApplicationRole
+			var res = await _roleMgr.CreateAsync(new ApplicationRole
 			{
-				Name = name.Trim(),
-				Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim(),
-				CreatedDate = DateTime.UtcNow,
+				Name = roleName,
+				Description = string.IsNullOrEmpty(roleDescription) ? null : roleDescription,
+				CreatedDate = TaiwanTime.Now,
 				Creator = _me.UserNumberId
-			};
-			var res = await _roleMgr.CreateAsync(role);
-			if (!res.Succeeded)
-				return BadRequest(new { ok = false, message = string.Join("; ", res.Errors.Select(e => e.Description)) });
+			});
+			if (!res.Succeeded) return Fail(AccountGuard.Describe(res));
 
+			Audit("新增", roleName);
 			return Json(new { ok = true });
 		}
 
-		// 刪除角色（保護 Member；有使用者時不允許）
+		// 刪除角色（保護系統角色；有使用者時不允許）
 		[HttpPost]
-		[ValidateAntiForgeryToken]
 		public async Task<IActionResult> DeleteRole([FromForm] string roleId)
 		{
-			var role = await _roleMgr.FindByIdAsync(roleId);
+			var role = await _roleMgr.FindByIdAsync(roleId ?? "");
 			if (role == null) return NotFound(new { ok = false, message = "角色不存在" });
-			if (string.Equals(role.Name, AccountGuard.MemberRole, StringComparison.OrdinalIgnoreCase)
-				|| role.Name == AccountGuard.SuperAdminRole)
-				return BadRequest(new { ok = false, message = $"不可刪除系統角色 {role.Name}" });
+			if (IsSystemRole(role)) return Fail($"不可刪除系統角色 {role.Name}");
 
-			var hasUsers = await _app.UserRoles.AnyAsync(ur => ur.RoleId == roleId);
-			if (hasUsers)
-				return BadRequest(new { ok = false, message = "已有使用者屬於此角色，請先移除" });
+			if (await _app.UserRoles.AnyAsync(ur => ur.RoleId == roleId))
+				return Fail("已有使用者屬於此角色，請先移除");
 
-			// 角色 × 模組對應（USER_RoleModule）在資料庫設了 ON DELETE CASCADE，刪角色時一起刪除
+			// 角色的模組對應（USER_RoleModule）在資料庫設了連帶刪除
 			var res = await _roleMgr.DeleteAsync(role);
-			if (!res.Succeeded)
-				return BadRequest(new { ok = false, message = string.Join("; ", res.Errors.Select(e => e.Description)) });
+			if (!res.Succeeded) return Fail(AccountGuard.Describe(res));
 
+			Audit("刪除", role.Name);
 			return Json(new { ok = true });
 		}
 
-		// 讀取：某角色擁有哪些模組（給設定用）
+		// 某角色擁有哪些模組（給設定用）
 		[HttpGet]
 		public async Task<IActionResult> RoleModules(string roleId)
 		{
-			var allModules = await _db.SysCodes.AsNoTracking()
-				.Where(c => c.ModuleId == "SYS" && c.IsActive)
-				.OrderBy(c => c.CodeNo)
+			var all = await ActiveModules().OrderBy(c => c.CodeNo)
 				.Select(c => new { code = c.CodeNo, name = c.CodeDesc })
 				.ToListAsync();
-
 			var owned = await _db.UserRoleModules.AsNoTracking()
 				.Where(x => x.AdminRoleId == roleId)
 				.Select(x => x.ModuleId).ToListAsync();
 
-			return Json(new { all = allModules, owned });
+			return Json(new { all, owned });
 		}
 
-		// 儲存：角色×模組
+		// 儲存角色的模組
 		[HttpPost]
-		[ValidateAntiForgeryToken]
-		public async Task<IActionResult> SaveRoleModules([FromForm] string roleId,
-												 [FromForm] List<string>? modules)
+		public async Task<IActionResult> SaveRoleModules([FromForm] string roleId, [FromForm] List<string>? modules)
 		{
-			if (string.IsNullOrWhiteSpace(roleId) || await _roleMgr.FindByIdAsync(roleId) is not ApplicationRole role
-				|| role.Name == AccountGuard.MemberRole)
-				return BadRequest(new { ok = false, message = "找不到角色" });
+			var role = await _roleMgr.FindByIdAsync(roleId ?? "");
+			if (role == null) return Fail("找不到角色");
+			if (IsSystemRole(role)) return Fail($"系統角色 {role.Name} 的權限是固定的，不能修改");
 
-			// 模組代碼只接受 SYS 模組清單裡啟用中的
-			var allowed = await _db.SysCodes.AsNoTracking()
-				.Where(c => c.ModuleId == "SYS" && c.IsActive)
-				.Select(c => c.CodeNo)
-				.ToListAsync();
-			modules = (modules ?? new()).Where(m => !string.IsNullOrWhiteSpace(m)).Select(m => m.Trim())
-				.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-			var unknown = modules.Where(m => !allowed.Contains(m, StringComparer.OrdinalIgnoreCase)).ToList();
-			if (unknown.Count > 0)
-				return BadRequest(new { ok = false, message = "有不存在的模組代碼" });
+			var allowed = await ActiveModules().Select(c => c.CodeNo).ToListAsync();
+			var selected = (modules ?? new()).Select(m => m.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+			if (selected.Except(allowed, StringComparer.OrdinalIgnoreCase).Any()) return Fail("有不存在的模組代碼");
 
-			try
+			var current = await _db.UserRoleModules.Where(x => x.AdminRoleId == roleId).ToListAsync();
+			var removed = current.Where(x => !selected.Contains(x.ModuleId, StringComparer.OrdinalIgnoreCase)).ToList();
+			var added = selected.Except(current.Select(x => x.ModuleId), StringComparer.OrdinalIgnoreCase).ToList();
+
+			_db.UserRoleModules.RemoveRange(removed);
+			_db.UserRoleModules.AddRange(added.Select(m => new UserRoleModule
 			{
-				using var tx = await _db.Database.BeginTransactionAsync();
+				AdminRoleId = role.Id,
+				ModuleId = m,
+				Creator = _me.UserNumberId,
+				CreatedDate = TaiwanTime.Now
+			}));
+			await _db.SaveChangesAsync();
+			ModuleAccessService.Invalidate();
 
-				var old = _db.UserRoleModules.Where(x => x.AdminRoleId == roleId);
-				_db.UserRoleModules.RemoveRange(old);
-
-				if (modules.Count > 0)
-				{
-					var now = DateTime.UtcNow;
-					var creator = _me.UserNumberId;
-					_db.UserRoleModules.AddRange(
-						modules.Select(m => new UserRoleModule
-						{
-							AdminRoleId = roleId,
-							ModuleId = m,
-							Creator = creator,
-							CreatedDate = now
-						}));
-				}
-
-				await _db.SaveChangesAsync();
-				await tx.CommitAsync();
-				ModuleAccessService.Invalidate(); // 模組權限快取立刻失效
-				return Json(new { ok = true });
-			}
-			catch (Exception ex)
-			{
-				_logger.LogError(ex, "儲存角色模組失敗 RoleId={RoleId}", roleId);
-				return StatusCode(500, new { ok = false, message = "儲存失敗，請稍後再試" });
-			}
+			Audit($"模組權限加入 [{string.Join(",", added)}]、移除 [{string.Join(",", removed.Select(x => x.ModuleId))}]", role.Name);
+			return Json(new { ok = true });
 		}
 
+		/// <summary>超級管理員不受模組限制、Member 是前台會員，兩個都不能刪也不能改模組</summary>
+		private static bool IsSystemRole(ApplicationRole role) => role.Name is RoleNames.SuperAdmin or RoleNames.Member;
+
+		// CodeId 00 是代碼表自己的標題列，01 才是模組
+		private IQueryable<SysCode> ActiveModules()
+			=> _db.SysCodes.AsNoTracking().Where(c => c.ModuleId == "SYS" && c.CodeId == "01" && c.IsActive);
+
+		private void Audit(string action, string? role)
+			=> _logger.LogInformation("角色與權限：{Operator} {Action}（角色 {Role}）", _me.UserNumberId, action, role);
+
+		private BadRequestObjectResult Fail(string message) => BadRequest(new { ok = false, message });
 	}
 }
