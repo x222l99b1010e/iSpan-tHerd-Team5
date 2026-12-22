@@ -101,6 +101,8 @@ namespace tHerdBackend.Services.Common
 			"block", "inline", "inline-block", "none", "table", "table-cell"
 		};
 
+		private static readonly Regex EndTagRegex = new(@"<\s*/\s*([A-Za-z][A-Za-z0-9]*)\s*>", RegexOptions.Compiled | RegexOptions.CultureInvariant, MatchTimeout);
+
 		private static readonly Regex AnyTagRegex = new("<[^>]*>", RegexOptions.Compiled | RegexOptions.CultureInvariant, MatchTimeout);
 
 		public const int MaxLength = 200_000;
@@ -135,9 +137,19 @@ namespace tHerdBackend.Services.Common
 			}
 		}
 
+		/// <summary>對應結尾標籤之後的位置；後面沒有這個結尾標籤就回 null</summary>
+		private static int? AfterEndTag(string html, string name, int start, HashSet<string> withoutEnd)
+		{
+			if (withoutEnd.Contains(name)) return null;
+			for (var m = EndTagRegex.Match(html, start); m.Success; m = m.NextMatch())
+				if (m.Groups[1].Value.Equals(name, StringComparison.OrdinalIgnoreCase)) return m.Index + m.Length;
+			withoutEnd.Add(name);
+			return null;
+		}
+
 		private static string SanitizeCore(string html, bool rich)
 		{
-
+			var withoutEnd = new HashSet<string>(); // 後面已經沒有結尾的標籤，不用每次都掃到底
 			var sb = new StringBuilder(html.Length);
 			int i = 0;
 			while (i < html.Length)
@@ -170,9 +182,7 @@ namespace tHerdBackend.Services.Common
 						if (!closing)
 						{
 							AppendEmbed(sb, m.Groups[3].Value);
-							var endFrame = new Regex(@"<\s*/\s*iframe\s*>", RegexOptions.IgnoreCase, MatchTimeout).Match(html, i);
-							if (endFrame.Success)
-								i = endFrame.Index + endFrame.Length; // 內嵌的備用文字不輸出
+							i = AfterEndTag(html, name, i, withoutEnd) ?? i; // 內嵌的備用文字不輸出
 						}
 						continue;
 					}
@@ -182,8 +192,7 @@ namespace tHerdBackend.Services.Common
 						if (!closing)
 						{
 							// 跳到對應的結束標籤之後（找不到就丟掉剩下全部）
-							var end = new Regex(@"<\s*/\s*" + Regex.Escape(name) + @"\s*>", RegexOptions.IgnoreCase, MatchTimeout).Match(html, i);
-							i = end.Success ? end.Index + end.Length : html.Length;
+							i = AfterEndTag(html, name, i, withoutEnd) ?? html.Length;
 						}
 						continue;
 					}

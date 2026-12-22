@@ -41,12 +41,17 @@ namespace tHerdBackend.UIKit.Rcl.ViewComponents.SidebarMenu
 			var allowed = isSuperAdmin ? null : await _access.GetModulesAsync(roles);
 
 			var menu = (await _menu.GetSidebarAsync())
-				.Where(m => allowed == null || allowed.Contains(m.ModuleId ?? string.Empty))
-				.ToList();
-			foreach (var module in menu)
-				module.Items = module.Items.Where(item => CanOpen(item, roles)).ToList();
+				.Where(m => allowed == null || allowed.Contains(m.ModuleId))
+				.Select(m => new MenuModuleDto
+				{
+					ModuleId = m.ModuleId,
+					ModuleName = m.ModuleName,
+					Icon = m.Icon,
+					Items = m.Items.Where(item => CanOpen(item, roles)).ToList()
+				})
+				.Where(m => m.Items.Count > 0);
 
-			return View("Default", menu.Where(m => m.Items.Count > 0));
+			return View("Default", menu);
 		}
 
 		private bool CanOpen(MenuItemDto item, List<string> roles)

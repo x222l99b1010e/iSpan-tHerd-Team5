@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using System.Threading.Tasks;
-using tHerdBackend.Core.Interfaces.CNT;   // ITagProductQueryService, PagedResult<T>
+using tHerdBackend.Core.DTOs.Common;
+using tHerdBackend.Core.Interfaces.CNT;
 using tHerdBackend.Core.DTOs.PROD;       // ProdProductDto
 
 namespace tHerdBackend.SharedApi.Controllers.Module.CNT

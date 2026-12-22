@@ -1,6 +1,4 @@
-﻿using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
+﻿using tHerdBackend.Core.DTOs.Common;
 using tHerdBackend.Core.DTOs.PROD;
 using tHerdBackend.Core.Interfaces.CNT;
 
@@ -111,11 +109,7 @@ namespace tHerdBackend.Services.CNT
 			}
 			// default：什麼都不做，維持 Repo 原本的排序（IsPrimary, DisplayOrder, RevisedDate）
 
-			return new PagedResult<ProdProductDto>
-			{
-				Total = total,
-				Items = dtoItems
-			};
+			return new PagedResult<ProdProductDto>(dtoItems, total, page, pageSize);
 		}
 	}
 }

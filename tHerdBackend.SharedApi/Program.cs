@@ -317,9 +317,6 @@ namespace tHerdBackend.SharedApi
 			//前台圖片上傳註冊
 			builder.Services.AddScoped<ISysAssetFileRepository, SysAssetFileRepository>();
 
-			// Auth Service
-			//builder.Services.AddScoped<AuthService>();
-
 			// 加入 DI 註冊（這行會自動把 Infra、Service 都綁好）
 			builder.Services.AddtHerdBackend(builder.Configuration);
 

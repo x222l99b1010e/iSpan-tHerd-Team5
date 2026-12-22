@@ -8,6 +8,8 @@ namespace tHerdBackend.Services.Common.SYS
     {
         public static IServiceCollection AddSYSModule(this IServiceCollection services)
         {
+            services.AddMemoryCache();
+
             // 註冊 Service
             services.AddScoped<ISysAssetFileService, SysAssetFileService>();
 

@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Identity;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using tHerdBackend.Core.Utilities;
 
 namespace tHerdBackend.Core.DTOs.USER
 {
@@ -27,7 +28,7 @@ namespace tHerdBackend.Core.DTOs.USER
 		public string? ReferralCode { get; set; }
 		[MaxLength(20)]
 		public string? UsedReferralCode { get; set; }
-		public DateTime CreatedDate { get; set; } = DateTime.Now;
+		public DateTime CreatedDate { get; set; } = TaiwanTime.Now;
 		public DateTime? RevisedDate { get; set; }
 		public DateTime? LastLoginDate { get; set; }
 		public bool IsActive{ get; set; } = true;

@@ -7,19 +7,12 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Remove="CS\TicketService.cs" />
-  </ItemGroup>
-
-  <ItemGroup>
     <ProjectReference Include="..\tHerdBackend.Core\tHerdBackend.Core.csproj" />
     <ProjectReference Include="..\tHerdBackend.Infra\tHerdBackend.Infra.csproj" />
   </ItemGroup>
 
   <ItemGroup>
-    <Folder Include="Common\Mappers\" />
-  </ItemGroup>
-
-  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Identity.UI" Version="8.0.19" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="9.0.10" />
   </ItemGroup>
 

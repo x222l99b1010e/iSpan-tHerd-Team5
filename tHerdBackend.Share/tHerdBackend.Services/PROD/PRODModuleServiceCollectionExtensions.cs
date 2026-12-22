@@ -24,8 +24,6 @@ namespace tHerdBackend.Services.PROD
 			services.AddScoped<IShoppingCartRepository, ShoppingCartRepository>();
             services.AddScoped<IProdProductFilterRepository, ProdProductFilterRepository>();
 
-            MapsterConfig.Register();
-
             return services;
         }
     }
