@@ -27,7 +27,7 @@ namespace tHerdBackend.Infra.Models
 				   .Property(u => u.IsActive)
 				   .HasDefaultValue(true);
 
-			// ★ 只指定 RefreshTokens 到 auth schema（不要呼叫 EnsureSchema）
+			// RefreshTokens 放在 auth schema
 			builder.Entity<RefreshToken>(e =>
 			{
 				e.ToTable("RefreshTokens", "auth");  // 指定 schema

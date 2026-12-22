@@ -1,0 +1,15 @@
+@model AccountProfileDto
+@{
+    // Email、電話：新增、修改、個人資料三處共用。Email 就是登入帳號，改了會登出
+    var column = Model is AccountEditDto { Id: null or "" } ? "col-12" : "col-md-6";
+}
+<div class="@column">
+    <label asp-for="Email" class="form-label required" data-help="@ViewData["EmailHelp"]"></label>
+    <input asp-for="Email" type="email" class="form-control" maxlength="@UserProfileRules.MaxEmailLength" autocomplete="off" />
+    <span asp-validation-for="Email"></span>
+</div>
+<div class="@column">
+    <label asp-for="PhoneNumber" class="form-label"></label>
+    <input asp-for="PhoneNumber" type="tel" class="form-control" maxlength="@UserProfileRules.MaxPhoneLength" />
+    <span asp-validation-for="PhoneNumber"></span>
+</div>

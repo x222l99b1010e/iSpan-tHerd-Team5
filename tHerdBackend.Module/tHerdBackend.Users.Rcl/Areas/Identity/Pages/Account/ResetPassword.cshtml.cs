@@ -12,7 +12,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.WebUtilities;
 using tHerdBackend.Core.Abstractions.Security;
 using tHerdBackend.Core.DTOs.USER;
-using tHerdBackend.Services.USER;
+using tHerdBackend.Core.Utilities;
 
 namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account
 {

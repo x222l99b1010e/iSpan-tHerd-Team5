@@ -388,8 +388,8 @@
                 instance.hide();
                 return;
             }
-            // onSubmit 可以在送出前多問一次或改用別的方式送出；回傳 false 就不送
-            Promise.resolve(options.onSubmit ? options.onSubmit(form) : true).then(function (go) {
+            // onSubmit(表單, 按下的鈕) 可以在送出前多問一次或改用別的方式送出；回傳 false 就不送
+            Promise.resolve(options.onSubmit ? options.onSubmit(form, submitter) : true).then(function (go) {
                 if (go === false) return;
                 var data = new FormData(form);
                 // 有好幾顆送出鈕時（例如核准、駁回），按下的那一顆也要一起送

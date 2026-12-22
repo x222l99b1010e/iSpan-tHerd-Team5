@@ -1,0 +1,25 @@
+@model AccountEditDto
+@{
+    // 新增時欄位少，兩欄並排；修改時和編號、角色或等級排成一列
+    var isNew = string.IsNullOrEmpty(Model.Id);
+    var column = isNew ? "col-6" : "col-md-3";
+}
+<input type="hidden" asp-for="Id" />
+<input type="hidden" asp-for="Version" />
+@if (!isNew)
+{
+    <div class="col-md-3">
+        <label class="form-label" for="UserNumberId">@ViewData["NumberLabel"]</label>
+        <input id="UserNumberId" class="form-control" value="@Model.UserNumberId" disabled />
+    </div>
+}
+<div class="@column">
+    <label asp-for="LastName" class="form-label required"></label>
+    <input asp-for="LastName" class="form-control" maxlength="@UserProfileRules.MaxNameLength" />
+    <span asp-validation-for="LastName"></span>
+</div>
+<div class="@column">
+    <label asp-for="FirstName" class="form-label required"></label>
+    <input asp-for="FirstName" class="form-control" maxlength="@UserProfileRules.MaxNameLength" />
+    <span asp-validation-for="FirstName"></span>
+</div>

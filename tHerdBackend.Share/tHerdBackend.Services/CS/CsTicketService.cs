@@ -5,9 +5,9 @@ using tHerdBackend.Core.DTOs.CS;
 using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Interfaces.CS;
 using tHerdBackend.Core.Interfaces.SYS;
+using tHerdBackend.Core.Utilities;
 using tHerdBackend.Infra.Repositories.Interfaces.CS;
 using tHerdBackend.Services.Common;
-using tHerdBackend.Services.USER;
 
 namespace tHerdBackend.Services.CS
 {

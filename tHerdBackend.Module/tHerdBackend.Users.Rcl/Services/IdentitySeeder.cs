@@ -7,7 +7,6 @@ using tHerdBackend.Core.Abstractions.Security;
 using tHerdBackend.Core.DTOs.USER;
 using tHerdBackend.Core.Utilities;
 using tHerdBackend.Infra.Models;
-using tHerdBackend.Services.USER;
 
 namespace tHerdBackend.USER.Rcl.Services
 {

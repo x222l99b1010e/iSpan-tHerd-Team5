@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace tHerdBackend.Services.USER
+namespace tHerdBackend.Core.Utilities
 {
 	/// <summary>
 	/// 會員、員工個人資料的欄位規則（長度是 AspNetUsers 欄位的字數）；前台、後台共用
@@ -22,13 +22,14 @@ namespace tHerdBackend.Services.USER
 
 		private static readonly Regex PhonePattern = new(@"^[0-9+\-\s()#]{1,20}$", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
 
-		public static string? CheckName(string? lastName, string? firstName)
+		public static string? CheckLastName(string? value) => CheckName("姓", value);
+
+		public static string? CheckFirstName(string? value) => CheckName("名", value);
+
+		private static string? CheckName(string label, string? value)
 		{
-			if (string.IsNullOrWhiteSpace(lastName) || string.IsNullOrWhiteSpace(firstName))
-				return "姓與名都必須填寫";
-			if (lastName.Trim().Length > MaxNameLength || firstName.Trim().Length > MaxNameLength)
-				return $"姓與名各最多 {MaxNameLength} 字";
-			return null;
+			if (string.IsNullOrWhiteSpace(value)) return $"{label}必填";
+			return value.Trim().Length > MaxNameLength ? $"{label}最多 {MaxNameLength} 字" : null;
 		}
 
 		public static string? CheckEmail(string? email)
@@ -68,7 +69,8 @@ namespace tHerdBackend.Services.USER
 		/// <summary>一次檢查全部欄位，回第一個錯誤</summary>
 		public static string? CheckProfile(string? lastName, string? firstName, string? phone, string? address,
 			string? gender, string? currentGender, DateTime? birthDate, DateTime today)
-			=> CheckName(lastName, firstName)
+			=> CheckLastName(lastName)
+			   ?? CheckFirstName(firstName)
 			   ?? CheckPhone(phone)
 			   ?? CheckAddress(address)
 			   ?? CheckGender(gender, currentGender)

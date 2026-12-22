@@ -1,28 +1,38 @@
+@model List<RoleOptionDto>
 @{
     ViewData["Title"] = "員工管理";
 }
 
-<div class="card shadow">
+<div class="card mb-4">
     <div class="card-header list-head">
-        <h6 class="m-0">員工列表</h6>
+        <h6 class="m-0">員工清單</h6>
         <div class="list-actions">
-            <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#dlgCreate">
-                <i class="fa-solid fa-plus me-1"></i>新增員工
-            </button>
+            <button type="button" id="btnCreate" class="btn btn-primary"><i class="fa-solid fa-plus me-1"></i>新增員工</button>
         </div>
     </div>
     <div class="card-body list-wait">
         <div class="list-toolbar list-filter">
             <div class="list-fields">
+                <div class="list-field list-field-wide">
+                    <label for="keyword">關鍵字</label>
+                    <input type="text" id="keyword" class="form-control" placeholder="姓名、Email、電話、員編" maxlength="100">
+                </div>
                 <div class="list-field">
                     <label for="roleFilter">角色</label>
                     <select id="roleFilter" class="form-select">
-                        <option value="">全部員工</option>
+                        <option value="">全部</option>
+                        @foreach (var role in Model)
+                        {
+                            <option value="@role.Id">@role.Name</option>
+                        }
                     </select>
                 </div>
             </div>
+            <div class="list-buttons">
+                <button type="button" id="btnSearch" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass me-1"></i>查詢</button>
+            </div>
         </div>
-        <table id="tblUsers" class="table table-striped w-100">
+        <table id="accountTable" class="w-100">
             <thead>
                 <tr>
                     <th>員編</th>
@@ -40,259 +50,56 @@
     </div>
 </div>
 
-<div class="modal fade" id="dlgCreate" tabindex="-1" aria-labelledby="dlgCreateTitle" aria-hidden="true">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="dlgCreateTitle">新增員工</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="關閉"></button>
-            </div>
-            <form id="frmCreate" method="post">
-                <div class="modal-body">
-                    <div class="row g-2">
-                        <div class="col-6">
-                            <label class="form-label" for="new_lastName">姓</label>
-                            <input name="lastName" id="new_lastName" class="form-control" maxlength="@UserProfileRules.MaxNameLength" required />
-                        </div>
-                        <div class="col-6">
-                            <label class="form-label" for="new_firstName">名</label>
-                            <input name="firstName" id="new_firstName" class="form-control" maxlength="@UserProfileRules.MaxNameLength" required />
-                        </div>
-                        <div class="col-12">
-                            <label class="form-label" for="new_email">Email（登入帳號）</label>
-                            <input name="email" id="new_email" type="email" class="form-control" maxlength="@UserProfileRules.MaxEmailLength" required />
-                        </div>
-                        <div class="col-12">
-                            <label class="form-label" for="new_phone">電話</label>
-                            <input name="phone" id="new_phone" class="form-control" maxlength="@UserProfileRules.MaxPhoneLength" />
-                        </div>
-                        <div class="col-12">
-                            <label class="form-label" for="new_roleId">角色</label>
-                            <select name="roleId" id="new_roleId" class="form-select" required>
-                                <option value="">請選擇</option>
-                            </select>
-                        </div>
-                        <div class="col-12 form-text">系統會產生一組隨機密碼，建立後顯示一次，請轉交給員工並請他登入後修改。</div>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button class="btn btn-primary" type="submit">建立</button>
-                    <button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">關閉</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-
-<div class="modal fade" id="dlgDetails" tabindex="-1" aria-labelledby="dlgDetailsTitle" aria-hidden="true">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="dlgDetailsTitle">員工詳細資料</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="關閉"></button>
-            </div>
-            <form id="frmDetails" method="post">
-                <input type="hidden" name="id" id="det_id" />
-                <input type="hidden" name="version" id="det_version" />
-                <div class="modal-body">
-                    <div class="row g-3">
-                        <div class="col-md-3">
-                            <label class="form-label" for="det_number">員編</label>
-                            <input id="det_number" class="form-control" disabled />
-                        </div>
-                        <div class="col-md-3">
-                            <label class="form-label" for="det_lastName">姓</label>
-                            <input name="lastName" id="det_lastName" class="form-control" maxlength="@UserProfileRules.MaxNameLength" required />
-                        </div>
-                        <div class="col-md-3">
-                            <label class="form-label" for="det_firstName">名</label>
-                            <input name="firstName" id="det_firstName" class="form-control" maxlength="@UserProfileRules.MaxNameLength" required />
-                        </div>
-                        <div class="col-md-3">
-                            <label class="form-label" for="det_roleId">角色</label>
-                            <select name="roleId" id="det_roleId" class="form-select" required></select>
-                        </div>
-                        <partial name="_ProfileFields" />
-                    </div>
-
-                    <hr class="my-3" />
-
-                    <h6 class="mb-2">變更密碼</h6>
-                    <div class="row g-2">
-                        <div class="col-md-4">
-                            <label class="form-label" for="pwd_new">新密碼</label>
-                            <input type="password" id="pwd_new" class="form-control" autocomplete="new-password">
-                        </div>
-                        <div class="col-md-4">
-                            <label class="form-label" for="pwd_new2">再次輸入新密碼</label>
-                            <input type="password" id="pwd_new2" class="form-control" autocomplete="new-password">
-                        </div>
-                        <div class="col-md-4 d-flex align-items-end">
-                            <button type="button" class="btn btn-outline-primary w-100" id="btnChangePwd">變更密碼</button>
-                        </div>
-                    </div>
-                    <div class="form-text">@UserProfileRules.PasswordHint</div>
-
-                    <div id="twoFactorBox">
-                        <hr class="my-3" />
-                        <h6 class="mb-2">雙因素驗證</h6>
-                        <div class="d-flex flex-wrap align-items-center gap-2">
-                            <button type="button" id="btnReset2fa" class="btn btn-outline-danger">關閉雙因素驗證</button>
-                            <span class="text-muted">員工手機遺失、又沒有復原碼而登不進來時使用。關閉後只要密碼就能登入，請他登入後重新設定。</span>
-                        </div>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button class="btn btn-primary" type="submit">儲存</button>
-                    <button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">關閉</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-
 @section Scripts {
     <script src="~/_content/tHerdBackend.USER.Rcl/js/user-accounts.js" asp-append-version="true"></script>
     <script>
-        (async () => {
-            const el = id => document.getElementById(id);
-            const details = new bootstrap.Modal(el('dlgDetails'));
-            const create = new bootstrap.Modal(el('dlgCreate'));
-            const passwordPattern = new RegExp(@Json.Serialize(UserProfileRules.PasswordPattern));
+        $(function () {
+            const roles = @Json.Serialize(Model);
+            const roleName = id => roles.find(role => role.id === id)?.name ?? '沒有角色';
+            const changeRoleUrl = '@Url.Action("ChangeRole")';
 
-            // 角色先載入再建表格，表格裡的角色下拉才有選項
-            const roles = await fetch('/USER/Admins/RolesCombo').then(r => r.ok ? r.json() : []).catch(() => []);
-            [el('roleFilter'), el('new_roleId'), el('det_roleId')].forEach(select =>
-                roles.forEach(role => select.add(new Option(role.name, role.id))));
-
-            function roleSelect(roleId, type, row) {
+            const roleSelect = (roleId, type, row) => {
                 if (type !== 'display') return roleId;
-                const options = roles.map(r =>
-                    `<option value="${tHerd.escapeHtml(r.id)}"${r.id === roleId ? ' selected' : ''}>${tHerd.escapeHtml(r.name)}</option>`).join('');
-                return `<select class="form-select form-select-sm role-select" data-id="${tHerd.escapeHtml(row.id)}"
-                    data-current="${tHerd.escapeHtml(roleId)}" aria-label="${tHerd.escapeHtml(row.lastName + row.firstName)}的角色">${options}</select>`;
-            }
+                const options = roles.map(role =>
+                    `<option value="${tHerd.escapeHtml(role.id)}"${role.id === roleId ? ' selected' : ''}>${tHerd.escapeHtml(role.name)}</option>`).join('');
+                return `<select class="form-select form-select-sm" data-role aria-label="${tHerd.escapeHtml(row.name)}的角色">${options}</select>`;
+            };
 
-            const table = new DataTable('#tblUsers', {
-                processing: true,
-                serverSide: true,
-                searchDelay: 400,
-                ajax: {
-                    url: '/USER/Admins/Users',
-                    data: d => { d.roleId = el('roleFilter').value; }
+            const accounts = userAccounts.init({
+                url: {
+                    form: '@Url.Action("Form")',
+                    active: '@Url.Action("SetActive")',
+                    field: '@Url.Action("UpdateField")'
                 },
-                order: [[7, 'desc']],
-                columns: [
-                    { data: 'number' },
-                    { data: 'lastName', render: userAccounts.editableCell('lastName') },
-                    { data: 'firstName', render: userAccounts.editableCell('firstName') },
-                    { data: 'email', render: userAccounts.editableCell('email') },
-                    { data: 'phoneNumber', render: userAccounts.editableCell('phoneNumber') },
-                    { data: 'roleId', orderable: false, render: roleSelect },
-                    { data: 'isActive', className: 'text-center', render: userAccounts.activeSwitch },
-                    { data: 'createdDate' },
-                    {
-                        data: null, orderable: false, searchable: false,
-                        render: (d, type, row) => `<button type="button" class="btn btn-sm btn-outline-primary btn-detail" data-id="${tHerd.escapeHtml(row.id)}"><i class="fa-solid fa-pen-to-square me-1"></i>詳細</button>`
-                    }
-                ]
+                noun: '員工',
+                deactivate: name => `停用「${name}」後立刻無法登入，已登入的連線也會被登出`,
+                createTable: columns => tHerd.queryTable('#accountTable', '@Url.Action("List")', { keyword: '#keyword', roleId: '#roleFilter' }, {
+                    order: [[7, 'desc']],
+                    columns: columns({ data: 'roleId', orderable: false, render: roleSelect })
+                }),
+                // 「儲存」不含密碼：填了密碼卻按儲存會以為已經改好
+                onSubmit: (form, submitter) => {
+                    if (submitter?.hasAttribute('formaction') || !(form.elements.NewPassword?.value || form.elements.ConfirmPassword?.value)) return true;
+                    tHerd.warn('「儲存」不會更改密碼。要改密碼請按「變更密碼」，不改請先清空密碼欄。');
+                    return false;
+                }
             });
-            const reload = () => table.ajax.reload(null, false);
-            const rowOf = node => table.row(node.closest('tr')).data();
-
-            userAccounts.bindInlineEdit(el('tblUsers'), table, '/USER/Admins/UpdateField');
-            el('roleFilter').addEventListener('change', () => table.ajax.reload());
 
             // 角色一換對方就會被登出，選錯也可能給到過大的權限，先確認
-            el('tblUsers').addEventListener('change', async e => {
-                const select = e.target.closest('.role-select');
+            document.getElementById('accountTable').addEventListener('change', async e => {
+                const select = e.target.closest('[data-role]');
                 if (!select) return;
-                const row = rowOf(select);
-                const nameOf = id => roles.find(r => r.id === id)?.name ?? '沒有角色';
+                const row = accounts.table.row(select.closest('tr')).data();
+                const picked = select.value;
+                select.value = row.roleId;
                 const ok = await tHerd.confirm({
                     title: '更換角色',
-                    text: `將「${row.lastName}${row.firstName}」的角色由「${nameOf(select.dataset.current)}」改為「${nameOf(select.value)}」？對方需要重新登入。`,
+                    text: `將「${row.name}」的角色由「${roleName(row.roleId)}」改為「${roleName(picked)}」？對方需要重新登入。`,
                     confirmText: '更換'
                 });
-                if (!ok) { select.value = select.dataset.current; return; }
-                await tHerd.post('/USER/Admins/ChangeRole', { userId: select.dataset.id, roleId: select.value });
-                reload();
+                const result = ok && await tHerd.post(changeRoleUrl, { id: row.id, roleId: picked }, { button: select });
+                if (result) accounts.saved(result);
             });
-
-            el('tblUsers').addEventListener('click', async e => {
-                const button = e.target.closest('.btn-detail');
-                if (!button) return;
-                const res = await fetch(`/USER/Admins/Details?id=${encodeURIComponent(button.dataset.id)}`);
-                if (!res.ok) { if (res.status !== 401) tHerd.error('讀取詳細資料失敗，請再試一次'); return; }
-                const d = await res.json();
-
-                el('det_id').value = d.id;
-                el('det_version').value = d.version ?? '';
-                el('det_number').value = d.number;
-                el('det_lastName').value = d.lastName ?? '';
-                el('det_firstName').value = d.firstName ?? '';
-                el('det_email').value = d.email ?? '';
-                el('det_phone').value = d.phoneNumber ?? '';
-                tHerd.selectValue(el('det_gender'), d.gender);
-                el('det_birth').value = d.birthDate ?? '';
-                el('det_addr').value = d.address ?? '';
-                el('det_active').checked = d.isActive;
-                el('det_roleId').value = d.roleId ?? '';
-                el('twoFactorBox').hidden = !d.twoFactorEnabled;
-                // 上一位員工沒送出的密碼不能留到這一位
-                el('pwd_new').value = '';
-                el('pwd_new2').value = '';
-                details.show();
-            });
-
-            el('frmDetails').addEventListener('submit', async e => {
-                e.preventDefault();
-                // 「儲存」不含密碼：填了密碼卻按儲存會以為已經改好
-                if (el('pwd_new').value || el('pwd_new2').value) {
-                    tHerd.warn('「儲存」不會更改密碼。要改密碼請按「變更密碼」，不改請先清空密碼欄。');
-                    return;
-                }
-                if (await tHerd.post('/USER/Admins/UpdateDetails', new FormData(e.target), { button: e.submitter })) {
-                    details.hide();
-                    reload();
-                }
-            });
-
-            el('btnChangePwd').addEventListener('click', async e => {
-                const [password, again] = [el('pwd_new').value, el('pwd_new2').value];
-                if (!password || !again) { tHerd.warn('請輸入新密碼並再次確認'); return; }
-                if (password !== again) { tHerd.warn('兩次輸入的密碼不一致'); return; }
-                if (!passwordPattern.test(password)) { tHerd.warn(@Json.Serialize(UserProfileRules.PasswordHint)); return; }
-
-                if (await tHerd.post('/USER/Admins/ChangePassword', { userId: el('det_id').value, newPassword: password }, { button: e.currentTarget })) {
-                    details.hide();
-                    tHerd.success('密碼已更新，這位員工需要用新密碼重新登入');
-                }
-            });
-
-            el('btnReset2fa').addEventListener('click', async e => {
-                const button = e.currentTarget;
-                const ok = await tHerd.confirm({
-                    title: '關閉雙因素驗證',
-                    text: '關閉後，這位員工只要密碼就能登入。請先確認是本人提出的要求。',
-                    confirmText: '關閉', danger: true
-                });
-                if (ok && await tHerd.post('/USER/Admins/ResetTwoFactor', { userId: el('det_id').value }, { button })) {
-                    details.hide();
-                    tHerd.success('已關閉，請員工登入後重新設定');
-                }
-            });
-
-            el('frmCreate').addEventListener('submit', async e => {
-                e.preventDefault();
-                const form = e.target;
-                const result = await tHerd.post('/USER/Admins/Create', new FormData(form), { button: e.submitter });
-                if (!result) return;
-                create.hide();
-                form.reset();
-                reload();
-                tHerd.showSecret('員工已建立。初始密碼只顯示這一次，請複製後轉交：', result.tempPassword);
-            });
-        })();
+        });
     </script>
 }

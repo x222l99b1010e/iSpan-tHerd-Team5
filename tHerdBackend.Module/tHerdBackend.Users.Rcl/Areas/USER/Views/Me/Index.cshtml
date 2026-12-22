@@ -1,53 +1,36 @@
-@model MeProfileVm
+@model MyProfileDto
 @{
     ViewData["Title"] = "個人資料";
+    ViewData["EmailHelp"] = "Email 就是登入帳號。改掉之後要用新的 Email 登入，其他裝置會被登出。";
 }
 
-<div class="card shadow">
+<div class="card mb-4">
     <div class="card-body">
-        <form id="frmMe" method="post">
+        <form asp-action="UpdateProfile" method="post" id="profileForm" novalidate data-warn-unsaved>
             <div class="row g-3">
                 <div class="col-md-3">
-                    <label class="form-label" for="me_number">員編</label>
-                    <input id="me_number" class="form-control" value="@Model.UserNumberId" disabled />
+                    <label class="form-label" for="UserNumberId">員編</label>
+                    <input id="UserNumberId" class="form-control" value="@Model.UserNumberId" disabled />
                 </div>
                 <div class="col-md-3">
-                    <label class="form-label" for="me_lastName">姓</label>
-                    <input name="lastName" id="me_lastName" class="form-control" value="@Model.LastName" maxlength="@UserProfileRules.MaxNameLength" required />
+                    <label asp-for="LastName" class="form-label required"></label>
+                    <input asp-for="LastName" class="form-control" maxlength="@UserProfileRules.MaxNameLength" />
+                    <span asp-validation-for="LastName"></span>
                 </div>
                 <div class="col-md-3">
-                    <label class="form-label" for="me_firstName">名</label>
-                    <input name="firstName" id="me_firstName" class="form-control" value="@Model.FirstName" maxlength="@UserProfileRules.MaxNameLength" required />
+                    <label asp-for="FirstName" class="form-label required"></label>
+                    <input asp-for="FirstName" class="form-control" maxlength="@UserProfileRules.MaxNameLength" />
+                    <span asp-validation-for="FirstName"></span>
                 </div>
-                <div class="col-md-3">
-                    <label class="form-label" for="me_gender">性別</label>
-                    <select name="gender" id="me_gender" class="form-select" data-value="@Model.Gender">
-                        @foreach (var gender in UserProfileRules.Genders)
-                        {
-                            <option value="@gender">@gender</option>
-                        }
-                    </select>
+                <div class="w-100 m-0"></div>
+                <partial name="_ContactFields" />
+                <div class="col-md-6" id="passwordBox" hidden>
+                    <label asp-for="CurrentPassword" class="form-label required"></label>
+                    <input asp-for="CurrentPassword" type="password" class="form-control" autocomplete="current-password" />
+                    <span asp-validation-for="CurrentPassword"></span>
                 </div>
-                <div class="col-md-6">
-                    <label class="form-label" for="me_email" data-help="Email 就是登入帳號。改掉之後要用新的 Email 登入，其他裝置會被登出。">Email</label>
-                    <input name="email" id="me_email" type="email" class="form-control" value="@Model.Email" maxlength="@UserProfileRules.MaxEmailLength" autocomplete="username" required />
-                </div>
-                <div class="col-md-6">
-                    <label class="form-label" for="me_phone">電話</label>
-                    <input name="phoneNumber" id="me_phone" class="form-control" value="@Model.PhoneNumber" maxlength="@UserProfileRules.MaxPhoneLength" />
-                </div>
-                <div class="col-md-6" id="me_passwordBox" hidden>
-                    <label class="form-label" for="me_password">目前密碼（修改 Email 時需要）</label>
-                    <input name="currentPassword" id="me_password" type="password" class="form-control" autocomplete="current-password" />
-                </div>
-                <div class="col-md-6">
-                    <label class="form-label" for="me_birth">生日</label>
-                    <input name="birthDate" id="me_birth" type="date" class="form-control" value="@(Model.BirthDate?.ToString("yyyy-MM-dd"))" />
-                </div>
-                <div class="col-md-6">
-                    <label class="form-label" for="me_address">地址</label>
-                    <input name="address" id="me_address" class="form-control" value="@Model.Address" maxlength="@UserProfileRules.MaxAddressLength" />
-                </div>
+                <div class="w-100 m-0"></div>
+                <partial name="_PersonalFields" />
             </div>
             <button type="submit" class="btn btn-primary mt-3">儲存基本資料</button>
         </form>
@@ -55,24 +38,7 @@
         <hr class="my-4" />
 
         <h6>變更密碼</h6>
-        <form id="frmPwd" method="post">
-            <div class="row g-3">
-                <div class="col-md-4">
-                    <label class="form-label" for="pwd_old">舊密碼</label>
-                    <input type="password" name="oldPassword" id="pwd_old" class="form-control" autocomplete="current-password" required />
-                </div>
-                <div class="col-md-4">
-                    <label class="form-label" for="pwd_new">新密碼</label>
-                    <input type="password" name="newPassword" id="pwd_new" class="form-control" autocomplete="new-password" required />
-                </div>
-                <div class="col-md-4">
-                    <label class="form-label" for="pwd_new2">確認新密碼</label>
-                    <input type="password" id="pwd_new2" class="form-control" autocomplete="new-password" required />
-                </div>
-            </div>
-            <div class="form-text">@UserProfileRules.PasswordHint</div>
-            <button type="submit" class="btn btn-outline-primary mt-3">變更密碼</button>
-        </form>
+        <partial name="_PasswordForm" model="new MyPasswordDto()" />
 
         <hr class="my-4" />
 
@@ -95,38 +61,40 @@
 
 @section Scripts {
     <script>
-        (() => {
-            const el = id => document.getElementById(id);
-            const passwordPattern = new RegExp(@Json.Serialize(UserProfileRules.PasswordPattern));
-            let savedEmail = el('me_email').value;
+        $(function () {
+            const profile = document.getElementById('profileForm');
+            const password = document.getElementById('passwordForm');
+            const email = profile.elements.Email;
+            const current = profile.elements.CurrentPassword;
+            let savedEmail = email.value;
 
-            tHerd.selectValue(el('me_gender'), el('me_gender').dataset.value);
-
-            function togglePassword() {
-                const changed = el('me_email').value.trim().toLowerCase() !== savedEmail.trim().toLowerCase();
-                el('me_passwordBox').hidden = !changed;
-                el('me_password').required = changed;
-                if (!changed) el('me_password').value = '';
+            function askPassword() {
+                const changed = email.value.trim().toLowerCase() !== savedEmail.trim().toLowerCase();
+                document.getElementById('passwordBox').hidden = !changed;
+                current.required = changed;
+                if (!changed) current.value = '';
             }
-            el('me_email').addEventListener('input', togglePassword);
+            email.addEventListener('input', askPassword);
 
-            el('frmMe').addEventListener('submit', async e => {
-                e.preventDefault();
-                if (!await tHerd.post('/USER/Me/UpdateProfile', new FormData(e.target), { button: e.submitter })) return;
-                savedEmail = el('me_email').value;
-                togglePassword();
-                tHerd.success('已儲存');
-            });
-
-            el('frmPwd').addEventListener('submit', async e => {
+            // 送出表單；存好後回傳 true
+            async function save(e) {
                 e.preventDefault();
                 const form = e.target;
-                if (el('pwd_new').value !== el('pwd_new2').value) { tHerd.warn('兩次輸入的新密碼不一致'); return; }
-                if (!passwordPattern.test(el('pwd_new').value)) { tHerd.warn(@Json.Serialize(UserProfileRules.PasswordHint)); return; }
-                if (!await tHerd.post('/USER/Me/ChangePassword', new FormData(form), { button: e.submitter })) return;
-                form.reset();
-                tHerd.success('密碼已更新');
+                if (!$(form).valid()) return false;
+                const result = await tHerd.post(form.action, new FormData(form), { button: e.submitter, form });
+                if (result) tHerd.toast(result.message);
+                return !!result;
+            }
+
+            profile.addEventListener('submit', async e => {
+                if (!await save(e)) return;
+                savedEmail = email.value;
+                askPassword();
+                profile.dispatchEvent(new Event('form:saved'));
             });
-        })();
+            password.addEventListener('submit', async e => {
+                if (await save(e)) password.reset();
+            });
+        });
     </script>
 }

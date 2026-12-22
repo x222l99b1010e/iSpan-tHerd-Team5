@@ -10,8 +10,8 @@ using tHerdBackend.Core.DTOs;
 using tHerdBackend.Core.DTOs.Common;
 using tHerdBackend.Core.DTOs.USER;
 using tHerdBackend.Core.Interfaces.SYS;
+using tHerdBackend.Core.Utilities;
 using tHerdBackend.Infra.Models;          // ApplicationDbContext, ApplicationUser (Identity)
-using tHerdBackend.Services.USER;
 
 
 namespace tHerdBackend.SharedApi.Controllers.Module.USER

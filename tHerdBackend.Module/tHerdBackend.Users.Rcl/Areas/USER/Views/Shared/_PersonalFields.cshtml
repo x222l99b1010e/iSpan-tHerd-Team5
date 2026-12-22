@@ -1,0 +1,29 @@
+@model AccountProfileDto
+@{
+    // 舊資料有不在選項裡的值（例如 Male），保留成一個選項，才不會一存檔就變成第一個
+    var legacy = Model.Gender != null && UserProfileRules.Genders.Contains(Model.Gender) ? null : Model.Gender ?? "";
+}
+<div class="col-md-3">
+    <label asp-for="Gender" class="form-label"></label>
+    <select asp-for="Gender" class="form-select">
+        @foreach (var gender in UserProfileRules.Genders)
+        {
+            <option value="@gender">@gender</option>
+        }
+        @if (legacy != null)
+        {
+            <option value="@legacy">@(legacy == "" ? "沒有資料" : $"{legacy}（原本的值）")</option>
+        }
+    </select>
+    <span asp-validation-for="Gender"></span>
+</div>
+<div class="col-md-3">
+    <label asp-for="BirthDate" class="form-label"></label>
+    <input asp-for="BirthDate" class="form-control" max="@TaiwanTime.Today.ToString("yyyy-MM-dd")" />
+    <span asp-validation-for="BirthDate"></span>
+</div>
+<div class="col-md-6">
+    <label asp-for="Address" class="form-label"></label>
+    <input asp-for="Address" class="form-control" maxlength="@UserProfileRules.MaxAddressLength" />
+    <span asp-validation-for="Address"></span>
+</div>

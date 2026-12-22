@@ -2,18 +2,16 @@
     ViewData["Title"] = "系統權限管理";
 }
 
-<div class="card shadow">
+<div class="card mb-4">
     <div class="card-header list-head">
-        <h6 class="m-0">角色列表</h6>
+        <h6 class="m-0">角色清單</h6>
         <div class="list-actions">
-            <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#dlgCreateRole">
-                <i class="fa-solid fa-plus me-1"></i>新增角色
-            </button>
+            <button type="button" id="btnCreate" class="btn btn-primary"><i class="fa-solid fa-plus me-1"></i>新增角色</button>
         </div>
     </div>
     <div class="card-body list-wait">
         <div class="list-toolbar"></div>
-        <table id="tblRoles" class="table table-striped w-100">
+        <table id="roleTable" class="w-100">
             <thead>
                 <tr>
                     <th>角色名稱</th>
@@ -27,129 +25,49 @@
     </div>
 </div>
 
-<div class="modal fade" id="dlgCreateRole" tabindex="-1" aria-labelledby="dlgCreateRoleTitle" aria-hidden="true">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="dlgCreateRoleTitle">新增角色</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="關閉"></button>
-            </div>
-            <form id="frmCreateRole" method="post">
-                <div class="modal-body">
-                    <div class="mb-3">
-                        <label class="form-label" for="roleName">角色名稱</label>
-                        <input name="name" id="roleName" class="form-control" maxlength="50" required />
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label" for="roleDescription">描述（選填）</label>
-                        <input name="description" id="roleDescription" class="form-control" maxlength="100" />
-                    </div>
-                    <div class="form-text">建立後還要按「設定模組」，這個角色的員工才有東西可以用。</div>
-                </div>
-                <div class="modal-footer">
-                    <button class="btn btn-primary" type="submit">建立</button>
-                    <button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">關閉</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-
-<div class="modal fade" id="dlgRoleModules" tabindex="-1" aria-labelledby="dlgRoleModulesTitle" aria-hidden="true">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="dlgRoleModulesTitle">設定模組</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="關閉"></button>
-            </div>
-            <form id="frmRoleModules" method="post">
-                <input type="hidden" name="roleId" id="roleId" />
-                <div class="modal-body">
-                    <div id="moduleChecks" class="row gy-2"></div>
-                    <div class="form-text mt-3">「會員 / 權限」只包含會員管理；員工管理與系統權限管理只有超級管理員能用。修改後，已登入的員工約 30 秒內生效。</div>
-                </div>
-                <div class="modal-footer">
-                    <button class="btn btn-primary" type="submit">儲存</button>
-                    <button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">關閉</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-
 @section Scripts {
     <script>
-        (() => {
-            const el = id => document.getElementById(id);
-            const createDialog = new bootstrap.Modal(el('dlgCreateRole'));
-            const moduleDialog = new bootstrap.Modal(el('dlgRoleModules'));
+        $(function () {
+            const url = {
+                list: '@Url.Action("List")',
+                form: '@Url.Action("Form")',
+                modules: '@Url.Action("Modules")',
+                remove: '@Url.Action("Delete")'
+            };
+            const buttons = tHerd.cell.buttons([{ action: 'modules', text: '設定模組', icon: 'sliders', kind: 'primary' }, 'remove']);
 
-            const table = new DataTable('#tblRoles', {
-                processing: true,
+            const table = $('#roleTable').DataTable(Object.assign({
                 serverSide: true,
-                searchDelay: 400,
-                ajax: { url: '/USER/UserPermissions/Roles' },
+                processing: true,
+                ajax: url.list,
                 order: [[2, 'desc']],
                 columns: [
-                    { data: 'name', render: DataTable.render.text() },
-                    { data: 'description', render: DataTable.render.text() },
-                    { data: 'createdDate' },
-                    { data: 'moduleCount', orderable: false, render: (d, type, row) => row.isSuperAdmin ? '全部' : d },
+                    { data: 'name', render: tHerd.cell.text },
+                    { data: 'description', render: tHerd.cell.text },
+                    { data: 'createdDate', render: tHerd.cell.dateTime },
+                    { data: 'moduleCount', orderable: false, render: (count, type, row) => row.isSuperAdmin ? '全部' : count },
                     {
-                        data: null, orderable: false, searchable: false,
-                        render: (d, type, row) => row.isSuperAdmin ? '<span class="text-muted">系統角色，權限固定</span>' : `
-                            <div class="table-actions">
-                                <button type="button" class="btn btn-sm btn-outline-primary btn-mod" data-id="${tHerd.escapeHtml(row.id)}"><i class="fa-solid fa-sliders me-1"></i>設定模組</button>
-                                <button type="button" class="btn btn-sm btn-outline-danger btn-del" data-id="${tHerd.escapeHtml(row.id)}"><i class="fa-solid fa-trash-can me-1"></i>刪除</button>
-                            </div>`
+                        data: null, orderable: false,
+                        render: (value, type, row) => row.isSuperAdmin ? '<span class="text-muted">系統角色，權限固定</span>' : buttons(value, type)
                     }
                 ]
-            });
-            const reload = () => table.ajax.reload(null, false);
+            }, tHerd.listState('#roleTable')));
 
-            async function openModules(roleId, roleName) {
-                const res = await fetch(`/USER/UserPermissions/RoleModules?roleId=${encodeURIComponent(roleId)}`);
-                if (!res.ok) { if (res.status !== 401) tHerd.error('讀取模組失敗，請再試一次'); return; }
-                const { all, owned } = await res.json();
-                el('roleId').value = roleId;
-                el('dlgRoleModulesTitle').textContent = `設定模組：${roleName}`;
-                el('moduleChecks').innerHTML = all.map(m => {
-                    const code = tHerd.escapeHtml(m.code);
-                    return `<div class="col-6 col-md-4"><div class="form-check">
-                        <input class="form-check-input" type="checkbox" id="mod_${code}" name="modules" value="${code}"${owned.includes(m.code) ? ' checked' : ''}>
-                        <label class="form-check-label" for="mod_${code}">${tHerd.escapeHtml(m.name)}</label>
-                    </div></div>`;
-                }).join('');
-                moduleDialog.show();
-            }
+            const refresh = result => {
+                tHerd.toast(result.message);
+                table.ajax.reload(null, false);
+            };
 
-            el('tblRoles').addEventListener('click', async e => {
-                const button = e.target.closest('.btn-mod, .btn-del');
-                if (!button) return;
-                const row = table.row(button.closest('tr')).data();
-                if (button.classList.contains('btn-mod')) { openModules(row.id, row.name); return; }
+            $('#btnCreate').on('click', () => tHerd.dialog({ title: '新增角色', url: url.form, onSaved: refresh }));
 
-                if (!await tHerd.confirm({ text: `確定要刪除角色「${row.name}」？`, confirmText: '刪除', danger: true })) return;
-                if (await tHerd.post('/USER/UserPermissions/DeleteRole', { roleId: row.id }, { button })) reload();
-            });
-
-            el('frmCreateRole').addEventListener('submit', async e => {
-                e.preventDefault();
-                const form = e.target;
-                if (await tHerd.post('/USER/UserPermissions/CreateRole', new FormData(form), { button: e.submitter })) {
-                    createDialog.hide();
-                    form.reset();
-                    reload();
+            tHerd.rowActions('#roleTable', {
+                modules: row => tHerd.dialog({ title: `設定模組：${row.name}`, url: `${url.modules}?id=${encodeURIComponent(row.id)}`, size: 'lg', onSaved: refresh }),
+                remove: async (row, button) => {
+                    const ok = await tHerd.confirm({ text: `刪除角色「${row.name}」？刪除後無法復原`, confirmText: '刪除', danger: true });
+                    const result = ok && await tHerd.post(url.remove, { id: row.id }, { button });
+                    if (result) refresh(result);
                 }
             });
-
-            el('frmRoleModules').addEventListener('submit', async e => {
-                e.preventDefault();
-                if (await tHerd.post('/USER/UserPermissions/SaveRoleModules', new FormData(e.target), { button: e.submitter })) {
-                    moduleDialog.hide();
-                    reload();
-                }
-            });
-        })();
+        });
     </script>
 }

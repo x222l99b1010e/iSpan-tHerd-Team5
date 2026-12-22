@@ -29,12 +29,6 @@ namespace tHerdBackend.Core.Web_Datatables
 				sortBy,
 				string.Equals(order?.Dir, "desc", StringComparison.OrdinalIgnoreCase));
 		}
-
-		/// <summary>姓名用的關鍵字：拿掉空白，「王小明」「王 小明」都找得到</summary>
-		public string? NameKeyword => Keyword?.Replace(" ", "");
-
-		/// <summary>關鍵字是整數時當員編、會員編號比對</summary>
-		public int? NumberKeyword => int.TryParse(Keyword, out var number) ? number : null;
 	}
 
 	public static class SortExtensions

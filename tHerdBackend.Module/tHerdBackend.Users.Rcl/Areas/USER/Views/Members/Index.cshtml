@@ -2,18 +2,16 @@
     ViewData["Title"] = "會員管理";
 }
 
-<div class="card shadow">
+<div class="card mb-4">
     <div class="card-header list-head">
-        <h6 class="m-0">會員列表</h6>
+        <h6 class="m-0">會員清單</h6>
         <div class="list-actions">
-            <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#dlgCreate">
-                <i class="fa-solid fa-plus me-1"></i>新增會員
-            </button>
+            <button type="button" id="btnCreate" class="btn btn-primary"><i class="fa-solid fa-plus me-1"></i>新增會員</button>
         </div>
     </div>
     <div class="card-body list-wait">
         <div class="list-toolbar"></div>
-        <table id="tblUsers" class="table table-striped w-100">
+        <table id="accountTable" class="w-100">
             <thead>
                 <tr>
                     <th>會員編號</th>
@@ -21,8 +19,8 @@
                     <th>名</th>
                     <th data-help="Email 就是前台的登入帳號。改掉之後，會員要用新的 Email 重新登入。">Email</th>
                     <th>電話</th>
-                    <th class="text-center" data-help="關掉之後會員無法登入前台。資料與訂單都會保留，可以再打開。">啟用</th>
                     <th data-help="目前是內部註記：列入黑名單不會自動擋下登入、下單或領券。要讓會員不能登入，請關掉「啟用」。">黑名單</th>
+                    <th class="text-center" data-help="關掉之後會員無法登入前台。資料與訂單都會保留，可以再打開。">啟用</th>
                     <th>建立時間</th>
                     <th>操作</th>
                 </tr>
@@ -31,217 +29,34 @@
     </div>
 </div>
 
-<div class="modal fade" id="dlgCreate" tabindex="-1" aria-labelledby="dlgCreateTitle" aria-hidden="true">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="dlgCreateTitle">新增會員</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="關閉"></button>
-            </div>
-            <form id="frmCreate" method="post">
-                <div class="modal-body">
-                    <div class="row g-2">
-                        <div class="col-6">
-                            <label class="form-label" for="new_lastName">姓</label>
-                            <input name="lastName" id="new_lastName" class="form-control" maxlength="@UserProfileRules.MaxNameLength" required />
-                        </div>
-                        <div class="col-6">
-                            <label class="form-label" for="new_firstName">名</label>
-                            <input name="firstName" id="new_firstName" class="form-control" maxlength="@UserProfileRules.MaxNameLength" required />
-                        </div>
-                        <div class="col-12">
-                            <label class="form-label" for="new_email">Email（登入帳號）</label>
-                            <input name="email" id="new_email" type="email" class="form-control" maxlength="@UserProfileRules.MaxEmailLength" required />
-                        </div>
-                        <div class="col-12">
-                            <label class="form-label" for="new_phone">電話</label>
-                            <input name="phone" id="new_phone" class="form-control" maxlength="@UserProfileRules.MaxPhoneLength" />
-                        </div>
-                        <div class="col-12 form-text">新會員的等級是「一般會員」。系統會產生一組隨機密碼，建立後顯示一次，請轉交給會員。</div>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button class="btn btn-primary" type="submit">建立</button>
-                    <button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">關閉</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-
-<div class="modal fade" id="dlgDetails" tabindex="-1" aria-labelledby="dlgDetailsTitle" aria-hidden="true">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="dlgDetailsTitle">會員詳細資料</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="關閉"></button>
-            </div>
-            <form id="frmDetails" method="post">
-                <input type="hidden" name="id" id="det_id" />
-                <input type="hidden" name="version" id="det_version" />
-                <div class="modal-body">
-                    <div class="row g-3">
-                        <div class="col-md-3">
-                            <label class="form-label" for="det_number">會員編號</label>
-                            <input id="det_number" class="form-control" disabled />
-                        </div>
-                        <div class="col-md-3">
-                            <label class="form-label" for="det_lastName">姓</label>
-                            <input name="lastName" id="det_lastName" class="form-control" maxlength="@UserProfileRules.MaxNameLength" required />
-                        </div>
-                        <div class="col-md-3">
-                            <label class="form-label" for="det_firstName">名</label>
-                            <input name="firstName" id="det_firstName" class="form-control" maxlength="@UserProfileRules.MaxNameLength" required />
-                        </div>
-                        <div class="col-md-3">
-                            <label class="form-label" for="det_rank">會員等級</label>
-                            <input id="det_rank" class="form-control" disabled />
-                        </div>
-                        <partial name="_ProfileFields" />
-                    </div>
-
-                    <hr class="my-3" />
-
-                    <div class="form-check mb-2">
-                        <input class="form-check-input" type="checkbox" name="isBlacklisted" value="true" id="det_isBlack">
-                        <label class="form-check-label" for="det_isBlack">列入黑名單</label>
-                        <span class="text-muted">（內部註記，不會自動擋下登入或下單；取消勾選會結束目前的紀錄）</span>
-                    </div>
-                    <div id="blk_panel" class="row g-2">
-                        <div class="col-md-6">
-                            <label class="form-label" for="blk_reason">原因</label>
-                            <input id="blk_reason" name="blockReason" class="form-control" maxlength="100" />
-                        </div>
-                        <div class="col-md-6">
-                            <label class="form-label" for="blk_scope">範圍（選填）</label>
-                            <input id="blk_scope" name="blockScope" class="form-control" maxlength="50" placeholder="例如：門市、線上" />
-                        </div>
-                        <div class="col-md-6">
-                            <label class="form-label" for="blk_start">開始日期（沒填就是今天）</label>
-                            <input id="blk_start" name="blockStartDate" type="date" class="form-control" />
-                        </div>
-                        <div class="col-md-6">
-                            <label class="form-label" for="blk_end">結束日期（沒填就是一直有效）</label>
-                            <input id="blk_end" name="blockEndDate" type="date" class="form-control" />
-                        </div>
-                    </div>
-
-                    <hr class="my-3" />
-
-                    <div class="d-flex flex-wrap align-items-center gap-2">
-                        <button type="button" id="btnResetPwd" class="btn btn-outline-danger">重設密碼</button>
-                        <span class="text-muted">系統會產生一組隨機密碼，只顯示一次，並登出該會員所有裝置。</span>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button class="btn btn-primary" type="submit">儲存</button>
-                    <button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">關閉</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-
 @section Scripts {
     <script src="~/_content/tHerdBackend.USER.Rcl/js/user-accounts.js" asp-append-version="true"></script>
     <script>
-        (() => {
-            const el = id => document.getElementById(id);
-            const details = new bootstrap.Modal(el('dlgDetails'));
-            const create = new bootstrap.Modal(el('dlgCreate'));
-
-            const table = new DataTable('#tblUsers', {
-                processing: true,
-                serverSide: true,
-                searchDelay: 400,
-                ajax: { url: '/USER/Members/Users' },
-                order: [[7, 'desc']],
-                columns: [
-                    { data: 'number' },
-                    { data: 'lastName', render: userAccounts.editableCell('lastName') },
-                    { data: 'firstName', render: userAccounts.editableCell('firstName') },
-                    { data: 'email', render: userAccounts.editableCell('email') },
-                    { data: 'phoneNumber', render: userAccounts.editableCell('phoneNumber') },
-                    { data: 'isActive', className: 'text-center', render: userAccounts.activeSwitch },
-                    { data: 'isBlocked', render: d => d ? '<span class="badge bg-danger">黑名單</span>' : '' },
-                    { data: 'createdDate' },
-                    {
-                        data: null, orderable: false, searchable: false,
-                        render: (d, type, row) => `<button type="button" class="btn btn-sm btn-outline-primary btn-detail" data-id="${tHerd.escapeHtml(row.id)}"><i class="fa-solid fa-pen-to-square me-1"></i>詳細</button>`
-                    }
-                ]
-            });
-            const reload = () => table.ajax.reload(null, false);
-
-            userAccounts.bindInlineEdit(el('tblUsers'), table, '/USER/Members/UpdateField');
-
-            // 沒勾黑名單時不顯示也不送出那幾個欄位
-            function toggleBlock() {
-                const on = el('det_isBlack').checked;
-                el('blk_panel').hidden = !on;
-                el('blk_reason').required = on;
-            }
-            el('det_isBlack').addEventListener('change', toggleBlock);
-
-            el('tblUsers').addEventListener('click', async e => {
-                const button = e.target.closest('.btn-detail');
-                if (!button) return;
-                const res = await fetch(`/USER/Members/Details?id=${encodeURIComponent(button.dataset.id)}`);
-                if (!res.ok) { if (res.status !== 401) tHerd.error('讀取詳細資料失敗，請再試一次'); return; }
-                const d = await res.json();
-
-                el('det_id').value = d.id;
-                el('det_version').value = d.version ?? '';
-                el('det_number').value = d.number;
-                el('det_lastName').value = d.lastName ?? '';
-                el('det_firstName').value = d.firstName ?? '';
-                el('det_rank').value = d.rank ?? '';
-                el('det_email').value = d.email ?? '';
-                el('det_phone').value = d.phoneNumber ?? '';
-                tHerd.selectValue(el('det_gender'), d.gender);
-                el('det_birth').value = d.birthDate ?? '';
-                el('det_addr').value = d.address ?? '';
-                el('det_active').checked = d.isActive;
-                el('det_isBlack').checked = !!d.block;
-                el('blk_reason').value = d.block?.reason ?? '';
-                el('blk_scope').value = d.block?.scope ?? '';
-                el('blk_start').value = d.block?.startDate ?? '';
-                el('blk_end').value = d.block?.endDate ?? '';
-                toggleBlock();
-                details.show();
-            });
-
-            el('frmDetails').addEventListener('submit', async e => {
-                e.preventDefault();
-                if (await tHerd.post('/USER/Members/UpdateDetails', new FormData(e.target), { button: e.submitter })) {
-                    details.hide();
-                    reload();
+        $(function () {
+            userAccounts.init({
+                url: {
+                    form: '@Url.Action("Form")',
+                    active: '@Url.Action("SetActive")',
+                    field: '@Url.Action("UpdateField")'
+                },
+                noun: '會員',
+                deactivate: name => `停用「${name}」後，這位會員無法登入前台`,
+                createTable: columns => $('#accountTable').DataTable(Object.assign({
+                    serverSide: true,
+                    processing: true,
+                    ajax: '@Url.Action("List")',
+                    order: [[7, 'desc']],
+                    columns: columns({ data: 'isBlocked', render: (on, type) => type !== 'display' ? on : on ? '<span class="badge bg-danger">黑名單</span>' : '' })
+                }, tHerd.listState('#accountTable'))),
+                // 沒開黑名單時不顯示那幾個欄位
+                onReady: modal => {
+                    const toggle = modal.querySelector('#IsBlacklisted');
+                    if (!toggle) return;
+                    const show = () => { modal.querySelector('#blockFields').hidden = !toggle.checked; };
+                    toggle.addEventListener('change', show);
+                    show();
                 }
             });
-
-            el('btnResetPwd').addEventListener('click', async e => {
-                const button = e.currentTarget;
-                const ok = await tHerd.confirm({
-                    text: '確定要重設此會員的密碼？會產生新的隨機密碼，並登出該會員所有裝置。',
-                    confirmText: '重設', danger: true
-                });
-                if (!ok) return;
-                const result = await tHerd.post('/USER/Members/ResetPassword', { userId: el('det_id').value }, { button });
-                if (!result) return;
-                details.hide();
-                tHerd.showSecret('密碼已重設。新密碼只顯示這一次，請複製後轉交：', result.tempPassword);
-            });
-
-            el('frmCreate').addEventListener('submit', async e => {
-                e.preventDefault();
-                const form = e.target;
-                const result = await tHerd.post('/USER/Members/Create', new FormData(form), { button: e.submitter });
-                if (!result) return;
-                create.hide();
-                form.reset();
-                reload();
-                tHerd.showSecret('會員已建立。初始密碼只顯示這一次，請複製後轉交：', result.tempPassword);
-            });
-        })();
+        });
     </script>
 }

@@ -50,7 +50,6 @@ namespace tHerdBackend.Admin
 			builder.Services.AddTransient<IEmailSender, SmtpEmailSender>();
 
 			builder.Services.AddMemoryCache();
-			builder.Services.AddScoped<ModuleAccessService>();
 
 			// 內容排程：到期的發布、下架排程由背景服務執行
 			builder.Services.AddHostedService<tHerdBackend.Services.CNT.ArticleScheduleWorker>();
@@ -103,6 +102,7 @@ namespace tHerdBackend.Admin
 			builder.Services.AddScoped<IUserClaimsPrincipalFactory<ApplicationUser>, AppClaimsPrincipalFactory>();
 			builder.Services.AddHttpContextAccessor();
 			builder.Services.AddScoped<ICurrentUser, CurrentUser>();
+			builder.Services.AddUserAdmin();
 			AddKeyStorage(builder);
 
             var account = new Account(
