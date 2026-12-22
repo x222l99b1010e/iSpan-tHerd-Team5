@@ -249,6 +249,12 @@ namespace tHerdBackend.Admin
             app.UseHttpsRedirection();
             app.UseStaticFiles();
 
+            // 直接用瀏覽器開的網址找不到內容時，顯示「找不到網頁」而不是空白頁；AJAX 與 API 維持原本的回應
+            app.UseWhen(
+                context => HttpMethods.IsGet(context.Request.Method)
+                    && context.Request.Headers.Accept.ToString().Contains("text/html"),
+                pages => pages.UseStatusCodePagesWithReExecute("/404"));
+
             app.UseRouting();
 
 			app.UseCors("AllowFrontend");
@@ -268,9 +274,6 @@ namespace tHerdBackend.Admin
                 name: "default",
                 pattern: "{controller=Home}/{action=Index}/{id?}");
             app.MapRazorPages();
-
-            // 如果找不到任何路由，就導向 NotFound 頁面
-            app.MapFallback(() => Results.Redirect("/404"));
 
 			// === 自動建立 SuperAdmin 帳號 ===
 			using (var scope = app.Services.CreateScope())
