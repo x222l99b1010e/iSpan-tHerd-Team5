@@ -103,6 +103,7 @@ namespace tHerdBackend.Admin
 			builder.Services.AddHttpContextAccessor();
 			builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 			builder.Services.AddUserAdmin();
+			builder.Services.AddScoped<PasswordResetLink>();
 			AddKeyStorage(builder);
 
             var account = new Account(

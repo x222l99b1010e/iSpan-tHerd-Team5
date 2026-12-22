@@ -1,5 +1,6 @@
 @page
 @model AdminLoginModel
+@inject tHerdBackend.USER.Rcl.Services.PasswordResetLink ResetLink
 
 @{
     ViewData["Title"] = "員工登入";
@@ -26,6 +27,10 @@
         <label asp-for="Input.RememberMe" class="form-check-label">@Html.DisplayNameFor(m => m.Input.RememberMe)</label>
     </div>
     <button id="login-submit" type="submit" class="w-100 btn btn-lg btn-primary">登入</button>
+    @if (ResetLink.IsReady(Request))
+    {
+        <a asp-page="./ForgotPassword" class="w-100 btn btn-lg btn-outline-secondary mt-2">忘記密碼</a>
+    }
 </form>
 
 @section Scripts {

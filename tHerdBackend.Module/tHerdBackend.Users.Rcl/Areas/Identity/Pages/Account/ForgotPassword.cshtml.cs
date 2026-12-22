@@ -7,17 +7,15 @@ using System.ComponentModel.DataAnnotations;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Threading.Tasks;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Caching.Memory;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using tHerdBackend.Core.DTOs.USER;
+using tHerdBackend.USER.Rcl.Services;
 
 namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account
 {
@@ -33,8 +31,7 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account
         private readonly SignInManager<ApplicationUser> _signInManager;
         private readonly IEmailSender _emailSender;
         private readonly IMemoryCache _cache;
-        private readonly IConfiguration _config;
-        private readonly IWebHostEnvironment _env;
+        private readonly PasswordResetLink _resetLink;
         private readonly ILogger<ForgotPasswordModel> _logger;
 
         public ForgotPasswordModel(
@@ -42,16 +39,14 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account
             SignInManager<ApplicationUser> signInManager,
             IEmailSender emailSender,
             IMemoryCache cache,
-            IConfiguration config,
-            IWebHostEnvironment env,
+            PasswordResetLink resetLink,
             ILogger<ForgotPasswordModel> logger)
         {
             _userManager = userManager;
             _signInManager = signInManager;
             _emailSender = emailSender;
             _cache = cache;
-            _config = config;
-            _env = env;
+            _resetLink = resetLink;
             _logger = logger;
         }
 
@@ -62,6 +57,7 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account
         {
             [Required(ErrorMessage = "請填寫{0}。")]
             [EmailAddress(ErrorMessage = "Email 格式不正確。")]
+            [Display(Name = "電子郵件")]
             public string Email { get; set; }
         }
 
@@ -106,18 +102,17 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account
             }
         }
 
-        // 連結用設定好的後台網址。請求的 Host 可以偽造，拿來組連結會把重設碼送到別人的網站；只有本機開發才用請求的網址
         private async Task<string> BuildResetLinkAsync(ApplicationUser user)
         {
+            var baseUrl = _resetLink.BaseUrl(Request);
+            if (baseUrl == null)
+            {
+                _logger.LogError("沒有設定 Auth:AdminPublicBaseUrl（後台對外網址），重設密碼信沒有寄出");
+                return null;
+            }
             var token = await _userManager.GeneratePasswordResetTokenAsync(user);
             var code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token));
-            var path = Url.Page("/Account/ResetPassword", pageHandler: null, values: new { area = "Identity", code });
-            var baseUrl = _config["Auth:AdminPublicBaseUrl"];
-            if (!string.IsNullOrWhiteSpace(baseUrl)) return baseUrl.TrimEnd('/') + path;
-            if (_env.IsDevelopment()) return $"{Request.Scheme}://{Request.Host}{path}";
-
-            _logger.LogError("沒有設定 Auth:AdminPublicBaseUrl（後台對外網址），重設密碼信沒有寄出");
-            return null;
+            return baseUrl + Url.Page("/Account/ResetPassword", pageHandler: null, values: new { area = "Identity", code });
         }
     }
 }
