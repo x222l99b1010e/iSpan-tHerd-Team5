@@ -916,8 +916,8 @@ body .card > .card-body.list-controls {
     height: var(--admin-control-height);
 }
 
-/* DataTables 自己輸出的下拉沒留箭頭的位置，數字會被蓋住 */
-body div.dt-container .dt-length select.dt-input:not(.form-select) {
+/* DataTables 的內距會蓋掉 form-select 留給箭頭的位置，數字會被蓋住 */
+body div.dt-container .dt-length select.dt-input {
     height: var(--admin-control-height);
     margin: 0;
     padding: .25rem 1.75rem .25rem .625rem;
@@ -1128,4 +1128,22 @@ label {
     outline: 2px solid var(--admin-primary);
     outline-offset: 1px;
     border-radius: 50%;
+}
+
+/* ---------- 表格：可以直接修改的儲存格 ---------- */
+.cell-edit {
+    display: inline-block;
+    min-width: 2rem;
+    min-height: 1.4em;
+    border-bottom: 1px dashed var(--admin-field-border);
+    cursor: text;
+}
+
+.cell-edit[contenteditable="true"] {
+    min-width: 6rem;
+    padding: 0 .35rem;
+    border: 1px solid var(--admin-primary);
+    border-radius: var(--bs-border-radius-sm);
+    background: #fff;
+    outline: 0;
 }

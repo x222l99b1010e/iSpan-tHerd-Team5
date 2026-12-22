@@ -117,19 +117,45 @@
         });
     }, true);
 
-    // ---------- 寫入請求自動帶防偽 token ----------
-    // 後台全站驗防偽（Program.cs），同網域的非讀取請求在這裡統一補標頭；頁面自己帶了就不重複加
+    // ---------- 背景請求 ----------
+    // 同網域的請求在這裡統一處理，頁面不用各自寫：
+    // 1. 寫入請求補防偽 token（後台全站驗防偽，見 Program.cs）；頁面自己帶了就不重複加
+    // 2. 標示是背景請求，登入逾時時後端回 401，而不是轉到登入頁、讓呼叫端拿到一頁 HTML
+    // 3. 收到 401 時說明登入已逾時。先問過再離開，畫面上還沒存的內容才來得及複製
     var tokenMeta = document.querySelector('meta[name="csrf-token"]');
     var csrfToken = tokenMeta ? tokenMeta.getAttribute('content') : '';
     var TOKEN_HEADER = 'RequestVerificationToken';
+    var AJAX_HEADER = 'X-Requested-With';
+    var sessionExpiredShown = false;
 
-    function needsToken(method, url) {
-        if (!csrfToken || /^(GET|HEAD|OPTIONS|TRACE)$/i.test(method || 'GET')) return false;
+    function isSameOrigin(url) {
         try {
             return new URL(url, location.href).origin === location.origin;
         } catch (err) {
             return false;
         }
+    }
+
+    function needsToken(method, url) {
+        return !!csrfToken && !/^(GET|HEAD|OPTIONS|TRACE)$/i.test(method || 'GET') && isSameOrigin(url);
+    }
+
+    function showSessionExpired() {
+        if (sessionExpiredShown) return;
+        sessionExpiredShown = true;
+        Swal.fire({
+            icon: 'warning',
+            titleText: '登入已逾時',
+            text: '請重新登入。這一頁還沒存檔的內容，重新登入後不會保留，需要的話先複製下來。',
+            confirmButtonText: '重新登入',
+            showCancelButton: true,
+            cancelButtonText: '先留在這頁'
+        }).then(function (result) {
+            sessionExpiredShown = false;
+            if (result.isConfirmed) {
+                location.assign('/Identity/Account/AdminLogin?returnUrl=' + encodeURIComponent(location.pathname + location.search));
+            }
+        });
     }
 
     var originalFetch = window.fetch;
@@ -138,14 +164,68 @@
             var isRequest = typeof Request !== 'undefined' && input instanceof Request;
             var method = (init && init.method) || (isRequest ? input.method : 'GET');
             var url = isRequest ? input.url : String(input);
-            if (needsToken(method, url)) {
-                var headers = new Headers((init && init.headers) || (isRequest ? input.headers : undefined));
-                if (!headers.has(TOKEN_HEADER)) headers.set(TOKEN_HEADER, csrfToken);
-                init = Object.assign({}, init, { headers: headers });
-            }
-            return originalFetch.call(this, input, init);
+            if (!isSameOrigin(url)) return originalFetch.call(this, input, init);
+
+            var headers = new Headers((init && init.headers) || (isRequest ? input.headers : undefined));
+            if (!headers.has(AJAX_HEADER)) headers.set(AJAX_HEADER, 'XMLHttpRequest');
+            if (needsToken(method, url) && !headers.has(TOKEN_HEADER)) headers.set(TOKEN_HEADER, csrfToken);
+            return originalFetch.call(this, input, Object.assign({}, init, { headers: headers })).then(function (response) {
+                if (response.status === 401) showSessionExpired();
+                return response;
+            });
         };
     }
+
+    // tHerd.post(網址, 資料, { button, errorTitle })：送出寫入請求。
+    // 資料可以是 FormData 或一般物件；button 送出期間停用，避免連按送兩次。
+    // 成功回傳後端的 JSON；失敗時顯示後端的訊息並回傳 null，呼叫端只要判斷有沒有拿到結果
+    tHerd.post = function (url, data, options) {
+        var o = options || {};
+        if (o.button) {
+            if (o.button.disabled) return Promise.resolve(null);
+            o.button.disabled = true;
+        }
+        return window.fetch(url, { method: 'POST', body: toFormData(data) })
+            .then(function (response) {
+                return response.json().catch(function () { return null; }).then(function (json) {
+                    if (response.ok && json && json.ok !== false && json.success !== false) return json;
+                    if (response.status !== 401) {
+                        tHerd.error((json && json.message) || '系統暫時無法處理，請稍後再試', o.errorTitle);
+                    }
+                    return null;
+                });
+            }, function () {
+                tHerd.error('無法連線到伺服器，請檢查網路後再試', o.errorTitle);
+                return null;
+            })
+            .finally(function () {
+                if (o.button) o.button.disabled = false;
+            });
+    };
+
+    function toFormData(data) {
+        if (data instanceof FormData) return data;
+        var form = new FormData();
+        Object.keys(data || {}).forEach(function (name) {
+            [].concat(data[name]).forEach(function (value) {
+                if (value !== null && value !== undefined) form.append(name, value);
+            });
+        });
+        return form;
+    }
+
+    // 下拉選到指定的值；既有資料不在選項裡時補一個，才不會悄悄變成第一個選項
+    tHerd.selectValue = function (select, value) {
+        var current = value === null || value === undefined ? '' : String(value);
+        select.querySelectorAll('option[data-legacy]').forEach(function (option) { option.remove(); });
+        select.value = current;
+        if (current !== '' && select.value !== current) {
+            var option = new Option(current + '（原本的值）', current);
+            option.setAttribute('data-legacy', '');
+            select.add(option);
+            select.value = current;
+        }
+    };
 
     // jQuery.ajax 與自己用 XMLHttpRequest 的上傳元件
     var xhr = window.XMLHttpRequest && window.XMLHttpRequest.prototype;
@@ -165,6 +245,11 @@
         };
         xhr.send = function () {
             var req = this.tHerdRequest;
+            if (req && isSameOrigin(req.url)) {
+                this.addEventListener('load', function () {
+                    if (this.status === 401) showSessionExpired();
+                });
+            }
             if (req && !req.hasToken && needsToken(req.method, req.url)) {
                 originalSetHeader.call(this, TOKEN_HEADER, csrfToken);
             }
@@ -299,6 +384,14 @@
             }
             moveTableControls(e.target, tableApi(settings));
         });
+
+        // 清單讀取失敗：DataTables 預設跳出英文警告視窗。登入逾時由上面的 401 處理，不重複跳
+        if ($.fn.dataTable && $.fn.dataTable.ext) {
+            $.fn.dataTable.ext.errMode = function (settings, helpPage, message) {
+                console.error(message);
+                if (!(settings.jqXHR && settings.jqXHR.status === 401)) tHerd.error('清單讀取失敗，請重新整理頁面再試');
+            };
+        }
 
         $(document).on('init.dt', function (e, settings) {
             if (e.target && e.target.classList) {
