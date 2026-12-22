@@ -1,5 +1,6 @@
 ﻿using tHerdBackend.Core.Interfaces.SUP;
 using Microsoft.Extensions.Logging;
+using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Infra.Models;
 using tHerdBackend.ORD.Rcl.Areas.ORD.ViewModels;
 using Microsoft.AspNetCore.Hosting;
@@ -223,23 +224,7 @@ namespace tHerdBackend.ORD.Rcl.Areas.ORD.Controllers
                 var reviserId = await GetCurrentUserNumberIdAsync();
                 foreach (var item in orderItems)
                 {
-                    var result = await _stockService.AdjustStockAsync(
-                        batchId: 0,
-                        skuId: item.SkuId,
-                        changeQty: item.Qty,
-                        isAdd: false,
-                        movementType: "Sale",
-                        reviserId: reviserId,
-                        remark: $"訂單編號：{orderNo}",
-                        orderItemId: item.OrderItemId);
-
-                    // 批次庫存不夠時服務不會回失敗，只會留下 RemainingQty，要一併檢查
-                    if (!result.Success || result.RemainingQty > 0)
-                    {
-                        await transaction.RollbackAsync();
-                        var reason = result.RemainingQty > 0 ? $"批次庫存不足，還差 {result.RemainingQty}" : result.Message;
-                        return Json(new CheckoutResponseVM { Success = false, Message = $"庫存扣減失敗：SKU {item.SkuId} {reason}" });
-                    }
+                    await _stockService.SellAsync(item.OrderItemId, item.SkuId, item.Qty, reviserId, $"訂單編號：{orderNo}");
                 }
 
                 // Step 6: 完成交易
@@ -251,6 +236,11 @@ namespace tHerdBackend.ORD.Rcl.Areas.ORD.Controllers
                     OrderNo = orderNo,
                     TotalAmount = subtotal
                 });
+            }
+            catch (UserFacingException ex)
+            {
+                await transaction.RollbackAsync();
+                return Json(new CheckoutResponseVM { Success = false, Message = ex.Message });
             }
             catch (Exception ex)
             {

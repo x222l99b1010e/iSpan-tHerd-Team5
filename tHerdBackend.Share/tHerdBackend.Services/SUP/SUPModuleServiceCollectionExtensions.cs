@@ -18,7 +18,7 @@ namespace tHerdBackend.Services.SUP
 			services.AddScoped<ISupplierService, SupplierService>();
 
 			services.AddScoped<IStockService, StockService>();
-			services.AddScoped<IStockBatchService, StockBatchService>();
+			services.AddScoped<IStockQueryService, StockQueryService>();
 
 			services.AddScoped<ILogisticsService, LogisticsService>();
 			services.AddScoped<ILogisticsAdminService, LogisticsAdminService>();

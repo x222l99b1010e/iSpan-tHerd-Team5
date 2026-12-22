@@ -1,0 +1,109 @@
+@model List<SupplierOptionDto>
+@{
+    ViewData["Title"] = "庫存異動紀錄";
+}
+
+<div class="card mb-4">
+    <div class="card-header list-head">
+        <h6 class="m-0">異動紀錄</h6>
+        <div class="list-actions">
+            <a asp-action="Index" class="btn btn-outline-secondary"><i class="fa-solid fa-boxes-stacked me-1"></i>庫存清單</a>
+            <partial name="_ExportMenu" />
+        </div>
+    </div>
+    <div class="card-body list-wait">
+        <div class="list-toolbar list-filter">
+            <div class="list-fields">
+                <div class="list-field">
+                    <label for="keyword" data-help="可以找 SKU、批號、品牌、商品名稱、異動人員的姓名和備註。">關鍵字</label>
+                    <input type="text" id="keyword" class="form-control" placeholder="SKU、批號、商品、人員、備註" maxlength="100">
+                </div>
+                <div class="list-field">
+                    <label for="supplierId">供應商</label>
+                    <select id="supplierId" class="form-select">
+                        <option value="">全部</option>
+                        @foreach (var supplier in Model)
+                        {
+                            <option value="@supplier.SupplierId">@supplier.Label</option>
+                        }
+                    </select>
+                </div>
+                <div class="list-field">
+                    <label for="type">類型</label>
+                    <select id="type" class="form-select">
+                        <option value="">全部</option>
+                        @foreach (var (code, name) in StockMovementTypes.Names)
+                        {
+                            <option value="@code">@name</option>
+                        }
+                    </select>
+                </div>
+                <div class="list-field list-field-range">
+                    <span class="list-label">異動日期</span>
+                    <div class="list-range">
+                        <input type="date" id="from" class="form-control" aria-label="異動日期起">
+                        <span>~</span>
+                        <input type="date" id="to" class="form-control" aria-label="異動日期迄">
+                    </div>
+                </div>
+            </div>
+            <div class="list-buttons">
+                <button type="button" id="btnSearch" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass me-1"></i>查詢</button>
+            </div>
+        </div>
+
+        <table id="historyTable" class="w-100">
+            <thead>
+                <tr>
+                    <th>操作</th>
+                    <th>異動時間</th>
+                    <th>類型</th>
+                    <th>SKU</th>
+                    <th>批號</th>
+                    <th>商品</th>
+                    <th>增減</th>
+                    <th data-help="這個批號異動前後的數量。">批號庫存</th>
+                    <th>異動人員</th>
+                    <th>備註</th>
+                </tr>
+            </thead>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/_content/tHerdBackend.SUP.Rcl/js/stock.js" asp-append-version="true"></script>
+    <script>
+        $(function () {
+            const table = stockTable('#historyTable', '@Url.Action("HistoryList")', {
+                keyword: '#keyword', supplierId: '#supplierId', type: '#type', from: '#from', to: '#to'
+            }, {
+                order: [[1, 'desc']],
+                columns: [
+                    { data: null, orderable: false, render: tHerd.cell.buttons([{ action: 'remark', text: '備註', icon: 'pen-to-square', kind: 'primary' }]) },
+                    { data: 'revisedDate', render: tHerd.cell.dateTime },
+                    { data: 'typeText', render: tHerd.cell.text },
+                    { data: 'skuCode', render: tHerd.cell.text },
+                    { data: 'batchNumber', render: tHerd.cell.text },
+                    { data: 'productName', className: 'cell-truncate', render: tHerd.cell.text },
+                    { data: 'change', render: change => (change > 0 ? '+' : '') + change },
+                    { data: 'afterQty', orderable: false, render: (after, type, row) => `${row.beforeQty} → ${after}` },
+                    { data: 'reviser', render: tHerd.cell.text },
+                    { data: 'remark', className: 'cell-truncate', orderable: false, render: tHerd.cell.text }
+                ]
+            });
+            bindStockExport(table, '@Url.Action("ExportHistory")');
+
+            tHerd.rowActions('#historyTable', {
+                remark: row => tHerd.dialog({
+                    title: '修改備註',
+                    url: '@Url.Action("Remark")?id=' + row.stockHistoryId,
+                    onSaved: result => {
+                        tHerd.toast(result.message);
+                        table.ajax.reload(null, false);
+                    }
+                })
+            });
+        });
+    </script>
+}

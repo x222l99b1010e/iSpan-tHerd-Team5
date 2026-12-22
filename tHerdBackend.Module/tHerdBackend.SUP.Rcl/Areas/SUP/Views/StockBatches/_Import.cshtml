@@ -1,0 +1,26 @@
+@using tHerdBackend.SUP.Rcl.Services
+<form asp-action="Import" method="post" enctype="multipart/form-data">
+    <div class="modal-body">
+        <ol class="ps-3">
+            <li class="mb-2">
+                下載範本：
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-template="xlsx">Excel</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-template="csv">CSV</button>
+            </li>
+            <li class="mb-2">
+                每列填一批貨。SKU 和數量必填；製造日期、到期日、備註可以不填。
+                SKU 有設定保存天數時，沒填到期日會用製造日期推算。
+            </li>
+            <li>
+                <label for="importFile" class="form-label required">選擇填好的檔案</label>
+                <input type="file" id="importFile" name="file" class="form-control" accept=".xlsx,.csv" required>
+                <div class="form-text">.xlsx 或 .csv，最多 @StockImportFile.MaxRows 列、@StockImportFile.MaxMegabytes MB</div>
+            </li>
+        </ol>
+        <p class="mb-0">匯入會當作採購入庫，每列建立一個新批號並增加庫存。只要有一列有問題，整個檔案都不會匯入。</p>
+    </div>
+    <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+        <button type="submit" class="btn btn-primary">匯入</button>
+    </div>
+</form>

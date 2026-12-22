@@ -1,45 +1,30 @@
-﻿using tHerdBackend.Core.DTOs.SUP.Stock;
+using tHerdBackend.Core.DTOs.SUP.Stock;
 
 namespace tHerdBackend.Core.Interfaces.SUP
 {
+	/// <summary>
+	/// 庫存異動：同時更新批號數量、SKU 庫存並寫一筆異動紀錄，三者在同一個交易。
+	/// 數量不夠、超過最大庫存等情況丟 UserFacingException，不做任何異動；
+	/// 呼叫端已經開交易時沿用呼叫端的交易。
+	/// </summary>
 	public interface IStockService
 	{
-		/// <summary>
-		/// 庫存異動：Purchase/Adjust+ 加到指定批號；Sale/Adjust-/Expire FIFO 扣；Return 退回原出庫批號。
-		/// 數量不足、批號不屬於該 SKU、類型與方向不符時回失敗且不異動。
-		/// </summary>
-		Task<StockAdjustResultDto> AdjustStockAsync(
-			int batchId,
-			int skuId,
-			int changeQty,        // 前端正整數
-			bool isAdd,           // 是否增加 (手動調整專用)
-			string movementType,  // 異動類型: "Purchase", "Adjust", "Order", etc.
-			int reviserId,
-			string remark,
-			int? orderItemId = null);
+		/// <summary>建立新批號並入庫</summary>
+		Task<StockChangeDto> StockInAsync(StockInDto input, int userId, CancellationToken ct = default);
 
-		/// <summary>
-		/// 調整指定批號（手動調整），增加或減少都只動這個批號。
-		/// </summary>
-		Task<StockAdjustResultDto> AdjustBatchAsync(
-			int batchId,
-			int changeQty,
-			bool isAdd,
-			int reviserId,
-			string remark);
+		/// <summary>從 SKU 減少庫存，先到期的批號先扣</summary>
+		Task<StockChangeDto> DecreaseAsync(int skuId, int qty, int userId, string? remark, CancellationToken ct = default);
 
-		/// <summary>
-		/// 建立新批號並入庫（Purchase 或 Adjust+），批號建立與入庫同一個交易。
-		/// </summary>
-		Task<StockAdjustResultDto> StockInNewBatchAsync(
-			int skuId,
-			int changeQty,
-			string movementType,
-			DateTime? manufactureDate,
-			int reviserId,
-			string remark);
+		/// <summary>銷售出庫，先到期的批號先扣，已過期的批號不出貨</summary>
+		Task<StockChangeDto> SellAsync(int orderItemId, int skuId, int qty, int userId, string? remark, CancellationToken ct = default);
 
+		/// <summary>退貨入庫，退回這筆訂單明細當初出庫的批號</summary>
+		Task<StockChangeDto> ReturnAsync(int orderItemId, int skuId, int qty, int userId, string? remark, CancellationToken ct = default);
 
+		/// <summary>只調整一個批號：增加、減少或到期報廢</summary>
+		Task<StockChangeDto> ChangeBatchAsync(StockBatchMoveDto form, int userId, CancellationToken ct = default);
 
+		/// <summary>整批採購入庫，每列建立一個新批號。任何一列有問題就全部不匯入，並列出每一列的問題</summary>
+		Task ImportAsync(IReadOnlyList<StockImportRowDto> rows, int userId, CancellationToken ct = default);
 	}
 }

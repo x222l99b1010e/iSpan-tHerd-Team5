@@ -1,0 +1,73 @@
+@using tHerdBackend.Core.Utilities
+@model StockMoveDto
+@{
+    var brands = (List<StockBrandDto>)ViewData["Brands"]!;
+}
+<form asp-action="Move" method="post" novalidate>
+    <div class="modal-body">
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label for="moveBrand" class="form-label required">品牌</label>
+                <select id="moveBrand" class="form-select">
+                    <option value="">請選擇</option>
+                    @foreach (var brand in brands)
+                    {
+                        <option value="@brand.BrandId" data-purchasable="@(brand.SupplierActive == true ? "true" : "false")">@brand.Label</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-6">
+                <label for="moveProduct" class="form-label required">商品</label>
+                <select id="moveProduct" class="form-select" disabled></select>
+            </div>
+            <div class="col-12">
+                <label asp-for="SkuId" class="form-label required"></label>
+                <select asp-for="SkuId" class="form-select" disabled></select>
+                <span asp-validation-for="SkuId"></span>
+                <div id="moveStock" class="form-text" aria-live="polite"></div>
+            </div>
+            <div class="col-12">
+                <fieldset>
+                    <legend class="form-label required">操作</legend>
+                    <div class="form-check form-check-inline">
+                        <input type="radio" asp-for="Action" class="form-check-input" id="actionPurchase" value="@StockActions.Purchase" />
+                        <label class="form-check-label" for="actionPurchase" data-help="供應商要啟用中才能採購入庫。會建立一個新批號。">採購入庫</label>
+                    </div>
+                    <div class="form-check form-check-inline">
+                        <input type="radio" asp-for="Action" class="form-check-input" id="actionIncrease" value="@StockActions.Increase" />
+                        <label class="form-check-label" for="actionIncrease" data-help="盤點多出來之類、不是採購的增加。會建立一個新批號；要加到原本的批號，請在清單按那個批號的「調整」。">手動增加</label>
+                    </div>
+                    <div class="form-check form-check-inline">
+                        <input type="radio" asp-for="Action" class="form-check-input" id="actionDecrease" value="@StockActions.Decrease" />
+                        <label class="form-check-label" for="actionDecrease" data-help="從先到期的批號開始扣。只想扣某一個批號，請在清單按那個批號的「調整」。">手動減少</label>
+                    </div>
+                    <span asp-validation-for="Action" class="d-block"></span>
+                </fieldset>
+            </div>
+            <div class="col-md-4">
+                <label asp-for="Qty" class="form-label required"></label>
+                <input asp-for="Qty" class="form-control" type="number" min="1" step="1" />
+                <span asp-validation-for="Qty"></span>
+            </div>
+            <div class="col-md-4" data-adding>
+                <label asp-for="ManufactureDate" class="form-label required"></label>
+                <input asp-for="ManufactureDate" class="form-control" max="@TaiwanTime.Today.ToString("yyyy-MM-dd")" />
+                <span asp-validation-for="ManufactureDate"></span>
+            </div>
+            <div class="col-md-4" data-adding>
+                <label asp-for="ExpireDate" class="form-label" data-help="SKU 有設定保存天數時，會用製造日期自動算出來，也可以自己改。沒有效期的商品留空。"></label>
+                <input asp-for="ExpireDate" class="form-control" />
+                <span asp-validation-for="ExpireDate"></span>
+            </div>
+            <div class="col-12">
+                <label asp-for="Remark" class="form-label"></label>
+                <textarea asp-for="Remark" class="form-control" rows="2" maxlength="@StockChangeFormDto.MaxRemarkLength"></textarea>
+                <span asp-validation-for="Remark"></span>
+            </div>
+        </div>
+    </div>
+    <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+        <button type="submit" class="btn btn-primary">儲存</button>
+    </div>
+</form>
