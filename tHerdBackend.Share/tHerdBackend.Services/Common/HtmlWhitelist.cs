@@ -101,7 +101,13 @@ namespace tHerdBackend.Services.Common
 			"block", "inline", "inline-block", "none", "table", "table-cell"
 		};
 
+		private static readonly Regex AnyTagRegex = new("<[^>]*>", RegexOptions.Compiled | RegexOptions.CultureInvariant, MatchTimeout);
+
 		public const int MaxLength = 200_000;
+
+		/// <summary>只留文字：拿掉標籤、還原 HTML 實體。用在清單預覽、檢查內容是不是空白，不能當成安全的 HTML 輸出</summary>
+		public static string ToText(string? html)
+			=> WebUtility.HtmlDecode(AnyTagRegex.Replace(html ?? string.Empty, " ")).Trim();
 
 		/// <summary>一般模式。內容超過 <see cref="MaxLength"/> 會丟 ArgumentException。</summary>
 		public static string Sanitize(string? html) => Run(html, rich: false, enforceLength: true);

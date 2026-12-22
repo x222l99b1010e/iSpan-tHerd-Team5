@@ -82,6 +82,11 @@
         return Swal.fire({ toast: true, position: 'top-end', icon: icon || 'success', titleText: text, showConfirmButton: false, timer: 3000 });
     };
 
+    // 存檔、停用這類動作的結果：一句話用提示；多行代表有要看清楚的內容，要按確定
+    tHerd.done = function (message) {
+        return message.indexOf('\n') === -1 ? tHerd.toast(message) : notify('info', '已完成', message);
+    };
+
     // tHerd.confirm({ title, text, confirmText, danger }) → Promise<boolean>
     tHerd.confirm = function (options) {
         var o = typeof options === 'string' ? { text: options } : (options || {});
@@ -389,7 +394,7 @@
                 var data = new FormData(form);
                 // 有好幾顆送出鈕時（例如核准、駁回），按下的那一顆也要一起送
                 if (submitter && submitter.name) data.append(submitter.name, submitter.value);
-                tHerd.post(form.action, data, { button: submitter || form.querySelector('[type="submit"]'), form: form }).then(function (result) {
+                tHerd.post(submitter && submitter.hasAttribute('formaction') ? submitter.formAction : form.action, data, { button: submitter || form.querySelector('[type="submit"]'), form: form }).then(function (result) {
                     if (!result) return;
                     dirty = false;
                     instance.hide();
@@ -685,7 +690,7 @@
 
     // ---------- 清單的儲存格與動作 ----------
     // 欄位的 render：tHerd.cell.text（空的顯示「－」）、tHerd.cell.date、tHerd.cell.dateTime、tHerd.cell.money、
-    // tHerd.cell.buttons([...])、tHerd.cell.toggle(名稱欄位)。
+    // tHerd.cell.buttons([...])、tHerd.cell.toggle(名稱欄位)、tHerd.cell.check(名稱欄位)。
     // 動作按鈕用 tHerd.rowActions('#表格', { 動作: function (row, 按鈕, table) {…} }) 接
     var ROW_BUTTONS = {
         edit: { text: '編輯', icon: 'pen-to-square', kind: 'primary' },
@@ -717,6 +722,11 @@
             }).join('') + '</div>';
             return function (value, type) { return type === 'display' ? html : ''; };
         },
+        check: function (nameField) {
+            return function (value, type, row) {
+                return type === 'display' ? '<input type="checkbox" class="form-check-input" data-check aria-label="勾選 ' + tHerd.escapeHtml(row[nameField]) + '">' : '';
+            };
+        },
         // 一列有兩個以上的開關時，第二個起給 action（rowActions 的名稱）與 label（開關代表什麼）
         toggle: function (nameField, action, label) {
             return function (on, type, row) {
@@ -726,6 +736,34 @@
                     + (on ? ' checked' : '') + '></div>';
             };
         }
+    };
+
+    // 清單勾選：表格加 class="grid-select"，勾選欄放第一欄用 tHerd.cell.check，表頭放 <input type="checkbox" data-check-all>。
+    // var picked = tHerd.rowSelect('#表格')；picked() 回傳這一頁勾選的列資料
+    tHerd.rowSelect = function (tableSelector) {
+        var element = document.querySelector(tableSelector);
+        var table = window.jQuery(element).DataTable();
+        var checkAll = element.querySelector('[data-check-all]');
+        var boxes = function () { return Array.from(element.querySelectorAll('[data-check]')); };
+
+        function show() {
+            var all = boxes();
+            var count = all.filter(function (box) { return box.checked; }).length;
+            all.forEach(function (box) { box.closest('tr').classList.toggle('is-selected', box.checked); });
+            checkAll.checked = count > 0 && count === all.length;
+            checkAll.indeterminate = count > 0 && count < all.length;
+        }
+        checkAll.addEventListener('change', function () {
+            boxes().forEach(function (box) { box.checked = checkAll.checked; });
+            show();
+        });
+        element.addEventListener('change', function (e) { if (e.target.matches('[data-check]')) show(); });
+        table.on('draw', show);
+
+        return function () {
+            return boxes().filter(function (box) { return box.checked; })
+                .map(function (box) { return table.row(box.closest('tr')).data(); });
+        };
     };
 
     tHerd.rowActions = function (tableSelector, handlers) {
@@ -753,7 +791,7 @@
             return tHerd.post(options.url, Object.assign({ isActive: on }, options.data), { button: input }).then(function (result) {
                 if (!result) return;
                 input.checked = on;
-                tHerd.toast(result.message || (on ? '已啟用' : '已停用'));
+                tHerd.done(result.message || (on ? '已啟用' : '已停用'));
                 if (options.done) options.done();
             });
         });

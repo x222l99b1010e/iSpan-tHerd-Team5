@@ -31,10 +31,7 @@ function initOrders(url) {
     }, {
         order: [[7, 'desc']],
         columns: [
-            {
-                data: 'orderId', orderable: false,
-                render: (id, type, row) => `<input type="checkbox" class="form-check-input" data-check value="${id}" aria-label="勾選 ${tHerd.escapeHtml(row.orderNo)}">`
-            },
+            { data: null, orderable: false, render: tHerd.cell.check('orderNo') },
             {
                 data: 'orderNo',
                 render: (no, type) => type === 'display' ? `<button type="button" class="btn btn-link p-0" data-action="details">${tHerd.escapeHtml(no)}</button>` : no
@@ -73,31 +70,15 @@ function initOrders(url) {
             select.value = from;
             return;
         }
-        // 多行代表有單號、庫存這類要看清楚的內容
-        if (result.message.includes('\n')) tHerd.success(result.message); else tHerd.toast(result.message);
+        tHerd.done(result.message);
         reload();
     });
 
     // ---------- 勾選 ----------
-    const checkAll = document.getElementById('checkAll');
-    const boxes = () => [...element.querySelectorAll('[data-check]')];
-    const checked = () => boxes().filter(box => box.checked).map(box => box.value);
-
-    function showChecked() {
-        const count = checked().length;
-        boxes().forEach(box => box.closest('tr').classList.toggle('is-selected', box.checked));
-        checkAll.checked = count > 0 && count === boxes().length;
-        checkAll.indeterminate = count > 0 && !checkAll.checked;
-    }
-    checkAll.addEventListener('change', () => {
-        boxes().forEach(box => { box.checked = checkAll.checked; });
-        showChecked();
-    });
-    element.addEventListener('change', e => { if (e.target.matches('[data-check]')) showChecked(); });
-    table.on('draw', showChecked);
+    const picked = tHerd.rowSelect('#orderTable');
 
     function requireChecked() {
-        const ids = checked();
+        const ids = picked().map(row => row.orderId);
         if (!ids.length) tHerd.warn('請先勾選訂單');
         return ids;
     }

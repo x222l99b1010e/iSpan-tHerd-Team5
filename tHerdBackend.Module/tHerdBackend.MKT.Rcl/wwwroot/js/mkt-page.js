@@ -36,7 +36,7 @@ function initMktPage(options) {
     let calendar = null;
 
     function refresh(result) {
-        if (result.message.includes('\n')) tHerd.warn(result.message, '已儲存'); else tHerd.toast(result.message);
+        tHerd.done(result.message);
         table.ajax.reload(null, false);
         if (calendar) calendar.refetchEvents();
     }

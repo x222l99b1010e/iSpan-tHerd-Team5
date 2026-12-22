@@ -540,6 +540,11 @@ table.dataTable > tbody > tr > td.cell-wrap,
     min-width: 16rem;
 }
 
+table.dataTable > tbody > tr > td.cell-wrap.cell-wide,
+.table-list > tbody > tr > td.cell-wrap.cell-wide {
+    min-width: 24rem;
+}
+
 /* 換行欄裡的單一 badge 太長時以「…」省略（badge 本身請加 title 顯示全文） */
 .cell-wrap .badge {
     max-width: 20rem;
@@ -931,6 +936,12 @@ body .card > .card-body.list-controls {
 
 .list-fields:has(> .list-field-wide) > .list-field:has(> [type="number"]) {
     flex: 1 1 7rem;
+}
+
+/* 起訖日期要放得下完整的年月日 */
+.list-fields:has(> .list-field-wide) > .list-field:has(> .list-range) {
+    flex: 1 1 19rem;
+    max-width: 22rem;
 }
 
 .list-field-range {

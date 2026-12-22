@@ -1,5 +1,6 @@
 // 共用文字編輯器（TinyMCE）：
-//   tHerd.richEditor(textarea, { height, images, samples })
+//   tHerd.richEditor(textarea, { height, basic, images, samples })
+//     basic    只有粗體、清單、連結、表格：前台或信件不保留顏色與對齊的內容用
 //     images   { moduleId, progId }：工具列多一顆「圖片」，從圖庫選或上傳後插入
 //     samples  [{ title, html }]：工具列多一顆「範例版型」
 // 內容改動時同步回 textarea，表單照一般欄位取值；放在對話框裡時，關閉對話框會一併清掉
@@ -31,8 +32,9 @@
             elementpath: false,
             plugins: 'link lists table code',
             menubar: false,
-            toolbar: ['undo redo', 'blocks', 'bold italic underline forecolor', 'alignleft aligncenter alignright', 'bullist numlist',
-                'link table' + (o.images ? ' pickimage' : ''), (o.samples ? 'samples ' : '') + 'code'].join(' | '),
+            toolbar: (o.basic ? ['undo redo', 'blocks', 'bold italic underline', 'bullist numlist', 'link table', 'code']
+                : ['undo redo', 'blocks', 'bold italic underline forecolor', 'alignleft aligncenter alignright', 'bullist numlist',
+                    'link table' + (o.images ? ' pickimage' : ''), (o.samples ? 'samples ' : '') + 'code']).join(' | '),
             block_formats: '段落=p; 大標題=h2; 中標題=h3; 小標題=h4',
             content_style: SAMPLE_CSS,
             // 網址一律保留完整，預設會改成相對路徑，換到前台就對不到檔案

@@ -36,7 +36,7 @@
         var name = brand.selectedOptions.length ? brand.selectedOptions[0].dataset.supplier : '';
         document.getElementById('supplierName').textContent = brand.value ? '供應商：' + (name || '未設定') : '';
     }
-    $(brand).select2({ width: '100%' }).on('change', showSupplier);
+    tHerd.searchSelect(brand).on('change', showSupplier);
     showSupplier();
 
     // ---------- 分類 ----------
@@ -85,7 +85,7 @@
         }));
     }
 
-    var typePicker = $('#typePicker').select2({ width: '100%', placeholder: '加入分類' });
+    var typePicker = tHerd.searchSelect(document.getElementById('typePicker'), { placeholder: '加入分類' });
     typePicker.on('select2:select', function (e) {
         var id = Number(e.params.data.id);
         if (!types.some(function (type) { return type.productTypeId === id; })) {
