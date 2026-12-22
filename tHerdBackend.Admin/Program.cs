@@ -255,30 +255,6 @@ namespace tHerdBackend.Admin
 
 			app.UseAuthentication();
 
-			// 開發用：還沒登入時自動登入超級管理員。放在 UseAuthentication 之後，已登入（例如用別的帳號測權限）就不會被蓋掉。
-			// 由 DevAutoLogin:Enabled 控制，只寫在 appsettings.Development.json；不想自動登入就改成 false。
-			if (app.Environment.IsDevelopment() && app.Configuration.GetValue<bool>("DevAutoLogin:Enabled"))
-			{
-				app.Use(async (context, next) =>
-				{
-					if (!(context.User.Identity?.IsAuthenticated ?? false))
-					{
-						var userMgr = context.RequestServices.GetRequiredService<UserManager<ApplicationUser>>();
-						var signInMgr = context.RequestServices.GetRequiredService<SignInManager<ApplicationUser>>();
-						var superAdmin = await userMgr.FindByEmailAsync("superadmin@ispan.com");
-
-						if (superAdmin != null)
-						{
-							await signInMgr.SignInAsync(superAdmin, isPersistent: true);
-							// 這次請求也當作已登入，不用先被導到登入頁
-							context.User = await signInMgr.CreateUserPrincipalAsync(superAdmin);
-							Console.WriteLine("✅ Auto signed in as SuperAdmin (Dev Mode)");
-						}
-					}
-					await next();
-				});
-			}
-
 			app.UseAuthorization();
 
             // 讓屬性路由（含 API）生效
