@@ -17,10 +17,12 @@ namespace tHerdBackend.Services.CS
 			// Repository（Infra）
 			services.AddScoped<IFaqRepository, FaqRepository>();
 			services.AddScoped<ICsTicketRepository, CsTicketRepository>();
+			services.AddScoped<IDashboardRepository, DashboardRepository>();
 			// Service
 			services.AddScoped<IFaqService, FaqService>();
-		    services.AddScoped<ICsTicketService, CsTicketService>();
-		services.AddScoped<ISysAssetFileRepository, SysAssetFileRepository>();
+			services.AddScoped<ICsTicketService, CsTicketService>();
+			services.AddScoped<IDashboardService, DashboardService>();
+			services.AddScoped<ISysAssetFileRepository, SysAssetFileRepository>();
 			services.AddScoped<IChatService, ChatService>();
 
 
