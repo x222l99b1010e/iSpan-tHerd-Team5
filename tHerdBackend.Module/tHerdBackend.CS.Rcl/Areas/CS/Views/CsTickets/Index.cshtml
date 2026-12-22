@@ -75,7 +75,7 @@
                 columns: [
                     { data: 'ticketId', className: 'text-end' },
                     {
-                        data: 'subject', orderable: false, className: 'cell-wrap cell-wide',
+                        data: 'subject', orderable: false, className: 'cell-wrap',
                         render: (subject, type, row) => tHerd.cell.text(subject, type)
                             + (type === 'display' && row.hasImage ? ' <i class="fa-solid fa-paperclip text-muted" title="有附圖" aria-label="有附圖"></i>' : '')
                     },

@@ -64,7 +64,7 @@
                 order: [[2, 'asc']],
                 columns: [
                     {
-                        data: 'title', className: 'cell-wrap cell-wide',
+                        data: 'title', className: 'cell-wrap',
                         render: (title, type, row) => type !== 'display' ? title
                             : `<div class="fw-semibold">${tHerd.escapeHtml(title)}</div><div class="small text-muted faq-preview">${tHerd.escapeHtml(row.answer)}</div>`
                     },
@@ -73,7 +73,7 @@
                         render: (name, type, row) => tHerd.cell.text(name, type) + (type === 'display' && !row.categoryIsActive ? '<div class="small text-danger">分類已停用，前台看不到</div>' : '')
                     },
                     { data: 'orderSeq', className: 'text-end' },
-                    { data: 'keywords', orderable: false, className: 'cell-wrap', render: tHerd.cell.tags('－') },
+                    { data: 'keywords', orderable: false, className: 'cell-tags', render: tHerd.cell.tags('－') },
                     { data: 'isActive', orderable: false, className: 'text-center', render: tHerd.cell.toggle('title') },
                     { data: 'changedDate', render: tHerd.cell.dateTime }
                 ],

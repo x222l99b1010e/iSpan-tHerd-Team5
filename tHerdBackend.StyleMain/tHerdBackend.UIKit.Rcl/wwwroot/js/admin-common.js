@@ -692,11 +692,25 @@
     // 欄位的 render：tHerd.cell.text（空的顯示「－」）、tHerd.cell.date、tHerd.cell.dateTime、tHerd.cell.money、
     // tHerd.cell.tags(沒有時的文字)、tHerd.cell.buttons([...])、tHerd.cell.toggle(名稱欄位)、tHerd.cell.check(名稱欄位)。
     // 動作按鈕用 tHerd.rowActions('#表格', { 動作: function (row, 按鈕, table) {…} }) 接
+    var TAGS_SHOWN = 3;
     var ROW_BUTTONS = {
         edit: { text: '編輯', icon: 'pen-to-square', kind: 'primary' },
         details: { text: '詳細', icon: 'circle-info', kind: 'secondary' },
         remove: { text: '刪除', icon: 'trash-can', kind: 'danger' }
     };
+
+    document.addEventListener('click', function (e) {
+        var button = e.target.closest && e.target.closest('[data-tag-more]');
+        if (!button) return;
+        var open = button.getAttribute('aria-expanded') !== 'true';
+        var count = button.getAttribute('data-tag-more');
+        button.parentElement.querySelectorAll('.tag-chip:nth-child(n+' + (TAGS_SHOWN + 1) + ')').forEach(function (chip) {
+            chip.classList.toggle('d-none', !open);
+        });
+        button.setAttribute('aria-expanded', open);
+        button.setAttribute('aria-label', open ? '收合' : '再顯示 ' + count + ' 個');
+        button.textContent = open ? '收合' : '+' + count;
+    });
 
     tHerd.cell = {
         text: function (value, type) {
@@ -722,15 +736,24 @@
             }).join('') + '</div>';
             return function (value, type) { return type === 'display' ? html : ''; };
         },
-        // 一格裡有好幾個短詞（標籤、關鍵字）；沒有時顯示 empty
-    tags: function (empty) {
-      return function (items, type) {
-        if (type !== 'display') return items.join(' ');
-        return items.length ? items.map(function (item) { return '<span class="badge badge-tag">' + tHerd.escapeHtml(item) + '</span>'; }).join(' ')
-          : '<span class="text-muted">' + tHerd.escapeHtml(empty) + '</span>';
-      };
-    },
-    check: function (nameField) {
+        // 一格裡有好幾個短詞（標籤、關鍵字）：先顯示幾個，其餘按「+N」展開；沒有時顯示 empty
+        tags: function (empty) {
+            return function (items, type) {
+                if (type !== 'display') return items.join(' ');
+                if (!items.length) return '<span class="text-muted">' + tHerd.escapeHtml(empty) + '</span>';
+                // 只多一個時直接顯示，收起來省不到空間
+                var shown = items.length > TAGS_SHOWN + 1 ? TAGS_SHOWN : items.length;
+                var html = items.map(function (item, i) {
+                    var text = tHerd.escapeHtml(item);
+                    return '<span class="tag-chip' + (i < shown ? '' : ' d-none') + '" title="' + text + '">' + text + '</span>';
+                }).join('');
+                var hidden = items.length - shown;
+                return '<div class="tag-list">' + html
+                    + (hidden ? '<button type="button" class="tag-more" aria-expanded="false" data-tag-more="' + hidden + '" aria-label="再顯示 ' + hidden + ' 個">+' + hidden + '</button>' : '')
+                    + '</div>';
+            };
+        },
+        check: function (nameField) {
             return function (value, type, row) {
                 return type === 'display' ? '<input type="checkbox" class="form-check-input" data-check aria-label="勾選 ' + tHerd.escapeHtml(row[nameField]) + '">' : '';
             };

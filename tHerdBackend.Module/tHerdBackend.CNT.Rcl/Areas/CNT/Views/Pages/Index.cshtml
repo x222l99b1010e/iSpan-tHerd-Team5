@@ -52,9 +52,8 @@
                     <th>編號</th>
                     <th>標題</th>
                     <th>分類</th>
-                    <th data-help="草稿：只有後台看得到。已發布：前台看得到。已下架：曾經發布，現在前台看不到。">狀態</th>
+                    <th data-help="草稿：只有後台看得到。已發布：前台看得到。已下架：曾經發布，現在前台看不到。有設定排程時，下面會寫時間到了要自動發布或下架，在編輯頁或「排程管理」設定。">狀態</th>
                     <th>標籤</th>
-                    <th data-help="時間到了會自動發布或下架，在編輯頁或「排程管理」設定。">下一個排程</th>
                     <th>最近異動</th>
                 </tr>
             </thead>
@@ -72,7 +71,7 @@
             const PREVIEW = { action: 'preview', text: '預覽', icon: 'eye' };
 
             const table = tHerd.queryTable('#articleTable', '@Url.Action("List")', { tab: '#tab', keyword: '#keyword', pageTypeId: '#pageTypeId', tagId: '#tagId' }, {
-                order: [[7, 'desc']],
+                order: [[6, 'desc']],
                 columns: [
                     {
                         data: 'status', orderable: false,
@@ -92,9 +91,12 @@
                         }
                     },
                     { data: 'typeName', render: tHerd.cell.text },
-                    { data: 'status', render: status => `<span class="badge bg-${COLORS[status]}">${STATUS[status]}</span>` },
-                    { data: 'tags', orderable: false, className: 'cell-wrap', render: tHerd.cell.tags('沒有標籤') },
-                    { data: 'nextDate', orderable: false, render: (date, type, row) => tHerd.cell.dateTime(date, type) + (type === 'display' && date ? ` ${tHerd.escapeHtml(row.nextAction)}` : '') },
+                    {
+                        data: 'status',
+                        render: (status, type, row) => `<span class="badge bg-${COLORS[status]}">${STATUS[status]}</span>`
+                            + (row.nextDate ? `<div class="small text-muted mt-1">${tHerd.cell.dateTime(row.nextDate, type)} ${tHerd.escapeHtml(row.nextAction)}</div>` : '')
+                    },
+                    { data: 'tags', orderable: false, className: 'cell-tags', render: tHerd.cell.tags('沒有標籤') },
                     { data: 'changedDate', render: tHerd.cell.dateTime }
                 ]
             });

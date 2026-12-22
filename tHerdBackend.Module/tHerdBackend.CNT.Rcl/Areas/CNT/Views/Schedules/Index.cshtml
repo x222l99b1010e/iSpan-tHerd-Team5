@@ -75,7 +75,7 @@
                     { data: 'scheduledDate', render: tHerd.cell.dateTime },
                     { data: 'actionType', render: action => ACTIONS[action] || '不支援的動作' },
                     {
-                        data: 'title', className: 'cell-wrap cell-wide',
+                        data: 'title', className: 'cell-wrap',
                         render: (title, type, row) => type !== 'display' || row.pageStatus === '@ArticleCodes.Trashed' ? tHerd.cell.text(title, type)
                             : `<a class="cell-link" data-return href="${EDIT_ARTICLE}/${row.pageId}">${tHerd.escapeHtml(title)}</a>`
                     },

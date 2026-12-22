@@ -67,7 +67,8 @@ namespace tHerdBackend.Services.CS
 					Category = f.Category.CategoryName,
 					CategoryIsActive = f.Category.IsActive,
 					OrderSeq = f.OrderSeq,
-					Keywords = f.CsFaqKeywords.OrderBy(k => k.Keyword).Select(k => k.Keyword).ToList(),
+					// 搜尋到的關鍵字排前面，清單收起其他關鍵字時還看得到
+					Keywords = f.CsFaqKeywords.OrderByDescending(k => !string.IsNullOrEmpty(keyword) && k.Keyword.Contains(keyword)).ThenBy(k => k.Keyword).Select(k => k.Keyword).ToList(),
 					IsActive = f.IsActive,
 					ChangedDate = f.RevisedDate ?? f.CreatedDate
 				})

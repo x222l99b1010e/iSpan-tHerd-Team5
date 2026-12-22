@@ -48,7 +48,7 @@
                 order: [[1, 'asc']],
                 columns: [
                     { data: 'keyword', render: tHerd.cell.text },
-                    { data: 'faqs', orderable: false, className: 'cell-wrap', render: tHerd.cell.tags('沒有') },
+                    { data: 'faqs', orderable: false, className: 'cell-tags', render: tHerd.cell.tags('沒有') },
                     { data: 'createdDate', render: tHerd.cell.dateTime }
                 ],
                 onForm: modal => tHerd.searchSelect(modal.querySelector('[name="FaqIds"]'), { placeholder: '選擇 FAQ，可以打字搜尋' })

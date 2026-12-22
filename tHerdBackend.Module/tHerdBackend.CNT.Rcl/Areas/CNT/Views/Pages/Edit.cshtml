@@ -14,7 +14,7 @@
 </div>
 
 <form asp-action="Edit" asp-route-id="" method="post" id="articleForm" class="card mb-4" data-warn-unsaved novalidate>
-    <div class="card-header"><h6 class="m-0">基本資料</h6></div>
+    <div class="card-header list-head"><h6 class="m-0">基本資料</h6></div>
     <div class="card-body">
         <input type="hidden" asp-for="PageId" id="articleId" />
         <input type="hidden" asp-for="Version" id="articleVersion" />
@@ -52,7 +52,7 @@
         </div>
 
         <div class="card">
-            <div class="card-header"><h6 class="m-0">紀錄</h6></div>
+            <div class="card-header list-head"><h6 class="m-0">紀錄</h6></div>
             <div class="card-body">
                 <dl class="info-list mb-0">
                     <dt>編號</dt>

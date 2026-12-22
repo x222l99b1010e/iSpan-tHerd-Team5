@@ -69,7 +69,8 @@ namespace tHerdBackend.Services.CNT
 						HasContent = p.CntPageBlocks.Any(b => b.Content != null && b.Content != ""),
 						Price = p.IsPaidContent ? p.Price ?? 0 : null,
 						Buyers = p.CntPurchases.Count(b => b.IsPaid),
-						Tags = p.CntPageTags.OrderBy(t => t.Tag.TagName).Select(t => t.Tag.TagName).ToList(),
+						// 正在篩選的標籤排第一個，清單收起其他標籤時還看得到
+						Tags = p.CntPageTags.OrderByDescending(t => t.TagId == filter.TagId).ThenBy(t => t.Tag.TagName).Select(t => t.Tag.TagName).ToList(),
 						ChangedDate = p.RevisedDate ?? p.CreatedDate
 					},
 					Next = p.CntSchedules.Where(s => s.Status == ScheduleCodes.Pending)
