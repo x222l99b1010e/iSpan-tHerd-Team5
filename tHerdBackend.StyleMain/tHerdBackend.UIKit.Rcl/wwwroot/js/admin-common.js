@@ -56,10 +56,17 @@
             .replace(/[&<>"'`]/g, function (c) { return htmlMap[c]; });
     };
 
+    // 金額：NT$1,234，有小數才顯示小數（後端用 ToMoney()）
+    tHerd.money = function (value) {
+        var amount = Number(value);
+        return (amount < 0 ? '-' : '') + 'NT$' + Math.abs(amount).toLocaleString('zh-TW', { maximumFractionDigits: 2 });
+    };
+
     // ---------- 通知與確認（SweetAlert2） ----------
-    // 已經開著對話框時，訊息要放進對話框裡：Bootstrap 會把焦點留在對話框內，放在外面會搶不到鍵盤焦點
+    // 已經開著對話框時，訊息要放進（最上面那個）對話框裡：Bootstrap 會把焦點留在對話框內，放在外面會搶不到鍵盤焦點
     function popupTarget() {
-        return document.querySelector('.modal.show') || 'body';
+        var opened = Array.prototype.slice.call(document.querySelectorAll('.modal.show'));
+        return opened.sort(function (a, b) { return a.style.zIndex - b.style.zIndex; }).pop() || 'body';
     }
 
     // 訊息一律當文字顯示，不當 HTML
@@ -367,7 +374,9 @@
 
         form.addEventListener('submit', function (e) {
             e.preventDefault();
-            if (window.jQuery && window.jQuery.validator && !window.jQuery(form).valid()) return;
+            var submitter = e.submitter;
+            var skipCheck = submitter && submitter.formNoValidate;
+            if (!skipCheck && window.jQuery && window.jQuery.validator && !window.jQuery(form).valid()) return;
             if (options.onApply) {
                 if (options.onApply(form) === false) return;
                 dirty = false;
@@ -377,7 +386,10 @@
             // onSubmit 可以在送出前多問一次或改用別的方式送出；回傳 false 就不送
             Promise.resolve(options.onSubmit ? options.onSubmit(form) : true).then(function (go) {
                 if (go === false) return;
-                tHerd.post(form.action, new FormData(form), { button: form.querySelector('[type="submit"]'), form: form }).then(function (result) {
+                var data = new FormData(form);
+                // 有好幾顆送出鈕時（例如核准、駁回），按下的那一顆也要一起送
+                if (submitter && submitter.name) data.append(submitter.name, submitter.value);
+                tHerd.post(form.action, data, { button: submitter || form.querySelector('[type="submit"]'), form: form }).then(function (result) {
                     if (!result) return;
                     dirty = false;
                     instance.hide();
@@ -615,9 +627,10 @@
         return (selected || field.options[0] || { value: '' }).value;
     }
 
-    // 帶查詢區、伺服器分頁的清單。欄位的 name 就是送給後端的參數；
-    // 按 #btnSearch 或在文字欄按 Enter 重新查，條件跟著記在網址。
-    //   tHerd.queryTable('#表格', 網址, { keyword: '#keyword', … }, { order, columns })
+    // 伺服器分頁的清單。欄位的 name 就是送給後端的參數，條件跟著記在網址。
+    // 下拉選單改了就查；文字與日期按 #btnSearch 或 Enter 才查，字打到一半不會被打斷。
+    // 狀態分頁鈕（_ListTabs）也是一個欄位，按鈕上的筆數由後端回傳的 counts 更新。
+    //   tHerd.queryTable('#表格', 網址, { keyword: '#keyword', tab: '#tab', … }, { order, columns })
     tHerd.queryTable = function (tableSelector, url, fields, options) {
         var names = Object.keys(fields);
         var table = window.jQuery(tableSelector).DataTable(Object.assign({
@@ -630,18 +643,48 @@
             }
         }, options, tHerd.listState(tableSelector, fields)));
 
-        document.getElementById('btnSearch').addEventListener('click', function () { table.ajax.reload(); });
+        var reload = function () { table.ajax.reload(); };
+        var search = document.getElementById('btnSearch');
+        if (search) search.addEventListener('click', reload);
         names.forEach(function (name) {
             var field = document.querySelector(fields[name]);
-            if (field.matches('input[type="text"], input[type="search"]')) {
-                field.addEventListener('keydown', function (e) { if (e.key === 'Enter') table.ajax.reload(); });
-            }
+            var tabs = field.closest('.list-tabs');
+            if (tabs) bindTabs(tabs, field, table);
+            else if (field.tagName === 'SELECT') field.addEventListener('change', reload);
+            else field.addEventListener('keydown', function (e) { if (e.key === 'Enter') reload(); });
         });
         return table;
     };
 
+    function bindTabs(tabs, field, table) {
+        var buttons = tabs.querySelectorAll('[data-tab]');
+        function select(value) {
+            field.value = value;
+            buttons.forEach(function (button) {
+                var on = button.dataset.tab === value;
+                button.classList.toggle('active', on);
+                button.setAttribute('aria-pressed', on);
+            });
+        }
+        select(field.value);
+        buttons.forEach(function (button) {
+            button.addEventListener('click', function () {
+                select(button.dataset.tab);
+                table.ajax.reload();
+            });
+        });
+        // 清除篩選時回到剛進頁面的分頁，表格由清除按鈕重新整理
+        document.addEventListener('list:clear', function () { select(field.defaultValue); });
+        table.on('xhr.dt', function (e, settings, json) {
+            var counts = (json && json.counts) || {};
+            tabs.querySelectorAll('[data-count]').forEach(function (slot) {
+                if (slot.dataset.count in counts) slot.textContent = counts[slot.dataset.count];
+            });
+        });
+    }
+
     // ---------- 清單的儲存格與動作 ----------
-    // 欄位的 render：tHerd.cell.text（空的顯示「－」）、tHerd.cell.date、tHerd.cell.dateTime、
+    // 欄位的 render：tHerd.cell.text（空的顯示「－」）、tHerd.cell.date、tHerd.cell.dateTime、tHerd.cell.money、
     // tHerd.cell.buttons([...])、tHerd.cell.toggle(名稱欄位)。
     // 動作按鈕用 tHerd.rowActions('#表格', { 動作: function (row, 按鈕, table) {…} }) 接
     var ROW_BUTTONS = {
@@ -661,6 +704,9 @@
         },
         dateTime: function (value, type) {
             return type === 'display' && value ? value.slice(0, 16).replace('T', ' ').replace(/-/g, '/') : tHerd.cell.text(value, type);
+        },
+        money: function (value, type) {
+            return type === 'display' && value !== null && value !== undefined ? tHerd.money(value) : tHerd.cell.text(value, type);
         },
         // 每顆按鈕寫 'edit' 這種現成的，或 { action, text, icon, kind }
         buttons: function (buttons) {

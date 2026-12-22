@@ -8,8 +8,8 @@ namespace tHerdBackend.UIKit.Rcl.Infrastructure
 	public static class AdminResults
 	{
 		/// <summary>DataTables 伺服器分頁的一頁資料</summary>
-		public static JsonResult ListPage<T>(this Controller controller, ListQuery list, int total, int filtered, IEnumerable<T> rows)
-			=> controller.Json(new DataTableResponse<T>(list.Draw, total, filtered, rows));
+		public static JsonResult ListPage<T>(this Controller controller, ListQuery list, int total, int filtered, IEnumerable<T> rows, IReadOnlyDictionary<string, int>? counts = null)
+			=> controller.Json(new DataTableResponse<T>(list.Draw, total, filtered, rows, counts));
 
 		public static JsonResult Saved(this Controller controller, string message)
 			=> controller.Json(new { success = true, message });

@@ -330,7 +330,8 @@ body .form-check-input {
     border-color: var(--admin-field-border);
 }
 
-body .form-check-input:checked {
+body .form-check-input:checked,
+body .form-check-input:indeterminate {
     background-color: var(--admin-primary);
     border-color: var(--admin-primary);
 }
@@ -1282,6 +1283,43 @@ legend.form-label {
     }
 }
 
+/* 視窗裡的表格標題不折行，窄螢幕由 .table-responsive 左右捲 */
+.modal .table > thead > tr > th {
+    white-space: nowrap;
+}
+
+/* 視窗內容分段的小標 */
+.dialog-section {
+    margin: 1.5rem 0 .75rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--grid-card-border);
+    font-weight: 700;
+}
+
+/* 金額明細：靠右對齊的項目與金額 */
+.amount-list {
+    display: grid;
+    grid-template-columns: 1fr max-content;
+    gap: .25rem 1.5rem;
+    margin: 0 .5rem .75rem;
+    text-align: right;
+}
+
+.amount-list dt {
+    color: var(--admin-neutral);
+    font-weight: 500;
+}
+
+.amount-list dd {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+}
+
+.amount-list .amount-total {
+    color: var(--admin-ink);
+    font-weight: 700;
+}
+
 /* ---------- 清單展開後的明細 ---------- */
 .child-panel {
     padding: .5rem .75rem;
@@ -1294,4 +1332,20 @@ legend.form-label {
     justify-content: space-between;
     gap: .5rem 1rem;
     margin-bottom: .5rem;
+}
+
+/* 表格裡的數量欄 */
+.qty-input {
+    width: 6rem;
+}
+
+.text-end > .qty-input {
+    margin-left: auto;
+    text-align: right;
+}
+
+/* 使用者輸入的多行文字，保留換行 */
+.text-prewrap {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
 }
