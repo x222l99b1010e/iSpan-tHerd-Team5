@@ -33,7 +33,6 @@
     <link rel="stylesheet" href="https://cdn.datatables.net/fixedheader/4.0.3/css/fixedHeader.bootstrap.min.css" integrity="sha384-ZXGyDE55xWKLVza6Hq11cXC1hg4Nv3WDHvu4GlE5gwMFMvrtEDOUgEJvOQeO31To" crossorigin="anonymous" />
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" integrity="sha384-tViUnnbYAV00FLIhhi3v/dWt3Jxw4gZQcNoSCxCIFNJVCx7/D55/wXsrNIRANwdD" crossorigin="anonymous" rel="stylesheet">
-    <link rel="stylesheet" href="~/_content/tHerdBackend.UIKit.Rcl/css/update-image.css" asp-append-version="true" />
     @* 後台共用樣式：按鈕規範、表格靠左（需放在 DataTables CSS 之後） *@
     <link rel="stylesheet" href="~/_content/tHerdBackend.UIKit.Rcl/css/admin-common.css" asp-append-version="true" />
     @* 外框：側欄、上方列 *@
@@ -175,11 +174,17 @@
     <script src="https://cdn.datatables.net/2.3.3/js/dataTables.min.js" integrity="sha384-Xp3hrez5cC/Ot5PMHmF9GYnsdNaAC3NNSHFmTVlIrm853c+UWMLJfwmGkpWCmOLJ" crossorigin="anonymous"></script>
     <script src="https://cdn.datatables.net/fixedheader/4.0.3/js/dataTables.fixedHeader.min.js" integrity="sha384-p66x0SWwSmqfafoeNRyHmaay6Z/zGSRc52U3aGc0gaseU1+CiGgSEyNHTM3gfcqg" crossorigin="anonymous"></script>
 
-    @await Html.PartialAsync("/Views/Shared/_SweetAlertPartial.cshtml")
-    <script src="~/_content/tHerdBackend.UIKit.Rcl/js/upload-image-modal.js" asp-append-version="true"></script>
-    <script src="~/_content/tHerdBackend.UIKit.Rcl/js/update-image.js" asp-append-version="true"></script>
-    @* 後台共用腳本：表格長文字提示、DataTables 預設值（需在各頁 Scripts 之前） *@
+    @* 後台共用腳本（需在各頁 Scripts 之前） *@
     <script src="~/_content/tHerdBackend.UIKit.Rcl/js/admin-common.js" asp-append-version="true"></script>
+    @* 上一步的結果：控制器寫在 TempData，導回頁面後顯示一次 *@
+    @if (TempData["SuccessMessage"] is string successMessage)
+    {
+        <script>tHerd.success(@Json.Serialize(successMessage));</script>
+    }
+    @if (TempData["ErrorMessage"] is string errorMessage)
+    {
+        <script>tHerd.error(@Json.Serialize(errorMessage));</script>
+    }
 
     @await RenderSectionAsync("Scripts", required: false)
 </body>

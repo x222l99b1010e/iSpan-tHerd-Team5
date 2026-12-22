@@ -65,6 +65,11 @@
     tHerd.error = function (text, title) { return notify('error', title || '操作失敗', text); };
     tHerd.warn = function (text, title) { return notify('warning', title || '請注意', text); };
 
+    // 不用按確定的提示：畫面已經看得出結果的小動作用這個
+    tHerd.toast = function (text, icon) {
+        return Swal.fire({ toast: true, position: 'top-end', icon: icon || 'success', titleText: text, showConfirmButton: false, timer: 3000 });
+    };
+
     // tHerd.confirm({ title, text, confirmText, danger }) → Promise<boolean>
     tHerd.confirm = function (options) {
         var o = typeof options === 'string' ? { text: options } : (options || {});
@@ -364,6 +369,101 @@
         }
     }
 
+    // ---------- 清單狀態記在網址上 ----------
+    // 查詢條件、頁碼、筆數、排序都寫進網址：從編輯頁返回、重新整理、把網址傳給別人，看到的是同一份清單。
+    //   var state = tHerd.listState('#dataTable', { keyword: '#keyword', brandId: '#brandFilter' });
+    //   $('#dataTable').DataTable(Object.assign({ …設定… }, state));
+    // 到編輯頁的連結加 data-return，點下去時會帶上目前網址（returnUrl）
+    tHerd.listState = function (tableSelector, fields) {
+        var params = new URLSearchParams(location.search);
+        var names = Object.keys(fields);
+        names.forEach(function (name) {
+            if (params.has(name)) document.querySelector(fields[name]).value = params.get(name);
+        });
+
+        window.jQuery(tableSelector).on('draw.dt', function () {
+            var api = window.jQuery(this).DataTable();
+            var info = api.page.info();
+            // 網址上的頁碼已經沒有資料（例如那一頁的資料刪掉了）：改到最後一頁
+            if (info.recordsDisplay > 0 && info.start >= info.recordsDisplay) return api.page('last').draw('page');
+
+            var order = api.order()[0];
+            var query = new URLSearchParams();
+            names.forEach(function (name) {
+                var value = document.querySelector(fields[name]).value.trim();
+                if (value) query.set(name, value);
+            });
+            query.set('page', info.page + 1);
+            query.set('size', info.length);
+            if (order) query.set('sort', order[0] + '-' + order[1]);
+            history.replaceState(null, '', '?' + query);
+        });
+
+        var options = {};
+        var size = parseInt(params.get('size'), 10);
+        var page = parseInt(params.get('page'), 10);
+        var sort = /^(\d+)-(asc|desc)$/.exec(params.get('sort') || '');
+        if (size > 0 && size <= 100) options.pageLength = size;
+        if (page > 1) options.displayStart = (page - 1) * (options.pageLength || 10);
+        if (sort) options.order = [[Number(sort[1]), sort[2]]];
+        return options;
+    };
+
+    ['pointerdown', 'click'].forEach(function (type) {
+        document.addEventListener(type, function (e) {
+            var link = e.target.closest && e.target.closest('a[data-return]');
+            if (!link) return;
+            var url = new URL(link.href, location.href);
+            url.searchParams.set('returnUrl', location.pathname + location.search);
+            link.href = url.pathname + url.search;
+        }, true);
+    });
+
+    // ---------- 表單 ----------
+    // 必填、範圍等檢查沒過的欄位在收合區塊裡時先展開，不然使用者看不到是哪一欄
+    document.addEventListener('invalid', function (e) {
+        for (var panel = e.target.closest('.collapse:not(.show)'); panel; panel = panel.parentElement.closest('.collapse:not(.show)')) {
+            panel.classList.add('show');
+            document.querySelectorAll('[data-bs-target="#' + panel.id + '"], [aria-controls="' + panel.id + '"]').forEach(function (toggle) {
+                toggle.classList.remove('collapsed');
+                toggle.setAttribute('aria-expanded', 'true');
+            });
+        }
+    }, true);
+
+    // 整頁送出的寫入表單：連按兩下只送一次。幾秒後恢復，下載檔案這類送出後還留在原頁的表單才能再用
+    window.addEventListener('submit', function (e) {
+        var form = e.target;
+        if (e.defaultPrevented || form.method !== 'post') return;
+        if (form.dataset.submitting) {
+            e.preventDefault();
+            return;
+        }
+        form.dataset.submitting = '1';
+        setTimeout(function () { delete form.dataset.submitting; }, 3000);
+    });
+
+    // 沒有另外寫訊息的欄位，預設訊息改成中文
+    if (window.jQuery && window.jQuery.validator) {
+        var format = window.jQuery.validator.format;
+        window.jQuery.extend(window.jQuery.validator.messages, {
+            required: '這一欄必填',
+            email: '請輸入正確的 Email',
+            url: '請輸入正確的網址',
+            date: '請輸入正確的日期',
+            number: '請輸入數字',
+            digits: '請輸入整數',
+            equalTo: '兩次輸入的內容不同',
+            maxlength: format('最多 {0} 字'),
+            minlength: format('至少 {0} 字'),
+            rangelength: format('字數需介於 {0} 到 {1}'),
+            range: format('需介於 {0} 到 {1}'),
+            max: format('不可大於 {0}'),
+            min: format('不可小於 {0}'),
+            step: format('需為 {0} 的倍數')
+        });
+    }
+
     // ---------- DataTables 共用設定 ----------
     // 1. 欄寬交給瀏覽器依內容計算：自動計算的欄寬會被當成最小寬度，
     //    讓 cell-truncate 長文字欄無法縮短、整張表被撐寬。
@@ -478,9 +578,11 @@
         });
     }
 
-    if (window.bootstrap && bootstrap.Popover) {
-        document.querySelectorAll('[data-help]').forEach(addHelpButton);
-    }
+    // 之後才加進畫面的內容（例如從 <template> 複製的），加進去時呼叫一次 tHerd.help(那一塊)
+    tHerd.help = function (scope) {
+        if (window.bootstrap && bootstrap.Popover) scope.querySelectorAll('[data-help]').forEach(addHelpButton);
+    };
+    tHerd.help(document);
 
     // ---------- 分頁列（Views/Shared/_Pager） ----------
     // 只改網址上的頁碼或筆數參數，其他查詢條件原樣保留；頁碼超出範圍夾回第一頁或最後一頁

@@ -647,6 +647,86 @@ body div.dt-container .dt-input:focus {
     box-shadow: 0 0 0 .2rem rgba(var(--admin-primary-rgb), .2);
 }
 
+/* 必填欄位的星號：排在欄名後面、說明問號前面 */
+.form-label.required {
+    display: inline-flex;
+    align-items: center;
+}
+
+.form-label.required::after {
+    margin-left: .2rem;
+    color: var(--admin-danger);
+    content: "*";
+}
+
+.form-label.required > .help-tip {
+    order: 1;
+}
+
+/* 檢查沒過的欄位與訊息 */
+body :is(.form-control, .form-select).input-validation-error,
+body .input-validation-error + .select2-container .select2-selection {
+    border-color: var(--admin-danger);
+}
+
+.field-validation-error {
+    display: block;
+    margin-top: .25rem;
+    font-size: .875rem;
+    color: var(--admin-danger);
+}
+
+/* 可搜尋的下拉（Select2）：和一般欄位同樣的高度、邊框與主色 */
+body .select2-container--default .select2-selection {
+    min-height: var(--admin-control-height);
+    border: 1.5px solid var(--admin-field-border);
+    border-radius: .375rem;
+}
+
+body .select2-container--default .select2-selection--single {
+    display: flex;
+    align-items: center;
+    height: auto;
+}
+
+body .select2-container--default .select2-selection--single .select2-selection__rendered {
+    flex: 1 1 auto;
+    padding: 0 2rem 0 .75rem;
+    line-height: 1.5;
+    color: var(--bs-body-color);
+}
+
+body .select2-container--default .select2-selection--single .select2-selection__arrow {
+    height: 100%;
+}
+
+body .select2-container--default .select2-selection--multiple .select2-selection__choice {
+    color: #fff;
+    background-color: var(--admin-primary);
+    border-color: var(--admin-primary);
+}
+
+body .select2-container--default .select2-selection--multiple .select2-selection__choice__remove {
+    color: #fff;
+    border-color: rgba(255, 255, 255, .35);
+}
+
+body .select2-container--default.select2-container--focus .select2-selection,
+body .select2-container--default.select2-container--open .select2-selection {
+    border-color: var(--admin-primary);
+}
+
+body .select2-container--default .select2-results__option--highlighted[aria-selected],
+body .select2-container--default .select2-results__option--highlighted.select2-results__option--selectable {
+    color: #fff;
+    background-color: var(--admin-primary);
+}
+
+body .select2-dropdown,
+body .select2-container--default .select2-search--dropdown .select2-search__field {
+    border-color: var(--admin-field-border);
+}
+
 /* ---------- 表單頁動作列 ---------- */
 .page-actions {
     display: flex;
@@ -836,6 +916,15 @@ body .card > .card-body.list-controls {
 
 .list-fields > .list-field.list-field-wide {
     flex: 1 1 16rem;
+}
+
+/* 選項文字很長的下拉不要撐滿整排；數字欄不用太寬 */
+.list-fields:has(> .list-field-wide) > .list-field:not(.list-field-wide) {
+    max-width: 15rem;
+}
+
+.list-fields:has(> .list-field-wide) > .list-field:has(> [type="number"]) {
+    flex: 1 1 7rem;
 }
 
 .list-field-range {

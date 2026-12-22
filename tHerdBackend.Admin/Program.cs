@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.AspNetCore.Mvc.Authorization;
+using Microsoft.AspNetCore.Mvc.ModelBinding.Metadata;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 using tHerdBackend.Admin.Infrastructure;
@@ -126,6 +127,7 @@ namespace tHerdBackend.Admin
 				options.ValueProviderFactories.Add(new Microsoft.AspNetCore.Mvc.ModelBinding.JQueryQueryStringValueProviderFactory());
 				// 全站寫入動作驗防偽 token（開發規範 3.1）。表單由 tag helper 帶欄位，AJAX／fetch 由 admin-common.js 帶標頭
 				options.Filters.Add(new Microsoft.AspNetCore.Mvc.AutoValidateAntiforgeryTokenAttribute());
+				UseChineseBindingMessages(options.ModelBindingMessageProvider);
 			}).AddApplicationPart(typeof(UiKitRclMarker).Assembly)
 			  .AddApplicationPart(typeof(DashboardController).Assembly);
 
@@ -213,6 +215,22 @@ namespace tHerdBackend.Admin
         private static string RequireConnectionString(IConfiguration config, string name)
             => config.GetConnectionString(name)
                 ?? throw new InvalidOperationException($"設定缺少連線字串 ConnectionStrings:{name}");
+
+        /// <summary>表單送來的值轉不成欄位型別時的訊息（例如數字欄填了文字），預設是英文</summary>
+        private static void UseChineseBindingMessages(DefaultModelBindingMessageProvider messages)
+        {
+            messages.SetValueMustBeANumberAccessor(field => $"{field}請填數字");
+            messages.SetNonPropertyValueMustBeANumberAccessor(() => "請填數字");
+            messages.SetValueMustNotBeNullAccessor(_ => "有欄位沒有填");
+            messages.SetValueIsInvalidAccessor(value => $"「{value}」格式不正確");
+            messages.SetAttemptedValueIsInvalidAccessor((value, field) => $"{field}的內容「{value}」格式不正確");
+            messages.SetNonPropertyAttemptedValueIsInvalidAccessor(value => $"「{value}」格式不正確");
+            messages.SetUnknownValueIsInvalidAccessor(field => $"{field}的內容格式不正確");
+            messages.SetNonPropertyUnknownValueIsInvalidAccessor(() => "內容格式不正確");
+            messages.SetMissingBindRequiredValueAccessor(field => $"缺少{field}");
+            messages.SetMissingKeyOrValueAccessor(() => "有欄位沒有填");
+            messages.SetMissingRequestBodyRequiredValueAccessor(() => "沒有收到資料");
+        }
 
         /// <summary>
         /// 登入 cookie、防偽 token、重設密碼連結都用這組金鑰加密，存起來重啟才不會讓大家被登出。
