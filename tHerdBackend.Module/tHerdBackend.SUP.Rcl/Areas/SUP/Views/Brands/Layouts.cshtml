@@ -1,0 +1,120 @@
+@model BrandLayoutListDto
+@{
+    ViewData["Title"] = "品牌版面";
+    var returnUrl = (string)ViewData["ReturnUrl"]!;
+    var active = Model.Layouts.FirstOrDefault(l => l.IsActive);
+    var hasCurrent = active == null && (Model.LegacyCount > 0 || Model.BannerUrl != null);
+
+    string EditUrl(int? layoutId, BrandLayoutSource? source = null, int? copyFrom = null)
+        => Url.Action("LayoutEdit", new { id = Model.BrandId, layoutId, source, copyFrom, returnUrl })!;
+}
+
+<div class="page-actions">
+    <a href="@returnUrl" class="btn btn-outline-secondary"><i class="fa-solid fa-arrow-left me-1"></i>返回品牌清單</a>
+</div>
+
+<div class="card mb-4">
+    <div class="card-header list-head">
+        <h6 class="m-0">@(Model.BrandName)的版面版本</h6>
+        <div class="list-actions">
+            @if (hasCurrent)
+            {
+                <div class="dropdown">
+                    <button type="button" class="btn btn-primary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"><i class="fa-solid fa-plus me-1"></i>新增版本</button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><a class="dropdown-item" href="@EditUrl(null, BrandLayoutSource.Current)">從品牌頁現在的內容開始</a></li>
+                        <li><a class="dropdown-item" href="@EditUrl(null, BrandLayoutSource.Blank)">從空白開始</a></li>
+                    </ul>
+                </div>
+            }
+            else
+            {
+                <a class="btn btn-primary" href="@EditUrl(null, BrandLayoutSource.Blank)"><i class="fa-solid fa-plus me-1"></i>新增版本</a>
+            }
+        </div>
+    </div>
+    <div class="card-body">
+        <p class="text-muted">
+            一個品牌可以準備多個版本，前台只顯示啟用中的那一個；修改沒有啟用的版本不會影響前台。
+            @if (active == null)
+            {
+                <text>目前沒有啟用的版本，前台顯示@(Model.BannerUrl != null ? "橫幅與" : "")@(Model.LegacyCount > 0 ? $" {Model.LegacyCount} 段舊的重點說明" : "預設內容")。</text>
+            }
+        </p>
+        <div class="table-responsive">
+            <table class="table table-list" id="layoutTable">
+                <thead>
+                    <tr>
+                        <th>操作</th>
+                        <th>版本</th>
+                        <th>狀態</th>
+                        <th>建檔</th>
+                        <th>最後異動</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var layout in Model.Layouts)
+                    {
+                        <tr data-id="@layout.LayoutId" data-name="@layout.LayoutVersion">
+                            <td>
+                                <div class="table-actions">
+                                    <a class="btn btn-sm btn-outline-primary" href="@EditUrl(layout.LayoutId)"><i class="fa-solid fa-pen-to-square me-1"></i>編輯</a>
+                                    <a class="btn btn-sm btn-outline-secondary" href="@EditUrl(null, BrandLayoutSource.Copy, layout.LayoutId)"><i class="fa-solid fa-copy me-1"></i>複製</a>
+                                    @if (layout.IsActive)
+                                    {
+                                        <button type="button" class="btn btn-sm btn-outline-danger" data-action="deactivate"><i class="fa-solid fa-power-off me-1"></i>停用</button>
+                                    }
+                                    else
+                                    {
+                                        <button type="button" class="btn btn-sm btn-outline-secondary" data-action="activate"><i class="fa-solid fa-check me-1"></i>啟用</button>
+                                        <button type="button" class="btn btn-sm btn-outline-danger" data-action="remove"><i class="fa-solid fa-trash-can me-1"></i>刪除</button>
+                                    }
+                                </div>
+                            </td>
+                            <td>@layout.LayoutVersion</td>
+                            <td><span class="badge @(layout.IsActive ? "bg-success" : "bg-secondary")">@(layout.IsActive ? "啟用中" : "未啟用")</span></td>
+                            <td>@layout.Audit.CreatedDate.ToString("yyyy/MM/dd HH:mm")　@layout.Audit.Creator</td>
+                            <td>@(layout.Audit.RevisedDate == null ? "－" : $"{layout.Audit.RevisedDate:yyyy/MM/dd HH:mm}　{layout.Audit.Reviser}")</td>
+                        </tr>
+                    }
+                    @if (Model.Layouts.Count == 0)
+                    {
+                        <tr><td colspan="5" class="text-center text-muted">還沒有版本，請按「新增版本」</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const actions = {
+                activate: {
+                    url: '@Url.Action("ActivateLayout")',
+                    ask: name => ({ text: `啟用「${name}」後，前台的品牌頁馬上改成這個版本，橫幅也會跟著換`, confirmText: '啟用' })
+                },
+                deactivate: {
+                    url: '@Url.Action("DeactivateLayout")',
+                    ask: name => ({ text: `停用「${name}」後，前台只剩橫幅和舊的重點說明。只是要換版本的話，直接啟用另一個版本就好`, confirmText: '停用', danger: true })
+                },
+                remove: {
+                    url: '@Url.Action("DeleteLayout")',
+                    ask: name => ({ text: `刪除版本「${name}」？裡面的重點說明與文章會一起刪除，無法復原`, confirmText: '刪除', danger: true })
+                }
+            };
+            document.getElementById('layoutTable').addEventListener('click', async e => {
+                const button = e.target.closest('[data-action]');
+                if (!button) return;
+                const row = button.closest('tr');
+                const action = actions[button.dataset.action];
+                if (!await tHerd.confirm(action.ask(row.dataset.name))) return;
+                const result = await tHerd.post(action.url, { id: @Model.BrandId, layoutId: row.dataset.id }, { button: button });
+                if (!result) return;
+                await tHerd.success(result.message);
+                location.reload();
+            });
+        })();
+    </script>
+}

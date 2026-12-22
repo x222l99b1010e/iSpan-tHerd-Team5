@@ -7,7 +7,6 @@ namespace tHerdBackend.Core.Interfaces.SUP
 	{
 		#region 品牌
 
-		Task<List<BrandDto>> GetAllAsync();
 		Task<BrandDto?> GetByIdAsync(int id);
 
 		/// <summary>

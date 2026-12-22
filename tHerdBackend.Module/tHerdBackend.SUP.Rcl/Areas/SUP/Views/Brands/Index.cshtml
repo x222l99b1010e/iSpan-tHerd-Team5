@@ -1,1250 +1,178 @@
-﻿@{
+@model List<SupplierOptionDto>
+@{
     ViewData["Title"] = "品牌管理";
 }
-@* Brands Index *@
-@using Microsoft.AspNetCore.Antiforgery
-@inject IAntiforgery Antiforgery
 
-@section Styles {
-    <!-- Area 專用 CSS -->
-    <link rel="stylesheet" href="~/_content/tHerdBackend.SUP.Rcl/css/supstylesheet.css" asp-append-version="true" />
-    @* <link href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.8/index.global.min.css" rel="stylesheet" /> *@
-    <style>
-        /* SweetAlert2 垂直排列的自訂樣式 */
-        .swal2-radio-vertical .swal2-radio {
-            display: flex;
-            flex-direction: column;
-            align-items: flex-start; /* 選項靠左對齊 */
-            padding-left: 2em; /* 增加一些左邊距，使其美觀 */
-        }
-
-        .fc .fc-button-primary {
-            background-color: #007083;
-            border-color: #007083;
-            color: var(--fc-button-text-color);
-        }
-    </style>
-}
-
-@* 渲染 DataTable：#brandTable *@
-<div class="card brand-card">
+<div class="card mb-4">
     <div class="card-header list-head">
-        <h5 class="m-0">品牌資料</h5>
-        <span class="text-muted small fst-italic">點擊「折扣狀態」欄內文字可查看品牌折扣詳情</span>
+        <h6 class="m-0">品牌清單</h6>
         <div class="list-actions">
-            <button id="refreshDiscountStatusBtn" class="btn btn-outline-secondary" title="批次刷新全部品牌折扣狀態" aria-label="批次刷新全部品牌折扣狀態">
-                <i class="fa-solid fa-arrows-rotate"></i>
-            </button>
-            <button id="createBrandDiscount" class="btn btn-outline-secondary"><i class="fa-solid fa-tags me-1"></i>新增全館品牌折扣</button>
-            <button id="create" class="btn btn-primary"><i class="fa-solid fa-plus me-1"></i>新增品牌</button>
+            <button type="button" id="btnCreate" class="btn btn-primary"><i class="fa-solid fa-plus me-1"></i>新增品牌</button>
         </div>
     </div>
     <div class="card-body list-wait">
-        <div class="list-toolbar"></div>
-        <table id="brandTable" class="display table" style="width:100%">
+        <div class="list-toolbar list-filter">
+            <div class="list-fields">
+                <div class="list-field">
+                    <label for="keyword">關鍵字</label>
+                    <input type="text" id="keyword" class="form-control" placeholder="品牌、簡碼、供應商" maxlength="100">
+                </div>
+                <div class="list-field">
+                    <label for="supplierId">供應商</label>
+                    <select id="supplierId" class="form-select">
+                        <option value="">全部</option>
+                        @foreach (var supplier in Model)
+                        {
+                            <option value="@supplier.SupplierId">@supplier.Label</option>
+                        }
+                    </select>
+                </div>
+                <div class="list-field">
+                    <label for="discount">折扣</label>
+                    <select id="discount" class="form-select">
+                        <option value="">全部</option>
+                        <option value="Running">進行中</option>
+                        <option value="Upcoming">尚未開始</option>
+                        <option value="Ended">已結束</option>
+                        <option value="None">沒有設定</option>
+                    </select>
+                </div>
+                <div class="list-field">
+                    <label for="featured">精選</label>
+                    <select id="featured" class="form-select">
+                        <option value="">全部</option>
+                        <option value="true">精選品牌</option>
+                        <option value="false">一般品牌</option>
+                    </select>
+                </div>
+                <div class="list-field">
+                    <label for="active">狀態</label>
+                    <select id="active" class="form-select">
+                        <option value="">全部</option>
+                        <option value="true">啟用</option>
+                        <option value="false">停用</option>
+                    </select>
+                </div>
+            </div>
+            <div class="list-buttons">
+                <button type="button" id="btnSearch" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass me-1"></i>查詢</button>
+            </div>
+        </div>
+
+        <table id="brandTable" class="w-100">
             <thead>
                 <tr>
-                    <th></th>
-                    <th></th>
-                    <th></th>
-                    <th></th>
-                    <th></th>
-                    <th></th>
+                    <th>操作</th>
+                    <th>編號</th>
+                    <th>品牌名稱</th>
+                    <th>簡碼</th>
+                    <th>供應商</th>
+                    <th>折扣</th>
+                    <th data-help="前台品牌頁正在用的版本。「預設」代表沒有啟用任何版本，前台依序顯示橫幅和舊的重點說明。">版面</th>
+                    <th class="text-center" data-help="精選品牌會出現在前台的精選品牌區。">精選</th>
+                    <th class="text-center" data-help="停用後前台找不到這個品牌的頁面，折扣也不會顯示；商品要另外下架。">啟用</th>
                 </tr>
             </thead>
-            <tbody></tbody>
         </table>
     </div>
 </div>
 
-<!-- 新增/修改/詳情品牌 Modal -->
-<div id="brandModal" class="modal fade" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-        <div class="modal-content bg-white container">
-            <!-- Header -->
-            <div class="modal-header">
-                <h5 id="brandModalTitle" class="modal-title">品牌</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <!-- Body -->
-            <div id="brandModalContent" class="modal-body p-4">
-                <!-- 透過 AJAX 載入 *Partial.cshtml -->
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- 新增/編輯 全館折扣 Modal -->
-<div id="brandDiscountModal" class="modal fade" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 id="brandDiscountModalTitle" class="modal-title"></h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div id="brandDiscountModalContent" class="modal-body p-4">
-                <!-- AJAX 載入 Partial View -->
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- 品牌折扣詳情 Modal（名稱：brandDiscountDetailModal）-->
-<div id="brandDiscountDetailModal" class="modal fade" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 id="brandDiscountDetailModalTitle" class="modal-title">品牌折扣詳情</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div id="brandDiscountDetailModalContent" class="modal-body p-4">
-                <!-- AJAX 裝填折扣資訊 & 月曆 -->
-                <div id="discountDetailInfo"></div>
-                <div class="mt-4">
-                    <h6 class="mt-4">折扣期間月曆</h6>
-                    <div id="discountCalendar"></div>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- 品牌版面編輯 Modal（名稱：brandLayoutModal）-->
-<div id="brandLayoutModal" class="modal fade" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
-        <div class="modal-content bg-white container">
-            <div class="modal-header">
-                <h5 id="brandLayoutModalTitle" class="modal-title">品牌版面編輯</h5>
-
-                <div class="d-flex align-items-center ms-auto" style="margin-left: 0 !important;">
-                    <button id="toggleFullscreenBtn" class="btn btn-sm me-2" title="切換編輯器大小" style="display:none;">
-                        <i class="fa-solid fa-expand"></i>
-                    </button>
-
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-            </div>
-            <div id="brandLayoutModalContent" class="modal-body p-4"></div>
-        </div>
-    </div>
-</div>
-
-
 @section Scripts {
-    <script src="https://unpkg.com/vue@3.5.48/dist/vue.global.prod.js" integrity="sha384-MEKlxmyEkre22xYo0/89HAPNUXQBZzPuW+vG+2gDdv9wGGt0pIVOINMTvMcZBCuy" crossorigin="anonymous"></script>
-    <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js" integrity="sha384-eeLEhtwdMwD3X9y+8P3Cn7Idl/M+w8H4uZqkgD/2eJVkWIN1yKzEj6XegJ9dL3q0" crossorigin="anonymous"></script>
-    <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.8/index.global.min.js" integrity="sha384-n4VL2mHw6ER8HxL4KH/pGa4ZTDkXrXtr5VHKdtXrgvrbP5MrydzsAFLP5kV9h9VY" crossorigin="anonymous"></script>
-    @* TinyMCE CDN Script *@
-    <script src="https://cdn.tiny.cloud/1/evvuqtan82drarrrms6chtn8qnyyyuc850vh8wj4gt4wnhtd/tinymce/6/tinymce.min.js"
-            referrerpolicy="origin"></script>
-    @{
-        // 為了避免 Razor 執行順序錯誤，我們在頂部只定義變數，不執行複雜邏輯
-        var antiForgeryTokens = Antiforgery.GetTokens(Context);
-    }
-    
     <script>
-        $(document).ready(function() {
-            // 【CSRF 全局變數】
-            const csrfToken = '@(antiForgeryTokens?.RequestToken)';
-            const csrfHeaderName = '@(antiForgeryTokens?.HeaderName ?? "X-Request-Verification-Token")';
+        $(function () {
+            const url = {
+                list: '@Url.Action("List")',
+                form: '@Url.Action("Form")',
+                details: '@Url.Action("Details")',
+                toggle: '@Url.Action("ToggleActive")',
+                featured: '@Url.Action("ToggleFeatured")',
+                remove: '@Url.Action("Delete")',
+                discount: '@Url.Action("Discount")',
+                endDiscount: '@Url.Action("EndDiscount")',
+                layouts: '@Url.Action("Layouts")'
+            };
+            const states = {
+                Running: ['bg-success', '進行中'],
+                Upcoming: ['bg-info', '尚未開始'],
+                Ended: ['bg-secondary', '已結束']
+            };
 
-            // 這頁的 jQuery POST/DELETE 都帶防偽 token（已自行帶 header 的不重複加）
-            $.ajaxPrefilter(function (options) {
-                if ((options.type || 'GET').toUpperCase() === 'GET') return;
-                options.headers = options.headers || {};
-                if (!options.headers[csrfHeaderName]) options.headers[csrfHeaderName] = csrfToken;
-            });
-
-            // ======= URL 變數 ======= //
-            var indexJsonUrl = '@Url.Action("IndexJson", "Brands", new { area = "SUP" })';
-            var createUrl    = '@Url.Action("Create", "Brands", new { area = "SUP" })';
-            var editUrl      = '@Url.Action("Edit", "Brands", new { area = "SUP" })';
-            var detailsUrl   = '@Url.Action("Details", "Brands", new { area = "SUP" })';
-            var deleteUrl    = '@Url.Action("DeleteAjax", "Brands", new { area = "SUP" })';
-            var toggleStatusUrl = '@Url.Action("ToggleStatus", "Brands", new { area = "SUP" })';
-            var createDiscountUrl = '@Url.Action("CreateDiscount", "Brands", new { area = "SUP" })';
-
-            const layoutEditUrl = '@Url.Action("EditLayout", "Brands", new { area = "SUP", id = "__ID__", layoutId = "__LAYOUTID__" })';
-            const getVersionsUrl = '@Url.Action("GetLayoutVersions", "Brands", new { area = "SUP", id = "__ID__" })';
-            const createLayoutUrl = '@Url.Action("EditLayout", "Brands", new { area = "SUP", id = "__ID__" })'; // 使用 ID 傳遞 BrandId
-
-            // ======= 從 sessionStorage 拿到初始品牌名稱 =======
-            var initialBrandName = sessionStorage.getItem('selectedBrandName') || '';
-
-            // 初始化完就清掉，避免刷新又填入
-            sessionStorage.removeItem('selectedBrandName');
-
-
-            // 初始化 DataTable
-            window.table = $('#brandTable').DataTable({
-                serverSide: true,
-                processing: true,
-                ajax: {
-                    url: indexJsonUrl,
-                    type: 'POST',
-                    // dataSrc: 'data',
-                    dataSrc: function (json) {
-                        return json.data;
-                    },
-                    error: function (xhr, error, thrown) {
-                        tHerd.error("資料載入失敗，請檢查後端或 console");
-                    }
-                },
+            const table = tHerd.queryTable('#brandTable', url.list, {
+                keyword: '#keyword', supplierId: '#supplierId', discount: '#discount', featured: '#featured', active: '#active'
+            }, {
+                order: [[1, 'desc']],
                 columns: [
                     {
-                        data: 'sortDate',          // 後端給每筆資料一個排序用時間
-                        title: '#',
-                        orderable: true,
-                        render: function (data, type, row, meta) {
-                            return meta.row + 1 + meta.settings._iDisplayStart; // 顯示序號
+                        data: null, orderable: false,
+                        render: tHerd.cell.buttons([
+                            'edit', 'details',
+                            { action: 'discount', text: '折扣', icon: 'tags' },
+                            { action: 'layouts', text: '版面', icon: 'table-columns' },
+                            'remove'
+                        ])
+                    },
+                    { data: 'brandId' },
+                    { data: 'brandName', render: tHerd.cell.text },
+                    { data: 'brandCode', render: tHerd.cell.text },
+                    { data: 'supplierName', render: tHerd.cell.text },
+                    {
+                        data: 'discount',
+                        render: (discount, type) => {
+                            const state = states[discount.state];
+                            if (!state) return '－';
+                            return `<span class="badge ${state[0]}">${state[1]}</span> ${discount.text}　`
+                                + `${tHerd.cell.date(discount.startDate, type)}～${tHerd.cell.date(discount.endDate, type)}`;
                         }
                     },
-                    {
-                        data: 'brandName',
-                        title: '品牌名稱',
-                        render: function (data, type, row) {
-                            if (type !== 'display') return data;
-                            return `${tHerd.escapeHtml(data)} <button class="btn btn-link btn-sm details-btn" data-id="${row.brandId}" title="詳細資料" data-bs-toggle="tooltip"><i class="fa-solid fa-circle-info" style="color: #15b49f;"></i></button>`;
-                        }
+                    { data: 'layoutVersion', render: (version, type) => version ? tHerd.cell.text(version, type) : '預設' },
+                    { data: 'isFeatured', className: 'text-center', render: tHerd.cell.toggle('brandName', 'featured', '精選') },
+                    { data: 'isActive', className: 'text-center', render: tHerd.cell.toggle('brandName') }
+                ]
+            });
+
+            const reload = () => table.ajax.reload(null, false);
+            const refresh = result => {
+                tHerd.toast(result.message);
+                reload();
+            };
+            const openForm = (title, query) => tHerd.dialog({ title: title, url: url.form + '?' + query, onSaved: refresh });
+
+            // 正在看某個供應商的品牌時，新增的表單先選好那個供應商
+            $('#btnCreate').on('click', () => openForm('新增品牌', 'supplierId=' + $('#supplierId').val()));
+
+            tHerd.rowActions('#brandTable', {
+                edit: row => openForm('修改品牌', 'id=' + row.brandId),
+                details: row => tHerd.dialog({ title: '品牌詳細資料', url: url.details + '?id=' + row.brandId }),
+                layouts: row => location.assign(url.layouts + '/' + row.brandId + '?returnUrl=' + encodeURIComponent(location.pathname + location.search)),
+                discount: row => tHerd.dialog({
+                    title: '設定品牌折扣',
+                    url: url.discount + '?id=' + row.brandId,
+                    onReady: modal => {
+                        const end = modal.querySelector('[data-end-discount]');
+                        if (!end) return;
+                        end.addEventListener('click', async () => {
+                            const ok = await tHerd.confirm({ text: end.dataset.endDiscount, confirmText: '結束折扣', danger: true });
+                            const result = ok && await tHerd.post(url.endDiscount, { id: row.brandId }, { button: end });
+                            if (!result) return;
+                            bootstrap.Modal.getInstance(modal).hide();
+                            refresh(result);
+                        });
                     },
-                    {
-                        data: 'supplierName',
-                        title: '供應商名稱',
-                        render: function (data, type, row) {
-                            if (!data) {
-                                return '<span class="no-supplier">尚未指定供應商</span>';
-                            }
-                            if (type !== 'display') return data;
-                            return `${tHerd.escapeHtml(data)} <button class="btn btn-link btn-sm supplier-btn" data-name="${tHerd.escapeHtml(row.supplierName)}" title="跳轉供應商頁" data-bs-toggle="tooltip">
-                                        <i class="fa-regular fa-copyright"></i>
-                                    </button>`;
-                        }
-                    },
-                    {
-                        data: 'discountStatus',
-                        title: '折扣狀態',
-                        render: function (data, type, row) {
-                            let colorClass = 'text-secondary';
-                            if (data.startsWith('進行中')) {
-                                colorClass = 'text-success';
-                            } else if (data.includes('尚未')) {
-                                colorClass = 'text-warning';
-                            } else if (data.includes('結束')) {
-                                colorClass = 'text-danger';
-                            }
-                            
-                            // 加上 discount-status class 及 data-id，並新增 title, data-bs-toggle
-                            return `<span class="${colorClass} discount-status" data-id="${row.brandId}" style="cursor:pointer;" title="顯示折扣詳情" data-bs-toggle="tooltip">${tHerd.escapeHtml(data)}</span>`;                        }
-                    },
-                    {
-                        data: 'isFeatured',
-                        title: '精選品牌',
-                        render: function (data, type, row) {
-                            return `
-                                <div class="form-check form-switch">
-                                    <input class="form-check-input toggle-status" type="checkbox"
-                                           data-id="${row.brandId}" data-type="featured" ${row.isFeatured ? 'checked' : ''}>
-                                </div>
-                            `;
-                        }
-                    },
-                    {
-                        data: 'isActive',
-                        title: '品牌啟用狀態',
-                        render: function (data, type, row) {
-                            return `
-                                <div class="form-check form-switch">
-                                    <input class="form-check-input toggle-status" type="checkbox"
-                                           data-id="${row.brandId}" data-type="active" ${row.isActive ? 'checked' : ''}>
-                                </div>
-                            `;
-                        }
-                    },
-                    {
-                        data: 'brandId',
-                        title: '操作',
-                        orderable: false,
-                        render: function (data) {
-                            return `
-                                <div class="table-actions"><button class="btn btn-sm btn-outline-primary edit-btn" data-id="${data}" title="品牌編輯"><i class="fa-solid fa-pen-to-square me-1"></i>編輯</button>
-                                <button class="btn btn-sm btn-outline-secondary discount-btn" data-id="${data}" title="折扣編輯"><i class="fa-solid fa-tags me-1"></i>折扣</button>
-                                <button class="btn btn-sm btn-outline-secondary layout-edit-btn" data-id="${data}" title="版面設定"><i class="fa-solid fa-layer-group me-1"></i>版面</button>
-                                <button class="btn btn-sm btn-outline-danger delete-btn" data-id="${data}" title="刪除品牌"><i class="fa-solid fa-trash-can me-1"></i>刪除</button></div>
-                            `;
-                        }
-                    }
-                ],
-                order: [[1, 'asc']], // 預設以品牌名稱遞增排序
-                scrollY: "500px",
-                scrollCollapse: true,
-                colReorder: true,
-                columnDefs: [
-                    { targets: '_all', type: 'string' }
-                ],
-                initComplete: function (settings, json) {
-                    // 從 sessionStorage 取初始品牌
-                    // ===== 自動填入搜尋品牌名稱 =====
-                    var api = this.api(); // DataTable 內建方法取得當前表格實例
-                    if (initialBrandName) {
-                        var searchInput = $('#dt-search-0');
-                        searchInput.val(initialBrandName).trigger('input');
-                        api.search(initialBrandName).draw();
-
-                        Swal.fire({
-                            icon: 'info',
-                            title: '已篩選',
-                            text: `目前顯示供應商 "${initialBrandName}" 的品牌`,
-                            timer: 2000,
-                            showConfirmButton: false
-                        });
-                    }
-
-                    // 初始化 tooltip
-                    $('[data-bs-toggle="tooltip"]').each(function () {
-                        new bootstrap.Tooltip(this);
-                    });
+                    onSaved: refresh
+                }),
+                featured: (row, input) => tHerd.toggleActive(input, { url: url.featured, data: { id: row.brandId }, done: reload }),
+                toggle: (row, input) => tHerd.toggleActive(input, {
+                    url: url.toggle,
+                    data: { id: row.brandId },
+                    confirm: on => on ? '' : `停用「${row.brandName}」後，前台找不到這個品牌的頁面，折扣也不會顯示。這個品牌的商品要另外下架`,
+                    done: reload
+                }),
+                remove: async (row, button) => {
+                    const ok = await tHerd.confirm({ text: `刪除品牌「${row.brandName}」？刪除後無法復原`, confirmText: '刪除', danger: true });
+                    const result = ok && await tHerd.post(url.remove, { id: row.brandId }, { button: button });
+                    if (result) refresh(result);
                 }
             });
-            
-            // tooltip 初始化與 redraw
-            var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
-            var tooltipList = tooltipTriggerList.map(function (el) { return new bootstrap.Tooltip(el); });
-            table.on('draw', function() {
-                var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
-                var tooltipList = tooltipTriggerList.map(function (el) { return new bootstrap.Tooltip(el); });
-            });
-
-            // 新增品牌
-            $("#create").click(function() {
-                this.blur();
-                $.get(createUrl,  function(html) {
-                    $("#brandModalTitle").text("新增品牌");
-                    $('#brandModalContent').html(html);
-                    $.validator.unobtrusive.parse('#brandModalContent');
-                    $('#brandModal').modal('show');
-                });
-            });
-
-            // 編輯品牌
-            $('#brandTable').on('click', '.edit-btn', function () {
-                this.blur();
-                var id = $(this).data('id');
-                $.get(`${editUrl}/${id}`, function (html) {
-                    $("#brandModalTitle").text("修改品牌");
-                    $('#brandModalContent').html(html);
-                    $.validator.unobtrusive.parse('#brandModalContent');
-                    $('#brandModal').modal('show');
-                });
-            });
-
-            // 詳細資料
-            $('#brandTable').on('click', '.details-btn', function() {
-                this.blur();
-                var id = $(this).data('id');
-                $.get(`${detailsUrl}/${id}`, function(html) {
-                    $("#brandModalTitle").text("品牌詳細資料");
-                    $('#brandModalContent').html(html);
-
-                    // Bootstrap 5 modal show
-                    var myModal = new bootstrap.Modal(document.getElementById('brandModal'));
-                    myModal.show();
-                });
-            });
-
-            // 刪除品牌
-            $('#brandTable').on('click', '.delete-btn', function() {
-                var $thisBtn = $(this);
-                var id = $(this).data('id');
-                var rowData = table.row($(this).closest('tr')).data();
-                var brandName = rowData.brandName;
-
-                Swal.fire({
-                    title: `確定要刪除品牌：<br>"${tHerd.escapeHtml(brandName)}" 嗎？`,
-                    icon: 'warning',
-                    showCancelButton: true,
-                    customClass: { confirmButton: 'swal-danger' },
-                    confirmButtonText: '刪除',
-                    cancelButtonText: '取消',
-                    didClose: () => {
-                        // Swal 關閉後才清除焦點（更穩定）
-                        $thisBtn.blur();
-                        document.activeElement.blur();
-                        document.body.focus();
-                        // 甚至強制 focus 到某個表格外元素
-                        $('#someSafeElement').focus(); // 可設一個隱藏 input 或主容器
-                    }
-                }).then((result) => {
-                    if (result.isConfirmed) {
-                        $.ajax({
-                            url: `${deleteUrl}/${id}`,
-                            type: 'POST',
-                            success: function(res) {
-                                if (res.success) {
-                                    Swal.fire('刪除成功', '', 'success');
-                                    table.ajax.reload(null, false);
-                                } else {
-                                    Swal.fire({ title: '刪除失敗', text: res.message || '', icon: 'error' });
-                                }
-                            },
-                            error: function(xhr) {
-                                var msg = xhr.responseJSON?.message || '刪除失敗';
-                                Swal.fire({ title: '刪除失敗', text: msg, icon: 'error' });
-                            }
-                        });
-                    }
-                });
-            });
-
-            // ======= 提交品牌表單 (新增/修改) =======
-            $('#brandModalContent').on('submit', '#BrandForm', function (e) {
-                e.preventDefault();
-
-                var form = $(this);
-
-                var isActive = $('#IsActive').prop('checked');
-                $('input[name="IsActive"][type="hidden"]', form).val(isActive);
-                var isFeatured = $('#IsFeatured').prop('checked');
-                $('input[name="IsFeatured"][type="hidden"]', form).val(isFeatured);
-
-
-                $.post(form.attr('action'), form.serialize())
-                    .done(function (res) {
-                        var isJson = false;
-                        try {
-                            if (typeof res === "string" && res.trim().startsWith("{")) {
-                                res = JSON.parse(res);
-                                isJson = true;
-                            } else if (typeof res === "object") {
-                                isJson = true;
-                            }
-                        } catch (e) {
-                            isJson = false; // 不是合法 JSON，照 HTML 回應處理
-                        }
-
-                        if (isJson && res.success) {
-                            $('#brandModal').modal('hide');
-                            Swal.fire({
-                                position: 'center',
-                                icon: 'success',
-                                title: res.isCreate ? '新增成功' : '修改成功',
-                                showConfirmButton: false,
-                                timer: 1200
-                            });
-
-                            if (res.brand) {
-                                table.row.add({
-                                    brandId: res.brand.brandId,
-                                    brandName: res.brand.brandName,
-                                    supplierName: res.brand.supplierName,
-                                    isActive: res.brand.isActive
-                                }).draw(false);
-                            }
-                        }
-                        else if (isJson && res.errors) {
-                            // 彈窗顯示所有錯誤訊息
-                            Swal.fire({ title: '表單有誤', html: res.errors.map(tHerd.escapeHtml).join('<br>'), icon: 'error' });
-                        }
-                        else if (typeof res === "string") {
-                            $('#brandModalContent').html(res);
-                            $.validator.unobtrusive.parse('#brandModalContent');
-                        }
-                            else {
-                            Swal.fire('操作失敗', '', 'error');
-                        }
-                    })
-                    .fail(function (jqXHR, textStatus, errorThrown) {
-                        Swal.fire('操作失敗', '', 'error');
-                    });
-            });
-
-            // toggle 事件
-            $('#brandTable').on('change', '.toggle-status', function() {
-                var checkbox = $(this);
-                var id = checkbox.data('id');
-                var type = checkbox.data('type'); // "featured" 或 "active"
-                var rowData = table.row(checkbox.closest('tr')).data();
-                var brandName = rowData.brandName;
-                var newStatus = checkbox.prop('checked');
-
-                // 先回復 checkbox，等確認後再改
-                checkbox.prop('checked', !newStatus);
-
-                Swal.fire({
-                    title: newStatus
-                        ? `確定啟用${type === 'featured' ? '精選品牌' : '品牌'}：<br>"${tHerd.escapeHtml(brandName)}"？`
-                        : `確定停用${type === 'featured' ? '精選品牌' : '品牌'}：<br>"${tHerd.escapeHtml(brandName)}"？`,
-                    icon: newStatus ? 'question' : 'warning',
-                    showCancelButton: true,
-                    confirmButtonText: newStatus ? '啟用' : '停用',
-                    cancelButtonText: '取消',
-                    customClass: { confirmButton: newStatus ? '' : 'swal-danger' },
-                    didClose: () => {
-                        // Swal 關閉後才清除焦點（更穩定）
-                        checkbox.blur();
-                        document.activeElement.blur();
-                        document.body.focus();
-                        // 甚至強制 focus 到某個表格外元素
-                        $('#someSafeElement').focus(); // 可設一個隱藏 input 或主容器
-                    }
-                }).then((result) => {
-                    if(result.isConfirmed){
-                        $.post(`${toggleStatusUrl}`, { brandId: id, type: type, status: newStatus })
-                        .done(function(res){
-                            if(res.success){
-                                // 非精選品牌時，不直接打勾
-                                if (!(type === 'featured' && !newStatus)) {
-                                    checkbox.prop('checked', newStatus);
-                                }
-
-                                let message = '';
-                                let iconType = 'success';
-
-                                if (type === 'featured') {
-                                    if (newStatus) {
-                                        message = `已啟用成為精選品牌`;
-                                    } else {
-                                        message = `已設為非精選品牌`;
-                                        iconType = 'info'; // 用 info 或 question icon 表示非精選
-                                    }
-                                } else {
-                                    message = `已${newStatus ? '啟用' : '停用'}`;
-                                    iconType = newStatus ? 'success' : 'warning';
-                                }
-
-                                Swal.fire({
-                                    position: 'center',
-                                    icon: iconType,
-                                    title: `品牌：${tHerd.escapeHtml(brandName)}<br>${message}`,
-                                    showConfirmButton: false,
-                                    timer: 1800
-                                });
-
-                                table.ajax.reload(null, false);
-                            } else {
-                                Swal.fire({ title: '操作失敗', text: res.message || '', icon: 'error' });
-                            }
-                        })
-                        .fail(function(){
-                            Swal.fire('操作失敗', '', 'error');
-                        });
-                    }
-                });
-            });
-
-            // jQuery Validation 解析
-            $(function () {
-                $.validator.unobtrusive.parse('#brandForm');
-            });
-
-            // 自動填入
-            $(function () {
-                // 重新解析 jQuery Validation
-                $.validator.unobtrusive.parse('#brandForm');
-
-                // 事件委派 - 綁定在表單容器上（確保 partial 載入後仍有效）
-                $('#brandModalContent').on('click', '#fillNameContact', function () {
-                    const brands = [
-                        { name: 'Aura Cacia', shortCode: 'AC' },
-                        { name: 'Davinci Laboratories', shortCode: 'DL' },
-                        { name: 'Happy Family Organics', shortCode: 'HFO' },
-                        { name: "Oregon's Wild Harvest", shortCode: 'OWH' },
-                        { name: 'Physicians Formula', shortCode: 'PF' }
-                    ];
-
-                    // 隨機選取一組品牌資料
-                    const randomBrand = brands[Math.floor(Math.random() * brands.length)];
-
-                    // 將選取結果填入欄位
-                    $('#BrandName').val(randomBrand.name);
-                    $('#BrandCode').val(randomBrand.shortCode);
-                    $('#SeoId').val(randomBrand.seoId);
-                });
-            });
-
-            // ======= 點品牌欄位的供應商按鈕跳轉 =======
-            $('#brandTable').on('click', '.supplier-btn', function () {
-                var $thisBtn = $(this);
-                var supplierName = $(this).data('name');
-
-                if (!supplierName) {
-                    console.error('❌ supplierName 為空，無法跳轉');
-                    return;
-                }
-
-                Swal.fire({
-                    title: `確認要前往供應商頁面：<br>"${tHerd.escapeHtml(supplierName)}"？`,
-                    icon: 'question',
-                    showCancelButton: true,
-                    confirmButtonText: '前往',
-                    cancelButtonText: '取消',
-                    didClose: () => {
-                        // Swal 關閉後才清除焦點（更穩定）
-                        $thisBtn.blur();
-                        document.activeElement.blur();
-                        document.body.focus();
-                        // 甚至強制 focus 到某個表格外元素
-                        $('#someSafeElement').focus(); // 可設一個隱藏 input 或主容器
-                    }
-                }).then((result) => {
-                    if (result.isConfirmed) {
-                        // 存入 sessionStorage
-                        sessionStorage.setItem('selectedSupplierName', supplierName);
-
-                        // 跳轉到供應商頁面
-                        window.location.href = '/SUP/Suppliers/Index';
-                    }
-                });
-            });
-
-            // ======= 點新增全館折扣 =======
-            $("#createBrandDiscount").click(function() {
-                this.blur();
-                $.get(createDiscountUrl, function(html) {
-                $("#brandDiscountModalTitle").text("新增全館品牌折扣");
-                $('#brandDiscountModalContent').html(html);
-                $.validator.unobtrusive.parse('#brandDiscountModalContent');
-                $('#brandDiscountModal').modal('show');
-                setupDateLogic();
-                });
-            });
-
-            // 點擊表格的「折扣狀態」顯示詳細折扣資訊 modal
-            $('#brandTable').on('click', '.discount-status', function () {
-                var brandId = $(this).data('id');
-                $.get(`/SUP/Brands/GetBrandDiscountDetail?brandId=${brandId}`, function (detail) {
-                    showDiscountDetailModal(detail);
-                });
-            });
-
-            // 點擊操作欄「編輯折扣」btn
-            $('#brandTable').on('click', '.discount-btn', function () {
-                this.blur();
-                var brandId = $(this).data('id');
-                $.get(`/SUP/Brands/EditDiscount?brandId=${brandId}`, function (html) {
-                    $("#brandDiscountModalTitle").text("編輯品牌活動折扣");
-                    $('#brandDiscountModalContent').html(html);
-                    $('#brandDiscountModal').modal('show');
-                    $.validator.unobtrusive.parse('#brandDiscountModalContent');
-                    setupDateLogic();
-                });
-            });
-
-            // 批次刷新所有品牌的折扣狀態
-            $('#refreshDiscountStatusBtn').on('click', function() {
-                this.blur();
-                $.post('/SUP/Brands/RefreshAllBrandDiscountStatus', function(result) {
-                    if (result.success) {
-                        $('#brandTable').DataTable().ajax.reload(); // 刷新表格
-                    } else {
-                        tHerd.error('品牌折扣狀態刷新失敗');
-                    }
-                });
-            });
-
-            // ======= 新增折扣 submit 事件 =======
-            $('#brandDiscountModalContent').on('submit', '#brandDiscountForm', function (e) {
-                e.preventDefault();
-
-                var form = $(this);
-
-                $.post('/SUP/Brands/CreateDiscount', form.serialize())
-                    .done(function(res) {
-                        // 判斷是否 HTML
-                        var isHtml = typeof res === "string" && res.trim().startsWith("<form");
-                        var isJson = typeof res === "object" || (typeof res === "string" && res.trim().startsWith("{"));
-
-
-                        if (isHtml) {
-                            // 這是 partial view，覆蓋 modal 內容
-                            $('#brandDiscountModalContent').html(res);
-                            $.validator.unobtrusive.parse('#brandDiscountModalContent');
-                            setupDateLogic();
-                        }
-                        else if (isJson) {
-                            // JSON情境（解析為object後處理）
-                            if (typeof res === "string") {
-                                res = JSON.parse(res);
-                            }
-                            if (res.success) {
-                                $('#brandDiscountModal').modal('hide');
-                                Swal.fire({
-                                    position: 'center',
-                                    icon: 'success',
-                                    title: '新增折扣成功',
-                                    showConfirmButton: false,
-                                    timer: 1200
-                                });
-                                table.ajax.reload();
-                            } else if (res.errors) {
-                                // 也可彈窗顯示錯誤
-                                Swal.fire({ title: '表單錯誤', html: res.errors.map(tHerd.escapeHtml).join('<br>'), icon: 'error' });
-                            } else {
-                                Swal.fire('新增折扣失敗', '', 'error');
-                            }
-                        }
-                        else {
-                            Swal.fire('操作失敗', '', 'error');
-                        }
-                    })
-                    .fail(function(jqXHR, textStatus, errorThrown) {
-                        Swal.fire('新增折扣失敗', '', 'error');
-                    });
-
-
-            });
-
-            // ======= 編輯折扣 submit 事件 =======
-            $('#brandDiscountModalContent').on('submit', '#brandDiscountEditForm', function (e) {
-                e.preventDefault();
-
-                var form = $(this);
-
-                $.post('/SUP/Brands/EditDiscount', form.serialize())
-                    .done(function(res) {
-                        var isHtml = typeof res === "string" && res.trim().startsWith("<form");
-                        var isJson = typeof res === "object" || (typeof res === "string" && res.trim().startsWith("{"));
-
-
-                        if (isHtml) {
-                            $('#brandDiscountModalContent').html(res);
-                            $.validator.unobtrusive.parse('#brandDiscountModalContent');
-                            setupDateLogic();
-                        }
-                        else if (isJson) {
-                            if (typeof res === "string") {
-                                res = JSON.parse(res);
-                            }
-                            if (res.success) {
-                                $('#brandDiscountModal').modal('hide');
-                                Swal.fire({
-                                    position: 'center',
-                                    icon: 'success',
-                                    title: '折扣編輯成功',
-                                    showConfirmButton: false,
-                                    timer: 1200
-                                });
-                                table.ajax.reload();
-                            } else if (res.errors) {
-                                Swal.fire({ title: '表單錯誤', html: res.errors.map(tHerd.escapeHtml).join('<br>'), icon: 'error' });
-                            } else {
-                                Swal.fire('編輯折扣失敗', '', 'error');
-                            }
-                        } else {
-                            Swal.fire('操作失敗', '', 'error');
-                        }
-                    })
-                    .fail(function(jqXHR, textStatus, errorThrown) {
-                        Swal.fire('編輯折扣失敗', '', 'error');
-                    });
-            });
-
-            // 放在全域 JS (非 TinyMCE init 內)
-            $(document).on('focusin', function(e) {
-                if ($(e.target).closest(".tox-tinymce, .tox-tinymce-aux").length) {
-                e.stopImmediatePropagation();
-                }
-            });
-            // 當品牌版面 Modal 顯示後，移除 tabindex
-            $('#brandLayoutModal').on('shown.bs.modal', function () {
-              $(this).removeAttr('tabindex');
-            });
-
-            // ======= 編輯品牌版面：載入版本管理頁面 =======
-            $('#brandTable').on('click', '.layout-edit-btn', function () {
-                this.blur();
-
-                var rowData = table.row($(this).closest('tr')).data();
-                var brandId = rowData.brandId;
-                var brandName = rowData.brandName;
-
-                if (!brandId || brandId <= 0) {
-                    console.error("❌ 錯誤：未取得有效的 brandId。");
-                    Swal.fire('錯誤', '無法取得品牌 ID，請刷新頁面。', 'error');
-                    return;
-                }
-
-                // 1. 替換 URL 中的佔位符
-                // 注意：GetLayoutVersions Action 預期一個名為 id 的參數
-                var finalUrl = getVersionsUrl.replace('__ID__', brandId);
-
-                // 2. AJAX 載入 GetLayoutVersions Action 回傳的 Partial View
-                $.get(finalUrl).done(function (html) {
-
-                    // 設置 Modal 標題
-                    $("#brandLayoutModalTitle").text(`版面管理`);
-
-                    // 插入版本列表 Partial View 到 Modal Body
-                    $('#brandLayoutModalContent').html(html);
-
-                    // 顯示 Modal (因為是第一次載入 Modal 內容)
-                    const $modalElement = $('#brandLayoutModal');
-                    let modalInstance = bootstrap.Modal.getInstance($modalElement[0]);
-                    if (!modalInstance) {
-                        modalInstance = new bootstrap.Modal($modalElement[0]);
-                    }
-                    modalInstance.show();
-                })
-                .fail(function(jqXHR, textStatus, errorThrown) {
-                    let errorMsg = '無法載入版面編輯器。';
-                    if (jqXHR.status === 404) {
-                         // ...
-                    } else if (jqXHR.responseText) {
-                        errorMsg = jqXHR.responseText;
-                    }
-                    console.error("❌ AJAX 載入失敗詳情:", textStatus, errorThrown, jqXHR.responseText);
-                    Swal.fire({ title: '載入失敗', text: errorMsg, icon: 'error' });
-                });
-            });
-
-            // 1. 新增版面按鈕
-            $('#brandLayoutModalContent').on('click', '#addNewVersionBtn', function() {
-                const brandId = getCurrentBrandIdFromModal();
-                const brandName = getCurrentBrandNameFromModal();
-                if (!brandId) return;
-
-                // 1. 先透過 AJAX 獲取所有版本列表
-                $.get(`/SUP/Brands/GetLayoutVersionsAsJson/${brandId}`).done(function(versions) {
-        
-                    // 2. 構建 Swal 的選項
-                    const inputOptions = {
-                        'blank': '建立一個全新的空白版面'
-                    };
-                    versions.forEach(v => {
-                        // key 是 layoutId，value 是顯示的文字
-                        inputOptions[v.layoutId] = `複製版本：${tHerd.escapeHtml(v.layoutVersion)} (ID: ${v.layoutId})`;
-                    });
-
-                    // 3. 彈出 Swal 選擇框
-                    Swal.fire({
-                        title: '請選擇建立方式',
-                        input: 'radio',
-                        inputOptions: inputOptions,
-                        // 應用我們的自訂 CSS 類
-                        customClass: {
-                            popup: 'swal2-radio-vertical' 
-                        },
-                        inputValidator: (value) => {
-                            if (!value) {
-                                return '您需要選擇一個選項！'
-                            }
-                        },
-                        showCancelButton: true,
-                        confirmButtonText: '下一步',
-                        cancelButtonText: '取消'
-                    }).then((result) => {
-                        if (result.isConfirmed) {
-                            const selectedValue = result.value;
-                            let url;
-                            let title;
-
-                            if (selectedValue === 'blank') {
-                                // 選擇「建立空白版本」
-                                url = `@Url.Action("EditLayout", "Brands", new { area = "SUP", id = "__ID__", fromScratch = true })`.replace('__ID__', brandId);
-                                title = `新增版面 (空白)：${brandName}(${brandId})`;
-                            } else {
-                                // 從 versions 陣列中找到對應的版本號
-                                const selectedVersion = versions.find(v => v.layoutId == selectedValue);
-                                const versionName = selectedVersion ? selectedVersion.layoutVersion : `ID: ${selectedValue}`;
-
-                                url = `@Url.Action("EditLayout", "Brands", new { area = "SUP", id = "__ID__", copyFromLayoutId = "__LAYOUTID__" })`
-                                        .replace('__ID__', brandId)
-                                        .replace('__LAYOUTID__', selectedValue);
-
-                                // 使用版本號，而不是 ID
-                                title = `新增版面 (複製自 ${versionName})：${brandName}`;
-                            }
-                            loadLayoutEditor(url, title);
-                        }
-                    });
-                });
-            });
-
-            // 2. 編輯特定版本按鈕 (載入 EditLayout)
-            $('#brandLayoutModalContent').on('click', '.edit-layout-btn', function() {
-                const layoutId = $(this).data('layout-id');
-                const brandId = getCurrentBrandIdFromModal();
-                const brandName = getCurrentBrandNameFromModal();
-
-                if (!brandId || !layoutId) return;
-
-                // 使用 ID 和 LAYOUTID 佔位符，並替換，確保是路由參數
-                // 新：/EditLayout/1001/1000 (路由參數)
-                let url = layoutEditUrl.replace('__ID__', brandId).replace('__LAYOUTID__', layoutId);
-
-                // loadLayoutEditor(url, `編輯版本 (品牌名稱：${brandName}、版本ID：${layoutId})`);
-                loadLayoutEditor(url, `編輯版本 (品牌ID：${brandId}、品牌名稱：${brandName})`);
-            });
-
-            // 3. 啟用按鈕 (PATCH)
-            $('#brandLayoutModalContent').on('click', '.activate-btn', function() {
-                const layoutId = $(this).data('layout-id');
-                const brandId = getCurrentBrandIdFromModal();
-                const brandName = getCurrentBrandNameFromModal();
-                const indexUrl = `@Url.Action("GetLayoutVersions", "Brands", new { area = "SUP", id = "__BRANDID__" })`
-                    .replace('__BRANDID__', brandId);
-
-                const url = `/SUP/Brands/ActivateLayout/${layoutId}`;
-
-                Swal.fire({
-                    title: `確認啟用此版本(ID: ${layoutId}) 嗎？`,
-                    text: "啟用後，此版本將立刻成為前台顯示版本，其他版本將被停用。",
-                    icon: 'warning',
-                    showCancelButton: true,
-                    confirmButtonText: '確定啟用',
-                }).then((result) => {
-                    if (result.isConfirmed) {
-                        $.ajax({
-                            url: url,
-                            type: 'POST',
-                            headers: {
-                                [csrfHeaderName]: csrfToken
-                            },
-                            success: function(data, textStatus, jqXHR) {
-                                if (data.success) {
-                                    Swal.fire({ title: '啟用成功', text: data.message, icon: 'success' }).then(() => {
-                                        // 重新載入版本列表頁面
-                                        loadLayoutEditor(indexUrl, `版本管理：${brandName}`);
-                                    });
-                                } else {
-                                    console.error("❌ AJAX 錯誤：", jqXHR.status, jqXHR.responseText);
-                                    Swal.fire({ title: '啟用失敗', text: data.message, icon: 'error' });
-                                }
-                            },
-                            error: function(jqXHR, textStatus, errorThrown) {
-                                console.error('[Activate] 失敗:', jqXHR.status, textStatus, errorThrown);
-                                Swal.fire('伺服器錯誤', '啟用操作失敗。', 'error');
-                            }
-                        });
-                    }
-                });
-            });
-
-            // 4. 刪除/停用按鈕 (DELETE/軟刪除)
-            $('#brandLayoutModalContent').on('click', '.delete-btn', function() {
-                const layoutId = $(this).data('layout-id');
-                const brandId = getCurrentBrandIdFromModal();
-                const brandName = getCurrentBrandNameFromModal();
-
-                const url = `/SUP/Brands/layouts/${layoutId}`; 
-
-                Swal.fire({
-                    title: `確定停用 Layout (ID: ${layoutId}) 嗎？`,
-                    text: "此操作將停用此版本紀錄。",
-                    icon: 'warning',
-                    showCancelButton: true,
-                    confirmButtonText: '確定停用',
-                }).then((result) => {
-                    if (result.isConfirmed) {
-                        $.ajax({
-                            url: url,
-                            type: 'DELETE',
-                            headers: {
-                                [csrfHeaderName]: csrfToken
-                            },
-                            success: function(data) {
-                                if (data.success) {
-                                    Swal.fire({ title: '停用成功', text: data.message, icon: 'success' }).then(() => {
-                                        // 重新載入版本列表頁面
-                                        reloadVersionIndex(brandId);
-                                    });
-                                } else {
-                                    Swal.fire({ title: '停用失敗', text: data.message, icon: 'error' });
-                                }
-                            },
-                            error: function(jqXHR) {
-                                console.error("❌ 停用錯誤:", jqXHR.status, jqXHR.responseText);
-                                Swal.fire('伺服器錯誤', '停用操作失敗。', 'error');
-                            }
-                        });
-                    }
-                });
-            });
-
-            // 版面編輯 Modal 大小切換邏輯
-            $('#toggleFullscreenBtn').on('click', function() {
-                var $thisBtn = $(this);
-                $thisBtn.blur();
-
-                var $modalDialog = $('#brandLayoutModal').find('.modal-dialog');
-                var isFullscreen = $modalDialog.hasClass('custom-fullscreen');
-
-                // 1. 切換 CSS Class
-                if (!isFullscreen) {
-                    $modalDialog.addClass('custom-fullscreen');
-                    $(this).find('i').removeClass('fa-expand').addClass('fa-compress');
-                } else {
-                    $modalDialog.removeClass('custom-fullscreen');
-                    $(this).find('i').removeClass('fa-compress').addClass('fa-expand');
-                }
-
-                // TinyMCE 重新繪製
-                if (typeof tinymce !== 'undefined' && tinymce.editors && tinymce.editors.length > 0) {
-                    setTimeout(() => {
-                        tinymce.editors.forEach(editor => {
-                            if (editor && editor.initialized) {
-                                editor.execCommand('mceRepaint');
-                            }
-                        });
-                    }, 50);
-                }
-
-                // ... (其他事件) ...
-            });
-
         });
-
-
-        // ======= function =======
-
-        // ======= 品牌的詳細折扣資訊 ==========
-        function showDiscountDetailModal(detail) {
-            // 折扣率格式
-            let discountText = detail.discountRate
-                ? (parseFloat(detail.discountRate * 10).toFixed(1).replace(/\.0$/, '')) + '折'
-                : '未設定';
-
-            // 狀態 + 進度條
-            // 統一使用後端傳過來的狀態字串，除非沒提供
-            let status = detail.discountStatus || '未設定狀態';
-            let percent = 0, progressBar = '';
-
-            if (status.includes('進行中')) {
-                const oneDay = 24 * 60 * 60 * 1000;
-
-                const start = new Date(detail.startDate);
-                const end = new Date(detail.endDate);
-                const today = new Date();
-
-                // 強制取地方日期 (去時區偏差)
-                const startYMD = new Date(getLocalYMD(start));
-                const endYMD = new Date(getLocalYMD(end));
-                const todayYMD = new Date(getLocalYMD(today));
-
-                const totalDays = Math.max(1, Math.round((endYMD - startYMD) / oneDay) + 1);
-                const passedDays = Math.min(totalDays, Math.max(0, Math.round((todayYMD - startYMD) / oneDay) + 1));
-
-                let percent = Math.round((passedDays / totalDays) * 100);
-                percent = Math.max(0, Math.min(percent, 100));
-
-                progressBar = `
-                    <div class="mb-2">進度：${percent}%</div>
-                    <div class="progress mb-2">
-                        <div class="progress-bar bg-success" role="progressbar"
-                            style="width: ${percent}%;" aria-valuenow="${percent}"
-                            aria-valuemin="0" aria-valuemax="100"></div>
-                    </div>`;
-            }
-
-
-            // 顯示基本訊息
-            let info = `
-                <div class="mb-2"><b>品牌名稱：</b> ${tHerd.escapeHtml(detail.brandName)}</div>
-                <div class="mb-2"><b>折扣率：</b> ${discountText}</div>
-                <div class="mb-2"><b>狀態：</b> ${status}</div>
-                <div class="mb-2"><b>折扣期間：</b> ${detail.startDate ?? '--'} ~ ${detail.endDate ?? '--'}</div>
-                ${progressBar}
-            `;
-            $('#discountDetailInfo').html(info);
-
-            // FullCalendar 事件資料
-            let events = [];
-            if (detail.startDate && detail.endDate) {
-                let start = detail.startDate.split('T')[0];
-                let end = addOneDay(detail.endDate.split('T')[0]); // 顯示到結束日含當天
-                events.push({
-                    title: `${tHerd.escapeHtml(detail.brandName)} (${discountText})`,
-                    start: start,
-                    end: end,
-                    color: detail.discountRate <= 0.8 ? '#22bb33' : '#ffbb33'
-                });
-            }
-
-            // 顯示 modal
-            $('#brandDiscountDetailModal').modal('show');
-            $('#discountCalendar').empty();
-
-            // 等 modal 顯示完成再 render calendar
-            $('#brandDiscountDetailModal').one('shown.bs.modal', function () {
-                const calendarEl = document.getElementById('discountCalendar');
-                if (window.brandDiscountCalendarInstance) {
-                    window.brandDiscountCalendarInstance.destroy();
-                }
-
-                window.brandDiscountCalendarInstance = new FullCalendar.Calendar(calendarEl, {
-                    initialView: 'dayGridMonth',
-                    events: events,
-                    height: 350,
-                    headerToolbar: {
-                        left: 'prev,next today',
-                        center: 'title',
-                        right: 'dayGridMonth,timeGridWeek' // 加回 month/week
-                    },
-                    locale: 'zh-tw',
-                    eventDisplay: 'block'
-                });
-                window.brandDiscountCalendarInstance.render();
-            });
-        }
-
-        // ======= 折扣 日期設定 =======
-        function setupDateLogic() {
-            const today = getLocalYMD();
-
-            const $startDate = $('#StartDate');
-            const $endDate = $('#EndDate');
-
-            // 預設起始日為今天，如果沒填
-            if (!$startDate.val()) $startDate.val(today);
-            $startDate.attr('min', today);
-
-            // 預設結束日為「起始日隔天」
-            let startVal = $startDate.val() || today;
-            let defaultEndVal = addOneDay(startVal);
-            $endDate.attr('min', defaultEndVal);
-
-            // 若未填結束日，或結束日早於起始日，自動填「起始日隔天」
-            if (!$endDate.val() || $endDate.val() < defaultEndVal) {
-                $endDate.val(defaultEndVal);
-            }
-
-            // 起始日變更監聽
-            $startDate.off('change').on('change', function() {
-                const val = $(this).val();
-                const nextDay = addOneDay(val);
-                $endDate.attr('min', nextDay);
-                if ($endDate.val() < nextDay) $endDate.val(nextDay);
-            });
-
-            // 必填驗證提示
-            $('#brandDiscountForm, #brandDiscountEditForm').off('submit').on('submit', function (e) {
-                const endVal = $endDate.val();
-                if (!endVal) {
-                    e.preventDefault();
-                    Swal.fire('結束日期為必填項目', '', 'warning');
-                    $endDate.focus();
-                    return false;
-                }
-            });
-        }
-
-        // 日期＋1
-        function addOneDay(dateStr) {
-            let d = new Date(dateStr);
-            d.setDate(d.getDate() + 1);
-            return d.toISOString().split('T')[0];
-        }
-        // 強制用「當地時間 yyyy-MM-dd」生成今天日期
-        function getLocalYMD(dateObj = new Date()) {
-            const year = dateObj.getFullYear();
-            const month = String(dateObj.getMonth() + 1).padStart(2, '0');
-            const day = String(dateObj.getDate()).padStart(2, '0');
-            return `${year}-${month}-${day}`;
-        }
-
-        // 折扣狀態判斷
-        function getDiscountStatus(detail) {
-            if (!detail.startDate || !detail.endDate || !detail.discountRate || detail.discountRate <= 0) {
-                return '尚未設定';
-            }
-            const today = new Date();
-            const start = new Date(detail.startDate);
-            const end = new Date(detail.endDate);
-            const todayYMD = today.toISOString().split('T')[0];
-            const startYMD = start.toISOString().split('T')[0];
-            const endYMD = end.toISOString().split('T')[0];
-
-            if (todayYMD < startYMD) {
-                return '尚未開始';
-            }
-            if (todayYMD > endYMD) {
-                return '已結束';
-            }
-            if (!detail.isDiscountActive) {
-                return '未啟用';
-            }
-            return '進行中';
-        }
-
-
-        /**
-         * 透過 AJAX 載入 Partial View 到 Modal 中，並妥善處理 Vue 實例的生命週期。
-         * 這是解決所有 AJAX 內容替換問題的核心函式。
-         * @@param {string} url - 要載入的 Partial View URL
-         * @@param {string} title - 要顯示在 Modal 標題的文字
-         */
-        function loadLayoutEditor(url, title) {
-            const $modalContent = $('#brandLayoutModalContent');
-            const $modalTitle = $('#brandLayoutModalTitle');
-            const isEditor = url.includes('EditLayout');
-
-            // 1. 設定 Modal 的靜態部分 (標題、切換編輯器大小按鈕)
-            $modalTitle.text(title);
-            $('#toggleFullscreenBtn').toggle(isEditor); // .toggle(boolean) 是 .show()/.hide() 的簡寫
-
-            // 2. 在發起新請求「之前」，先同步卸載舊的 Vue 實例。
-            // 這是解決 "Identifier has already been declared" 錯誤的關鍵步驟。
-            if (window.currentLayoutVueApp) {
-                try {
-                    window.currentLayoutVueApp.unmount();
-                    window.currentLayoutVueApp = null; // 徹底清除引用
-                } catch (e) {
-                    console.error("卸載舊 Vue 實例時發生錯誤:", e);
-                    window.currentLayoutVueApp = null; // 即使出錯也要清除引用
-                }
-            }
-
-            // 3. 顯示讀取中動畫，提供即時反饋
-            $modalContent.html('<div class="text-center p-5"><div class="spinner-border" role="status"><span class="visually-hidden">載入中...</span></div></div>');
-
-            // 4. 使用更穩健的 $.ajax 方法發起請求
-            $.ajax({
-                url: url,
-                type: 'GET',
-                cache: false, // 禁用瀏覽器快取，確保每次都獲取最新內容
-                success: function (html) {
-                    // 5. 在一個乾淨的環境中注入新的 HTML 內容。
-                    // jQuery 會自動執行其中的 <script> 標籤。
-                    $modalContent.html(html);
-
-                    // 6. 載入後管理焦點，提升使用者體驗
-                    setTimeout(() => {
-                        if (isEditor) {
-                            // 如果是編輯器頁面，自動聚焦到「版號」輸入框
-                            const $versionInput = $modalContent.find('input[type="text"]').first();
-                            $versionInput.focus();
-                        } else {
-                            // 如果是版本列表，移除按鈕的焦點框
-                            $(document.activeElement).blur();
-                        }
-                    }, 100); // 稍微延遲以確保 Vue 完成渲染
-                },
-                error: function (xhr) {
-                    // 7. 優雅地處理載入失敗的情況
-                    const errorMsg = `<div class="alert alert-danger m-3">載入失敗: ${xhr.status} ${xhr.statusText}</div>`;
-                    $modalContent.html(errorMsg);
-                    Swal.fire('載入失敗', '無法載入目標頁面，請檢查網路連線或聯繫管理員。', 'error');
-                }
-            });
-        }
-        // 獲取當前 Modal 內容中隱藏欄位的 Brand ID
-        function getCurrentBrandIdFromModal() {
-            return $('#currentBrandId').val() || null;
-        }
-        // 獲取當前 Modal 標題中的品牌名稱 (用於回饋訊息)
-        function getCurrentBrandNameFromModal() {
-            return $('#currentBrandName').val() || '';
-        }
-        // 重新載入版本列表
-        function reloadVersionIndex(brandId) {
-            // 從 `Url.Action` 獲取基礎 URL
-            const getVersionsUrl = '@Url.Action("GetLayoutVersions", "Brands", new { area = "SUP", id = "__ID__" })';
-            const indexUrl = getVersionsUrl.replace('__ID__', brandId);
-            const brandName = getCurrentBrandNameFromModal(); // 確保獲取正確的品牌名
-
-            // 呼叫 loadLayoutEditor 重新載入版本列表
-            loadLayoutEditor(indexUrl, `版本管理：${brandName}`);
-        }
-
-
     </script>
 }

@@ -1,15 +1,13 @@
-﻿using tHerdBackend.Core.Interfaces.SUP;
-
-namespace tHerdBackend.Core.DTOs.SUP.Brand
+﻿namespace tHerdBackend.Core.DTOs.SUP.Brand
 {
 	/// <summary>
 	/// 用於傳遞 Banner (資產檔案) 數據的資料傳輸物件。
 	/// </summary>
-	public class BannerDto : IContentDto
+	public class BannerDto
 	{
-		// 將 FileId 映射到 ContentId
-		public int ContentId { get => FileId; set => FileId = value; } // 實作 IContentDto.ContentId
-		public int FileId { get; set; } // 真正的欄位
+		/// <summary>前台 API 沿用的欄位，和 FileId 相同</summary>
+		public int ContentId => FileId;
+		public int FileId { get; set; }
 		public bool IsExternal { get; set; }
 		public string FileUrl { get; set; }
 		public string AltText { get; set; }

@@ -1,0 +1,42 @@
+@model BrandDetailsDto
+<div class="modal-body">
+    <dl class="info-list">
+        <dt>名稱</dt>
+        <dd>@Model.BrandName</dd>
+        <dt>簡碼</dt>
+        <dd>@Model.BrandCode</dd>
+        <dt>狀態</dt>
+        <dd>
+            <span class="badge @(Model.IsActive ? "bg-success" : "bg-secondary")">@(Model.IsActive ? "啟用" : "停用")</span>
+            @if (Model.IsFeatured)
+            {
+                <span class="badge badge-tag">精選品牌</span>
+            }
+        </dd>
+        <dt>供應商</dt>
+        <dd>@(Model.SupplierName ?? "還沒有指定")</dd>
+        <dt>折扣</dt>
+        <dd><partial name="_DiscountStatus" model="Model.Discount" /></dd>
+        <dt>商品數</dt>
+        <dd>@Model.ProductCount</dd>
+        <dt>收藏人數</dt>
+        <dd>@Model.FavoriteCount</dd>
+        <dt>版面</dt>
+        <dd>@(Model.LayoutVersion ?? "預設")</dd>
+        <dt>橫幅</dt>
+        <dd>
+            @if (string.IsNullOrEmpty(Model.BannerUrl))
+            {
+                <text>沒有設定</text>
+            }
+            else
+            {
+                <img src="@Model.BannerUrl" alt="@(Model.BrandName)的橫幅" class="img-fluid rounded" loading="lazy" />
+            }
+        </dd>
+        <partial name="_AuditInfo" model="Model.Audit" />
+    </dl>
+</div>
+<div class="modal-footer">
+    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">關閉</button>
+</div>

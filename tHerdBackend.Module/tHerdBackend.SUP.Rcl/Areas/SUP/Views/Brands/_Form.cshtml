@@ -1,0 +1,43 @@
+@model BrandEditDto
+@{
+    var suppliers = (List<SupplierOptionDto>)ViewData["Suppliers"]!;
+}
+<form asp-action="Save" method="post" novalidate>
+    <div class="modal-body">
+        <input type="hidden" asp-for="BrandId" />
+        <input type="hidden" asp-for="Version" />
+        <div class="mb-3">
+            <label asp-for="BrandName" class="form-label required"></label>
+            <input asp-for="BrandName" class="form-control" />
+            <span asp-validation-for="BrandName"></span>
+        </div>
+        <div class="mb-3">
+            <label asp-for="BrandCode" class="form-label required" data-help="商品的 SKU 編號會用簡碼開頭，每個品牌不能重複。改簡碼不會影響已經建立的 SKU。"></label>
+            <input asp-for="BrandCode" class="form-control" maxlength="10" placeholder="10 字內的英文或數字" />
+            <span asp-validation-for="BrandCode"></span>
+        </div>
+        <div class="mb-3">
+            <label asp-for="SupplierId" class="form-label" data-help="沒有指定供應商，或供應商已經停用的品牌，不能採購入庫。"></label>
+            <select asp-for="SupplierId" class="form-select">
+                <option value="">還沒有指定</option>
+                @foreach (var supplier in suppliers)
+                {
+                    <option value="@supplier.SupplierId">@supplier.Label</option>
+                }
+            </select>
+            <span asp-validation-for="SupplierId"></span>
+        </div>
+        <div class="form-check form-switch mb-2">
+            <input asp-for="IsFeatured" class="form-check-input" role="switch" />
+            <label asp-for="IsFeatured" class="form-check-label" data-help="精選品牌會出現在前台的精選品牌區。"></label>
+        </div>
+        <div class="form-check form-switch">
+            <input asp-for="IsActive" class="form-check-input" role="switch" />
+            <label asp-for="IsActive" class="form-check-label" data-help="停用後前台找不到這個品牌的頁面，折扣也不會顯示；商品要另外下架。"></label>
+        </div>
+    </div>
+    <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+        <button type="submit" class="btn btn-primary">儲存</button>
+    </div>
+</form>

@@ -1,8 +1,6 @@
-﻿using tHerdBackend.Core.Interfaces.SUP;
-
-namespace tHerdBackend.Core.DTOs.SUP.Brand
+﻿namespace tHerdBackend.Core.DTOs.SUP.Brand
 {
-	public class BrandAccordionContentDto : IContentDto
+	public class BrandAccordionContentDto
 	{
 		/// <summary>
 		/// 主鍵 Content Id

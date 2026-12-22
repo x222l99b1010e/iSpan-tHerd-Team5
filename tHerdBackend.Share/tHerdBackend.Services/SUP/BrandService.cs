@@ -131,7 +131,7 @@ public class BrandService : IBrandService
 		if (id == 0) return null;
 		var dto = await _repo.GetAccordionByIdAsync(contentId, ct);
 		if (dto == null || dto.BrandId != brandId) return null; // 內容必須屬於該品牌
-		dto.Content = HtmlWhitelist.Sanitize(dto.Content);
+		dto.Content = HtmlWhitelist.SanitizeRichForDisplay(dto.Content);
 		return dto;
 	}
 
@@ -141,7 +141,7 @@ public class BrandService : IBrandService
 		if (id == 0) return null;
 		var dto = await _repo.GetArticleByIdAsync(contentId, ct);
 		if (dto == null || dto.BrandId != brandId) return null; // 內容必須屬於該品牌
-		dto.Content = HtmlWhitelist.Sanitize(dto.Content);
+		dto.Content = HtmlWhitelist.SanitizeRichForDisplay(dto.Content);
 		return dto;
 	}
 

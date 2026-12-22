@@ -1,0 +1,55 @@
+@using tHerdBackend.Core.Utilities
+@model BrandDiscountEditDto
+@{
+    var discount = (BrandDiscountFormDto)ViewData["Discount"]!;
+    var state = discount.Current.State;
+    var today = TaiwanTime.Today.ToString("yyyy-MM-dd");
+    // 進行中的折扣保留原本的開始日，其他的開始日最早是今天
+    var minStart = state == BrandDiscountState.Running ? discount.Current.StartDate?.ToString("yyyy-MM-dd") : today;
+}
+<form asp-action="Discount" method="post" novalidate>
+    <div class="modal-body">
+        <input type="hidden" asp-for="BrandId" />
+        <input type="hidden" asp-for="Version" />
+        <dl class="info-list mb-3">
+            <dt>品牌</dt>
+            <dd>@discount.BrandName</dd>
+            <dt>目前折扣</dt>
+            <dd><partial name="_DiscountStatus" model="discount.Current" /></dd>
+        </dl>
+        @if (!discount.BrandActive)
+        {
+            <div class="alert alert-warning">這個品牌停用中，折扣設定好也要等品牌啟用才會在前台顯示。</div>
+        }
+        <div class="mb-3">
+            <label asp-for="Folds" class="form-label required" data-help="打 85 折填 8.5，打 9 折填 9。"></label>
+            <div class="input-group">
+                <input asp-for="Folds" class="form-control" type="number" min="0.1" max="9.9" step="0.1" value="@Model.Folds?.ToString("0.##")" />
+                <span class="input-group-text">折</span>
+            </div>
+            <span asp-validation-for="Folds"></span>
+        </div>
+        <div class="row g-3">
+            <div class="col-sm-6">
+                <label asp-for="StartDate" class="form-label required"></label>
+                <input asp-for="StartDate" class="form-control" type="date" min="@minStart" />
+                <span asp-validation-for="StartDate"></span>
+            </div>
+            <div class="col-sm-6">
+                <label asp-for="EndDate" class="form-label required"></label>
+                <input asp-for="EndDate" class="form-control" type="date" min="@today" />
+                <span asp-validation-for="EndDate"></span>
+            </div>
+        </div>
+        <p class="form-text mt-3 mb-0">開始日和結束日都算在內，時間到會自動開始與結束。同一個品牌一次只能有一檔折扣。</p>
+    </div>
+    <div class="modal-footer">
+        @if (state is BrandDiscountState.Running or BrandDiscountState.Upcoming)
+        {
+            <button type="button" class="btn btn-outline-danger me-auto"
+                    data-end-discount="@(state == BrandDiscountState.Running ? "結束後前台馬上不再顯示這檔折扣" : "這檔折扣還沒開始，會直接取消")">結束折扣</button>
+        }
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+        <button type="submit" class="btn btn-primary">儲存</button>
+    </div>
+</form>

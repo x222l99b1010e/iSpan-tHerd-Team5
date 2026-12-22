@@ -1,8 +1,6 @@
-﻿using tHerdBackend.Core.Interfaces.SUP;
-
-namespace tHerdBackend.Core.DTOs.SUP.Brand
+﻿namespace tHerdBackend.Core.DTOs.SUP.Brand
 {
-	public class BrandArticleDto : IContentDto
+	public class BrandArticleDto
 	{
 		/// <summary>
 		/// 主鍵
