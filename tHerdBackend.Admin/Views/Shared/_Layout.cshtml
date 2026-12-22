@@ -1,46 +1,29 @@
-﻿@{
-    // 整頁自己設計版面的頁面（例如員工登入）設 ViewData["BareLayout"] = true，不套卡片外框
-    var bare = ViewData["BareLayout"] as bool? == true;
-}
+@* 登入、忘記密碼、雙因素驗證等帳號頁的版型：石墨底、銀色銘牌加一張卡片，不放後台選單 *@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@(ViewData["Title"] is string t && t.Length > 0 ? t + "｜tHerd 後台" : "tHerd 後台")</title>
-    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" integrity="sha384-T3c6CoIi6uLrA9TneNEoa7RxnatzjcDSCmG1MXxSR1GAsXEV/Dwwykc2MPK8M2HN" crossorigin="anonymous" rel="stylesheet">
     <link rel="stylesheet" href="~/_content/tHerdBackend.UIKit.Rcl/css/admin-common.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/_content/tHerdBackend.UIKit.Rcl/css/admin-frame.css" asp-append-version="true" />
     <link rel="icon" type="image/x-icon" href="~/_content/tHerdBackend.UIKit.Rcl/img/tHerd_icon.ico" />
-    @if (bare)
-    {
-        <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
-    }
     @RenderSection("Styles", required: false)
 </head>
-<body class="@(bare ? null : "bg-light")">
-    @if (bare)
-    {
-        <div class="container">
-            <main class="pb-3">
-                @RenderBody()
-            </main>
+<body class="auth-page">
+    <main class="auth-card">
+        <a class="brand-plate" href="~/">
+            <img src="~/_content/tHerdBackend.UIKit.Rcl/img/tHerd_logo.png" alt="tHerd" width="328" height="93" />
+            <small>後台管理</small>
+        </a>
+        <div class="auth-body">
+            @RenderBody()
         </div>
-    }
-    else
-    {
-        @* 登入流程用的帳號頁（忘記密碼、雙因素驗證等）：置中卡片，不放後台選單 *@
-        <main class="container py-5" style="max-width: 32rem;">
-            <a class="d-block text-center mb-4 text-decoration-none fw-bold fs-4" href="~/">tHerd 後台</a>
-            <div class="card shadow-sm">
-                <div class="card-body p-4">
-                    @RenderBody()
-                </div>
-            </div>
-        </main>
-    }
+    </main>
 
-    <script src="~/lib/jquery/dist/jquery.min.js"></script>
-    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.4/jquery.min.js" integrity="sha384-UG8ao2jwOWB7/oDdObZc6ItJmwUkR/PfMyt9Qs5AwX7PsnYn1CRKCTWyncPTWvaS" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js" integrity="sha384-C6RzsynM9kWDrMNeT87bh95OGNyZPhcTNXj1NW7RuBCsyN/o0jlpcV8Qyq46cDfL" crossorigin="anonymous"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>
