@@ -19,6 +19,12 @@ namespace tHerdBackend.Core.Interfaces.ORD
 		/// <summary>批次修改：能改的改掉，不能改的列出原因</summary>
 		Task<OrderBulkResultDto> ChangeStatusAsync(OrderBulkStatusDto change, int userId, CancellationToken ct = default);
 
+		/// <summary>
+		/// 取消超過付款期限（OrderSettings.UnpaidCancelDays）還沒付款、也還沒出貨的訂單，庫存與優惠券照一般取消處理。
+		/// 查得到收款紀錄的不取消，留給人員確認。回傳取消幾張
+		/// </summary>
+		Task<int> CancelOverdueAsync(CancellationToken ct = default);
+
 		/// <summary>前台的會員訂單裡要不要看得到這張訂單</summary>
 		Task SetVisibleAsync(int orderId, bool visible, CancellationToken ct = default);
 	}

@@ -1,6 +1,8 @@
 @model OrderStatusOptions
+@inject Microsoft.Extensions.Options.IOptions<OrderSettings> Settings
 @{
     ViewData["Title"] = "訂單管理";
+    var cancelDays = Settings.Value.UnpaidCancelDays;
 }
 
 <div class="card mb-4">
@@ -63,7 +65,7 @@
                     <th><input type="checkbox" data-check-all class="form-check-input" aria-label="全選這一頁" /></th>
                     <th>訂單編號</th>
                     <th>會員</th>
-                    <th>付款狀態</th>
+                    <th data-help="@(cancelDays > 0 ? $"下單後 {cancelDays} 天還沒付款（待授權或付款失敗）、也還沒出貨的訂單會自動取消，商品加回庫存，優惠券退還會員。" : null)">付款狀態</th>
                     <th>配送狀態</th>
                     <th>訂單狀態</th>
                     <th>總金額</th>

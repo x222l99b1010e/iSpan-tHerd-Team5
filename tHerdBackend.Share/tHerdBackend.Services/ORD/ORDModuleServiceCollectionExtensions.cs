@@ -16,6 +16,7 @@ namespace tHerdBackend.Services.ORD
             services.AddHttpContextAccessor();
 
             services.Configure<ECPayConfigDTO>(configuration.GetSection("ECPay:Payment"));
+            services.Configure<OrderSettings>(configuration.GetSection("Orders"));
             services.AddScoped<IOrderAdminService, OrderAdminService>();
             services.AddScoped<IReturnAdminService, ReturnAdminService>();
             services.AddScoped<IOrderCalculationService, OrderCalculationService>();

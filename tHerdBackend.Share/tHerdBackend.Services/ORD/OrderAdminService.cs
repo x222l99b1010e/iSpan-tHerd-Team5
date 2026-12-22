@@ -1,6 +1,8 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using tHerdBackend.Core.DTOs.Common;
 using tHerdBackend.Core.DTOs.ORD;
 using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Interfaces.ORD;
@@ -19,13 +21,15 @@ namespace tHerdBackend.Services.ORD
 
 		private readonly tHerdDBContext _db;
 		private readonly IStockService _stock;
+		private readonly OrderSettings _settings;
 		private readonly ILogger<OrderAdminService> _logger;
 		private OrderCodeBook? _codes;
 
-		public OrderAdminService(tHerdDBContext db, IStockService stock, ILogger<OrderAdminService> logger)
+		public OrderAdminService(tHerdDBContext db, IStockService stock, IOptions<OrderSettings> settings, ILogger<OrderAdminService> logger)
 		{
 			_db = db;
 			_stock = stock;
+			_settings = settings.Value;
 			_logger = logger;
 		}
 
@@ -288,9 +292,10 @@ namespace tHerdBackend.Services.ORD
 			var notes = new List<string>();
 			if (state.IsBeforeShipment)
 			{
+				var remark = (userId == AuditInfoDto.SystemUserId ? "超過期限沒有付款，自動取消訂單 " : "取消訂單 ") + order.OrderNo;
 				var items = await _db.OrdOrderItems.AsNoTracking().Where(i => i.OrderId == order.OrderId).OrderBy(i => i.SkuId).ToListAsync(ct);
 				foreach (var item in items)
-					await _stock.RestoreUnshippedAsync(item.OrderItemId, item.SkuId, item.Qty, userId, $"取消訂單 {order.OrderNo}", ct);
+					await _stock.RestoreUnshippedAsync(item.OrderItemId, item.SkuId, item.Qty, userId, remark, ct);
 				if (items.Count > 0) notes.Add($"已加回庫存：{items.Sum(i => i.Qty)} 件");
 				if (await ReturnCouponAsync(order, ct)) notes.Add("優惠券已退還會員");
 			}
@@ -318,6 +323,43 @@ namespace tHerdBackend.Services.ORD
 			wallet.UsedDate = null;
 			return true;
 		}
+
+		public async Task<int> CancelOverdueAsync(CancellationToken ct = default)
+		{
+			if (_settings.UnpaidCancelDays <= 0) return 0;
+
+			var cancelled = 0;
+			var overdue = Overdue(TaiwanTime.Now.AddDays(-_settings.UnpaidCancelDays));
+			foreach (var id in await overdue.OrderBy(o => o.OrderId).Select(o => o.OrderId).ToListAsync(ct))
+			{
+				try
+				{
+					cancelled += await _db.InTransactionAsync(async () =>
+					{
+						var order = (await LockAsync([id], ct)).FirstOrDefault();
+						// 列出來之後可能剛好付款或被改狀態，鎖住再確認一次
+						if (order == null || !await overdue.AnyAsync(o => o.OrderId == id, ct)) return 0;
+						await ApplyAsync(order, StateOf(order), OrderStatusField.Order, OrderStatuses.Cancelled, AuditInfoDto.SystemUserId, ct);
+						await _db.SaveChangesAsync(ct);
+						return 1;
+					}, ct);
+				}
+				catch (Exception ex) when (ex is not OperationCanceledException)
+				{
+					_logger.LogError(ex, "訂單 {OrderId} 超過付款期限，自動取消失敗，下一輪再試", id);
+				}
+			}
+			return cancelled;
+		}
+
+		// 已授權的款項還會請款，不算沒付款。金額對不上的付款通知不會改訂單狀態，但錢已經收了，也不能取消
+		private IQueryable<OrdOrder> Overdue(DateTime createdBefore)
+			=> _db.OrdOrders.AsNoTracking().Where(o => o.CreatedDate < createdBefore
+				&& (o.PaymentStatus == PaymentStatuses.Pending || o.PaymentStatus == PaymentStatuses.Failed)
+				&& ShippingStatuses.BeforeShipment.Contains(o.ShippingStatusId)
+				&& (o.OrderStatusId == OrderStatuses.Pending || o.OrderStatusId == OrderStatuses.Confirmed || o.OrderStatusId == OrderStatuses.Processing)
+				&& !o.OrdPayments.Any(p => p.Status != PaymentStatuses.Pending && p.Status != PaymentStatuses.Failed)
+				&& !_db.OrdEcpayReturnNotifications.Any(n => n.MerchantTradeNo == o.OrderNo && n.RtnCode == 1 && n.SimulatePaid != true));
 
 		public async Task SetVisibleAsync(int orderId, bool visible, CancellationToken ct = default)
 		{
