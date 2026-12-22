@@ -1,0 +1,6 @@
+@* 詳細資料視窗最下面的建檔、異動資訊，放在 dl.info-list 裡面 *@
+@model tHerdBackend.Core.DTOs.Common.AuditInfoDto
+<dt>建檔</dt>
+<dd>@Model.Creator @Model.CreatedDate.ToString("yyyy/MM/dd HH:mm")</dd>
+<dt>最後異動</dt>
+<dd>@(Model.RevisedDate == null ? "還沒有異動過" : $"{Model.Reviser} {Model.RevisedDate:yyyy/MM/dd HH:mm}")</dd>

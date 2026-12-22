@@ -1,0 +1,20 @@
+namespace tHerdBackend.Core.DTOs.Common
+{
+	/// <summary>建檔與最後異動的人員、時間（畫面用 _AuditInfo 顯示）</summary>
+	public class AuditInfoDto
+	{
+		public int? CreatorId { get; set; }
+		public string? CreatorName { get; set; }
+		public DateTime CreatedDate { get; set; }
+		public int? ReviserId { get; set; }
+		public string? ReviserName { get; set; }
+		public DateTime? RevisedDate { get; set; }
+
+		public string Creator => Person(CreatorId, CreatorName);
+		public string Reviser => Person(ReviserId, ReviserName);
+
+		/// <summary>有姓名時顯示「姓名（編號）」；帳號已經不在時只剩編號</summary>
+		public static string Person(int? id, string? name)
+			=> id == null ? "－" : string.IsNullOrWhiteSpace(name) ? $"編號 {id}" : $"{name}（{id}）";
+	}
+}

@@ -57,9 +57,14 @@
     };
 
     // ---------- 通知與確認（SweetAlert2） ----------
+    // 已經開著對話框時，訊息要放進對話框裡：Bootstrap 會把焦點留在對話框內，放在外面會搶不到鍵盤焦點
+    function popupTarget() {
+        return document.querySelector('.modal.show') || 'body';
+    }
+
     // 訊息一律當文字顯示，不當 HTML
     function notify(icon, title, text) {
-        return Swal.fire({ icon: icon, titleText: title, text: text || '', confirmButtonText: '確定', customClass: { htmlContainer: 'swal-pre' } });
+        return Swal.fire({ target: popupTarget(), icon: icon, titleText: title, text: text || '', confirmButtonText: '確定', customClass: { htmlContainer: 'swal-pre' } });
     }
     tHerd.success = function (text, title) { return notify('success', title || '操作成功', text); };
     tHerd.error = function (text, title) { return notify('error', title || '操作失敗', text); };
@@ -74,6 +79,7 @@
     tHerd.confirm = function (options) {
         var o = typeof options === 'string' ? { text: options } : (options || {});
         return Swal.fire({
+            target: popupTarget(),
             icon: 'warning',
             titleText: o.title || '請確認',
             text: o.text || '',
@@ -81,13 +87,14 @@
             confirmButtonText: o.confirmText || '確定',
             cancelButtonText: '取消',
             focusCancel: !!o.danger,
-            customClass: o.danger ? { confirmButton: 'swal-danger' } : {}
+            customClass: { htmlContainer: 'swal-pre', confirmButton: o.danger ? 'swal-danger' : '' }
         }).then(function (result) { return result.isConfirmed; });
     };
 
     // 只顯示一次的密碼之類：放在唯讀欄位裡，按「複製」帶到剪貼簿
     tHerd.showSecret = function (title, value) {
         return Swal.fire({
+            target: popupTarget(),
             icon: 'success',
             titleText: title,
             input: 'text',
@@ -149,6 +156,7 @@
         if (sessionExpiredShown) return;
         sessionExpiredShown = true;
         Swal.fire({
+            target: popupTarget(),
             icon: 'warning',
             titleText: '登入已逾時',
             text: '請重新登入。這一頁還沒存檔的內容，重新登入後不會保留，需要的話先複製下來。',
@@ -181,8 +189,9 @@
         };
     }
 
-    // tHerd.post(網址, 資料, { button, errorTitle })：送出寫入請求。
-    // 資料可以是 FormData 或一般物件；button 送出期間停用，避免連按送兩次。
+    // tHerd.post(網址, 資料, { button, form, errorTitle })：送出寫入請求。
+    // 資料可以是 FormData 或一般物件；button 送出期間停用，避免連按送兩次；
+    // 有給 form 時，後端指出是哪一欄的錯誤會標在該欄位下方。
     // 成功回傳後端的 JSON；失敗時顯示後端的訊息並回傳 null，呼叫端只要判斷有沒有拿到結果
     tHerd.post = function (url, data, options) {
         var o = options || {};
@@ -194,7 +203,7 @@
             .then(function (response) {
                 return response.json().catch(function () { return null; }).then(function (json) {
                     if (response.ok && json && json.ok !== false && json.success !== false) return json;
-                    if (response.status !== 401) {
+                    if (response.status !== 401 && !(o.form && json && markErrors(o.form, json.errors))) {
                         tHerd.error((json && json.message) || '系統暫時無法處理，請稍後再試', o.errorTitle);
                     }
                     return null;
@@ -207,6 +216,166 @@
                 if (o.button) o.button.disabled = false;
             });
     };
+
+    // 把後端的欄位錯誤標在表單上；每一個錯誤都找得到欄位才回傳 true，否則由呼叫端顯示完整訊息
+    function markErrors(form, errors) {
+        form.querySelectorAll('.input-validation-error').forEach(function (field) { field.classList.remove('input-validation-error'); });
+        form.querySelectorAll('[data-valmsg-for]').forEach(function (slot) {
+            slot.textContent = '';
+            slot.classList.remove('field-validation-error');
+        });
+        if (!errors || !errors.length) return false;
+
+        var first = null;
+        var placed = errors.filter(function (error) {
+            var slot = form.querySelector('[data-valmsg-for="' + CSS.escape(error.field) + '"]');
+            if (!slot) return false;
+            slot.textContent = error.message;
+            slot.classList.add('field-validation-error');
+            var field = form.elements[error.field];
+            if (field && field.classList) {
+                field.classList.add('input-validation-error');
+                first = first || field;
+            }
+            return true;
+        });
+        if (first) first.focus();
+        return placed.length === errors.length;
+    }
+
+    // tHerd.download(網址, { button })：下載後端產生的檔案。後端回錯誤訊息時顯示訊息，畫面留在原處
+    tHerd.download = function (url, options) {
+        var button = options && options.button;
+        if (button) {
+            if (button.disabled) return Promise.resolve(false);
+            button.disabled = true;
+        }
+        return window.fetch(url).then(function (response) {
+            if (response.status === 401) return false;
+            if (!response.ok) {
+                return response.json().catch(function () { return null; }).then(function (json) {
+                    tHerd.error((json && json.message) || '檔案產生失敗，請稍後再試');
+                    return false;
+                });
+            }
+            return response.blob().then(function (blob) {
+                var link = document.createElement('a');
+                link.href = URL.createObjectURL(blob);
+                link.download = fileNameOf(response.headers.get('Content-Disposition'));
+                link.click();
+                setTimeout(function () { URL.revokeObjectURL(link.href); }, 60000);
+                return true;
+            });
+        }, function () {
+            tHerd.error('無法連線到伺服器，請檢查網路後再試');
+            return false;
+        }).finally(function () {
+            if (button) button.disabled = false;
+        });
+    };
+
+    function fileNameOf(header) {
+        var encoded = /filename\*=UTF-8''([^;]+)/i.exec(header || '');
+        if (encoded) return decodeURIComponent(encoded[1]);
+        var plain = /filename="?([^";]+)"?/i.exec(header || '');
+        return plain ? plain[1] : 'download';
+    }
+
+    // ---------- 對話框 ----------
+    // tHerd.dialog({ title, url 或 template, size, onReady(內容), onSaved(結果) })
+    //   url       後端回傳的內容（partial）；template 是頁面上的 <template> 選擇器
+    //   size      'lg'、'xl'，不給就是一般寬度
+    // 內容用 .modal-body、.modal-footer 排版，有 <form> 時把兩者包在表單裡。
+    // 表單送出走 tHerd.post：成功就關閉並呼叫 onSaved；失敗時視窗與已填的內容都留著，欄位錯誤標在欄位下方。
+    // 改過內容還沒存就關閉時會先問一次
+    var dialogCount = 0;
+    tHerd.dialog = function (options) {
+        if (options.template) {
+            var content = document.querySelector(options.template).content.cloneNode(true);
+            return Promise.resolve(openDialog(options, content));
+        }
+        return window.fetch(options.url).then(function (response) {
+            if (response.status === 401) return null;
+            if (!response.ok) {
+                tHerd.error(response.status === 404 ? '找不到這筆資料，可能已經被刪除，請重新整理' : '內容讀取失敗，請稍後再試');
+                return null;
+            }
+            return response.text().then(function (html) {
+                return openDialog(options, document.createRange().createContextualFragment(html));
+            });
+        }, function () {
+            tHerd.error('無法連線到伺服器，請檢查網路後再試');
+            return null;
+        });
+    };
+
+    function openDialog(options, content) {
+        var titleId = 'tHerdDialog' + (++dialogCount);
+        var modal = document.createElement('div');
+        modal.className = 'modal fade';
+        modal.tabIndex = -1;
+        modal.setAttribute('aria-labelledby', titleId);
+        modal.innerHTML = '<div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><div class="modal-content">'
+            + '<div class="modal-header"><h5 class="modal-title"></h5>'
+            + '<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="關閉"></button></div></div></div>';
+        if (options.size) modal.firstChild.classList.add('modal-' + options.size);
+        var title = modal.querySelector('.modal-title');
+        title.id = titleId;
+        title.textContent = options.title;
+        modal.querySelector('.modal-content').appendChild(content);
+        document.body.appendChild(modal);
+
+        var form = modal.querySelector('form');
+        var instance = new bootstrap.Modal(modal, form ? { backdrop: 'static' } : {});
+        if (form) bindDialogForm(modal, form, instance, options);
+        modal.addEventListener('shown.bs.modal', function () {
+            var first = modal.querySelector('[autofocus], .modal-body :is(input:not([type="hidden"]), select, textarea):not(:disabled, [readonly])');
+            if (first) first.focus();
+        });
+        modal.addEventListener('hidden.bs.modal', function () {
+            instance.dispose();
+            modal.remove();
+        });
+
+        tHerd.help(modal);
+        if (options.onReady) options.onReady(modal);
+        instance.show();
+        return modal;
+    }
+
+    function bindDialogForm(modal, form, instance, options) {
+        var dirty = false;
+        form.addEventListener('input', function () { dirty = true; });
+        form.addEventListener('change', function () { dirty = true; });
+        if (window.jQuery && window.jQuery.validator && window.jQuery.validator.unobtrusive) {
+            window.jQuery.validator.unobtrusive.parse(form);
+        }
+
+        modal.addEventListener('hide.bs.modal', function (e) {
+            if (!dirty) return;
+            e.preventDefault();
+            tHerd.confirm({ text: '還有內容沒有儲存，確定要關閉嗎？', confirmText: '不儲存，關閉', danger: true }).then(function (ok) {
+                if (!ok) return;
+                dirty = false;
+                instance.hide();
+            });
+        });
+
+        form.addEventListener('submit', function (e) {
+            e.preventDefault();
+            if (window.jQuery && window.jQuery.validator && !window.jQuery(form).valid()) return;
+            // onSubmit 可以在送出前多問一次或改用別的方式送出；回傳 false 就不送
+            Promise.resolve(options.onSubmit ? options.onSubmit(form) : true).then(function (go) {
+                if (go === false) return;
+                tHerd.post(form.action, new FormData(form), { button: form.querySelector('[type="submit"]'), form: form }).then(function (result) {
+                    if (!result) return;
+                    dirty = false;
+                    instance.hide();
+                    if (options.onSaved) options.onSaved(result);
+                });
+            });
+        });
+    }
 
     function toFormData(data) {
         if (data instanceof FormData) return data;
@@ -373,10 +542,11 @@
     // 查詢條件、頁碼、筆數、排序都寫進網址：從編輯頁返回、重新整理、把網址傳給別人，看到的是同一份清單。
     //   var state = tHerd.listState('#dataTable', { keyword: '#keyword', brandId: '#brandFilter' });
     //   $('#dataTable').DataTable(Object.assign({ …設定… }, state));
+    // 用 DataTables 內建搜尋框的頁面，關鍵字記在 q。
     // 到編輯頁的連結加 data-return，點下去時會帶上目前網址（returnUrl）
     tHerd.listState = function (tableSelector, fields) {
         var params = new URLSearchParams(location.search);
-        var names = Object.keys(fields);
+        var names = Object.keys(fields || {});
         names.forEach(function (name) {
             if (params.has(name)) document.querySelector(fields[name]).value = params.get(name);
         });
@@ -389,9 +559,11 @@
 
             var order = api.order()[0];
             var query = new URLSearchParams();
+            if (api.search()) query.set('q', api.search());
             names.forEach(function (name) {
-                var value = document.querySelector(fields[name]).value.trim();
-                if (value) query.set(name, value);
+                var field = document.querySelector(fields[name]);
+                var value = field.value.trim();
+                if (value !== defaultValue(field)) query.set(name, value);
             });
             query.set('page', info.page + 1);
             query.set('size', info.length);
@@ -406,7 +578,85 @@
         if (size > 0 && size <= 100) options.pageLength = size;
         if (page > 1) options.displayStart = (page - 1) * (options.pageLength || 10);
         if (sort) options.order = [[Number(sort[1]), sort[2]]];
+        if (params.get('q')) options.search = { search: params.get('q') };
         return options;
+    };
+
+    function defaultValue(field) {
+        if (field.tagName !== 'SELECT') return field.defaultValue;
+        var selected = Array.prototype.find.call(field.options, function (option) { return option.defaultSelected; });
+        return (selected || field.options[0] || { value: '' }).value;
+    }
+
+    // ---------- 清單的儲存格與動作 ----------
+    // 欄位的 render：tHerd.cell.text（空的顯示「－」）、tHerd.cell.date、tHerd.cell.dateTime、
+    // tHerd.cell.buttons([...])、tHerd.cell.toggle(名稱欄位)。
+    // 動作按鈕用 tHerd.rowActions('#表格', { 動作: function (row, 按鈕, table) {…} }) 接
+    var ROW_BUTTONS = {
+        edit: { text: '編輯', icon: 'pen-to-square', kind: 'primary' },
+        details: { text: '詳細', icon: 'circle-info', kind: 'secondary' },
+        remove: { text: '刪除', icon: 'trash-can', kind: 'danger' }
+    };
+
+    tHerd.cell = {
+        text: function (value, type) {
+            if (type !== 'display') return value;
+            return value === null || value === undefined || value === '' ? '－' : tHerd.escapeHtml(value);
+        },
+        // 後端的時間就是台灣時間，照字面顯示，不經過瀏覽器的時區換算
+        date: function (value, type) {
+            return type === 'display' && value ? value.slice(0, 10).replace(/-/g, '/') : tHerd.cell.text(value, type);
+        },
+        dateTime: function (value, type) {
+            return type === 'display' && value ? value.slice(0, 16).replace('T', ' ').replace(/-/g, '/') : tHerd.cell.text(value, type);
+        },
+        // 每顆按鈕寫 'edit' 這種現成的，或 { action, text, icon, kind }
+        buttons: function (buttons) {
+            var html = '<div class="table-actions">' + buttons.map(function (item) {
+                var b = typeof item === 'string' ? Object.assign({ action: item }, ROW_BUTTONS[item]) : item;
+                return '<button type="button" class="btn btn-sm btn-outline-' + (b.kind || 'secondary') + '" data-action="' + b.action + '">'
+                    + '<i class="fa-solid fa-' + b.icon + ' me-1"></i>' + b.text + '</button>';
+            }).join('') + '</div>';
+            return function (value, type) { return type === 'display' ? html : ''; };
+        },
+        toggle: function (nameField) {
+            return function (on, type, row) {
+                if (type !== 'display') return on;
+                return '<div class="form-check form-switch table-switch"><input type="checkbox" role="switch" class="form-check-input"'
+                    + ' data-action="toggle" aria-label="啟用 ' + tHerd.escapeHtml(row[nameField]) + '"' + (on ? ' checked' : '') + '></div>';
+            };
+        }
+    };
+
+    tHerd.rowActions = function (tableSelector, handlers) {
+        var element = document.querySelector(tableSelector);
+        ['click', 'change'].forEach(function (type) {
+            element.addEventListener(type, function (e) {
+                var control = e.target.closest('[data-action]');
+                if (!control || (control.type === 'checkbox') !== (type === 'change')) return;
+                var table = window.jQuery(element).DataTable();
+                var handler = handlers[control.dataset.action];
+                if (handler) handler(table.row(control.closest('tr')).data(), control, table);
+            });
+        });
+    };
+
+    // 清單上的啟用開關：先問再改，取消或失敗時開關回到原樣。
+    // tHerd.toggleActive(開關, { url, data, confirm: function (on) { return 確認訊息 }, done })
+    tHerd.toggleActive = function (input, options) {
+        var on = input.checked;
+        input.checked = !on;
+        var message = options.confirm && options.confirm(on);
+        var asked = message ? tHerd.confirm({ text: message, confirmText: on ? '啟用' : '停用', danger: !on }) : Promise.resolve(true);
+        return asked.then(function (ok) {
+            if (!ok) return;
+            return tHerd.post(options.url, Object.assign({ isActive: on }, options.data), { button: input }).then(function (result) {
+                if (!result) return;
+                input.checked = on;
+                tHerd.toast(result.message || (on ? '已啟用' : '已停用'));
+                if (options.done) options.done();
+            });
+        });
     };
 
     ['pointerdown', 'click'].forEach(function (type) {

@@ -1196,6 +1196,13 @@ label {
     margin-bottom: 0;
 }
 
+/* 一組單選、勾選用 fieldset 包起來，標題（legend）看起來和一般欄位標題一樣 */
+legend.form-label {
+    float: none;
+    width: auto;
+    font-size: inherit;
+}
+
 /* 共用分頁列的跳頁輸入框 */
 .admin-pager-input {
     width: 5rem;
@@ -1235,4 +1242,56 @@ label {
     border-radius: var(--bs-border-radius-sm);
     background: #fff;
     outline: 0;
+}
+
+/* ---------- 對話框（tHerd.dialog） ---------- */
+/* 內容包在 <form> 裡時，仍然只有中間的內容捲動，標題與按鈕固定 */
+.modal-dialog-scrollable .modal-content > form {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+}
+
+/* 詳細資料：欄位名稱在左、內容在右，窄畫面改成上下 */
+.info-list {
+    display: grid;
+    grid-template-columns: 7em minmax(0, 1fr);
+    gap: .75rem 1rem;
+    margin: 0;
+}
+
+.info-list dt {
+    color: var(--admin-neutral);
+    font-weight: 500;
+}
+
+.info-list dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 575.98px) {
+    .info-list {
+        grid-template-columns: 1fr;
+        gap: .125rem;
+    }
+
+    .info-list dd {
+        margin-bottom: .625rem;
+    }
+}
+
+/* ---------- 清單展開後的明細 ---------- */
+.child-panel {
+    padding: .5rem .75rem;
+}
+
+.child-panel-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem 1rem;
+    margin-bottom: .5rem;
 }

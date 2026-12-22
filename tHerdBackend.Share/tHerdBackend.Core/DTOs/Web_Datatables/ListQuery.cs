@@ -1,7 +1,6 @@
 using System.Linq.Expressions;
-using tHerdBackend.Core.Web_Datatables;
 
-namespace tHerdBackend.USER.Rcl.Services
+namespace tHerdBackend.Core.Web_Datatables
 {
 	/// <summary>
 	/// DataTables 清單請求整理成查詢條件：筆數、關鍵字有上限，排序欄位是前端 columns[].data 的名稱
@@ -40,6 +39,7 @@ namespace tHerdBackend.USER.Rcl.Services
 
 	public static class SortExtensions
 	{
+		/// <summary>依欄位排序。後面一定要再接 .ThenBy(主鍵)，值相同的資料翻頁才不會重複或漏掉</summary>
 		public static IOrderedQueryable<T> Sort<T, TKey>(this IQueryable<T> query, Expression<Func<T, TKey>> key, bool descending)
 			=> descending ? query.OrderByDescending(key) : query.OrderBy(key);
 	}

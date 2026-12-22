@@ -123,6 +123,7 @@ namespace tHerdBackend.Admin
 				options.Filters.Add(new AuthorizeFilter(policy));
 				// 進模組要有該模組的權限（角色與權限頁的設定）；超級管理員不受限
 				options.Filters.Add<ModuleAccessFilter>();
+				options.Filters.Add<UserFacingExceptionFilter>();
 				// 讓 DataTables 用 GET 送來的 order[0][column]、search[value] 能繫結到 DataTableRequest
 				options.ValueProviderFactories.Add(new Microsoft.AspNetCore.Mvc.ModelBinding.JQueryQueryStringValueProviderFactory());
 				// 全站寫入動作驗防偽 token（開發規範 3.1）。表單由 tag helper 帶欄位，AJAX／fetch 由 admin-common.js 帶標頭
