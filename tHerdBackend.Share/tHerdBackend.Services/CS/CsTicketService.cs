@@ -1,11 +1,7 @@
 ﻿using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.Extensions.Logging;
-using System.Net;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using tHerdBackend.Core.DTOs;
-using tHerdBackend.Core.DTOs.Common;
 using tHerdBackend.Core.DTOs.CS;
 using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Interfaces.CS;
@@ -16,7 +12,7 @@ using tHerdBackend.Services.USER;
 
 namespace tHerdBackend.Services.CS
 {
-	/// <summary>客服工單業務邏輯層</summary>
+	/// <summary>會員與訪客在前台建立、查詢的客服工單（後台處理見 CsTicketAdminService）</summary>
 	public class CsTicketService : ICsTicketService
 	{
 		private static readonly HashSet<string> ImageExtensions = new(StringComparer.OrdinalIgnoreCase)
@@ -24,29 +20,16 @@ namespace tHerdBackend.Services.CS
 			".jpg", ".jpeg", ".png", ".gif", ".webp"
 		};
 
-		private static readonly Regex TagRegex = new("<[^>]*>", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
-
 		private readonly ICsTicketRepository _repo;
 		private readonly ISysAssetFileRepository _assetRepo;
-		private readonly IEmailSender _email;
 		private readonly ILogger<CsTicketService> _logger;
 
-		public CsTicketService(ICsTicketRepository repo, ISysAssetFileRepository assetRepo, IEmailSender email,
-			ILogger<CsTicketService> logger)
+		public CsTicketService(ICsTicketRepository repo, ISysAssetFileRepository assetRepo, ILogger<CsTicketService> logger)
 		{
 			_repo = repo;
-			_assetRepo = assetRepo; // 共用圖片模組
-			_email = email;
+			_assetRepo = assetRepo;
 			_logger = logger;
 		}
-
-		public Task<PagedResult<TicketsDto>> SearchAsync(TicketQuery query)
-		{
-			query.Normalize();
-			return _repo.SearchAsync(query);
-		}
-
-		public Task<IReadOnlyList<TicketCategoryOption>> GetCategoryOptionsAsync() => _repo.GetCategoryOptionsAsync();
 
 		public async Task<int> CreateAsync(TicketIn input, IFormFile? image, int? userNumberId, string? accountEmail)
 		{
@@ -101,8 +84,6 @@ namespace tHerdBackend.Services.CS
 			return ticketId;
 		}
 
-		public Task<TicketOut?> GetTicketByIdAsync(int ticketId) => _repo.GetByIdAsync(ticketId);
-
 		public async Task<TicketOut?> GetTicketForUserAsync(int ticketId, int userNumberId)
 		{
 			var ticket = await _repo.GetByIdAsync(ticketId);
@@ -126,46 +107,6 @@ namespace tHerdBackend.Services.CS
 
 		public Task<IEnumerable<TicketsDto>> GetByUserIdAsync(int userNumberId)
 			=> _repo.GetByUserIdAsync(userNumberId, TicketCodes.MyTicketsMax);
-
-		public async Task<bool> AddReplyAsync(int ticketId, string replyHtml)
-		{
-			if (string.IsNullOrWhiteSpace(replyHtml) || replyHtml.Length > TicketCodes.ReplyMaxLength)
-				throw new UserFacingException($"回覆內容不可空白，且最多 {TicketCodes.ReplyMaxLength} 字");
-
-			var safeHtml = HtmlWhitelist.Sanitize(replyHtml);
-			var plain = WebUtility.HtmlDecode(TagRegex.Replace(safeHtml, "")).Trim();
-			if (plain.Length == 0)
-				throw new UserFacingException("回覆內容不可空白");
-
-			if (!await _repo.AddReplyAsync(ticketId, safeHtml))
-				throw new UserFacingException("找不到該工單");
-
-			var ticket = await _repo.GetByIdAsync(ticketId);
-			if (ticket == null || string.IsNullOrWhiteSpace(ticket.Email))
-				return false;
-
-			var subject = $"tHerd 客服中心 - 您的問題已有回覆 (#{ticket.TicketId})";
-			var html = $@"
-<p>親愛的會員您好：</p>
-<p>您提交的問題「<b>{WebUtility.HtmlEncode(ticket.Subject)}</b>」已有回覆：</p>
-<div style='background:#f8f9fa;padding:1rem;border-radius:8px;border:1px solid #ddd;'>
-    {safeHtml}
-</div>
-<p>如需進一步協助，請直接回覆此信件，我們將盡快為您服務。</p>
-<p style='color:#888;font-size:0.9em'>tHerd 客服中心 敬上</p>";
-
-			try
-			{
-				await _email.SendEmailAsync(ticket.Email, subject, html);
-				return true;
-			}
-			catch (Exception ex)
-			{
-				// 回覆已存檔，寄信失敗只記 log，交給呼叫端提示客服
-				_logger.LogError(ex, "工單 {TicketId} 回覆通知寄信失敗", ticketId);
-				return false;
-			}
-		}
 
 		private static async Task CheckImageAsync(IFormFile image)
 		{

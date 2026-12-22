@@ -1,0 +1,166 @@
+/* FAQ 清單的答案預覽：最多兩行 */
+.faq-preview {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+/* 對話：工單詳細與即時客服共用。客戶靠左、客服靠右 */
+.talk {
+    display: flex;
+    flex-direction: column;
+    gap: .875rem;
+}
+
+.talk-item {
+    align-self: flex-start;
+    max-width: min(88%, 44rem);
+}
+
+.talk-item.is-staff {
+    align-self: flex-end;
+}
+
+.talk-meta {
+    margin-bottom: .25rem;
+    font-size: .8125rem;
+    color: var(--admin-neutral);
+}
+
+.is-staff > .talk-meta {
+    text-align: right;
+}
+
+.talk-text {
+    padding: .625rem .875rem;
+    overflow-x: auto;
+    overflow-wrap: anywhere;
+    background: #fff;
+    border: 1px solid var(--admin-neutral-soft-border);
+    border-radius: .5rem;
+}
+
+.is-staff > .talk-text {
+    background: var(--admin-primary-soft);
+    border-color: var(--admin-primary-soft-border);
+}
+
+.talk-text > :last-child {
+    margin-bottom: 0;
+}
+
+.talk-text img {
+    max-width: 100%;
+    height: auto;
+}
+
+.talk-note {
+    align-self: center;
+    font-size: .8125rem;
+    color: var(--admin-neutral);
+}
+
+.ticket-image {
+    max-width: 12rem;
+    max-height: 9rem;
+    border-radius: .5rem;
+}
+
+/* 即時客服：左邊是對話清單，右邊是目前的對話；窄螢幕改成上下 */
+.chat {
+    display: grid;
+    grid-template-columns: 17rem minmax(0, 1fr);
+    gap: 1rem;
+    height: max(26rem, calc(100vh - 19rem));
+}
+
+.chat-rooms,
+.chat-room {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+    border: 1px solid var(--grid-card-border);
+    border-radius: .625rem;
+}
+
+.chat-list {
+    flex: 1 1 auto;
+    overflow-y: auto;
+}
+
+.chat-list > button {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: .125rem .5rem;
+    width: 100%;
+    padding: .625rem .875rem;
+    text-align: left;
+    background: none;
+    border: 0;
+    border-bottom: 1px solid var(--admin-neutral-soft-border);
+}
+
+.chat-list > button:hover {
+    background: var(--admin-neutral-soft);
+}
+
+.chat-list > button[aria-current="true"] {
+    background: var(--admin-primary-soft);
+    box-shadow: inset 3px 0 0 var(--admin-primary);
+}
+
+.chat-list .chat-last {
+    grid-column: 1 / -1;
+    overflow: hidden;
+    font-size: .8125rem;
+    color: var(--admin-neutral);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.chat-head {
+    padding: .625rem .875rem;
+    font-weight: 600;
+    background: var(--admin-neutral-soft);
+    border-bottom: 1px solid var(--admin-neutral-soft-border);
+}
+
+.chat-room > .talk {
+    flex: 1 1 auto;
+    padding: 1rem;
+    overflow-y: auto;
+    background: var(--admin-canvas);
+}
+
+.chat-form {
+    display: flex;
+    align-items: flex-end;
+    gap: .5rem;
+    padding: .75rem;
+    border-top: 1px solid var(--admin-neutral-soft-border);
+}
+
+.chat-form > .form-control {
+    resize: none;
+}
+
+.chat-form > .btn {
+    flex: none;
+}
+
+@media (max-width: 767.98px) {
+    .chat {
+        grid-template-columns: minmax(0, 1fr);
+        height: auto;
+    }
+
+    .chat-rooms {
+        max-height: 14rem;
+    }
+
+    .chat-room {
+        height: 28rem;
+    }
+}

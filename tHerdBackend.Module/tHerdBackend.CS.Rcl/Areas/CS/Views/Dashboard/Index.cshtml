@@ -6,7 +6,7 @@
     <link rel="stylesheet" href="~/_content/tHerdBackend.CS.Rcl/css/cs-dashboard.css" asp-append-version="true" />
 }
 
-<div id="dashboard" data-api="@Url.Content("~/api/cs/dashboard")" data-export="@Url.Content("~/api/cs/export")">
+<div id="dashboard" data-api="@Url.Content("~/api/cs/dashboard")">
 
     @* 工具列：左邊是條件，右邊是動作 *@
     <div class="card mb-3">
@@ -49,8 +49,8 @@
                     <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown">匯出</button>
                     <div class="dropdown-menu dropdown-menu-end">
                         <h6 class="dropdown-header">KPI 總表</h6>
-                        <button type="button" class="dropdown-item" data-export-kpi="kpi.csv">CSV</button>
-                        <button type="button" class="dropdown-item" data-export-kpi="kpi">Excel</button>
+                        <button type="button" class="dropdown-item" data-export-kpi="csv">CSV</button>
+                        <button type="button" class="dropdown-item" data-export-kpi="xlsx">Excel</button>
                         <button type="button" class="dropdown-item" id="printPage">列印整頁／PDF</button>
                         <div class="dropdown-divider"></div>
                         <h6 class="dropdown-header">異常清單</h6>

@@ -1,11 +1,12 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc;
 
 namespace tHerdBackend.CS.Rcl.Areas.CS.Controllers
 {
-    [Area("CS")]
-    public class DashboardController : Controller
-    {
-        // 只負責回傳 Razor View（/Areas/CS/Views/Dashboard/Index.cshtml）
-        public IActionResult Index() => View();
-    }
+	/// <summary>儀表板頁面，資料由 DashboardApiController 提供</summary>
+	[Area("CS")]
+	public class DashboardController : Controller
+	{
+		[HttpGet]
+		public IActionResult Index() => View();
+	}
 }

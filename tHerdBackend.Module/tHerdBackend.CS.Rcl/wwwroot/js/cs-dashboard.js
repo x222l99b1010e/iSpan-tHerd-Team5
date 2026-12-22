@@ -335,17 +335,8 @@
         URL.revokeObjectURL(link.href);
     }
 
-    root.querySelectorAll('[data-export-kpi]').forEach(button => button.addEventListener('click', async () => {
-        try {
-            const response = await fetch(`${root.dataset.export}/${button.dataset.exportKpi}?days=${field.days.value}`);
-            if (!response.ok) throw new Error(`匯出回應 ${response.status}`);
-            const name = /filename="?([^";]+)"?/i.exec(response.headers.get('Content-Disposition') ?? '')?.[1];
-            save(await response.blob(), name ?? 'kpi');
-        } catch (error) {
-            console.error(error);
-            tHerd.error('匯出失敗，請稍後再試');
-        }
-    }));
+    root.querySelectorAll('[data-export-kpi]').forEach(button => button.addEventListener('click', () =>
+        tHerd.download(`${root.dataset.api}/export?format=${button.dataset.exportKpi}&days=${field.days.value}`, { button: button })));
 
     $id('printPage').addEventListener('click', () => window.print());
 

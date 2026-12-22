@@ -1,42 +1,34 @@
-﻿@{
-    ViewData["Title"] = "FAQ分類設定";
-}
-
-@section Styles {
-    <link href="https://cdn.datatables.net/2.3.3/css/dataTables.bootstrap5.min.css" integrity="sha384-zmMNeKbOwzvUmxN8Z/VoYM+i+cwyC14+U9lq4+ZL0Ro7p1GMoh8uq8/HvIBgnh9+" crossorigin="anonymous" rel="stylesheet" />
-    <style>
-        .order-input {
-            width: 5rem;
-            text-align: center;
-        }
-    </style>
+@{
+    ViewData["Title"] = "FAQ 分類設定";
 }
 
 <div class="card mb-4">
     <div class="card-header list-head">
-        <h6 class="m-0">分類列表</h6>
+        <h6 class="m-0" data-help="前台的常見問題和客服表單的問題分類，用的都是這一份。">分類清單</h6>
         <div class="list-actions">
-            <button type="button" id="btnDeleteSelected" class="btn btn-outline-danger" disabled>
-                <i class="fa-regular fa-trash-can me-1"></i>刪除所選
-            </button>
-            <a asp-area="CS" asp-controller="FaqCategories" asp-action="Create" class="btn btn-primary">
-                <i class="fa-solid fa-plus me-1"></i>新增分類
-            </a>
+            <button type="button" id="btnBulkRemove" class="btn btn-outline-danger"><i class="fa-solid fa-trash-can me-1"></i>刪除勾選</button>
+            <button type="button" id="btnCreate" class="btn btn-primary"><i class="fa-solid fa-plus me-1"></i>新增分類</button>
         </div>
     </div>
     <div class="card-body list-wait">
-        <div class="list-toolbar"></div>
-        <table id="catTable" class="dt-loading table table-sm align-middle w-100">
+        <div class="list-toolbar">
+            <div class="input-group">
+                <label class="input-group-text" for="keyword">關鍵字</label>
+                <input type="text" id="keyword" class="form-control" placeholder="分類名稱、上層分類" maxlength="100">
+            </div>
+            <button type="button" id="btnSearch" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass me-1"></i>查詢</button>
+        </div>
+
+        <table id="faqTable" class="grid-select w-100">
             <thead>
                 <tr>
-                    <th class="text-center"><input type="checkbox" id="chkAll" aria-label="全選本頁" /></th>
-                    <th>分類名稱</th>
-                    <th>上層分類</th>
-                    <th>FAQ數</th>
-                    <th>排序</th>
+                    <th><input type="checkbox" data-check-all class="form-check-input" aria-label="全選這一頁" /></th>
+                    <th data-help="數字小的排前面。改了數字按 Enter 就會儲存。">排序</th>
+                    <th>分類</th>
+                    <th data-help="前台顯示的筆數，括號裡是連停用的一起算。">FAQ</th>
+                    <th>工單</th>
                     <th>啟用</th>
-                    <th>建立時間</th>
-                    <th>修改時間</th>
+                    <th>最近異動</th>
                     <th>操作</th>
                 </tr>
             </thead>
@@ -45,60 +37,50 @@
 </div>
 
 @section Scripts {
-    <script src="https://cdn.datatables.net/2.3.3/js/dataTables.bootstrap5.min.js" integrity="sha384-G85lmdZCo2WkHaZ8U1ZceHekzKcg37sFrs4St2+u/r2UtfvSDQmQrkMsEx4Cgv/W" crossorigin="anonymous"></script>
-    <script src="~/_content/tHerdBackend.CS.Rcl/js/cs-list.js" asp-append-version="true"></script>
+    <script src="~/_content/tHerdBackend.CS.Rcl/js/cs-faq.js" asp-append-version="true"></script>
     <script>
         $(function () {
-            const esc = csList.esc;
-            const base = '@Url.Content("~/CS/FaqCategories")';
-            const text = name => ({ data: name, name: name, render: value => esc(value) });
-
-            const table = csList.init({
-                table: '#catTable',
-                base: base,
-                label: '分類',
-                order: [[4, 'asc']],
+            const table = initFaqPage({
+                noun: '分類',
+                key: 'categoryId',
+                label: 'categoryName',
+                url: { list: '@Url.Action("List")', form: '@Url.Action("Form")', setActive: '@Url.Action("SetActive")', remove: '@Url.Action("Delete")' },
+                fields: { keyword: '#keyword' },
+                order: [[1, 'asc']],
                 columns: [
-                    csList.columns.check,
-                    text('name'),
                     {
-                        data: 'parent', name: 'parent',
-                        render: name => name
-                            ? `<span class="badge badge-tag" title="上層分類">${esc(name)}</span>`
-                            : '<span class="badge bg-secondary" title="無上層">最上層</span>'
+                        data: 'orderSeq',
+                        render: (order, type, row) => type !== 'display' ? order
+                            : `<input type="number" class="form-control form-control-sm qty-input" data-order value="${order}" min="0" max="999999" step="1" required aria-label="排序 ${tHerd.escapeHtml(row.categoryName)}">`
                     },
                     {
-                        data: 'totalFaqs', name: 'faqs',
-                        render: (total, type, row) => `<span title="啟用 / 全部">${Number(row.activeFaqs)} / <span class="text-muted">${Number(total)}</span></span>`
+                        data: 'categoryName', className: 'cell-wrap',
+                        render: (name, type, row) => tHerd.cell.text(name, type) + (type === 'display' && row.parent ? `<div class="small text-muted">上層：${tHerd.escapeHtml(row.parent)}</div>` : '')
                     },
-                    {
-                        data: 'order', name: 'order',
-                        render: (order, type, row) => `<input type="number" class="form-control form-control-sm order-input js-order-input" value="${Number(order)}" min="0" data-id="${Number(row.id)}" aria-label="排序" />`
-                    },
-                    csList.columns.toggle,
-                    text('created'),
-                    text('revised'),
-                    csList.actions(base, 'name')
-                ]
+                    { data: 'totalFaqs', className: 'text-end', render: (total, type, row) => type !== 'display' ? total : `${row.isActive ? row.activeFaqs : 0}（${total}）` },
+                    { data: 'tickets', className: 'text-end' },
+                    { data: 'isActive', orderable: false, className: 'text-center', render: tHerd.cell.toggle('categoryName') },
+                    { data: 'changedDate', render: tHerd.cell.dateTime }
+                ],
+                confirmActive: (on, row) => on ? '' : `停用「${row.categoryName}」後，前台不顯示底下的 ${row.activeFaqs} 筆 FAQ，客戶填寫客服表單時也選不到這個分類。`
             });
 
-            // 排序值輸入停 500ms 後儲存；每一列各自計時，改第二列不會蓋掉第一列
-            const timers = new Map();
-            $('#catTable').on('input', '.js-order-input', function () {
-                const $input = $(this);
-                const id = $input.data('id');
-                clearTimeout(timers.get(id));
-                timers.set(id, setTimeout(() => {
-                    const orderSeq = Math.max(parseInt($input.val(), 10) || 0, 0);
-                    $input.prop('disabled', true);
-                    $.ajax({ url: `${base}/UpdateOrder`, type: 'POST', data: { id: id, orderSeq: orderSeq }, timeout: 10000 })
-                        .done(res => {
-                            if (!res || res.ok !== true) Swal.fire({ title: '排序儲存失敗', icon: 'error' });
-                            else table.ajax.reload(null, false);
-                        })
-                        .fail(() => Swal.fire({ title: '排序儲存失敗', icon: 'error' }))
-                        .always(() => $input.prop('disabled', false));
-                }, 500));
+            table.table().node().addEventListener('change', async e => {
+                const input = e.target.closest('[data-order]');
+                if (!input) return;
+                const row = table.row(input.closest('tr')).data();
+                if (!input.checkValidity()) {
+                    input.value = row.orderSeq;
+                    tHerd.warn('排序請填 0 到 999,999 的整數');
+                    return;
+                }
+                const result = await tHerd.post('@Url.Action("SetOrder")', { id: row.categoryId, orderSeq: input.value }, { button: input });
+                if (!result) {
+                    input.value = row.orderSeq;
+                    return;
+                }
+                tHerd.done(result.message);
+                table.ajax.reload(null, false);
             });
         });
     </script>

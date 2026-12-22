@@ -1,32 +1,31 @@
-﻿@{
+@{
     ViewData["Title"] = "FAQ 關鍵字設定";
-}
-
-@section Styles {
-    <link href="https://cdn.datatables.net/2.3.3/css/dataTables.bootstrap5.min.css" integrity="sha384-zmMNeKbOwzvUmxN8Z/VoYM+i+cwyC14+U9lq4+ZL0Ro7p1GMoh8uq8/HvIBgnh9+" crossorigin="anonymous" rel="stylesheet" />
 }
 
 <div class="card mb-4">
     <div class="card-header list-head">
-        <h6 class="m-0">關鍵字列表</h6>
+        <h6 class="m-0" data-help="客戶在前台搜尋常見問題時，打這些字也找得到對應的 FAQ。搜尋時的建議字和智慧客服目前沒有用到。">關鍵字清單</h6>
         <div class="list-actions">
-            <button type="button" id="btnDeleteSelected" class="btn btn-outline-danger" disabled>
-                <i class="fa-regular fa-trash-can me-1"></i>刪除所選
-            </button>
-            <a asp-area="CS" asp-controller="FaqKeywords" asp-action="Create" class="btn btn-primary">
-                <i class="fa-solid fa-plus me-1"></i>新增關鍵字
-            </a>
+            <button type="button" id="btnBulkRemove" class="btn btn-outline-danger"><i class="fa-solid fa-trash-can me-1"></i>刪除勾選</button>
+            <button type="button" id="btnCreate" class="btn btn-primary"><i class="fa-solid fa-plus me-1"></i>新增關鍵字</button>
         </div>
     </div>
     <div class="card-body list-wait">
-        <div class="list-toolbar"></div>
-        <table id="kwTable" class="dt-loading table table-sm align-middle w-100">
+        <div class="list-toolbar">
+            <div class="input-group">
+                <label class="input-group-text" for="keyword">關鍵字</label>
+                <input type="text" id="keyword" class="form-control" placeholder="關鍵字、FAQ 標題" maxlength="100">
+            </div>
+            <button type="button" id="btnSearch" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass me-1"></i>查詢</button>
+        </div>
+
+        <table id="faqTable" class="grid-select w-100">
             <thead>
                 <tr>
-                    <th class="text-center"><input type="checkbox" id="chkAll" aria-label="全選本頁" /></th>
+                    <th><input type="checkbox" data-check-all class="form-check-input" aria-label="全選這一頁" /></th>
                     <th>關鍵字</th>
-                    <th>建立時間</th>
                     <th>所屬 FAQ</th>
+                    <th>建立時間</th>
                     <th>操作</th>
                 </tr>
             </thead>
@@ -35,35 +34,24 @@
 </div>
 
 @section Scripts {
-    <script src="https://cdn.datatables.net/2.3.3/js/dataTables.bootstrap5.min.js" integrity="sha384-G85lmdZCo2WkHaZ8U1ZceHekzKcg37sFrs4St2+u/r2UtfvSDQmQrkMsEx4Cgv/W" crossorigin="anonymous"></script>
-    <script src="~/_content/tHerdBackend.CS.Rcl/js/cs-list.js" asp-append-version="true"></script>
+    <partial name="_SearchSelect" />
+    <script src="~/_content/tHerdBackend.CS.Rcl/js/cs-faq.js" asp-append-version="true"></script>
     <script>
         $(function () {
-            const esc = csList.esc;
-            const base = '@Url.Content("~/CS/FaqKeywords")';
-            // 從 FAQ 檢視頁按返回時回到這一頁
-            const back = encodeURIComponent(base);
-
-            csList.init({
-                table: '#kwTable',
-                base: base,
-                label: '關鍵字',
-                deleteNote: '掛在其他 FAQ 的同名關鍵字會一起刪除。',
+            initFaqPage({
+                noun: '關鍵字',
+                key: 'keyword',
+                label: 'keyword',
+                size: 'lg',
+                url: { list: '@Url.Action("List")', form: '@Url.Action("Form")', remove: '@Url.Action("Delete")' },
+                fields: { keyword: '#keyword' },
                 order: [[1, 'asc']],
                 columns: [
-                    csList.columns.check,
-                    { data: 'keyword', name: 'keyword', render: value => esc(value) },
-                    { data: 'created', name: 'created', render: value => esc(value) },
-                    {
-                        data: 'faqs', orderable: false, className: 'cell-wrap',
-                        render: faqs => faqs.length === 0
-                            ? '<span class="text-muted">（未對應 FAQ）</span>'
-                            : '<div class="d-flex flex-wrap gap-1">' + faqs.map(f =>
-                                `<a class="badge badge-tag" href="@Url.Content("~/CS/Faqs/Details")/${Number(f.id)}?returnUrl=${back}" title="${esc(f.title)}">${esc(f.title)}</a>`
-                            ).join('') + '</div>'
-                    },
-                    csList.actions(base, 'keyword')
-                ]
+                    { data: 'keyword', render: tHerd.cell.text },
+                    { data: 'faqs', orderable: false, className: 'cell-wrap', render: tagCell('沒有') },
+                    { data: 'createdDate', render: tHerd.cell.dateTime }
+                ],
+                onForm: modal => tHerd.searchSelect(modal.querySelector('[name="FaqIds"]'), { placeholder: '選擇 FAQ，可以打字搜尋' })
             });
         });
     </script>

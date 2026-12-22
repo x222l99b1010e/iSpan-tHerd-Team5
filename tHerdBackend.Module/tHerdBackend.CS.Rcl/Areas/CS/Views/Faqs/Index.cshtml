@@ -1,50 +1,46 @@
-﻿@{
-    ViewData["Title"] = "FAQ內容管理";
-}
-
-@section Styles {
-    <link href="https://cdn.datatables.net/2.3.3/css/dataTables.bootstrap5.min.css" integrity="sha384-zmMNeKbOwzvUmxN8Z/VoYM+i+cwyC14+U9lq4+ZL0Ro7p1GMoh8uq8/HvIBgnh9+" crossorigin="anonymous" rel="stylesheet" />
-    <style>
-        /* 答案只是預覽，寬度給 12rem 就好；分類 badge 太長以「…」省略 */
-        #faqTable td.answer-cell.cell-truncate {
-            min-width: 12rem;
-        }
-
-        #faqTable .badge-tag {
-            max-width: 10rem;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            vertical-align: middle;
-        }
-    </style>
+@model List<FaqCategoryOptionDto>
+@{
+    ViewData["Title"] = "FAQ 內容管理";
 }
 
 <div class="card mb-4">
     <div class="card-header list-head">
-        <h6 class="m-0">FAQ 列表</h6>
+        <h6 class="m-0">FAQ 清單</h6>
         <div class="list-actions">
-            <button type="button" id="btnDeleteSelected" class="btn btn-outline-danger" disabled>
-                <i class="fa-regular fa-trash-can me-1"></i>刪除所選
-            </button>
-            <a asp-area="CS" asp-controller="Faqs" asp-action="Create" class="btn btn-primary">
-                <i class="fa-solid fa-plus me-1"></i>新增Faq
-            </a>
+            <button type="button" id="btnBulkRemove" class="btn btn-outline-danger"><i class="fa-solid fa-trash-can me-1"></i>刪除勾選</button>
+            <button type="button" id="btnCreate" class="btn btn-primary"><i class="fa-solid fa-plus me-1"></i>新增 FAQ</button>
         </div>
     </div>
     <div class="card-body list-wait">
-        <div class="list-toolbar"></div>
-        <table id="faqTable" class="dt-loading table table-sm align-middle w-100">
+        <div class="list-toolbar">
+            <div class="input-group">
+                <label class="input-group-text" for="keyword">關鍵字</label>
+                <input type="text" id="keyword" class="form-control" placeholder="標題、答案、關鍵字" maxlength="100">
+            </div>
+            <div class="input-group">
+                <label class="input-group-text" for="categoryId">分類</label>
+                <select id="categoryId" class="form-select">
+                    <option value="">全部</option>
+                    @foreach (var category in Model)
+                    {
+                        <option value="@category.CategoryId">@category.Label</option>
+                    }
+                </select>
+            </div>
+            <button type="button" id="btnSearch" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass me-1"></i>查詢</button>
+        </div>
+        <partial name="_ListTabs" model='("tab", FaqFilter.All, FaqFilter.Tabs.AsEnumerable())' />
+
+        <table id="faqTable" class="grid-select w-100">
             <thead>
                 <tr>
-                    <th class="text-center"><input type="checkbox" id="chkAll" aria-label="全選本頁" /></th>
+                    <th><input type="checkbox" data-check-all class="form-check-input" aria-label="全選這一頁" /></th>
                     <th>標題</th>
-                    <th>答案內容</th>
                     <th>分類</th>
-                    <th>排序</th>
-                    <th>最近發布時間</th>
+                    <th data-help="前台在同一個分類裡，數字小的排前面。">排序</th>
+                    <th data-help="前台搜尋常見問題時，打這些字也找得到。">關鍵字</th>
                     <th>啟用</th>
-                    <th>建立時間</th>
-                    <th>修改時間</th>
+                    <th>最近異動</th>
                     <th>操作</th>
                 </tr>
             </thead>
@@ -53,36 +49,43 @@
 </div>
 
 @section Scripts {
-    <script src="https://cdn.datatables.net/2.3.3/js/dataTables.bootstrap5.min.js" integrity="sha384-G85lmdZCo2WkHaZ8U1ZceHekzKcg37sFrs4St2+u/r2UtfvSDQmQrkMsEx4Cgv/W" crossorigin="anonymous"></script>
-    <script src="~/_content/tHerdBackend.CS.Rcl/js/cs-list.js" asp-append-version="true"></script>
+    <partial name="_RichEditor" />
+    <partial name="_SearchSelect" />
+    <script src="~/_content/tHerdBackend.CS.Rcl/js/cs-faq.js" asp-append-version="true"></script>
     <script>
         $(function () {
-            const esc = csList.esc;
-            const text = (name, data) => ({ data: data, name: name, render: value => esc(value) });
-
-            csList.init({
-                table: '#faqTable',
-                base: '@Url.Content("~/CS/Faqs")',
-                label: 'FAQ',
-                order: [[4, 'asc']],
+            initFaqPage({
+                noun: ' FAQ',
+                key: 'faqId',
+                label: 'title',
+                size: 'xl',
+                url: { list: '@Url.Action("List")', form: '@Url.Action("Form")', setActive: '@Url.Action("SetActive")', remove: '@Url.Action("Delete")' },
+                fields: { tab: '#tab', keyword: '#keyword', categoryId: '#categoryId' },
+                order: [[2, 'asc']],
                 columns: [
-                    csList.columns.check,
-                    { ...text('title', 'title'), className: 'cell-truncate' },
-                    { ...text('', 'answer'), orderable: false, className: 'cell-truncate answer-cell' },
                     {
-                        data: 'category', name: 'category',
-                        render: name => name
-                            ? `<span class="badge badge-tag" title="${esc(name)}">${esc(name)}</span>`
-                            : '<span class="badge bg-secondary">未分類</span>'
+                        data: 'title', className: 'cell-wrap cell-wide',
+                        render: (title, type, row) => type !== 'display' ? title
+                            : `<div class="fw-semibold">${tHerd.escapeHtml(title)}</div><div class="small text-muted faq-preview">${tHerd.escapeHtml(row.answer)}</div>`
                     },
-                    text('order', 'order'),
-                    text('published', 'published'),
-                    csList.columns.toggle,
-                    text('created', 'created'),
-                    text('revised', 'revised'),
-                    csList.actions('@Url.Content("~/CS/Faqs")', 'title')
-                ]
+                    {
+                        data: 'category',
+                        render: (name, type, row) => tHerd.cell.text(name, type) + (type === 'display' && !row.categoryIsActive ? '<div class="small text-danger">分類已停用，前台看不到</div>' : '')
+                    },
+                    { data: 'orderSeq', className: 'text-end' },
+                    { data: 'keywords', orderable: false, className: 'cell-wrap', render: tagCell('－') },
+                    { data: 'isActive', orderable: false, className: 'text-center', render: tHerd.cell.toggle('title') },
+                    { data: 'changedDate', render: tHerd.cell.dateTime }
+                ],
+                onForm: modal => {
+                    tHerd.richEditor(modal.querySelector('[name="AnswerHtml"]'), { basic: true });
+                    tHerd.searchSelect(modal.querySelector('[name="Keywords"]'), { tags: true, placeholder: '打字後按 Enter 加入' });
+                }
             });
         });
     </script>
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/_content/tHerdBackend.CS.Rcl/css/cs-common.css" asp-append-version="true" />
 }

@@ -1,0 +1,29 @@
+@model FaqKeywordFormDto
+<form asp-action="Save" method="post" novalidate>
+    <div class="modal-body">
+        <input type="hidden" asp-for="Original" />
+        <input type="hidden" asp-for="Version" />
+        <div class="mb-3">
+            <label asp-for="Keyword" class="form-label required"></label>
+            <input asp-for="Keyword" class="form-control" />
+            <span asp-validation-for="Keyword"></span>
+        </div>
+        <label asp-for="FaqIds" class="form-label required" data-help="客戶打這個關鍵字時要找到哪些 FAQ，可以選好幾筆。"></label>
+        <select name="FaqIds" id="FaqIds" class="form-select" multiple>
+            @foreach (var category in Model.Faqs.GroupBy(f => f.Category))
+            {
+                <optgroup label="@category.Key">
+                    @foreach (var faq in category)
+                    {
+                        <option value="@faq.FaqId" selected="@Model.FaqIds.Contains(faq.FaqId)">@faq.Label</option>
+                    }
+                </optgroup>
+            }
+        </select>
+        <span asp-validation-for="FaqIds"></span>
+    </div>
+    <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+        <button type="submit" class="btn btn-primary">儲存</button>
+    </div>
+</form>
