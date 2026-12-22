@@ -4,7 +4,6 @@
 @{
     ViewData["Title"] = "停用雙因素驗證";
     ViewData["PageTitle"] = "停用雙因素驗證";
-    ViewData["ActivePage"] = ManageNavPages.TwoFactorAuthentication;
 }
 
 <partial name="_StatusMessage" for="StatusMessage" />
@@ -13,6 +12,11 @@
     <p class="mb-0">停用不會更換驗證器的金鑰；要更換金鑰請<a asp-page="./ResetAuthenticator">重設驗證器</a>。</p>
 </div>
 <form method="post">
+    <div class="mb-3" style="max-width:20rem">
+        <label asp-for="Password" class="form-label">請輸入目前密碼確認</label>
+        <input asp-for="Password" class="form-control" autocomplete="current-password" />
+        <span asp-validation-for="Password" class="text-danger small"></span>
+    </div>
     <button class="btn btn-danger" type="submit">停用雙因素驗證</button>
     <a asp-page="./TwoFactorAuthentication" class="btn btn-outline-secondary">返回</a>
 </form>

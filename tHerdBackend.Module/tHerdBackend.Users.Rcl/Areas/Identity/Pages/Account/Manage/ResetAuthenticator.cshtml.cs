@@ -3,6 +3,7 @@
 #nullable disable
 
 using System;
+using System.ComponentModel.DataAnnotations;
 using System.Threading.Tasks;
 using tHerdBackend.Core.DTOs.USER;
 using Microsoft.AspNetCore.Identity;
@@ -28,10 +29,12 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account.Manage
             _logger = logger;
         }
 
-        /// <summary>
-        ///     This API supports the ASP.NET Core Identity default UI infrastructure and is not intended to be used
-        ///     directly from your code. This API may change or be removed in future releases.
-        /// </summary>
+        [BindProperty]
+        [Required(ErrorMessage = "請填寫{0}。")]
+        [DataType(DataType.Password)]
+        [Display(Name = "目前密碼")]
+        public string Password { get; set; }
+
         [TempData]
         public string StatusMessage { get; set; }
 
@@ -54,10 +57,17 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account.Manage
                 return NotFound("找不到這個帳號。");
             }
 
+            if (!ModelState.IsValid) return Page();
+            // 離開座位沒鎖螢幕時，不能讓別人直接關掉雙因素驗證；輸錯會計入帳號鎖定
+            if (!(await _signInManager.CheckPasswordSignInAsync(user, Password, lockoutOnFailure: true)).Succeeded)
+            {
+                ModelState.AddModelError(nameof(Password), "密碼不正確，或帳號因連續輸錯而暫時鎖定。");
+                return Page();
+            }
+
             await _userManager.SetTwoFactorEnabledAsync(user, false);
             await _userManager.ResetAuthenticatorKeyAsync(user);
-            var userId = await _userManager.GetUserIdAsync(user);
-            _logger.LogInformation("User with ID '{UserId}' has reset their authentication app key.", user.Id);
+            _logger.LogInformation("員工 {UserNumberId} 重設驗證器金鑰", user.UserNumberId);
 
             await _signInManager.RefreshSignInAsync(user);
             StatusMessage = "驗證器金鑰已重設，請用新金鑰重新設定。";

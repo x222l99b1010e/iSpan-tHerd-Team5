@@ -26,17 +26,9 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account.Manage
             _logger = logger;
         }
 
-        /// <summary>
-        ///     This API supports the ASP.NET Core Identity default UI infrastructure and is not intended to be used
-        ///     directly from your code. This API may change or be removed in future releases.
-        /// </summary>
         [TempData]
         public string[] RecoveryCodes { get; set; }
 
-        /// <summary>
-        ///     This API supports the ASP.NET Core Identity default UI infrastructure and is not intended to be used
-        ///     directly from your code. This API may change or be removed in future releases.
-        /// </summary>
         [TempData]
         public string StatusMessage { get; set; }
 
@@ -67,7 +59,6 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account.Manage
             }
 
             var isTwoFactorEnabled = await _userManager.GetTwoFactorEnabledAsync(user);
-            var userId = await _userManager.GetUserIdAsync(user);
             if (!isTwoFactorEnabled)
             {
                 StatusMessage = "錯誤：要先啟用雙因素驗證才能產生復原碼。";
@@ -77,7 +68,7 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account.Manage
             var recoveryCodes = await _userManager.GenerateNewTwoFactorRecoveryCodesAsync(user, 10);
             RecoveryCodes = recoveryCodes.ToArray();
 
-            _logger.LogInformation("User with ID '{UserId}' has generated new 2FA recovery codes.", userId);
+            _logger.LogInformation("員工 {UserNumberId} 重新產生復原碼", user.UserNumberId);
             StatusMessage = "已產生新的復原碼。";
             return RedirectToPage("./ShowRecoveryCodes");
         }

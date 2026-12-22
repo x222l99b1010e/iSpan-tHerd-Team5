@@ -4,7 +4,7 @@ using Microsoft.Extensions.Primitives;
 using tHerdBackend.Core.Interfaces.SYS;
 using tHerdBackend.Infra.Models;
 
-namespace tHerdBackend.USER.Rcl.Services
+namespace tHerdBackend.Services.USER
 {
 	/// <summary>
 	/// 角色可以使用哪些模組（USER_RoleModule）。後台每個請求都要查，所以依角色組合快取 30 秒，

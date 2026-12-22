@@ -1,16 +1,15 @@
-﻿// Licensed to the .NET Foundation under one or more agreements.
+// Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 #nullable disable
 
-using System;
 using System.ComponentModel.DataAnnotations;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.Extensions.Logging;
 using tHerdBackend.Core.DTOs.USER;
-using Microsoft.AspNetCore.Identity;
 
 namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account
 {
@@ -18,117 +17,69 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account
     public class LoginWith2faModel : PageModel
     {
         private readonly SignInManager<ApplicationUser> _signInManager;
-        private readonly UserManager<ApplicationUser> _userManager;
         private readonly ILogger<LoginWith2faModel> _logger;
 
-        public LoginWith2faModel(
-            SignInManager<ApplicationUser> signInManager,
-            UserManager<ApplicationUser> userManager,
-            ILogger<LoginWith2faModel> logger)
+        public LoginWith2faModel(SignInManager<ApplicationUser> signInManager, ILogger<LoginWith2faModel> logger)
         {
             _signInManager = signInManager;
-            _userManager = userManager;
             _logger = logger;
         }
 
-        /// <summary>
-        ///     This API supports the ASP.NET Core Identity default UI infrastructure and is not intended to be used
-        ///     directly from your code. This API may change or be removed in future releases.
-        /// </summary>
         [BindProperty]
         public InputModel Input { get; set; }
 
-        /// <summary>
-        ///     This API supports the ASP.NET Core Identity default UI infrastructure and is not intended to be used
-        ///     directly from your code. This API may change or be removed in future releases.
-        /// </summary>
+        // 這兩個值跟著網址走，驗證碼打錯重新顯示時也要保留
+        [BindProperty(SupportsGet = true)]
         public bool RememberMe { get; set; }
 
-        /// <summary>
-        ///     This API supports the ASP.NET Core Identity default UI infrastructure and is not intended to be used
-        ///     directly from your code. This API may change or be removed in future releases.
-        /// </summary>
+        [BindProperty(SupportsGet = true)]
         public string ReturnUrl { get; set; }
 
-        /// <summary>
-        ///     This API supports the ASP.NET Core Identity default UI infrastructure and is not intended to be used
-        ///     directly from your code. This API may change or be removed in future releases.
-        /// </summary>
         public class InputModel
         {
-            /// <summary>
-            ///     This API supports the ASP.NET Core Identity default UI infrastructure and is not intended to be used
-            ///     directly from your code. This API may change or be removed in future releases.
-            /// </summary>
             [Required(ErrorMessage = "請填寫{0}。")]
             [StringLength(7, ErrorMessage = "{0}長度需為 {2} 到 {1} 個字元。", MinimumLength = 6)]
             [DataType(DataType.Text)]
             [Display(Name = "驗證碼")]
             public string TwoFactorCode { get; set; }
 
-            /// <summary>
-            ///     This API supports the ASP.NET Core Identity default UI infrastructure and is not intended to be used
-            ///     directly from your code. This API may change or be removed in future releases.
-            /// </summary>
             [Display(Name = "記住這台裝置")]
             public bool RememberMachine { get; set; }
         }
 
-        public async Task<IActionResult> OnGetAsync(bool rememberMe, string returnUrl = null)
+        public async Task<IActionResult> OnGetAsync()
         {
-            // Ensure the user has gone through the username & password screen first
-            var user = await _signInManager.GetTwoFactorAuthenticationUserAsync();
+            ModelState.Clear();
+            ReturnUrl = Url.SafeReturnUrl(ReturnUrl);
 
-            if (user == null)
-            {
-                // 直接開網址或停留太久：回登入頁重來，不要丟例外變成 500
-                return RedirectToPage("./AdminLogin", new { returnUrl });
-            }
-
-            ReturnUrl = returnUrl;
-            RememberMe = rememberMe;
-
+            // 沒先過密碼那一步就直接開網址，或停留太久：回登入頁重來
+            if (await _signInManager.GetTwoFactorAuthenticationUserAsync() == null)
+                return RedirectToPage("./AdminLogin", new { ReturnUrl });
             return Page();
         }
 
-        public async Task<IActionResult> OnPostAsync(bool rememberMe, string returnUrl = null)
+        public async Task<IActionResult> OnPostAsync()
         {
-            if (!ModelState.IsValid)
-            {
-                return Page();
-            }
-
-            returnUrl = returnUrl ?? Url.Content("~/");
+            ModelState.Remove(nameof(ReturnUrl));
+            ReturnUrl = Url.SafeReturnUrl(ReturnUrl);
+            if (!ModelState.IsValid) return Page();
 
             var user = await _signInManager.GetTwoFactorAuthenticationUserAsync();
-            if (user == null)
-            {
-                // 直接開網址或停留太久：回登入頁重來，不要丟例外變成 500
-                return RedirectToPage("./AdminLogin", new { returnUrl });
-            }
+            if (user == null) return RedirectToPage("./AdminLogin", new { ReturnUrl });
 
-            var authenticatorCode = Input.TwoFactorCode.Replace(" ", string.Empty).Replace("-", string.Empty);
-
-            var result = await _signInManager.TwoFactorAuthenticatorSignInAsync(authenticatorCode, rememberMe, Input.RememberMachine);
-
-            var userId = await _userManager.GetUserIdAsync(user);
-
+            var code = Input.TwoFactorCode.Replace(" ", string.Empty).Replace("-", string.Empty);
+            var result = await _signInManager.TwoFactorAuthenticatorSignInAsync(code, RememberMe, Input.RememberMachine);
             if (result.Succeeded)
             {
-                _logger.LogInformation("User with ID '{UserId}' logged in with 2fa.", user.Id);
-                return LocalRedirect(returnUrl);
+                _logger.LogInformation("員工 {UserNumberId} 以驗證器登入", user.UserNumberId);
+                return LocalRedirect(ReturnUrl);
             }
-            else if (result.IsLockedOut)
-            {
-                _logger.LogWarning("User with ID '{UserId}' account locked out.", user.Id);
-                return RedirectToPage("./Lockout");
-            }
-            else
-            {
-                _logger.LogWarning("Invalid authenticator code entered for user with ID '{UserId}'.", user.Id);
-                ModelState.AddModelError(string.Empty, "驗證碼不正確。");
-                return Page();
-            }
+            if (result.IsLockedOut) return RedirectToPage("./Lockout");
+            if (result.IsNotAllowed) return RedirectToPage("./AdminLogin", new { ReturnUrl });
+
+            _logger.LogWarning("員工 {UserNumberId} 輸入的驗證碼不正確", user.UserNumberId);
+            ModelState.AddModelError(string.Empty, "驗證碼不正確。");
+            return Page();
         }
     }
 }

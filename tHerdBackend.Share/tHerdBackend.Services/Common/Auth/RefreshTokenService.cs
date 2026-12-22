@@ -1,4 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
 using System;
 using System.Collections.Generic;
@@ -14,10 +15,12 @@ namespace tHerdBackend.Services.Common.Auth
 	public class RefreshTokenService : IRefreshTokenService
 	{
 		private readonly ApplicationDbContext _db;
+		private readonly ILogger<RefreshTokenService> _logger;
 
-		public RefreshTokenService(ApplicationDbContext db)
+		public RefreshTokenService(ApplicationDbContext db, ILogger<RefreshTokenService> logger)
 		{
 			_db = db;
+			_logger = logger;
 		}
 
 		public async Task<(string plainToken, RefreshTokenInfo saved)> IssueAsync(
@@ -92,13 +95,18 @@ namespace tHerdBackend.Services.Common.Auth
 			{
 				entity.RevokedAtUtc = DateTime.UtcNow;
 				await _db.SaveChangesAsync();
+				_logger.LogInformation("撤銷 refresh token {TokenId}：{Reason}", tokenId, reason);
 			}
 		}
 
-		public Task RevokeAllForUserAsync(string userId, string reason = "revoked")
-			=> _db.RefreshTokens
-				.Where(x => x.UserId == userId && x.RevokedAtUtc == null && x.ExpiresAtUtc > DateTime.UtcNow)
-				.ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAtUtc, (DateTime?)DateTime.UtcNow));
+		public async Task RevokeAllForUserAsync(string userId, string reason = "revoked")
+		{
+			var now = DateTime.UtcNow;
+			var count = await _db.RefreshTokens
+				.Where(x => x.UserId == userId && x.RevokedAtUtc == null && x.ExpiresAtUtc > now)
+				.ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAtUtc, (DateTime?)now));
+			_logger.LogInformation("撤銷帳號 {UserId} 的 {Count} 個 refresh token：{Reason}", userId, count, reason);
+		}
 
 		// ===== helpers =====
 		private static string GenerateSecureRandom(int bytes)

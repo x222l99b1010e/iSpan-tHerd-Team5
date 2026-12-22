@@ -1,116 +1,76 @@
-﻿// Licensed to the .NET Foundation under one or more agreements.
+// Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 #nullable disable
 
-using System;
 using System.ComponentModel.DataAnnotations;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
-using tHerdBackend.Core.DTOs.USER;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.Extensions.Logging;
+using tHerdBackend.Core.DTOs.USER;
+
 namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account
 {
-	[AllowAnonymous]
-	public class LoginWithRecoveryCodeModel : PageModel
+    [AllowAnonymous]
+    public class LoginWithRecoveryCodeModel : PageModel
     {
         private readonly SignInManager<ApplicationUser> _signInManager;
-        private readonly UserManager<ApplicationUser> _userManager;
         private readonly ILogger<LoginWithRecoveryCodeModel> _logger;
 
-        public LoginWithRecoveryCodeModel(
-            SignInManager<ApplicationUser> signInManager,
-            UserManager<ApplicationUser> userManager,
-            ILogger<LoginWithRecoveryCodeModel> logger)
+        public LoginWithRecoveryCodeModel(SignInManager<ApplicationUser> signInManager, ILogger<LoginWithRecoveryCodeModel> logger)
         {
             _signInManager = signInManager;
-            _userManager = userManager;
             _logger = logger;
         }
 
-        /// <summary>
-        ///     This API supports the ASP.NET Core Identity default UI infrastructure and is not intended to be used
-        ///     directly from your code. This API may change or be removed in future releases.
-        /// </summary>
         [BindProperty]
         public InputModel Input { get; set; }
 
-        /// <summary>
-        ///     This API supports the ASP.NET Core Identity default UI infrastructure and is not intended to be used
-        ///     directly from your code. This API may change or be removed in future releases.
-        /// </summary>
+        [BindProperty(SupportsGet = true)]
         public string ReturnUrl { get; set; }
 
-        /// <summary>
-        ///     This API supports the ASP.NET Core Identity default UI infrastructure and is not intended to be used
-        ///     directly from your code. This API may change or be removed in future releases.
-        /// </summary>
         public class InputModel
         {
-            /// <summary>
-            ///     This API supports the ASP.NET Core Identity default UI infrastructure and is not intended to be used
-            ///     directly from your code. This API may change or be removed in future releases.
-            /// </summary>
-            [BindProperty]
             [Required(ErrorMessage = "請填寫{0}。")]
             [DataType(DataType.Text)]
             [Display(Name = "復原碼")]
             public string RecoveryCode { get; set; }
         }
 
-        public async Task<IActionResult> OnGetAsync(string returnUrl = null)
+        public async Task<IActionResult> OnGetAsync()
         {
-            // Ensure the user has gone through the username & password screen first
-            var user = await _signInManager.GetTwoFactorAuthenticationUserAsync();
-            if (user == null)
-            {
-                // 直接開網址或停留太久：回登入頁重來，不要丟例外變成 500
-                return RedirectToPage("./AdminLogin", new { returnUrl });
-            }
+            ModelState.Clear();
+            ReturnUrl = Url.SafeReturnUrl(ReturnUrl);
 
-            ReturnUrl = returnUrl;
-
+            // 沒先過密碼那一步就直接開網址，或停留太久：回登入頁重來
+            if (await _signInManager.GetTwoFactorAuthenticationUserAsync() == null)
+                return RedirectToPage("./AdminLogin", new { ReturnUrl });
             return Page();
         }
 
-        public async Task<IActionResult> OnPostAsync(string returnUrl = null)
+        public async Task<IActionResult> OnPostAsync()
         {
-            if (!ModelState.IsValid)
-            {
-                return Page();
-            }
+            ModelState.Remove(nameof(ReturnUrl));
+            ReturnUrl = Url.SafeReturnUrl(ReturnUrl);
+            if (!ModelState.IsValid) return Page();
 
             var user = await _signInManager.GetTwoFactorAuthenticationUserAsync();
-            if (user == null)
-            {
-                // 直接開網址或停留太久：回登入頁重來，不要丟例外變成 500
-                return RedirectToPage("./AdminLogin", new { returnUrl });
-            }
+            if (user == null) return RedirectToPage("./AdminLogin", new { ReturnUrl });
 
-            var recoveryCode = Input.RecoveryCode.Replace(" ", string.Empty);
-
-            var result = await _signInManager.TwoFactorRecoveryCodeSignInAsync(recoveryCode);
-
-            var userId = await _userManager.GetUserIdAsync(user);
-
+            var result = await _signInManager.TwoFactorRecoveryCodeSignInAsync(Input.RecoveryCode.Replace(" ", string.Empty));
             if (result.Succeeded)
             {
-                _logger.LogInformation("User with ID '{UserId}' logged in with a recovery code.", user.Id);
-                return LocalRedirect(returnUrl ?? Url.Content("~/"));
+                _logger.LogInformation("員工 {UserNumberId} 以復原碼登入", user.UserNumberId);
+                return LocalRedirect(ReturnUrl);
             }
-            if (result.IsLockedOut)
-            {
-                _logger.LogWarning("User account locked out.");
-                return RedirectToPage("./Lockout");
-            }
-            else
-            {
-                _logger.LogWarning("Invalid recovery code entered for user with ID '{UserId}' ", user.Id);
-                ModelState.AddModelError(string.Empty, "復原碼不正確。");
-                return Page();
-            }
+            if (result.IsLockedOut) return RedirectToPage("./Lockout");
+            if (result.IsNotAllowed) return RedirectToPage("./AdminLogin", new { ReturnUrl });
+
+            _logger.LogWarning("員工 {UserNumberId} 輸入的復原碼不正確", user.UserNumberId);
+            ModelState.AddModelError(string.Empty, "復原碼不正確。");
+            return Page();
         }
     }
 }

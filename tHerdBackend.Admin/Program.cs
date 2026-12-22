@@ -1,25 +1,23 @@
 ﻿using CloudinaryDotNet;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.AspNetCore.Mvc.Authorization;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.IdentityModel.Tokens;
 using System.Security.Claims;
-using System.Text;
 using tHerdBackend.Admin.Infrastructure;
 using tHerdBackend.Admin.Infrastructure.Auth;
 using tHerdBackend.Composition;
 using tHerdBackend.Core.Abstractions;
+using tHerdBackend.Core.Abstractions.Security;
 using tHerdBackend.Core.DTOs.USER;
 using tHerdBackend.CS.Rcl.Areas.CS.Controllers;
 using tHerdBackend.Infra;
 using tHerdBackend.Infra.Models;
 using tHerdBackend.Services.USER;
 using tHerdBackend.UIKit.Rcl;
-using tHerdBackend.USER.Rcl;
+using tHerdBackend.USER.Rcl.Services;
 
 namespace tHerdBackend.Admin
 {
@@ -29,88 +27,40 @@ namespace tHerdBackend.Admin
         {
             var builder = WebApplication.CreateBuilder(args);
 
-            // Add services to the container.
-            var connectionString = builder.Configuration.GetConnectionString("DefaultConnection") ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
+            // 帳號（Identity）與業務資料各用一個連線字串，缺一個都不啟動，免得第一次查資料才出錯
+            var identityConnection = RequireConnectionString(builder.Configuration, "DefaultConnection");
+            var dataConnection = RequireConnectionString(builder.Configuration, "THerdDB");
+
             builder.Services.AddDbContext<ApplicationDbContext>(options =>
-                options.UseSqlServer(connectionString, sql =>
-			sql.MigrationsAssembly(typeof(ApplicationDbContext).Assembly.FullName)));
-            builder.Services.AddDatabaseDeveloperPageExceptionFilter();
+                options.UseSqlServer(identityConnection, sql =>
+                    sql.MigrationsAssembly(typeof(ApplicationDbContext).Assembly.FullName)));
+            if (builder.Environment.IsDevelopment())
+                builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 
 			builder.Services.AddDefaultIdentity<ApplicationUser>(options => { options.SignIn.RequireConfirmedAccount = true; options.SignIn.RequireConfirmedEmail = false; })
 				.AddRoles<ApplicationRole>()
 				.AddEntityFrameworkStores<ApplicationDbContext>()
+				.AddSignInManager<StaffSignInManager>()
 				.AddDefaultTokenProviders()
 				.AddErrorDescriber<ChineseIdentityErrorDescriber>();
 
 
-
-			builder.Services.AddAuthentication(options =>
-			{
-				// 預設驗證使用 Cookie（後台登入）
-				options.DefaultAuthenticateScheme = IdentityConstants.ApplicationScheme;
-				options.DefaultChallengeScheme = IdentityConstants.ApplicationScheme;
-			})
-			// 不要放在 AddDefaultIdentity 下面，這是獨立的！
-			.AddJwtBearer(JwtBearerDefaults.AuthenticationScheme, options =>
-			{
-				options.Events = new JwtBearerEvents
-				{
-					OnMessageReceived = context =>
-					{
-						// 允許 SignalR 從 QueryString 帶 Token
-						var accessToken = context.Request.Query["access_token"];
-						var path = context.HttpContext.Request.Path;
-						if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments("/chatHub"))
-							context.Token = accessToken;
-
-						return Task.CompletedTask;
-					},
-					OnChallenge = context =>
-					{
-						context.HandleResponse();
-						context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-						context.Response.ContentType = "application/json";
-						return context.Response.WriteAsync("{\"error\":\"Unauthorized\"}");
-					}
-				};
-
-				var cfg = builder.Configuration.GetSection("Jwt");
-				var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(cfg["SigningKey"]!));
-				options.TokenValidationParameters = new TokenValidationParameters
-				{
-					ValidateIssuerSigningKey = true,
-					IssuerSigningKey = key,
-					ValidateIssuer = true,
-					ValidIssuer = cfg["Issuer"],
-					ValidateAudience = true,
-					ValidAudience = cfg["Audience"],
-					ValidateLifetime = true,
-					ClockSkew = TimeSpan.Zero
-				};
-			});
-
 			// 電子郵件服務
-			builder.Services.AddTransient<IEmailSender, tHerdBackend.Services.USER.SmtpEmailSender>();
+			builder.Services.AddTransient<IEmailSender, SmtpEmailSender>();
 
-			builder.Services.AddScoped<tHerdBackend.USER.Rcl.Services.UserService>();
 			builder.Services.AddMemoryCache();
-			builder.Services.AddScoped<tHerdBackend.USER.Rcl.Services.ModuleAccessService>();
+			builder.Services.AddScoped<ModuleAccessService>();
 
 			// 內容排程：到期的發布、下架排程由背景服務執行
 			builder.Services.AddHostedService<tHerdBackend.CNT.Rcl.Areas.CNT.Services.ScheduleWorker>();
 
-			var connStr = builder.Configuration.GetConnectionString("THerdDB")!;
-
             // 註冊資料存取 (Infrastructure: Dapper + EF Core)
-            builder.Services.AddFlexInfra(connStr);
+            builder.Services.AddFlexInfra(dataConnection);
 
             // 註冊方案級服務 (Composition: 各模組的 Service + Repository)
             builder.Services.AddtHerdBackend(builder.Configuration);
 
-			//secrets.json 的設定綁定到 SmtpSettings 類別
 			builder.Services.Configure<SmtpSettings>(builder.Configuration.GetSection("SmtpSettings"));
-
-			// Identity options configuration
 
 			builder.Services.Configure<IdentityOptions>(options =>
 			{
@@ -152,14 +102,7 @@ namespace tHerdBackend.Admin
 			builder.Services.AddScoped<IUserClaimsPrincipalFactory<ApplicationUser>, AppClaimsPrincipalFactory>();
 			builder.Services.AddHttpContextAccessor();
 			builder.Services.AddScoped<ICurrentUser, CurrentUser>();
-			//Data Protection 金鑰持久化（避免重啟就讓 Cookie 失效）
-			builder.Services.AddDataProtection()
-				.PersistKeysToFileSystem(new DirectoryInfo(
-					Path.Combine(builder.Environment.ContentRootPath, "dp-keys")))
-				.SetApplicationName("tHerdBackend");
-
-            // 讀取 Cloudinary 設定
-            var cloudinarySettings = builder.Configuration.GetSection("CloudinarySettings");
+			AddKeyStorage(builder);
 
             var account = new Account(
                 builder.Configuration["CloudinarySettings:CloudName"],
@@ -170,49 +113,40 @@ namespace tHerdBackend.Admin
             var cloudinary = new Cloudinary(account) { Api = { Secure = true } };
             builder.Services.AddSingleton(cloudinary);
 
-			builder.Services.AddCors(options =>
-			{
-				options.AddPolicy("AllowFrontend", policy =>
-				{
-					policy.WithOrigins(
-						"https://localhost:7157", // 自己 Admin
-						"https://localhost:5173"  // 前台 Vue
-					)
-					.AllowAnyHeader()
-					.AllowAnyMethod()
-					.AllowCredentials();
-				});
-			});
-
 			// 全站預設需要員工身分：已登入，且至少有一個會員以外的角色（前後台共用帳號，會員不能進後台）
 			var mvc = builder.Services.AddControllersWithViews(options =>
 			{
 				var policy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser()
-					.RequireAssertion(ctx => ctx.User.FindAll(ClaimTypes.Role).Any(r => r.Value != "Member"))
+					.RequireAssertion(ctx => RoleNames.IsStaff(ctx.User.FindAll(ClaimTypes.Role).Select(r => r.Value)))
 					.Build();
 				options.Filters.Add(new AuthorizeFilter(policy));
-					// 進模組要有該模組的權限（角色與權限頁的設定）；超級管理員不受限
-					options.Filters.Add<ModuleAccessFilter>();
+				// 進模組要有該模組的權限（角色與權限頁的設定）；超級管理員不受限
+				options.Filters.Add<ModuleAccessFilter>();
+				// 讓 DataTables 用 GET 送來的 order[0][column]、search[value] 能繫結到 DataTableRequest
+				options.ValueProviderFactories.Add(new Microsoft.AspNetCore.Mvc.ModelBinding.JQueryQueryStringValueProviderFactory());
 				// 全站寫入動作驗防偽 token（開發規範 3.1）。表單由 tag helper 帶欄位，AJAX／fetch 由 admin-common.js 帶標頭
 				options.Filters.Add(new Microsoft.AspNetCore.Mvc.AutoValidateAntiforgeryTokenAttribute());
 			}).AddApplicationPart(typeof(UiKitRclMarker).Assembly)
 			  .AddApplicationPart(typeof(DashboardController).Assembly);
-			//----------------------------------------
 
-			//新增Razor Pages 規約，允許特定頁面匿名
+			// 不用登入就能開的帳號頁
 			builder.Services.AddRazorPages(options =>
 			{
 				options.Conventions.AllowAnonymousToAreaPage("Identity", "/Account/AdminLogin");
 				options.Conventions.AllowAnonymousToAreaPage("Identity", "/Account/ForgotPassword");
-				options.Conventions.AllowAnonymousToAreaPage("Identity", "/Account/ResendEmailConfirmation");
 				options.Conventions.AllowAnonymousToAreaPage("Identity", "/Account/ResetPassword");
 				// 沒有後台權限的帳號（例如會員）也要能登出
 				options.Conventions.AllowAnonymousToAreaPage("Identity", "/Account/Logout");
 
-				// 後台不開放的內建頁面：帳號由管理者建立；個人資料、信箱、密碼在「個人資料」頁維護
+				// 後台不開放的內建頁面：帳號由管理者建立（Email 直接視為已驗證）；個人資料、信箱、密碼在「個人資料」頁維護。
+				// 這些頁面由 Identity 套件提供，專案裡沒有檔案，所以一定要留在這份清單
 				var closedPages = new (string Page, string Target)[]
 				{
 					("/Account/Login", "/Identity/Account/AdminLogin"),
+					("/Account/ExternalLogin", "/Identity/Account/AdminLogin"),
+					("/Account/ConfirmEmail", "/Identity/Account/AdminLogin"),
+					("/Account/ConfirmEmailChange", "/Identity/Account/AdminLogin"),
+					("/Account/ResendEmailConfirmation", "/Identity/Account/AdminLogin"),
 					("/Account/Register", "/Identity/Account/AdminLogin"),
 					("/Account/RegisterConfirmation", "/Identity/Account/AdminLogin"),
 					("/Account/Manage/Index", "/USER/Me/Index"),
@@ -234,7 +168,6 @@ namespace tHerdBackend.Admin
 
 			var app = builder.Build();
 
-			// Configure the HTTP request pipeline.
 			if (app.Environment.IsDevelopment())
             {
                 app.UseMigrationsEndPoint();
@@ -242,7 +175,6 @@ namespace tHerdBackend.Admin
             else
             {
                 app.UseExceptionHandler("/Home/Error");
-                // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
                 app.UseHsts();
             }
 
@@ -256,8 +188,6 @@ namespace tHerdBackend.Admin
                 pages => pages.UseStatusCodePagesWithReExecute("/404"));
 
             app.UseRouting();
-
-			app.UseCors("AllowFrontend");
 
 			app.UseAuthentication();
 
@@ -275,56 +205,31 @@ namespace tHerdBackend.Admin
                 pattern: "{controller=Home}/{action=Index}/{id?}");
             app.MapRazorPages();
 
-			// === 自動建立 SuperAdmin 帳號 ===
-			using (var scope = app.Services.CreateScope())
-			{
-				var services = scope.ServiceProvider;
-				var userMgr = services.GetRequiredService<UserManager<ApplicationUser>>();
-				var roleMgr = services.GetRequiredService<RoleManager<ApplicationRole>>();
-				var cfg = builder.Configuration;
-
-				// 2️⃣ 建立超級管理員帳號
-				var email = cfg["SuperAdminAccount"];
-				var password = cfg["SuperAdminPassword"];
-
-				var superAdmin = await userMgr.FindByEmailAsync(email);
-				if (superAdmin == null)
-				{
-					superAdmin = new ApplicationUser
-					{
-						UserName = email,
-						Email = email,
-						EmailConfirmed = true,
-						LastName = "系統",
-						FirstName = "管理員",
-						UserNumberId = 1,
-						IsActive = true,
-						CreatedDate = DateTime.Now,
-					};
-					var result = await userMgr.CreateAsync(superAdmin, password);
-					if (result.Succeeded)
-					{
-						Console.WriteLine($"✅ Created SuperAdmin: {email}");
-						// 角色名稱和 RoleInitializer、UserInitializer 一致
-						await userMgr.AddToRoleAsync(superAdmin, "超級管理員");
-					}
-					else
-					{
-						Console.WriteLine($"⚠️ Create SuperAdmin failed: {string.Join(", ", result.Errors.Select(e => e.Description))}");
-					}
-				}
-				else
-				{
-					Console.WriteLine($"ℹ️ SuperAdmin already exists: {email}");
-					if (!await userMgr.IsInRoleAsync(superAdmin, "超級管理員"))
-					{
-						await userMgr.AddToRoleAsync(superAdmin, "超級管理員");
-						Console.WriteLine($"✅ Re-added SuperAdmin role to existing user");
-					}
-				}
-			}
+			await IdentitySeeder.SeedAsync(app.Services, app.Configuration);
 
 			app.Run();
+        }
+
+        private static string RequireConnectionString(IConfiguration config, string name)
+            => config.GetConnectionString(name)
+                ?? throw new InvalidOperationException($"設定缺少連線字串 ConnectionStrings:{name}");
+
+        /// <summary>
+        /// 登入 cookie、防偽 token、重設密碼連結都用這組金鑰加密，存起來重啟才不會讓大家被登出。
+        /// 拿到金鑰就能偽造登入，所以放在專案資料夾以外，並用 Windows 帳號加密。
+        /// 位置可用 DataProtection:KeyPath 指定，預設在執行帳號的 LocalAppData
+        /// </summary>
+        private static void AddKeyStorage(WebApplicationBuilder builder)
+        {
+            var path = builder.Configuration["DataProtection:KeyPath"];
+            if (string.IsNullOrWhiteSpace(path))
+                path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "tHerd", "AdminKeys");
+
+            var protection = builder.Services.AddDataProtection()
+                .SetApplicationName("tHerdBackend.Admin")
+                .PersistKeysToFileSystem(new DirectoryInfo(path));
+            if (OperatingSystem.IsWindows())
+                protection.ProtectKeysWithDpapi();
         }
     }
 }

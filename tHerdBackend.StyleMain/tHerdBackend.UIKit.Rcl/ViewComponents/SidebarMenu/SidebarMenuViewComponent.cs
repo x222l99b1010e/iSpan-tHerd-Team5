@@ -1,90 +1,74 @@
-﻿using tHerdBackend.Core.DTOs.SYS;
-using tHerdBackend.Core.DTOs.USER;               // ApplicationUser, ApplicationRole
-using tHerdBackend.Core.Interfaces.SYS;
-using tHerdBackend.Infra.Models;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Identity;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Routing;
-using Microsoft.EntityFrameworkCore;
+using System.Reflection;
 using System.Security.Claims;
-
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Controllers;
+using Microsoft.AspNetCore.Mvc.Infrastructure;
+using Microsoft.AspNetCore.Routing;
+using tHerdBackend.Core.Abstractions.Security;
+using tHerdBackend.Core.DTOs.SYS;
+using tHerdBackend.Core.Interfaces.SYS;
+using tHerdBackend.Services.USER;
 
 namespace tHerdBackend.UIKit.Rcl.ViewComponents.SidebarMenu
 {
+	/// <summary>
+	/// 側欄選單：只列出這個帳號真的打得開的頁面。
+	/// 模組用和權限檢查同一套判斷，控制器限定角色的頁面（例如員工管理）也一併過濾
+	/// </summary>
 	public class SidebarMenuViewComponent : ViewComponent
 	{
 		private readonly ISysProgramConfigRepository _menu;
-		private readonly tHerdDBContext _db;        // 讀 USER_RoleModule
-		private readonly ApplicationDbContext _app; // 讀 AspNetUserRoles
+		private readonly ModuleAccessService _access;
+		private readonly IActionDescriptorCollectionProvider _actions;
 
 		public SidebarMenuViewComponent(
 			ISysProgramConfigRepository menu,
-			tHerdDBContext db,
-			ApplicationDbContext app)
+			ModuleAccessService access,
+			IActionDescriptorCollectionProvider actions)
 		{
 			_menu = menu;
-			_db = db;
-			_app = app;
+			_access = access;
+			_actions = actions;
 		}
 
 		public async Task<IViewComponentResult> InvokeAsync()
 		{
-			// 1) 目前使用者
-			var userId = HttpContext.User.FindFirstValue(ClaimTypes.NameIdentifier);
-			if (string.IsNullOrEmpty(userId))
-			{
-				setRouteToViewData();
-				return View("Default", Enumerable.Empty<MenuModuleDto>());
-			}
+			SetCurrentRoute();
 
-			// 2) 取使用者 RoleId 清單（從 AspNetUserRoles）
-			var roleIds = await _app.UserRoles
-				.Where(ur => ur.UserId == userId)
-				.Select(ur => ur.RoleId)
-				.ToListAsync();
+			var roles = HttpContext.User.FindAll(ClaimTypes.Role).Select(c => c.Value).ToList();
+			var isSuperAdmin = roles.Contains(RoleNames.SuperAdmin);
+			var allowed = isSuperAdmin ? null : await _access.GetModulesAsync(roles);
 
-			if (roleIds.Count == 0)
-			{
-				setRouteToViewData();
-				return View("Default", Enumerable.Empty<MenuModuleDto>());
-			}
+			var menu = (await _menu.GetSidebarAsync())
+				.Where(m => allowed == null || allowed.Contains(m.ModuleId ?? string.Empty))
+				.ToList();
+			foreach (var module in menu)
+				module.Items = module.Items.Where(item => CanOpen(item, roles)).ToList();
 
-			// 3) 依角色查可見模組代號（USER_RoleModule.ModuleId）
-			var allowedModules = await _db.UserRoleModules
-				.Where(rm => roleIds.Contains(rm.AdminRoleId))
-				.Select(rm => rm.ModuleId)
-				.Distinct()
-				.ToListAsync();
-
-			if (allowedModules.Count == 0)
-			{
-				setRouteToViewData();
-				return View("Default", Enumerable.Empty<MenuModuleDto>());
-			}
-
-			// 4) 取選單資料後依權限過濾
-			//      直接用 SQL 過濾，效率更好。這裡先在記憶體過濾即可。
-			var modules = await _menu.GetSidebarAsync(); // IEnumerable<MenuModuleDto>
-
-			var filtered = modules.Where(m => !string.IsNullOrWhiteSpace(m.ModuleId)
-							   && allowedModules.Contains(m.ModuleId!))
-								.ToList();
-
-			// 5) 傳目前路由給 View 判斷 active／show
-			setRouteToViewData();
-
-			return View("Default", filtered);
+			return View("Default", menu.Where(m => m.Items.Count > 0));
 		}
 
-		private void setRouteToViewData()
+		private bool CanOpen(MenuItemDto item, List<string> roles)
 		{
-			ViewData["CurrentArea"] = (string?)RouteData.Values["area"]
-				?? HttpContext.GetRouteValue("area")?.ToString() ?? string.Empty;
-			ViewData["CurrentController"] = (string?)RouteData.Values["controller"]
-				?? HttpContext.GetRouteValue("controller")?.ToString() ?? string.Empty;
-			ViewData["CurrentAction"] = (string?)RouteData.Values["action"]
-				?? HttpContext.GetRouteValue("action")?.ToString() ?? string.Empty;
+			var controller = _actions.ActionDescriptors.Items
+				.OfType<ControllerActionDescriptor>()
+				.FirstOrDefault(a => string.Equals(a.ControllerName, item.Controller, StringComparison.OrdinalIgnoreCase)
+					&& a.RouteValues.TryGetValue("area", out var area) && string.Equals(area, item.Area, StringComparison.OrdinalIgnoreCase));
+			var required = controller?.ControllerTypeInfo.GetCustomAttributes<AuthorizeAttribute>()
+				.Select(a => a.Roles)
+				.Where(r => !string.IsNullOrEmpty(r)) ?? Enumerable.Empty<string?>();
+			return required.All(r => r!.Split(',', StringSplitOptions.TrimEntries).Any(roles.Contains));
+		}
+
+		// 目前路由給 View 判斷哪個模組展開、哪一項標示
+		private void SetCurrentRoute()
+		{
+			string Value(string key) => RouteData.Values[key]?.ToString()
+				?? HttpContext.GetRouteValue(key)?.ToString() ?? string.Empty;
+			ViewData["CurrentArea"] = Value("area");
+			ViewData["CurrentController"] = Value("controller");
+			ViewData["CurrentAction"] = Value("action");
 		}
 	}
 }

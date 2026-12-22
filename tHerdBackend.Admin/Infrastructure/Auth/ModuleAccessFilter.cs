@@ -2,7 +2,8 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
-using tHerdBackend.USER.Rcl.Services;
+using tHerdBackend.Core.Abstractions.Security;
+using tHerdBackend.Services.USER;
 
 namespace tHerdBackend.Admin.Infrastructure.Auth
 {
@@ -15,9 +16,13 @@ namespace tHerdBackend.Admin.Infrastructure.Auth
 		private static readonly HashSet<string> Modules = new(StringComparer.OrdinalIgnoreCase)
 			{ "CNT", "CS", "MKT", "ORD", "PROD", "SUP", "SYS", "USER" };
 
-		// SYS 是各模組共用的圖片上傳與檔案清單，只有這兩個專屬頁面要有 SYS 模組，其餘端點有任一模組即可
-		private static readonly HashSet<string> SysOnlyControllers = new(StringComparer.OrdinalIgnoreCase)
-			{ "Images", "UploadTest" };
+		// SYS 裡被各模組頁面共用的圖片上傳、檔案清單：有任一模組就能用。沒列在這裡的（圖片管理的搬移、批次刪除等）
+		// 都要有 SYS 模組；新增端點預設也是要 SYS 模組，真的要共用才加進來
+		private static readonly HashSet<string> SharedSysActions = new(StringComparer.OrdinalIgnoreCase)
+		{
+			"Images/RenderFileListPartial", "Images/GetFileDetail", "Images/UpdateFile", "Images/DeleteFile",
+			"UploadTest/SaveFiles", "UploadTest/GetFilesByProg"
+		};
 
 		private readonly ModuleAccessService _access;
 
@@ -34,7 +39,7 @@ namespace tHerdBackend.Admin.Infrastructure.Auth
 			if (string.IsNullOrEmpty(area) || !Modules.Contains(area)) return;
 
 			var roles = http.User.FindAll(ClaimTypes.Role).Select(c => c.Value).ToList();
-			if (roles.Contains(AccountGuard.SuperAdminRole)) return;
+			if (roles.Contains(RoleNames.SuperAdmin)) return;
 
 			var controller = values["controller"] as string ?? string.Empty;
 			var action = values["action"] as string ?? string.Empty;
@@ -46,7 +51,7 @@ namespace tHerdBackend.Admin.Infrastructure.Auth
 			var modules = await _access.GetModulesAsync(roles);
 
 			var allowed = area.Equals("SYS", StringComparison.OrdinalIgnoreCase)
-				&& !(SysOnlyControllers.Contains(controller) && action.Equals("Index", StringComparison.OrdinalIgnoreCase))
+				&& SharedSysActions.Contains($"{controller}/{action}")
 				? modules.Count > 0
 				: modules.Contains(area);
 			if (allowed) return;
