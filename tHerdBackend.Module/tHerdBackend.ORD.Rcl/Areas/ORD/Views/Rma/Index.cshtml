@@ -6,221 +6,6 @@
 
 @section Styles {
     <style>
-        /* ===== 主題變數 ===== */
-        :root {
-            --brand-500: var(--admin-primary);
-            --brand-600: var(--admin-primary-hover);
-            --brand-700: var(--admin-primary-active);
-            --bs-primary: var(--brand-500);
-            --bs-primary-rgb: var(--admin-primary-rgb);
-            /* 列底色跟著後台共用列表樣式（admin-common.css） */
-            --row-odd: var(--grid-row-odd);
-            --row-even: var(--grid-row-even);
-            --row-hover: var(--grid-row-hover);
-            --row-selected: #eadff4;
-        }
-
-        /* ===== 基礎設定 ===== */
-        td.order-toggle {
-            cursor: pointer;
-            color: #622872;
-            text-decoration: underline;
-        }
-
-        tr.shown td.order-toggle {
-            font-weight: bold;
-        }
-
-        .text-purple2 {
-            color: var(--admin-primary);
-        }
-
-        .order-detail-card {
-            background: #f9f9f9;
-            padding: 1rem;
-            margin-bottom: 1rem;
-            border-radius: .5rem;
-            border: 1px solid #ddd;
-        }
-
-        .order-summary {
-            text-align: right;
-            margin-top: 1rem;
-        }
-
-        #jumpPageInput {
-            width: 80px;
-            display: inline-block;
-            text-align: center;
-        }
-
-        th.no-sort::after {
-            display: none !important;
-        }
-
-        /* ===== 表格樣式（第一欄同色版） ===== */
-        table.rcl-table {
-            border-collapse: separate;
-            border-spacing: 0;
-        }
-
-            /* 第一欄設為導引條定位容器，但不強制白底 */
-            table.rcl-table > tbody > tr > td:first-child {
-                position: relative;
-            }
-
-            /* 奇數列：所有欄位包含第一欄 */
-            table.rcl-table > tbody > tr:nth-of-type(odd) > td {
-                background: var(--row-odd) !important;
-            }
-
-            /* 偶數列：所有欄位包含第一欄 */
-            table.rcl-table > tbody > tr:nth-of-type(even) > td {
-                background: var(--row-even) !important;
-            }
-
-            /* hover：所有欄位包含第一欄 */
-            table.rcl-table > tbody > tr:hover > td {
-                background: var(--row-hover) !important;
-            }
-
-            /* 勾選行：所有欄位包含第一欄 */
-            table.rcl-table > tbody > tr.is-selected > td {
-                background: var(--row-selected) !important;
-            }
-
-            /* child 明細列不吃 hover */
-            table.rcl-table > tbody > tr.child > td {
-                background: inherit !important;
-            }
-
-            /* 平滑過渡 */
-            table.rcl-table > tbody > tr > td {
-                transition: background-color .18s ease;
-            }
-
-            /* ===== 左側導引條 ===== */
-            table.rcl-table > tbody > tr:hover > td:first-child::before,
-            table.rcl-table > tbody > tr.is-selected > td:first-child::before {
-                content: "";
-                position: absolute;
-                left: -2px;
-                top: -2px;
-                bottom: -2px;
-                width: 6px;
-                background: var(--brand-500);
-                pointer-events: none;
-                z-index: 1;
-            }
-
-            table.rcl-table > tbody > tr.is-selected > td:first-child::before {
-                background: var(--brand-600);
-            }
-
-        /* ===== 狀態按鈕樣式 ===== */
-        .status-btn {
-            border-radius: 20px;
-            font-weight: 500;
-            padding: 8px 16px;
-            margin: 2px;
-            border: none;
-            text-decoration: none;
-            display: inline-block;
-            transition: all 0.3s ease;
-        }
-
-            .status-btn.active {
-                color: white;
-                box-shadow: 0 2px 4px rgba(0,0,0,0.2);
-            }
-
-            .status-btn:not(.active) {
-                background-color: #f8f9fa;
-                color: #6c757d;
-                border: 1px solid #dee2e6;
-            }
-
-                .status-btn:not(.active):hover {
-                    background-color: #e9ecef;
-                    color: #495057;
-                    text-decoration: none;
-                }
-
-        /* 各狀態顏色 */
-        .status-all.active {
-            background-color: var(--admin-neutral);
-        }
-
-        .status-pending.active {
-            background-color: var(--admin-warning);
-            color: var(--admin-warning-text) !important;
-        }
-
-        .status-review.active {
-            background-color: var(--admin-info);
-        }
-
-        .status-refunding.active {
-            background-color: var(--admin-info);
-        }
-
-        .status-reshipping.active {
-            background-color: var(--admin-info);
-        }
-
-        .status-done.active {
-            background-color: var(--admin-success);
-        }
-
-        .status-rejected.active {
-            background-color: var(--admin-danger);
-        }
-
-        /* ===== Switch 開關樣式 ===== */
-        .form-switch .form-check-input:checked {
-            background-color: var(--brand-500) !important;
-            border-color: var(--brand-500) !important;
-        }
-
-        .form-check-input:focus {
-            box-shadow: 0 0 0 .25rem rgba(var(--admin-primary-rgb),.25) !important;
-        }
-
-        .form-check-input:disabled:checked {
-            background-color: #9a72b0 !important;
-            border-color: #9a72b0 !important;
-        }
-
-        /* ===== DataTable 自定義樣式 ===== */
-        .dataTables_wrapper .dataTables_length,
-        .dataTables_wrapper .dataTables_filter,
-        .dataTables_wrapper .dataTables_info,
-        .dataTables_wrapper .dataTables_processing,
-        .dataTables_wrapper .dataTables_paginate {
-            display: none;
-        }
-
-        /* ===== 覆蓋預設表格條紋 ===== */
-        table.rcl-table.table-striped > tbody > tr:nth-of-type(odd),
-        table.rcl-table.table-striped > tbody > tr:nth-of-type(even) {
-            background-color: transparent !important;
-        }
-
-        table.rcl-table.dataTable.stripe tbody tr.odd,
-        table.rcl-table.dataTable.display tbody tr.odd,
-        table.rcl-table.dataTable.stripe tbody tr.even,
-        table.rcl-table.dataTable.display tbody tr.even {
-            background-color: transparent !important;
-        }
-
-
-        /* 列表表格—內容靠左 */
-        #rmaTable th,
-        #rmaTable td {
-            text-align: left;
-            vertical-align: middle; /* 單行/多行都置中 */
-        }
-
         /* Modal 內兩張明細表—全部置中 */
         #rmaDetailModal table th,
         #rmaDetailModal table td {
@@ -232,12 +17,6 @@
         #rmaDetailModal table tbody td:nth-child(1),
         #rmaDetailModal table tbody td:nth-child(2) {
             text-align: left;
-        }
-
-        /* DataTables 空資料列也置中 */
-        #rmaTable td.dataTables_empty,
-        #rmaTable td.dt-empty {
-            text-align: center !important;
         }
 
         /* === Outline Segmented Buttons（預設邊框＋文字，hover/active 變實心） === */
@@ -272,45 +51,26 @@
 
         /* 各狀態色（只設定 --clr，其它互動統一套上面規則） */
         .seg-all {
-            --clr: #6c757d;
+            --clr: var(--admin-neutral);
         }
 
         .seg-pending {
-            --clr: #ffc107;
-            color: #b08a00;
-        }
-        /* 初始字色較深，hover/active 仍會變實心 */
-        .seg-review {
-            --clr: #17a2b8;
+            --clr: #8a5a00;
         }
 
-        .seg-refunding {
-            --clr: #007bff;
-        }
-
+        .seg-review,
+        .seg-refunding,
         .seg-reshipping {
-            --clr: #6f42c1;
+            --clr: var(--admin-info);
         }
 
         .seg-done {
-            --clr: #28a745;
+            --clr: var(--admin-success);
         }
 
         .seg-rejected {
-            --clr: #dc3545;
+            --clr: var(--admin-danger);
         }
-
-        /* 表格 # 連結維持同風格 */
-        a.id-link {
-            color: var(--admin-primary);
-            text-decoration: underline;
-        }
-
-            a.id-link:hover {
-                color: var(--admin-primary-active);
-            }
-
-
     </style>
 }
 
@@ -399,7 +159,7 @@
 
 
         <!-- 列表 -->
-        <table id="rmaTable" class="dt-loading table align-middle rcl-table">
+        <table id="rmaTable" class="dt-loading table align-middle">
             <thead class="table-light">
                 <tr>
                     <th style="width:80px">#</th>
@@ -416,7 +176,7 @@
                 {
                     <tr>
                         <td>
-                            <a class="id-link" href="javascript:void(0)" onclick="openRmaDetail(@r.ReturnRequestId)">
+                            <a class="cell-link" href="javascript:void(0)" onclick="openRmaDetail(@r.ReturnRequestId)">
                                 #@r.ReturnRequestId
                             </a>
                         </td>

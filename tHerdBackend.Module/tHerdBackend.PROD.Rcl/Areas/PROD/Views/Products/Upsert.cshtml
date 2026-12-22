@@ -19,49 +19,9 @@
 @section Styles {
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" integrity="sha384-OXVF05DQEe311p6ohU11NwlnX08FzMCsyoXzGOaL+83dKAb3qS17yZJxESl8YrJQ" crossorigin="anonymous" />
     <style>
-        /* === 全站一致：紫色主題 === */
-        .card-header {
-            background-color: var(--admin-primary);
-            color: #fff;
-        }
-
-            .card-header .btn {
-                color: #fff;
-                border-color: rgba(255,255,255,.35);
-            }
-
-                .card-header .btn:hover {
-                    background: rgba(255,255,255,.1);
-                    color: #fff;
-                }
-
-        /* 區塊內的次標題列：同一個主色調淡 */
+        /* 區塊內的次標題列 */
         .card-header.sub-header {
-            background-color: color-mix(in srgb, var(--admin-primary) 72%, #fff);
-        }
-
-        .text-purple2 {
-            color: var(--admin-primary) !important;
-        }
-
-        /* 表單聚焦同色系 */
-        .form-control:focus, .form-select:focus {
-            border-color: var(--admin-primary);
-            box-shadow: 0 0 0 .2rem rgba(var(--admin-primary-rgb),.15);
-        }
-
-        label.form-label.fw-bold {
-            color: #4d4d4d;
-        }
-
-        /* 滑動開關：開啟綠、關閉灰，與清單一致 */
-        .form-check-input.publish-toggle:checked {
-            background-color: #28a745 !important;
-            border-color: #28a745 !important;
-        }
-
-        .form-check-input.publish-toggle:focus {
-            box-shadow: 0 0 0 .2rem rgba(40,167,69,.25);
+            background-color: var(--admin-primary-soft);
         }
 
         /* 必填星號（可選） */
@@ -124,14 +84,14 @@
         /* 滑鼠/鍵盤「反白」中的項目（hover/arrow 移動到的項目） */
         .select2-container--default
         .select2-results__option--highlighted[aria-selected] {
-            background: var(--admin-primary) !important; /* 亮一點的紫 */
+            background: var(--admin-primary) !important;
             color: #fff !important;
         }
 
-        /* 已經「被選取」的項目（Select2 會把它變灰，這裡改成紫底白字） */
+        /* 已經「被選取」的項目（Select2 會把它變灰，這裡改成主色底白字） */
         .select2-container--default
         .select2-results__option[aria-selected="true"] {
-            background: var(--admin-primary) !important; /* 主紫 */
+            background: var(--admin-primary) !important;
             color: #fff !important;
             font-weight: 600;
         }
@@ -175,8 +135,8 @@
 
         /* 標籤 badge 樣式 */
         #specConfigTags .badge {
-            background-color: #F5E2AD !important; /* 淺紫底 */
-            color: #5a2d82; /* 深紫字 */
+            background-color: var(--admin-primary-soft) !important;
+            color: var(--admin-primary-active);
             font-size: 1.5rem;
             padding: 0.5rem 0.75rem;
             border-radius: 50rem; /* pill 圓角 */
@@ -188,7 +148,6 @@
             #specConfigTags .badge .btn-close {
                 margin-left: 0.5rem;
                 font-size: 0.6rem;
-                filter: invert(20%) sepia(20%) saturate(400%) hue-rotate(250deg);
                 opacity: 0.7;
             }
 
@@ -198,15 +157,15 @@
 
         /* 新增按鈕 hover 效果 */
         button[data-bs-target="#tagModal"]:hover {
-            background-color: #f0ebf8; /* 淺背景 */
-            border-color: #5a2d82;
-            color: #5a2d82;
+            background-color: var(--admin-primary-soft);
+            border-color: var(--admin-primary);
+            color: var(--admin-primary);
         }
 
         .spec-label {
             font-weight: 600;
             font-size: 1rem;
-            color: #5a2d82; /* 深紫字 */
+            color: var(--admin-primary-active);
             position: relative;
             padding-left: 0.75rem;
             margin-bottom: 0.75rem;
@@ -246,7 +205,7 @@
 
             .btn-icon:hover {
                 transform: scale(1.3);
-                color: #4b176c;
+                color: var(--admin-primary-active);
             }
 
         .table-warning {
@@ -288,7 +247,7 @@
         }
 
         .carousel-thumbnails img.active {
-            border-color: var(--admin-primary); /* 主題紫 */
+            border-color: var(--admin-primary);
             opacity: 1;
         }
 
@@ -312,7 +271,7 @@
         }
 
         .carousel-indicators .active {
-            background-color: #9d4edd;
+            background-color: var(--admin-primary-active);
             transform: scale(1.2);
         }
 
@@ -330,13 +289,13 @@
         }
 
         .img-item.selected {
-            outline: 3px solid #007bff;
+            outline: 3px solid var(--admin-primary);
             border-radius: 6px;
         }
 
         .select-file:checked + img,
         .select-file:checked + video {
-            outline: 3px solid #0d6efd;
+            outline: 3px solid var(--admin-primary);
         }
     </style>
 }
@@ -347,12 +306,12 @@
                 <!-- 左側分類 -->
             <div class="col-md-2">
                 <div class="card shadow-sm h-100">
-                    <div class="card-header bg-light d-flex justify-content-between align-items-center">
-                        <h6 class="fw-bold text-purple2 mb-0">分類設定</h6>
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h6 class="fw-bold mb-0">分類設定</h6>
 
                         <!-- 新增 icon 按鈕靠右 -->
                         <button type="button" 
-                                class="btn btn-icon text-purple2" 
+                                class="btn btn-icon text-primary" 
                                 data-bs-toggle="modal" 
                                 data-bs-target="#addCategoryModal" 
                                 title="新增分類">
@@ -1030,7 +989,7 @@
           const i = container.querySelectorAll(".draggable-tag").length;
 
           const span = document.createElement("span");
-          span.className = "badge bg-purple2 draggable-tag";
+          span.className = "badge draggable-tag";
             span.innerHTML = `
               ${tHerd.escapeHtml(cfg.GroupName)}
               <button type="button" class="btn-close btn-close-white ms-1" onclick="removeTag(this)"></button>
@@ -1054,7 +1013,7 @@
 
           specConfigs.forEach((cfg, i) => {
             const span = document.createElement("span");
-            span.className = "badge bg-purple2 draggable-tag";
+            span.className = "badge draggable-tag";
             span.innerHTML = `
               ${tHerd.escapeHtml(cfg.GroupName)}
               <button type="button" class="btn-close btn-close-white ms-1" onclick="removeTag(this)"></button>

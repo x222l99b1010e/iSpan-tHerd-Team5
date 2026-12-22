@@ -1507,9 +1507,9 @@
 
         .media-item.card.selected {
             /* 1. 加上清晰的藍色外框 */
-            border-color: #0d6efd; /* Bootstrap Primary Blue */
+            border-color: var(--admin-primary);
             /* 2. 加上對應的陰影，讓卡片"浮"起來 */
-            box-shadow: 0 4px 14px rgba(13, 110, 253, 0.35);
+            box-shadow: 0 4px 14px rgba(var(--admin-primary-rgb), .35);
             /* 3. 稍微放大，增加動態感 */
             transform: scale(1.02);
         }

@@ -5,124 +5,21 @@
 
 @section Styles {
     <style>
-        /* ===== 主題變數 ===== */
-        :root {
-            --brand-500: var(--admin-primary);
-            --brand-600: var(--admin-primary-hover);
-            --brand-700: var(--admin-primary-active);
-            --bs-primary: var(--brand-500);
-            --bs-primary-rgb: var(--admin-primary-rgb);
-            /* 列底色跟著後台共用列表樣式（admin-common.css） */
-            --row-odd: var(--grid-row-odd);
-            --row-even: var(--grid-row-even);
-            --row-hover: var(--grid-row-hover);
-            --row-selected: #eadff4;
-        }
-
-        /* ===== 基礎設定 ===== */
-        td.order-toggle {
-            cursor: pointer;
-            color: #622872;
-            text-decoration: underline;
-        }
-
-        tr.shown td.order-toggle {
-            font-weight: bold;
-        }
-
+        /* 點訂單編號展開的明細 */
         .order-detail-card {
-            background: #f9f9f9;
             padding: 1rem;
             margin-bottom: 1rem;
+            background: #fff;
+            border: 1px solid var(--grid-card-border);
             border-radius: .5rem;
-            border: 1px solid #ddd;
         }
 
         .order-summary {
-            text-align: right;
             margin-top: 1rem;
+            text-align: right;
         }
 
-
-        th.no-sort::after {
-            display: none !important;
-        }
-
-        /* ===== 表格樣式（第一欄同色版） ===== */
-        table.rcl-table {
-            border-collapse: separate;
-            border-spacing: 0;
-        }
-
-            /* 第一欄設為導引條定位容器，但不強制白底 */
-            table.rcl-table > tbody > tr > td:first-child {
-                position: relative;
-            }
-
-            /* 奇數列：所有欄位包含第一欄 */
-            table.rcl-table > tbody > tr:nth-of-type(odd) > td {
-                background: var(--row-odd) !important;
-            }
-
-            /* 偶數列：所有欄位包含第一欄 */
-            table.rcl-table > tbody > tr:nth-of-type(even) > td {
-                background: var(--row-even) !important;
-            }
-
-            /* hover：所有欄位包含第一欄 */
-            table.rcl-table > tbody > tr:hover > td {
-                background: var(--row-hover) !important;
-            }
-
-            /* 勾選行：所有欄位包含第一欄 */
-            table.rcl-table > tbody > tr.is-selected > td {
-                background: var(--row-selected) !important;
-            }
-
-            /* child 明細列不吃 hover */
-            table.rcl-table > tbody > tr.child > td {
-                background: inherit !important;
-            }
-
-            /* 平滑過渡 */
-            table.rcl-table > tbody > tr > td {
-                transition: background-color .18s ease;
-            }
-
-            /* ===== 左側導引條 ===== */
-            table.rcl-table > tbody > tr:hover > td:first-child::before,
-            table.rcl-table > tbody > tr.is-selected > td:first-child::before {
-                content: "";
-                position: absolute;
-                left: -2px;
-                top: -2px;
-                bottom: -2px;
-                width: 6px;
-                background: var(--brand-500);
-                pointer-events: none;
-                z-index: 1;
-            }
-
-            table.rcl-table > tbody > tr.is-selected > td:first-child::before {
-                background: var(--brand-600);
-            }
-
-        /* ===== Switch 開關樣式 ===== */
-        .form-switch .form-check-input:checked {
-            background-color: var(--brand-500) !important;
-            border-color: var(--brand-500) !important;
-        }
-
-        .form-check-input:focus {
-            box-shadow: 0 0 0 .25rem rgba(var(--admin-primary-rgb),.25) !important;
-        }
-
-        .form-check-input:disabled:checked {
-            background-color: #9a72b0 !important;
-            border-color: #9a72b0 !important;
-        }
-
-        /* ===== SweetAlert2 樣式 ===== */
+        /* 批次更改狀態的彈窗 */
         .rcl-bulk .swal2-html-container {
             padding: 0 1rem !important;
             max-height: 70vh;
@@ -165,19 +62,6 @@
                 min-width: 0 !important;
                 box-sizing: border-box;
             }
-
-        /* ===== 覆蓋預設表格條紋 ===== */
-        table.rcl-table.table-striped > tbody > tr:nth-of-type(odd),
-        table.rcl-table.table-striped > tbody > tr:nth-of-type(even) {
-            background-color: transparent !important;
-        }
-
-        table.rcl-table.dataTable.stripe tbody tr.odd,
-        table.rcl-table.dataTable.display tbody tr.odd,
-        table.rcl-table.dataTable.stripe tbody tr.even,
-        table.rcl-table.dataTable.display tbody tr.even {
-            background-color: transparent !important;
-        }
     </style>
 }
 
@@ -265,7 +149,7 @@
 
         <!-- 主表格（移除操作欄） -->
         <div class="table-responsive">
-            <table id="ordersTable" class="dt-loading table rcl-table" width="100%">
+            <table id="ordersTable" class="dt-loading table grid-select" width="100%">
                 <thead>
                     <tr>
                         <th class="no-sort"><input type="checkbox" id="selectAll" /></th>
@@ -284,7 +168,7 @@
                     {
                         <tr data-id="@order.OrderId">
                             <td><input type="checkbox" class="row-check" value="@order.OrderId" /></td>
-                            <td class="order-toggle">@order.OrderNo</td>
+                            <td class="cell-link order-toggle">@order.OrderNo</td>
                             <td>@order.UserName</td>
                             <td>
                                 <select class="form-select form-select-sm status-dropdown" data-id="@order.OrderId" data-field="PaymentStatus">

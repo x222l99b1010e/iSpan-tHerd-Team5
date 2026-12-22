@@ -18,17 +18,18 @@
        bg-danger     負向 / 異常   已刪除、失敗、黑名單、拒絕
        bg-info       進行中        處理中、退款中
      分類、類型、標籤這類「不是狀態」的資訊：
-       一般用 badge-tag（品牌紫），靠文字與圖示區分；
+       一般用 badge-tag（主色），靠文字與圖示區分；
        需要一眼分出類別時（例如內容模組的文章分類）用 badge-cat-*，每個類別固定一色，
        這組顏色刻意避開上面的狀態色，不會跟狀態混在一起。
 
    頁面標題
-     版型左上角的頁面標題（page-title）加粗、深色；頁面內不必再放一次同樣的大標題。
+     上方列左側的頁面標題（page-title）由版型輸出：清單頁用選單名稱，其他頁用 ViewData["Title"]。
+     頁面內不要再放一次同樣的大標題。
 
-   列表（datagrid）外觀：全後台一致，以供應商模組的品牌列表為準
-     外框：白底圓角卡片、淡陰影；卡片標題（h5 / h6）左側加品牌紫色條，不用灰底標題列。
+   列表（datagrid）外觀：全後台一致
+     外框：白底圓角卡片、細框線；卡片標題（h5 / h6）左側加主色條，不用灰底標題列。
      有 .list-head 的卡片（清單版面）即使裡面沒有表格也套用同一外觀。
-     表頭：白底、深色粗體；列：單雙列交錯底色（斑馬紋，淡紫 / 白），滑鼠移過加深。
+     表頭：白底、深色粗體；列：單雙列交錯底色（斑馬紋），滑鼠移過加深。
      卡片內含 DataTables 表格或 table-list 表格時自動套用，頁面不需要自己寫表頭、條紋、hover 顏色。
      表格不用 table-bordered（直線格線），也不要再包一層有邊框的容器。
      捲軸：列表區有最大高度（依畫面高度），資料列放不下時右側出現可拖曳的捲軸、表頭固定不動，
@@ -68,20 +69,27 @@
    ========================================================= */
 
 :root {
-    --admin-primary: #6941c6;
-    --admin-primary-hover: #5835ab;
-    --admin-primary-active: #482a8f;
-    --admin-primary-rgb: 105, 65, 198;
-    --admin-primary-soft: #f3f0ff;
-    --admin-primary-soft-border: #ddd3fb;
-    --admin-sidebar-top: #4a3490;
-    --admin-sidebar-bottom: #2c1f57;
+    --admin-primary: #006f82; /* logo 的藍綠色 */
+    --admin-primary-hover: #005a6a;
+    --admin-primary-active: #004753;
+    --admin-primary-rgb: 0, 111, 130;
+    --admin-primary-soft: #e8f3f5;
+    --admin-primary-soft-border: #b5d6dc;
 
-    --admin-neutral: #667085;
-    --admin-neutral-text: #344054;
-    --admin-neutral-border: #d0d5dd;
-    --admin-neutral-soft: #f2f4f7;
-    --admin-neutral-soft-border: #e4e7ec;
+    --admin-canvas: #eef1f2;
+    --admin-ink: #1a2629;
+    --admin-neutral: #5f7177;
+    --admin-neutral-text: #33454b;
+    --admin-neutral-border: #c9d3d6;
+    --admin-neutral-soft: #f1f4f5;
+    --admin-neutral-soft-border: #dfe6e8;
+    --admin-field-border: #84959c;
+
+    /* Bootstrap 的主色與連結一起跟著走（text-primary、bg-primary、連結） */
+    --bs-primary: var(--admin-primary);
+    --bs-primary-rgb: var(--admin-primary-rgb);
+    --bs-link-color-rgb: var(--admin-primary-rgb);
+    --bs-link-hover-color-rgb: 0, 71, 83;
 
     --admin-success: #15803d;
     --admin-success-hover: #166534;
@@ -93,28 +101,25 @@
     --admin-danger-soft-border: #fecdca;
     --admin-info: #2563eb;
 
+    /* 圖表（依序使用，第 5 項起用 other；順序經過色覺辨識檢查，不要調換） */
+    --chart-1: #00869e;
+    --chart-2: #c2750a;
+    --chart-3: #5b6fc4;
+    --chart-4: #b5475f;
+    --chart-other: #8a9aa0;
+
     /* 列表（datagrid） */
-    --grid-card-border: #e5e9f0;
-    --grid-head-color: #2c3e50;
-    --grid-row-odd: #faf9fe;
+    --grid-card-border: #d6dee0;
+    --grid-head-color: var(--admin-ink);
+    --grid-row-odd: #f6f9f9;
     --grid-row-even: #fff;
-    --grid-row-hover: #f1eefd;
-    --grid-line: #eceff3;
+    --grid-row-hover: #e8f3f5;
+    --grid-row-selected: #d5eaee;
+    --grid-row-target: #cfe6ea;
+    --grid-line: #e8edee;
+    --grid-scroll-track: #e9eef0;
+    --grid-scroll-thumb: #a5b6bc;
 }
-
-/* ---------- 版型 ---------- */
-.sidebar-brand .text-none { text-transform: none; }
-.sidebar-brand-sub { font-weight: 300; font-size: .9rem; }
-
-/* sb-admin-2 把舊的紫色寫死而且帶 !important，這裡改成跟著主題色走 */
-.bg-gradient-purple2 {
-    background-color: var(--admin-sidebar-top) !important;
-    background-image: linear-gradient(180deg, var(--admin-sidebar-top) 0%, var(--admin-sidebar-bottom) 100%) !important;
-}
-
-.bg-purple2 { background-color: var(--admin-primary) !important; }
-.text-purple2 { color: var(--admin-primary) !important; }
-.border-purple2 { border-color: var(--admin-primary) !important; }
 
 /* ---------- 彈窗（SweetAlert2）按鈕配色與頁面按鈕一致 ---------- */
 .swal2-popup .swal-pre { white-space: pre-line; }
@@ -161,6 +166,12 @@
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 4px 12px rgba(var(--admin-primary-rgb), .3);
 }
 
+.btn-link {
+    --bs-btn-color: var(--admin-primary);
+    --bs-btn-hover-color: var(--admin-primary-hover);
+    --bs-btn-active-color: var(--admin-primary-active);
+}
+
 .btn-outline-primary {
     --bs-btn-color: var(--admin-primary);
     --bs-btn-border-color: var(--admin-primary-soft-border);
@@ -178,12 +189,12 @@
     --bs-btn-color: var(--admin-neutral-text);
     --bs-btn-bg: #fff;
     --bs-btn-border-color: var(--admin-neutral-border);
-    --bs-btn-hover-color: #101828;
+    --bs-btn-hover-color: var(--admin-ink);
     --bs-btn-hover-bg: var(--admin-neutral-soft);
-    --bs-btn-hover-border-color: #c3c9d2;
-    --bs-btn-active-color: #101828;
+    --bs-btn-hover-border-color: #a9b8bd;
+    --bs-btn-active-color: var(--admin-ink);
     --bs-btn-active-bg: var(--admin-neutral-soft-border);
-    --bs-btn-active-border-color: #c3c9d2;
+    --bs-btn-active-border-color: #a9b8bd;
     --bs-btn-disabled-color: var(--admin-neutral);
     --bs-btn-disabled-border-color: var(--admin-neutral-soft-border);
 }
@@ -211,10 +222,10 @@
 .btn-secondary {
     --bs-btn-bg: var(--admin-neutral);
     --bs-btn-border-color: var(--admin-neutral);
-    --bs-btn-hover-bg: #475467;
-    --bs-btn-hover-border-color: #475467;
-    --bs-btn-active-bg: #344054;
-    --bs-btn-active-border-color: #344054;
+    --bs-btn-hover-bg: #48595f;
+    --bs-btn-hover-border-color: #48595f;
+    --bs-btn-active-bg: var(--admin-neutral-text);
+    --bs-btn-active-border-color: var(--admin-neutral-text);
 }
 
 .btn-success {
@@ -250,15 +261,15 @@ table.dataTable .btn-sm.btn-outline-primary {
 
 .table .btn-sm.btn-outline-secondary,
 table.dataTable .btn-sm.btn-outline-secondary {
-    --bs-btn-color: #475467;
+    --bs-btn-color: #48595f;
     --bs-btn-bg: var(--admin-neutral-soft);
     --bs-btn-border-color: var(--admin-neutral-soft-border);
     --bs-btn-hover-color: #fff;
-    --bs-btn-hover-bg: #475467;
-    --bs-btn-hover-border-color: #475467;
+    --bs-btn-hover-bg: #48595f;
+    --bs-btn-hover-border-color: #48595f;
     --bs-btn-active-color: #fff;
-    --bs-btn-active-bg: #344054;
-    --bs-btn-active-border-color: #344054;
+    --bs-btn-active-bg: var(--admin-neutral-text);
+    --bs-btn-active-border-color: var(--admin-neutral-text);
 }
 
 .table .btn-sm.btn-outline-danger,
@@ -315,6 +326,10 @@ body div.dt-container .dt-paging .dt-paging-button:not(.current):not(.disabled):
 }
 
 /* ---------- 開關 / 勾選 ---------- */
+body .form-check-input {
+    border-color: var(--admin-field-border);
+}
+
 body .form-check-input:checked {
     background-color: var(--admin-primary);
     border-color: var(--admin-primary);
@@ -455,7 +470,7 @@ table.dataTable > tbody > tr > td.cell-truncate.cell-wide,
    不撐破版面，操作欄也不會被切掉。高度依畫面計算（查詢條件較多的頁面，分頁列可能要再往下捲一點）。
    已用 DataTables scrollY 的表格（.dt-scroll）由 DataTables 自己捲動，這裡不再包一層。 */
 :root {
-    --grid-scroll-height: max(18rem, calc(100vh - 22rem));
+    --grid-scroll-height: max(18rem, calc(100vh - 19.5rem));
 }
 
 body div.dt-container .dt-layout-table > .dt-layout-full:not(:has(.dt-scroll)),
@@ -479,7 +494,7 @@ body .card-body > table.table-list > thead {
     z-index: 3;
 }
 
-/* 捲軸加粗、品牌淡紫色，看得出來可以拖曳 */
+/* 捲軸加粗、加深，看得出來可以拖曳 */
 body div.dt-container .dt-layout-table > .dt-layout-full::-webkit-scrollbar,
 body div.dt-container div.dt-scroll-body::-webkit-scrollbar,
 body .card-body:has(> table.table-list)::-webkit-scrollbar {
@@ -490,15 +505,15 @@ body .card-body:has(> table.table-list)::-webkit-scrollbar {
 body div.dt-container .dt-layout-table > .dt-layout-full::-webkit-scrollbar-track,
 body div.dt-container div.dt-scroll-body::-webkit-scrollbar-track,
 body .card-body:has(> table.table-list)::-webkit-scrollbar-track {
-    background-color: #f2effb;
+    background-color: var(--grid-scroll-track);
     border-radius: 6px;
 }
 
 body div.dt-container .dt-layout-table > .dt-layout-full::-webkit-scrollbar-thumb,
 body div.dt-container div.dt-scroll-body::-webkit-scrollbar-thumb,
 body .card-body:has(> table.table-list)::-webkit-scrollbar-thumb {
-    background-color: #c4b5f0;
-    border: 2px solid #f2effb;
+    background-color: var(--grid-scroll-thumb);
+    border: 2px solid var(--grid-scroll-track);
     border-radius: 6px;
 }
 
@@ -513,7 +528,7 @@ body .card-body:has(> table.table-list)::-webkit-scrollbar-thumb:hover {
     body div.dt-container .dt-layout-table > .dt-layout-full,
     body div.dt-container div.dt-scroll-body,
     body .card-body:has(> table.table-list) {
-        scrollbar-color: #c4b5f0 #f2effb;
+        scrollbar-color: var(--grid-scroll-thumb) var(--grid-scroll-track);
     }
 }
 
@@ -545,13 +560,40 @@ table.dataTable > tbody > tr > td.cell-wrap,
 }
 
 /* ---------- 表格：回到列表時標示剛剛處理的那一筆 ---------- */
-/* 列表網址帶 #row-編號 時，該列會捲到畫面中並以淡紫色標示 */
+/* 列表網址帶 #row-編號 時，該列會捲到畫面中並加深底色 */
 .table > tbody > tr[id] {
     scroll-margin-top: 6rem;
 }
 
 body .table > tbody > tr:target > * {
-    background-color: #e9e3fc !important;
+    background-color: var(--grid-row-target) !important;
+}
+
+/* ---------- 表格：可勾選的列 ---------- */
+/* table 加 grid-select，勾選時列加 is-selected：底色加深、左側一條主色 */
+body table.grid-select > tbody > tr.is-selected > * {
+    background-color: var(--grid-row-selected);
+}
+
+body table.grid-select > tbody > tr.is-selected > td:first-child {
+    box-shadow: inset 4px 0 0 var(--admin-primary);
+}
+
+/* 點了會展開明細或開視窗的欄位，看起來像連結 */
+.cell-link {
+    color: var(--admin-primary);
+    text-decoration: underline;
+    text-underline-offset: .15em;
+    cursor: pointer;
+}
+
+.cell-link:hover,
+tr.shown > .cell-link {
+    color: var(--admin-primary-active);
+}
+
+tr.shown > .cell-link {
+    font-weight: 700;
 }
 
 /* ---------- 表格：可排序的表頭（非 DataTables 列表） ---------- */
@@ -570,7 +612,7 @@ body .table > tbody > tr:target > * {
 
 .th-sort i {
     font-size: .75em;
-    color: #98a2b3;
+    color: #8a9aa0;
 }
 
 .th-sort.active,
@@ -590,11 +632,11 @@ body .form-control,
 body .form-select,
 body .input-group-text {
     --bs-border-width: 1.5px;
-    --bs-border-color: #8a94a6;
+    --bs-border-color: var(--admin-field-border);
 }
 
 body div.dt-container .dt-input {
-    border: 1.5px solid #8a94a6;
+    border: 1.5px solid var(--admin-field-border);
 }
 
 body .form-control:focus,
@@ -614,8 +656,15 @@ body div.dt-container .dt-input:focus {
     margin-bottom: 1rem;
 }
 
+/* 表單很長時動作列留在畫面上方；底色與頁面相同，捲上去的內容才不會透出來 */
+.page-actions.sticky-top {
+    padding: .5rem 0;
+    background-color: var(--admin-canvas);
+}
+
 /* ---------- 清單頁版面 ---------- */
 :root {
+    --admin-card-shadow: 0 1px 2px rgba(26, 38, 41, .06);
     --admin-control-height: 2.375rem;
     --admin-field-width: 16rem;
 }
@@ -867,6 +916,13 @@ body .card > .card-body.list-controls {
     height: var(--admin-control-height);
 }
 
+/* DataTables 自己輸出的下拉沒留箭頭的位置，數字會被蓋住 */
+body div.dt-container .dt-length select.dt-input:not(.form-select) {
+    height: var(--admin-control-height);
+    margin: 0;
+    padding: .25rem 1.75rem .25rem .625rem;
+}
+
 .dt-layout-cell:has(> .dt-length) {
     display: flex;
     flex-wrap: wrap;
@@ -906,29 +962,68 @@ body div.dt-container .dt-layout-row:not(.dt-layout-table):not(:has(.dt-layout-c
     margin-bottom: .75rem;
 }
 
-/* ---------- 頁面標題（版型左上角） ---------- */
+/* ---------- 頁面標題（上方列左側） ---------- */
 .page-title {
-    font-size: 1.6rem;
+    margin: 0;
+    font-size: 1.3125rem;
     font-weight: 700;
-    color: #1f2937;
-    letter-spacing: .02em;
     line-height: 1.3;
-    margin-bottom: 1rem;
+    color: var(--admin-ink);
+    letter-spacing: .02em;
 }
 
-/* 選單上找不到這頁（新增、編輯等頁面自己放標題）時標題是空的，不留空白 */
-.page-title:empty {
-    display: none;
+/* ---------- 卡片：全後台同一種框線與圓角 ---------- */
+body .card {
+    border: 1px solid var(--grid-card-border);
+    border-radius: .5625rem;
+    box-shadow: var(--admin-card-shadow) !important; /* 頁面上的 shadow 類別帶 !important */
+}
+
+body .card > .card-header {
+    border-bottom-color: var(--grid-card-border);
+}
+
+/* ---------- 統計數字卡 ---------- */
+.stat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr));
+    gap: 1rem;
+}
+
+.stat-card {
+    padding: 1rem 1.25rem;
+    background-color: #fff;
+    border: 1px solid var(--grid-card-border);
+    border-radius: .5625rem;
+    box-shadow: var(--admin-card-shadow);
+}
+
+.stat-label {
+    font-size: .875rem;
+    color: var(--admin-neutral);
+}
+
+.stat-value {
+    font-size: 1.75rem;
+    font-weight: 700;
+    line-height: 1.3;
+    color: var(--admin-ink);
+    font-variant-numeric: tabular-nums;
+}
+
+.stat-note {
+    font-size: .8125rem;
+    color: var(--admin-neutral);
 }
 
 /* ---------- 列表（datagrid）：全後台同一種外觀 ---------- */
-/* 外框：包住列表的卡片（內含 DataTables 或 table-list 表格）一律白底、圓角、淡陰影。
+/* 外框：包住列表的卡片（內含 DataTables 或 table-list 表格）一律白底、圓角、細框線。
    頁面上的 shadow、border-0 等工具類別帶 !important，這裡也要用 !important 才蓋得過。 */
 body .card:has(> .list-head, table.dataTable, table.table-list) {
     background-color: #fff;
     border: 1px solid var(--grid-card-border) !important;
-    border-radius: .75rem;
-    box-shadow: 0 6px 16px rgba(0, 0, 0, .08) !important;
+    border-radius: .5625rem;
+    box-shadow: var(--admin-card-shadow) !important;
 }
 
 /* 卡片標題列：不要灰底與分隔線，只留文字（和按鈕） */
@@ -938,7 +1033,7 @@ body .card:has(> .list-head, table.dataTable, table.table-list) > .card-header {
     padding: 1rem 1.5rem .25rem;
 }
 
-/* 卡片標題文字：深色粗體，左側品牌紫色條 */
+/* 卡片標題文字：深色粗體，左側主色條 */
 body .card:has(> .list-head, table.dataTable, table.table-list) > .card-header :is(h5, h6),
 body .card:has(> .list-head, table.dataTable, table.table-list) > :is(h5, h6),
 body .card:has(> .list-head, table.dataTable, table.table-list) > .card-body > :is(h5, h6):first-child {

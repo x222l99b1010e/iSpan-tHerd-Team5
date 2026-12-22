@@ -384,13 +384,13 @@ button.dt-paging-button.current:not(:disabled):hover {
     border-right: 0 !important;
 }
 
-/* 匯入按鈕左邊框設藍色且細邊框 */
+/* 匯入按鈕左邊框：細邊框 */
 #importDropdownBtn {
-    border-left: 1px solid #0d6efd !important;
+    border-left: 1px solid var(--admin-primary) !important;
 }
 
 
-/* 指定匯出按鈕紫色 */
+/* 匯出按鈕：主色外框 */
 #exportStockBatchBtn,
 #exportHistoryBtn {
     border-color: var(--admin-primary) !important;

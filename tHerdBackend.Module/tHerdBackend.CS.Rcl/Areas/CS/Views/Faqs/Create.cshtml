@@ -53,18 +53,9 @@
     }
 </style>
 
-<div class="page-actions sticky-top bg-white pt-3 pb-2 mb-3 border-bottom">
-    <div class="d-flex align-items-center justify-content-between">
-        <h1 class="h4 mb-0">@ViewData["Title"]</h1>
-        <div class="btn-group">
-            <a href="@backUrl" class="btn btn-outline-secondary">
-                <i class="fa-solid fa-arrow-left"></i> 返回列表
-            </a>
-            <button type="submit" form="faqForm" class="btn btn-primary">
-                <i class="fa-solid fa-floppy-disk"></i> 儲存
-            </button>
-        </div>
-    </div>
+<div class="page-actions sticky-top">
+    <a href="@backUrl" class="btn btn-outline-secondary"><i class="fa-solid fa-arrow-left me-1"></i>返回列表</a>
+    <button type="submit" form="faqForm" class="btn btn-primary"><i class="fa-solid fa-floppy-disk me-1"></i>儲存</button>
 </div>
 
 <!-- 重點：明確指定 action，避免打回 /CS/Faqs/Create -->

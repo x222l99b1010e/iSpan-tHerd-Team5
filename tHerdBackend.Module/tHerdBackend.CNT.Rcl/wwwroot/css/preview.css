@@ -101,7 +101,7 @@
     .preview-content blockquote {
         margin: 0 0 1em;
         padding: .5rem 1rem;
-        border-left: 4px solid var(--admin-primary-soft-border, #ddd3fb);
+        border-left: 4px solid var(--admin-primary-soft-border, #b5d6dc);
         color: var(--admin-neutral, #667085);
     }
 

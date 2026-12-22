@@ -22,16 +22,16 @@
             }
 
                 .breadcrumb a:hover {
-                    color: #0d6efd;
+                    color: var(--admin-primary);
                     text-decoration: underline;
                 }
 
                 .breadcrumb a:active {
-                    color: #0a58ca;
+                    color: var(--admin-primary-active);
                 }
 
         .file-row:hover {
-            background-color: #f1f5ff !important;
+            background-color: var(--grid-row-hover) !important;
             cursor: pointer;
         }
 
@@ -70,11 +70,6 @@
         }
 
          
-        /* 群組按鈕 */
-        :root {
-            --main-purple: var(--admin-primary); /* Bootstrap 紫色主色 */
-        }
-
         /* 圓角群組美化 */
         .btn-group .btn {
             border-radius: 0 !important;

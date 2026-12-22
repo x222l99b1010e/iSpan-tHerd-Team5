@@ -20,8 +20,27 @@
                     link.setAttribute('aria-expanded', 'false');
                 }
             });
-            return;
         }
+
+        // 手機：選單鈕開關側欄，點側欄以外的地方或按 Esc 收起
+        var toggle = document.getElementById('menuToggle');
+        function openMenu(open) {
+            sidebar.classList.toggle('is-open', open);
+            toggle.setAttribute('aria-expanded', String(open));
+        }
+        if (toggle) {
+            toggle.addEventListener('click', function () { openMenu(!sidebar.classList.contains('is-open')); });
+            document.addEventListener('click', function (e) {
+                if (sidebar.classList.contains('is-open') && !sidebar.contains(e.target) && !toggle.contains(e.target)) openMenu(false);
+            });
+            document.addEventListener('keydown', function (e) {
+                if (e.key !== 'Escape' || !sidebar.classList.contains('is-open')) return;
+                openMenu(false);
+                toggle.focus();
+            });
+        }
+        if (window.innerWidth < 768) return;
+
         var active = sidebar.querySelector('.collapse.show .collapse-item.active');
         if (active) {
             var overflow = active.getBoundingClientRect().bottom - sidebar.getBoundingClientRect().bottom;
