@@ -1,13 +1,14 @@
-﻿@model ErrorViewModel
+@model ErrorViewModel
 @{
+    // 用帳號頁的版型：不含側欄，資料庫連不上時錯誤頁本身才不會再出錯
+    Layout = "_Layout";
     ViewData["Title"] = "發生錯誤";
 }
 
-<div class="text-center py-5">
-    <p class="lead text-gray-800 mb-3">處理這個要求時發生錯誤。</p>
-    @if (Model.ShowRequestId)
-    {
-        <p class="text-gray-500">回報問題時請附上這組編號：<code>@Model.RequestId</code></p>
-    }
-    <a href="~/" class="btn btn-outline-secondary"><i class="fa-solid fa-arrow-left me-1"></i>回儀表板</a>
-</div>
+<h1>@ViewData["Title"]</h1>
+<p>處理這個要求時發生錯誤，請稍後再試。</p>
+@if (Model.ShowRequestId)
+{
+    <p class="text-muted small">回報問題時請附上這組編號：<code class="text-break">@Model.RequestId</code></p>
+}
+<a href="~/" class="btn btn-outline-secondary">回首頁</a>
