@@ -4,39 +4,35 @@ using tHerdBackend.Core.DTOs.PROD;
 namespace tHerdBackend.Infra.Repository.PROD.Builders
 {
 	/// <summary>
-	/// 組 SQL 條件、排序、分頁
+	/// 後台商品清單的查詢條件與排序
 	/// </summary>
 	public static class ProductQueryBuilder
 	{
-		public static void AppendFilters(StringBuilder sql, ProductFilterQueryDto query)
+		public static string BuildWhere(ProductFilterQueryDto query)
 		{
+			var sql = new StringBuilder(" WHERE 1 = 1");
 			if (query.ProductId.HasValue)
 				sql.Append(" AND p.ProductId = @ProductId");
 			if (!string.IsNullOrWhiteSpace(query.Keyword))
-				sql.Append(" AND p.ProductName LIKE CONCAT('%', @Keyword, '%')");
+				sql.Append(" AND CHARINDEX(@Keyword, p.ProductName) > 0"); // 不用 LIKE，關鍵字裡的 % 與 _ 才會照字面比對
 			if (query.BrandId.HasValue)
 				sql.Append(" AND p.BrandId = @BrandId");
 			if (query.ProductTypeId.HasValue)
 				sql.Append(" AND EXISTS (SELECT 1 FROM PROD_ProductType tf WHERE tf.ProductId = p.ProductId AND tf.ProductTypeId = @ProductTypeId)");
-			if (query.MinPrice.HasValue)
-				sql.Append(" AND sp.MinSkuPrice >= @MinPrice");
-			if (query.MaxPrice.HasValue)
-				sql.Append(" AND sp.MaxSkuPrice <= @MaxPrice");
 			if (query.IsPublished.HasValue)
 				sql.Append(" AND p.IsPublished = @IsPublished");
+			return sql.ToString();
 		}
 
 		/// <summary>
 		/// 排序欄位白名單（SortBy 只接受這些值，不會直接拼進 SQL）。
-		/// 後台商品列表點表頭排序時會傳這些 key；最後一律補 ProductId，
-		/// 讓同一商品的多筆分類列排在一起，翻頁也不會跳動。
+		/// 最後一律補 ProductId，翻頁時順序才不會跳動。
 		/// </summary>
 		public static string BuildOrderClause(ProductFilterQueryDto query)
 		{
 			var dir = query.SortDesc ? "DESC" : "ASC";
 			var column = query.SortBy switch
 			{
-				"price" => "ps.UnitPrice",
 				"name" => "p.ProductName",
 				"id" => "p.ProductId",
 				"brand" => "s.BrandName",

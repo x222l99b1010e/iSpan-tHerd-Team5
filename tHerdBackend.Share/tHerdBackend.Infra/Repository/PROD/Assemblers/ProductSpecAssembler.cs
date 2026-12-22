@@ -19,12 +19,14 @@ namespace tHerdBackend.Infra.Repository.PROD.Assemblers
 
             if (!specOptionIds.Any()) return new();
 
-            var options = await db.ProdSpecificationOptions
+            var options = await db.ProdSpecificationOptions.AsNoTracking()
                 .Where(o => specOptionIds.Contains(o.SpecificationOptionId))
+                .OrderBy(o => o.OrderSeq).ThenBy(o => o.SpecificationOptionId)
                 .ToListAsync();
 
-            var configs = await db.ProdSpecificationConfigs
+            var configs = await db.ProdSpecificationConfigs.AsNoTracking()
                 .Where(c => options.Select(o => o.SpecificationConfigId).Distinct().Contains(c.SpecificationConfigId))
+                .OrderBy(c => c.OrderSeq).ThenBy(c => c.SpecificationConfigId)
                 .ToListAsync();
 
             // 規格選項 → 第一個使用它的 SKU

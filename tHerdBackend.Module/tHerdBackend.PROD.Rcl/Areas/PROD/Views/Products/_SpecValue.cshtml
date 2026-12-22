@@ -1,0 +1,11 @@
+@* SKU 在一個規格分類的值。欄位名稱與標籤在新增、移動分類時由 product-edit.js 更新 *@
+@model (string Name, string Label, string? Value, string? Error)
+
+<div class="col-md-3 col-6" data-spec-value>
+    <label class="form-label" for="@Html.GenerateIdFromName(Model.Name)">@Model.Label</label>
+    <input class="form-control @(Model.Error == null ? "" : "input-validation-error")" id="@Html.GenerateIdFromName(Model.Name)" name="@Model.Name" value="@Model.Value" maxlength="50" />
+    @if (Model.Error != null)
+    {
+        <span class="field-validation-error">@Model.Error</span>
+    }
+</div>
