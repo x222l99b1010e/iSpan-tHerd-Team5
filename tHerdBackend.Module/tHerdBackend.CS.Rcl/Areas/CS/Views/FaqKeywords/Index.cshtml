@@ -35,10 +35,10 @@
 
 @section Scripts {
     <partial name="_SearchSelect" />
-    <script src="~/_content/tHerdBackend.CS.Rcl/js/cs-faq.js" asp-append-version="true"></script>
+    <script src="~/_content/tHerdBackend.UIKit.Rcl/js/crud-list.js" asp-append-version="true"></script>
     <script>
         $(function () {
-            initFaqPage({
+            tHerd.crudList('#faqTable', {
                 noun: '關鍵字',
                 key: 'keyword',
                 label: 'keyword',
@@ -48,7 +48,7 @@
                 order: [[1, 'asc']],
                 columns: [
                     { data: 'keyword', render: tHerd.cell.text },
-                    { data: 'faqs', orderable: false, className: 'cell-wrap', render: tagCell('沒有') },
+                    { data: 'faqs', orderable: false, className: 'cell-wrap', render: tHerd.cell.tags('沒有') },
                     { data: 'createdDate', render: tHerd.cell.dateTime }
                 ],
                 onForm: modal => tHerd.searchSelect(modal.querySelector('[name="FaqIds"]'), { placeholder: '選擇 FAQ，可以打字搜尋' })

@@ -40,12 +40,23 @@
             // 網址一律保留完整，預設會改成相對路徑，換到前台就對不到檔案
             relative_urls: false,
             remove_script_host: false,
+      paste_data_images: false,
             setup: function (editor) {
                 editor.on('input change undo redo', function () {
                     editor.save();
                     textarea.dispatchEvent(new Event('input', { bubbles: true }));
                 });
-                if (o.images) addImageButton(editor, o.images);
+                // 貼上或拖進來的圖片沒有存進圖庫，存檔時會消失，所以直接擋下並說明
+        ['paste', 'drop'].forEach(function (type) {
+          editor.on(type, function (e) {
+            var data = e.clipboardData || e.dataTransfer;
+            if (!data || !Array.prototype.some.call(data.files, function (file) { return file.type.indexOf('image/') === 0; })) return;
+            if (data.getData('text/html')) return;
+            e.preventDefault();
+            tHerd.warn(o.images ? '圖片不能直接貼上，請按工具列的「圖片」從圖庫選擇或上傳' : '這裡只能輸入文字，不能放圖片');
+          });
+        });
+        if (o.images) addImageButton(editor, o.images);
                 if (o.samples) addSampleButton(editor, o.samples);
 
                 var modal = textarea.closest('.modal');

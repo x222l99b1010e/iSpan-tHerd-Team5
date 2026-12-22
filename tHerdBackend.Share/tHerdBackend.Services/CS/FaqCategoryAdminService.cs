@@ -116,7 +116,7 @@ namespace tHerdBackend.Services.CS
 				{
 					category = all.Find(c => c.CategoryId == form.CategoryId) ?? throw new UserFacingException(NotFound);
 					if (VersionOf(category) != form.Version)
-						throw new UserFacingException("這筆資料剛被別人修改過。請先複製您改的內容，重新打開再修改");
+						throw new UserFacingException(UserFacingException.ChangedByOthers);
 				}
 
 				var errors = new List<FieldError>();

@@ -690,7 +690,7 @@
 
     // ---------- 清單的儲存格與動作 ----------
     // 欄位的 render：tHerd.cell.text（空的顯示「－」）、tHerd.cell.date、tHerd.cell.dateTime、tHerd.cell.money、
-    // tHerd.cell.buttons([...])、tHerd.cell.toggle(名稱欄位)、tHerd.cell.check(名稱欄位)。
+    // tHerd.cell.tags(沒有時的文字)、tHerd.cell.buttons([...])、tHerd.cell.toggle(名稱欄位)、tHerd.cell.check(名稱欄位)。
     // 動作按鈕用 tHerd.rowActions('#表格', { 動作: function (row, 按鈕, table) {…} }) 接
     var ROW_BUTTONS = {
         edit: { text: '編輯', icon: 'pen-to-square', kind: 'primary' },
@@ -722,7 +722,15 @@
             }).join('') + '</div>';
             return function (value, type) { return type === 'display' ? html : ''; };
         },
-        check: function (nameField) {
+        // 一格裡有好幾個短詞（標籤、關鍵字）；沒有時顯示 empty
+    tags: function (empty) {
+      return function (items, type) {
+        if (type !== 'display') return items.join(' ');
+        return items.length ? items.map(function (item) { return '<span class="badge badge-tag">' + tHerd.escapeHtml(item) + '</span>'; }).join(' ')
+          : '<span class="text-muted">' + tHerd.escapeHtml(empty) + '</span>';
+      };
+    },
+    check: function (nameField) {
             return function (value, type, row) {
                 return type === 'display' ? '<input type="checkbox" class="form-check-input" data-check aria-label="勾選 ' + tHerd.escapeHtml(row[nameField]) + '">' : '';
             };
@@ -987,47 +995,4 @@
         if (window.bootstrap && bootstrap.Popover) scope.querySelectorAll('[data-help]:not([data-help=""])').forEach(addHelpButton);
     };
     tHerd.help(document);
-
-    // ---------- 分頁列（Views/Shared/_Pager） ----------
-    // 只改網址上的頁碼或筆數參數，其他查詢條件原樣保留；頁碼超出範圍夾回第一頁或最後一頁
-    function goWithParams(changes) {
-        var url = new URL(window.location.href);
-        Object.keys(changes).forEach(function (name) {
-            // 伺服器端參數不分大小寫，先拿掉所有同名的，避免舊值蓋掉新值
-            Array.from(url.searchParams.keys()).forEach(function (key) {
-                if (key.toLowerCase() === name.toLowerCase()) url.searchParams.delete(key);
-            });
-            if (changes[name] !== null) url.searchParams.set(name, changes[name]);
-        });
-        window.location.assign(url);
-    }
-
-    function goToPage(pager, value) {
-        var total = parseInt(pager.getAttribute('data-total-pages'), 10) || 1;
-        var page = parseInt(value, 10);
-        if (isNaN(page)) return;
-        var changes = {};
-        changes[pager.getAttribute('data-pager')] = Math.min(Math.max(page, 1), total);
-        goWithParams(changes);
-    }
-
-    // 改每頁筆數後回到第一頁
-    function changePageSize(select) {
-        var changes = {};
-        changes[select.getAttribute('data-page-size')] = select.value;
-        changes[select.closest('[data-pager]').getAttribute('data-pager')] = null;
-        goWithParams(changes);
-    }
-
-    document.addEventListener('click', function (e) {
-        var button = e.target.closest && e.target.closest('[data-pager] button[data-page]');
-        if (button) goToPage(button.closest('[data-pager]'), button.getAttribute('data-page'));
-    });
-    // 改完數字按 Enter 或離開輸入框時跳頁
-    document.addEventListener('change', function (e) {
-        var input = e.target.closest && e.target.closest('[data-pager] [data-page-input]');
-        if (input) goToPage(input.closest('[data-pager]'), input.value);
-        var size = e.target.closest && e.target.closest('[data-pager] [data-page-size]');
-        if (size) changePageSize(size);
-    });
 })();

@@ -150,9 +150,7 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 			if (!ModelState.IsValid) return this.InvalidForm();
 
 			if (activate) await _layouts.ActivateAsync(form.BrandId, layoutId, _me.UserNumberId, ct);
-			var message = $"版本「{form.LayoutVersion.Trim()}」已儲存{(activate ? "並啟用" : "")}";
-			TempData["SuccessMessage"] = message;
-			return this.Saved(message);
+			return this.SavedForNextPage($"版本「{form.LayoutVersion.Trim()}」已儲存{(activate ? "並啟用" : "")}");
 		}
 
 		[HttpPost]
@@ -160,7 +158,7 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 		public async Task<IActionResult> ActivateLayout(int id, int layoutId, CancellationToken ct)
 		{
 			await _layouts.ActivateAsync(id, layoutId, _me.UserNumberId, ct);
-			return this.Saved("已啟用，前台現在顯示這個版本");
+			return this.SavedForNextPage("已啟用，前台現在顯示這個版本");
 		}
 
 		[HttpPost]
@@ -168,7 +166,7 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 		public async Task<IActionResult> DeactivateLayout(int id, int layoutId, CancellationToken ct)
 		{
 			await _layouts.DeactivateAsync(id, layoutId, _me.UserNumberId, ct);
-			return this.Saved("版本已停用");
+			return this.SavedForNextPage("版本已停用");
 		}
 
 		[HttpPost]
@@ -176,7 +174,7 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 		public async Task<IActionResult> DeleteLayout(int id, int layoutId, CancellationToken ct)
 		{
 			await _layouts.DeleteAsync(id, layoutId, ct);
-			return this.Saved("版本已刪除");
+			return this.SavedForNextPage("版本已刪除");
 		}
 
 		#endregion

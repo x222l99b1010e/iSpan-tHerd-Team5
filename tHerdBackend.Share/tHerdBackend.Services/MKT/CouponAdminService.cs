@@ -16,7 +16,6 @@ namespace tHerdBackend.Services.MKT
 	{
 		private const string NotFound = "找不到這張優惠券，可能已經被刪除，請重新整理";
 		private const string InUse = "這張優惠券已經有會員領取或訂單使用，不能刪除，請改用停用";
-		private const string Changed = "這筆資料剛被別人修改過。請先複製您改的內容，重新打開再修改";
 
 		private readonly tHerdDBContext _db;
 
@@ -133,7 +132,7 @@ namespace tHerdBackend.Services.MKT
 				{
 					coupon = await _db.MktCoupons.FromSql($"SELECT * FROM MKT_Coupon WITH (UPDLOCK) WHERE CouponId = {form.CouponId}").FirstOrDefaultAsync(ct)
 						?? throw new UserFacingException(NotFound);
-					if (VersionOf(coupon) != form.Version) throw new UserFacingException(Changed);
+					if (VersionOf(coupon) != form.Version) throw new UserFacingException(UserFacingException.ChangedByOthers);
 				}
 
 				var errors = await CheckAsync(form, coupon, campaign, ct);

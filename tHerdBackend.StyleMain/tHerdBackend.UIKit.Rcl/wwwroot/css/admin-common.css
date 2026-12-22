@@ -19,7 +19,7 @@
        bg-info       進行中        處理中、退款中
      分類、類型、標籤這類「不是狀態」的資訊：
        一般用 badge-tag（主色），靠文字與圖示區分；
-       需要一眼分出類別時（例如內容模組的文章分類）用 badge-cat-*，每個類別固定一色，
+       需要一眼分出類別時（例如廣告的類型）用 badge-cat-*，每個類別固定一色，
        這組顏色刻意避開上面的狀態色，不會跟狀態混在一起。
 
    頁面標題
@@ -43,7 +43,6 @@
      商品名稱這類通常很長、又是辨認資料主要依據的欄位，再加 cell-wide（至少 24rem）。
      非 DataTables 的列表表格請加 table-list，才會套用不換行規則。
      開關 / 勾選欄置中（th、td 都加 text-center）。
-     非 DataTables 的列表要排序時，表頭用 th-sort 連結（點一次升冪、再點一次降冪）。
 
    欄位說明
      需要解釋的欄位，在標籤或表頭加 data-help="說明文字"，admin-common.js 會補上問號按鈕（點一下顯示）。
@@ -62,9 +61,7 @@
                               整頁送出的查詢列（<form>）自己放 data-list-clear 連結，保留每頁筆數。
                               順序固定：搜尋框、下拉、日期。
      .list-tabs               狀態分頁鈕，放在查詢列下面靠左。
-     每頁筆數                  一律在表格左下角（DataTables 由 admin-common.js 搬過去，
-                              伺服器分頁由 _Pager 輸出）。
-     用 table-list 的頁面，查詢列放在自己的 .card-body.list-controls（表格那一層才有捲軸）。
+     每頁筆數                  一律在表格左下角（由 admin-common.js 搬過去）。
      尺寸：按鈕與欄位同一高度。頁面不要在這些控制項上另外設寬高，也不要用 -sm 尺寸。
    ========================================================= */
 
@@ -405,11 +402,6 @@ a.badge-tag:focus {
 .badge-cat-indigo { background-color: #4338ca; color: #fff; }
 .badge-cat-orange { background-color: #c2410c; color: #fff; }
 .badge-cat-teal { background-color: #0f766e; color: #fff; }
-.badge-cat-brown { background-color: #854d0e; color: #fff; }
-.badge-cat-pink { background-color: #be185d; color: #fff; }
-.badge-cat-slate { background-color: #1e293b; color: #fff; }
-.badge-cat-cyan { background-color: #0e7490; color: #fff; }
-.badge-cat-fuchsia { background-color: #a21caf; color: #fff; }
 
 /* ---------- 表格：內容一律靠左 ---------- */
 .table > thead > tr > th,
@@ -602,30 +594,6 @@ tr.shown > .cell-link {
     font-weight: 700;
 }
 
-/* ---------- 表格：可排序的表頭（非 DataTables 列表） ---------- */
-.th-sort {
-    display: inline-flex;
-    align-items: center;
-    gap: .375rem;
-    color: inherit;
-    text-decoration: none;
-    white-space: nowrap;
-}
-
-.th-sort:hover {
-    color: var(--admin-primary);
-}
-
-.th-sort i {
-    font-size: .75em;
-    color: #8a9aa0;
-}
-
-.th-sort.active,
-.th-sort.active i {
-    color: var(--admin-primary);
-}
-
 /* ---------- 表格：DataTables 初始化前先隱藏 ---------- */
 /* 伺服器先輸出整張表、再由 DataTables 接手的頁面，table 加 dt-loading：
    初始化完成前不顯示，避免先閃出沒排版的原始表格（由 admin-common.js 移除） */
@@ -782,10 +750,6 @@ body .card > .card-header.list-head:first-child {
 
 body .card > .card-header.list-head + .card-body {
     padding-top: 0;
-}
-
-body .card > .card-body.list-controls {
-    padding-bottom: 0;
 }
 
 .list-actions {
@@ -1045,11 +1009,6 @@ body div.dt-container .dt-layout-row:not(.dt-layout-table):not(:has(.dt-layout-c
     display: none;
 }
 
-/* 查詢列下方的「已套用條件」提示 */
-.list-controls > .alert {
-    margin-bottom: .75rem;
-}
-
 /* DataTables 建好之前先不顯示查詢列和表格，搜尋框出現時版面才不會跳；
    腳本沒跑起來（例如 CDN 載入失敗）時 3 秒後照樣顯示 */
 .list-wait {
@@ -1218,12 +1177,6 @@ legend.form-label {
     float: none;
     width: auto;
     font-size: inherit;
-}
-
-/* 共用分頁列的跳頁輸入框 */
-.admin-pager-input {
-    width: 5rem;
-    text-align: center;
 }
 
 /* 欄位說明的問號按鈕（標籤或表頭加 data-help，由 admin-common.js 產生） */

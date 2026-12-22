@@ -98,7 +98,7 @@ namespace tHerdBackend.Services.MKT
 					ad = await _db.MktAds.FromSql($"SELECT * FROM MKT_Ad WITH (UPDLOCK) WHERE AdId = {form.AdId}").FirstOrDefaultAsync(ct)
 						?? throw new UserFacingException(NotFound);
 					if ((ad.RevisedDate ?? ad.CreatedDate).Ticks != form.Version)
-						throw new UserFacingException("這筆資料剛被別人修改過。請先複製您改的內容，重新打開再修改");
+						throw new UserFacingException(UserFacingException.ChangedByOthers);
 					form.AdType = ad.AdType;
 				}
 

@@ -37,10 +37,10 @@
 </div>
 
 @section Scripts {
-    <script src="~/_content/tHerdBackend.CS.Rcl/js/cs-faq.js" asp-append-version="true"></script>
+    <script src="~/_content/tHerdBackend.UIKit.Rcl/js/crud-list.js" asp-append-version="true"></script>
     <script>
         $(function () {
-            const table = initFaqPage({
+            const table = tHerd.crudList('#faqTable', {
                 noun: '分類',
                 key: 'categoryId',
                 label: 'categoryName',

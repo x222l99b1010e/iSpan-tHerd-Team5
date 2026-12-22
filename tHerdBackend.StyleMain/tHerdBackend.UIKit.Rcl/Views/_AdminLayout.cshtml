@@ -179,7 +179,7 @@
     @* 上一步的結果：控制器寫在 TempData，導回頁面後顯示一次 *@
     @if (TempData["SuccessMessage"] is string successMessage)
     {
-        <script>tHerd.success(@Json.Serialize(successMessage));</script>
+        <script>tHerd.done(@Json.Serialize(successMessage));</script>
     }
     @if (TempData["ErrorMessage"] is string errorMessage)
     {

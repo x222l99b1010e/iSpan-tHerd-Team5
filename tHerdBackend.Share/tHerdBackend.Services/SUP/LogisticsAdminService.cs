@@ -127,7 +127,7 @@ namespace tHerdBackend.Services.SUP
 			}
 
 			throw new UserFacingException(await _db.SupLogistics.AnyAsync(l => l.LogisticsId == form.LogisticsId, ct)
-				? "這筆資料剛被別人修改過。請先複製您改的內容，重新打開再修改"
+				? UserFacingException.ChangedByOthers
 				: NotFound);
 		}
 

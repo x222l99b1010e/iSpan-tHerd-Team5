@@ -100,7 +100,7 @@ namespace tHerdBackend.Services.MKT
 				{
 					campaign = await LockAsync(_db, form.CampaignId, ct) ?? throw new UserFacingException(NotFound);
 					if ((campaign.RevisedDate ?? campaign.CreatedDate).Ticks != form.Version)
-						throw new UserFacingException("這筆資料剛被別人修改過。請先複製您改的內容，重新打開再修改");
+						throw new UserFacingException(UserFacingException.ChangedByOthers);
 					if (errors.Count == 0 && (start != campaign.StartDate || end != campaign.EndDate))
 						errors.AddRange(await CheckCouponsAsync(form.CampaignId, start, end, ct));
 					campaign.Reviser = userId;

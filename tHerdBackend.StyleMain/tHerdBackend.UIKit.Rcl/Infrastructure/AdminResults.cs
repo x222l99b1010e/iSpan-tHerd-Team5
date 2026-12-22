@@ -21,6 +21,16 @@ namespace tHerdBackend.UIKit.Rcl.Infrastructure
 			return controller.ModelState.IsValid ? controller.Saved(result.Message) : controller.InvalidForm();
 		}
 
+		/// <summary>存檔後前端會換頁或重新整理時用：訊息等新頁面開好才顯示</summary>
+		public static IActionResult SavedForNextPage(this Controller controller, (string Message, List<FieldError> Errors) result)
+		{
+			if (result.Errors.Count == 0) controller.TempData["SuccessMessage"] = result.Message;
+			return controller.Saved(result);
+		}
+
+		public static IActionResult SavedForNextPage(this Controller controller, string message)
+			=> controller.SavedForNextPage((message, new List<FieldError>()));
+
 		/// <summary>表單檢查沒過：前端把訊息標在欄位下方，視窗與已填的內容都留著</summary>
 		public static IActionResult InvalidForm(this Controller controller)
 		{

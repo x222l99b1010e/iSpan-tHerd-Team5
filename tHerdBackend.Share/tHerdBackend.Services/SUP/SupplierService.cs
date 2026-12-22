@@ -144,7 +144,7 @@ namespace tHerdBackend.Services.SUP
 			if (updated > 0) return;
 
 			throw new UserFacingException(await _db.SupSuppliers.AnyAsync(s => s.SupplierId == form.SupplierId, ct)
-				? "這筆資料剛被別人修改過。請先複製您改的內容，重新打開再修改"
+				? UserFacingException.ChangedByOthers
 				: NotFound);
 		}
 

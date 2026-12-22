@@ -14,7 +14,6 @@ namespace tHerdBackend.Services.CS
 	public class FaqAdminService : IFaqAdminService
 	{
 		private const string NotFound = "找不到這筆 FAQ，可能已經被刪除，請重新整理";
-		private const string Changed = "這筆資料剛被別人修改過。請先複製您改的內容，重新打開再修改";
 		private const int PreviewLength = 200;
 
 		/// <summary>自動排在最後面時的間隔，中間才插得進新的</summary>
@@ -130,7 +129,7 @@ namespace tHerdBackend.Services.CS
 				if (form.FaqId != 0)
 				{
 					faq = await _db.CsFaqs.Include(f => f.CsFaqKeywords).FirstOrDefaultAsync(f => f.FaqId == form.FaqId, ct) ?? throw new UserFacingException(NotFound);
-					if (VersionOf(faq) != form.Version) throw new UserFacingException(Changed);
+					if (VersionOf(faq) != form.Version) throw new UserFacingException(UserFacingException.ChangedByOthers);
 				}
 
 				var order = category == null ? 0 : await CheckOrderAsync(form, errors, ct);
@@ -315,7 +314,7 @@ namespace tHerdBackend.Services.CS
 				if (!string.IsNullOrEmpty(form.Original))
 				{
 					rows = await _db.CsFaqKeywords.Where(k => k.Keyword == form.Original).ToListAsync(ct);
-					if (rows.Count == 0 || VersionOf(rows) != form.Version) throw new UserFacingException(Changed);
+					if (rows.Count == 0 || VersionOf(rows) != form.Version) throw new UserFacingException(UserFacingException.ChangedByOthers);
 				}
 				var renamed = !string.Equals(keyword, form.Original, StringComparison.OrdinalIgnoreCase);
 				if (renamed && await _db.CsFaqKeywords.AnyAsync(k => k.Keyword == keyword, ct))

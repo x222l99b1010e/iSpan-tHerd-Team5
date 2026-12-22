@@ -111,9 +111,7 @@
                 const action = actions[button.dataset.action];
                 if (!await tHerd.confirm(action.ask(row.dataset.name))) return;
                 const result = await tHerd.post(action.url, { id: @Model.BrandId, layoutId: row.dataset.id }, { button: button });
-                if (!result) return;
-                await tHerd.success(result.message);
-                location.reload();
+                if (result) location.reload();
             });
         })();
     </script>

@@ -20,7 +20,7 @@ namespace tHerdBackend.Core.DTOs.SUP.Stock
 
 		[Display(Name = "操作")]
 		[Required(ErrorMessage = "請選擇要做的操作")]
-		public string? Action { get; set; }
+		public string? Operation { get; set; }
 
 		[Display(Name = "數量")]
 		[Required(ErrorMessage = "請填數量")]
@@ -49,7 +49,7 @@ namespace tHerdBackend.Core.DTOs.SUP.Stock
 
 		public IEnumerable<ValidationResult> Validate(ValidationContext context)
 		{
-			if (Action is not (StockActions.Purchase or StockActions.Increase)) yield break;
+			if (Operation is not (StockActions.Purchase or StockActions.Increase)) yield break;
 
 			if (ManufactureDate == null)
 				yield return new ValidationResult("請填製造日期", [nameof(ManufactureDate)]);

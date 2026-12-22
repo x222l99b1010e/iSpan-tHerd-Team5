@@ -21,7 +21,7 @@ function bindStockMove(modal, productsUrl, skusUrl) {
     let expireEdited = false;
 
     const selectedSku = () => skus.find(s => String(s.skuId) === sku.value);
-    const action = () => (modal.querySelector('[name="Action"]:checked') || {}).value;
+    const action = () => (modal.querySelector('[name="Operation"]:checked') || {}).value;
 
     // 讀下一層的選項；讀取期間又改了上一層時，丟掉舊的結果
     async function load(select, parent, url, valueField, emptyText) {
@@ -86,7 +86,7 @@ function bindStockMove(modal, productsUrl, skusUrl) {
     made.addEventListener('change', fillExpire);
     expire.addEventListener('change', () => { expireEdited = expire.value !== ''; });
     modal.addEventListener('change', e => {
-        if (e.target.name !== 'Action') return;
+        if (e.target.name !== 'Operation') return;
         // 減少庫存用不到日期
         modal.querySelectorAll('[data-adding]').forEach(field => {
             field.classList.toggle('d-none', e.target.value === 'Decrease');

@@ -51,10 +51,10 @@
 @section Scripts {
     <partial name="_RichEditor" />
     <partial name="_SearchSelect" />
-    <script src="~/_content/tHerdBackend.CS.Rcl/js/cs-faq.js" asp-append-version="true"></script>
+    <script src="~/_content/tHerdBackend.UIKit.Rcl/js/crud-list.js" asp-append-version="true"></script>
     <script>
         $(function () {
-            initFaqPage({
+            tHerd.crudList('#faqTable', {
                 noun: ' FAQ',
                 key: 'faqId',
                 label: 'title',
@@ -73,7 +73,7 @@
                         render: (name, type, row) => tHerd.cell.text(name, type) + (type === 'display' && !row.categoryIsActive ? '<div class="small text-danger">分類已停用，前台看不到</div>' : '')
                     },
                     { data: 'orderSeq', className: 'text-end' },
-                    { data: 'keywords', orderable: false, className: 'cell-wrap', render: tagCell('－') },
+                    { data: 'keywords', orderable: false, className: 'cell-wrap', render: tHerd.cell.tags('－') },
                     { data: 'isActive', orderable: false, className: 'text-center', render: tHerd.cell.toggle('title') },
                     { data: 'changedDate', render: tHerd.cell.dateTime }
                 ],

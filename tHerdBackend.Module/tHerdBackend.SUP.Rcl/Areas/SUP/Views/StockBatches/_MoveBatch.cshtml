@@ -33,21 +33,21 @@
         <fieldset class="mb-3">
             <legend class="form-label required">操作</legend>
             <div class="form-check form-check-inline">
-                <input type="radio" asp-for="Action" class="form-check-input" id="moveIncrease" value="@StockActions.Increase" />
+                <input type="radio" asp-for="Operation" class="form-check-input" id="moveIncrease" value="@StockActions.Increase" />
                 <label class="form-check-label" for="moveIncrease">增加</label>
             </div>
             <div class="form-check form-check-inline">
-                <input type="radio" asp-for="Action" class="form-check-input" id="moveDecrease" value="@StockActions.Decrease" />
+                <input type="radio" asp-for="Operation" class="form-check-input" id="moveDecrease" value="@StockActions.Decrease" />
                 <label class="form-check-label" for="moveDecrease">減少</label>
             </div>
             @if (batch.IsExpired)
             {
                 <div class="form-check form-check-inline">
-                    <input type="radio" asp-for="Action" class="form-check-input" id="moveExpire" value="@StockActions.Expire" />
+                    <input type="radio" asp-for="Operation" class="form-check-input" id="moveExpire" value="@StockActions.Expire" />
                     <label class="form-check-label" for="moveExpire">到期報廢</label>
                 </div>
             }
-            <span asp-validation-for="Action" class="d-block"></span>
+            <span asp-validation-for="Operation" class="d-block"></span>
         </fieldset>
         <div class="mb-3">
             <label asp-for="Qty" class="form-label required"></label>

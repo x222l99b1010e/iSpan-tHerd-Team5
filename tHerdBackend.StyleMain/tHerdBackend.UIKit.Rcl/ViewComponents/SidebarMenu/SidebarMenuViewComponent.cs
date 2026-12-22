@@ -61,13 +61,13 @@ namespace tHerdBackend.UIKit.Rcl.ViewComponents.SidebarMenu
 			return required.All(r => r!.Split(',', StringSplitOptions.TrimEntries).Any(roles.Contains));
 		}
 
-		// 目前路由給 View 判斷哪個模組展開、哪一項標示
+		// 目前路由給 View 判斷哪個模組展開、哪一項標示；不在選單上的頁面用 ViewData["MenuController"] 指定屬於哪一項
 		private void SetCurrentRoute()
 		{
 			string Value(string key) => RouteData.Values[key]?.ToString()
 				?? HttpContext.GetRouteValue(key)?.ToString() ?? string.Empty;
 			ViewData["CurrentArea"] = Value("area");
-			ViewData["CurrentController"] = Value("controller");
+			ViewData["CurrentController"] = ViewData["MenuController"] ?? Value("controller");
 			ViewData["CurrentAction"] = Value("action");
 		}
 	}

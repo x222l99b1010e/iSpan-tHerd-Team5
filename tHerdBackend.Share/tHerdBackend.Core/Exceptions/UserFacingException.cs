@@ -6,6 +6,9 @@ namespace tHerdBackend.Core.Exceptions
 	/// </summary>
 	public class UserFacingException : Exception
 	{
+		/// <summary>存檔時版本對不上</summary>
+		public const string ChangedByOthers = "這筆資料剛被別人修改過。請先複製您改的內容，重新打開再修改";
+
 		public UserFacingException(string message, string? field = null) : base(message) => Field = field;
 
 		/// <summary>表單上哪一欄的問題；後台會把訊息標在該欄位下方</summary>

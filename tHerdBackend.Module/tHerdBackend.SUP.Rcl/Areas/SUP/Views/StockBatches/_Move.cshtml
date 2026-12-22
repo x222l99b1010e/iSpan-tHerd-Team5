@@ -30,18 +30,18 @@
                 <fieldset>
                     <legend class="form-label required">操作</legend>
                     <div class="form-check form-check-inline">
-                        <input type="radio" asp-for="Action" class="form-check-input" id="actionPurchase" value="@StockActions.Purchase" />
+                        <input type="radio" asp-for="Operation" class="form-check-input" id="actionPurchase" value="@StockActions.Purchase" />
                         <label class="form-check-label" for="actionPurchase" data-help="供應商要啟用中才能採購入庫。會建立一個新批號。">採購入庫</label>
                     </div>
                     <div class="form-check form-check-inline">
-                        <input type="radio" asp-for="Action" class="form-check-input" id="actionIncrease" value="@StockActions.Increase" />
+                        <input type="radio" asp-for="Operation" class="form-check-input" id="actionIncrease" value="@StockActions.Increase" />
                         <label class="form-check-label" for="actionIncrease" data-help="盤點多出來之類、不是採購的增加。會建立一個新批號；要加到原本的批號，請在清單按那個批號的「調整」。">手動增加</label>
                     </div>
                     <div class="form-check form-check-inline">
-                        <input type="radio" asp-for="Action" class="form-check-input" id="actionDecrease" value="@StockActions.Decrease" />
+                        <input type="radio" asp-for="Operation" class="form-check-input" id="actionDecrease" value="@StockActions.Decrease" />
                         <label class="form-check-label" for="actionDecrease" data-help="從先到期的批號開始扣。只想扣某一個批號，請在清單按那個批號的「調整」。">手動減少</label>
                     </div>
-                    <span asp-validation-for="Action" class="d-block"></span>
+                    <span asp-validation-for="Operation" class="d-block"></span>
                 </fieldset>
             </div>
             <div class="col-md-4">

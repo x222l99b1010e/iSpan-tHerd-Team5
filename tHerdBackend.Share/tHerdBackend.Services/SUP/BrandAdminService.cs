@@ -13,7 +13,6 @@ namespace tHerdBackend.Services.SUP
 	public class BrandAdminService : IBrandAdminService
 	{
 		private const string NotFound = "找不到這個品牌，可能已經被刪除，請重新整理";
-		private const string Changed = "這筆資料剛被別人修改過。請先複製您改的內容，重新打開再修改";
 		private const string InUse = "這個品牌已經有商品、收藏、訂單優惠或前台內容，不能刪除。不再販售的品牌請改用停用";
 
 		private readonly tHerdDBContext _db;
@@ -304,6 +303,6 @@ namespace tHerdBackend.Services.SUP
 		}
 
 		private async Task<UserFacingException> NotUpdatedAsync(int id, CancellationToken ct)
-			=> new(await _db.SupBrands.AnyAsync(b => b.BrandId == id, ct) ? Changed : NotFound);
+			=> new(await _db.SupBrands.AnyAsync(b => b.BrandId == id, ct) ? UserFacingException.ChangedByOthers : NotFound);
 	}
 }

@@ -157,7 +157,7 @@ namespace tHerdBackend.Services.SUP
 					?? throw new UserFacingException(notFound);
 
 				var change = new StockChangeDto();
-				switch (form.Action)
+				switch (form.Operation)
 				{
 					case StockActions.Increase:
 						CheckRoom(sku, qty);

@@ -124,19 +124,19 @@ namespace tHerdBackend.SUP.Rcl.Areas.SUP.Controllers
 		public async Task<IActionResult> Move(StockMoveDto form, CancellationToken ct)
 		{
 			if (!ModelState.IsValid) return this.InvalidForm();
-			if (form.Action == StockActions.Decrease)
+			if (form.Operation == StockActions.Decrease)
 			{
 				var decreased = await _stock.DecreaseAsync(form.SkuId!.Value, form.Qty!.Value, _me.UserNumberId, form.Remark, ct);
 				return this.Saved(string.Join('\n', decreased.Batches.Select(b => $"批號 {b.BatchNumber}：{b.Before} → {b.After}")
 					.Prepend($"已減少 {form.Qty} 件，SKU 總庫存剩 {decreased.TotalStock}")));
 			}
-			if (form.Action is not (StockActions.Purchase or StockActions.Increase)) throw new UserFacingException("請選擇要做的操作");
+			if (form.Operation is not (StockActions.Purchase or StockActions.Increase)) throw new UserFacingException("請選擇要做的操作");
 
 			var added = await _stock.StockInAsync(new StockInDto
 			{
 				SkuId = form.SkuId!.Value,
 				Qty = form.Qty!.Value,
-				Type = form.Action == StockActions.Purchase ? StockMovementTypes.Purchase : StockMovementTypes.Adjust,
+				Type = form.Operation == StockActions.Purchase ? StockMovementTypes.Purchase : StockMovementTypes.Adjust,
 				ManufactureDate = form.ManufactureDate,
 				ExpireDate = form.ExpireDate,
 				Remark = form.Remark
