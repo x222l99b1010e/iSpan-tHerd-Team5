@@ -176,7 +176,8 @@ namespace tHerdBackend.Services.CS
 		}
 
 		private static string? MailAddress(string? ticketEmail, string? accountEmail)
-			=> !string.IsNullOrWhiteSpace(ticketEmail) ? ticketEmail.Trim() : string.IsNullOrWhiteSpace(accountEmail) ? null : accountEmail.Trim();
+			=> !string.IsNullOrWhiteSpace(ticketEmail) ? ticketEmail.Trim()
+				: string.IsNullOrWhiteSpace(accountEmail) || UserProfileRules.IsDeletedEmail(accountEmail) ? null : accountEmail.Trim();
 
 		#endregion
 

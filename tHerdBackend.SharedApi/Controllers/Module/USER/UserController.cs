@@ -1,318 +1,113 @@
-﻿										  
-using Microsoft.AspNetCore.Authentication.JwtBearer; // JwtBearerDefaults
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
-using System.Security.Claims;
-using tHerdBackend.Core.Abstractions.Security;
 using tHerdBackend.Core.DTOs;
 using tHerdBackend.Core.DTOs.Common;
 using tHerdBackend.Core.DTOs.USER;
 using tHerdBackend.Core.Interfaces.SYS;
-using tHerdBackend.Core.Utilities;
-using tHerdBackend.Infra.Models;          // ApplicationDbContext, ApplicationUser (Identity)
-
+using tHerdBackend.Core.ValueObjects;
+using tHerdBackend.Infra.Models;
+using tHerdBackend.Services.Common;
+using tHerdBackend.Services.USER;
+using tHerdBackend.SharedApi.Infrastructure;
+using tHerdBackend.SharedApi.Infrastructure.Auth;
 
 namespace tHerdBackend.SharedApi.Controllers.Module.USER
 {
+	/// <summary>登入中的會員：個人資料、密碼、大頭貼、通知與收藏</summary>
 	[ApiController]
 	[Route("api/user")]
-	[Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
+	[Authorize]
 	public class UserController : ControllerBase
 	{
-		private readonly UserManager<ApplicationUser> _userMgr;
-		private readonly ApplicationDbContext _appDb;  // Identity 專用
-		private readonly tHerdDBContext _herdDb;       // 業務資料專用
-		private readonly ISysAssetFileRepository _fileRepo;
+		private readonly ICurrentUserService _current;
+		private readonly tHerdDBContext _herdDb;
 		private readonly ISysAssetFileService _fileService;
-		private readonly IRefreshTokenService _refreshTokens;
+		private readonly MemberProfileService _profiles;
+		private readonly MemberDeletionService _deletion;
+		private readonly SignInSession _session;
 
 		/// <summary>前台分頁每頁上限</summary>
 		private const int MaxPageSize = 50;
 
-		public UserController(
-			UserManager<ApplicationUser> userMgr,
-			ApplicationDbContext appDb,
-			tHerdDBContext herdDb,
-			ISysAssetFileRepository fileRepo,
-			ISysAssetFileService fileService,
-			IRefreshTokenService refreshTokens)
+		public UserController(ICurrentUserService current, tHerdDBContext herdDb, ISysAssetFileService fileService,
+			MemberProfileService profiles, MemberDeletionService deletion, SignInSession session)
 		{
-			_userMgr = userMgr;
-			_appDb = appDb;
+			_current = current;
 			_herdDb = herdDb;
-			_fileRepo = fileRepo;
 			_fileService = fileService;
-			_refreshTokens = refreshTokens;
+			_profiles = profiles;
+			_deletion = deletion;
+			_session = session;
 		}
 
 		private static int ClampPageSize(int pageSize, int fallback)
 			=> pageSize <= 0 ? fallback : Math.Min(pageSize, MaxPageSize);
 
-		// ======== 共用小工具：取目前使用者的 UserNumberId ========
-		private async Task<int> GetCurrentUserNumberIdAsync()
-		{
-			var userId = _userMgr.GetUserId(User);
-			if (string.IsNullOrEmpty(userId))
-				throw new UnauthorizedAccessException("未登入");
+		#region 個人資料
 
-			var numberId = await _appDb.Users.AsNoTracking()
-				.Where(u => u.Id == userId)
-				.Select(u => u.UserNumberId)
-				.FirstOrDefaultAsync();
-
-			if (numberId == 0)
-				throw new KeyNotFoundException("找不到使用者或 UserNumberId 無效");
-
-			return numberId;
-		}
-
-		// ======== 只給 Avatar 等需要完整使用者資料的地方使用 ========
-		private async Task<ApplicationUser> GetCurrentUserAsync()
-		{
-			var userId = _userMgr.GetUserId(User);
-			if (string.IsNullOrEmpty(userId))
-				throw new UnauthorizedAccessException("未登入");
-
-			var user = await _appDb.Users.FirstOrDefaultAsync(u => u.Id == userId);
-			if (user == null)
-				throw new UnauthorizedAccessException("未登入");
-
-			return user;
-		}
-
-		/// <summary>
-		/// 目前登入者完整資料（Identity 基本 + 你需要顯示的欄位）
-		/// 來源：AspNetUsers (ApplicationDbContext)
-		/// </summary>
 		[HttpGet("me/detail")]
-		public async Task<IActionResult> GetMyDetail()
+		public async Task<ApiResponse<UserDetailDto>> GetMyDetail(CancellationToken ct)
+			=> ApiResponse<UserDetailDto>.Ok(await _current.GetRequiredUserDetailAsync(ct));
+
+		[HttpPut("me")]
+		public async Task<ApiResponse<object>> UpdateMe([FromBody] MemberProfileDto form)
 		{
-			var userId = _userMgr.GetUserId(User);
-			if (string.IsNullOrEmpty(userId))
-				return Unauthorized(new { error = "未登入" });
-
-			var u = await _appDb.Users.AsNoTracking()
-				.Where(x => x.Id == userId)
-				.Select(x => new UserDetailDto
-				{
-					Id = x.Id,
-					UserNumberId = x.UserNumberId,
-					Email = x.Email!,
-					LastName = x.LastName,
-					FirstName = x.FirstName,
-					Name = x.LastName + x.FirstName,
-					ImgId = x.ImgId,
-					Gender = x.Gender,
-					BirthDate = x.BirthDate,
-					Address = x.Address,
-					MemberRankId = x.MemberRankId,
-					ReferralCode = x.ReferralCode,
-					UsedReferralCode = x.UsedReferralCode,
-					CreatedDate = x.CreatedDate,
-					RevisedDate = x.RevisedDate,
-					LastLoginDate = x.LastLoginDate,
-					IsActive = x.IsActive,
-					ActivationDate = x.ActivationDate,
-					PhoneNumber = x.PhoneNumber,
-					EmailConfirmed = x.EmailConfirmed,
-					TwoFactorEnabled = x.TwoFactorEnabled
-				})
-				.FirstOrDefaultAsync();
-
-			if (u == null)
-				return NotFound(new { error = "找不到使用者" });
-
-			return Ok(u);
+			await _profiles.SaveAsync(await _current.GetRequiredUserAsync(), form);
+			return ApiResponse<object>.Ok(null!, "個人資料已更新");
 		}
 
-		public class UpdateProfileDto
-		{
-			public string? LastName { get; set; }
-			public string? FirstName { get; set; }
-			public string? PhoneNumber { get; set; }
-			public string? Address { get; set; }
-			public string? Gender { get; set; }
-			public DateTime? BirthDate { get; set; } // 前端傳 yyyy-MM-dd → model binder 會吃
-		}
-
-		/// <summary>
-		/// 修改自己的個人資料：沒送的欄位（null）保留原值；電話、地址送空字串代表清空
-		/// </summary>
-		[HttpPatch("me")]
-		public async Task<IActionResult> UpdateMe([FromBody] UpdateProfileDto dto)
-		{
-			if (dto == null) return BadRequest(new { error = "缺少資料" });
-
-			var user = await GetCurrentUserAsync();
-
-			var lastName = dto.LastName ?? user.LastName;
-			var firstName = dto.FirstName ?? user.FirstName;
-			var error = UserProfileRules.CheckProfile(lastName, firstName, dto.PhoneNumber, dto.Address,
-				dto.Gender, user.Gender, dto.BirthDate, DateTime.Today);
-			if (error != null) return BadRequest(new { error });
-
-			user.LastName = lastName.Trim();
-			user.FirstName = firstName.Trim();
-			if (dto.PhoneNumber != null) user.PhoneNumber = string.IsNullOrWhiteSpace(dto.PhoneNumber) ? null : dto.PhoneNumber.Trim();
-			if (dto.Address != null) user.Address = string.IsNullOrWhiteSpace(dto.Address) ? null : dto.Address.Trim();
-			if (!string.IsNullOrWhiteSpace(dto.Gender)) user.Gender = dto.Gender.Trim();
-			if (dto.BirthDate != null) user.BirthDate = dto.BirthDate;
-
-			user.RevisedDate = DateTime.UtcNow;
-			await _appDb.SaveChangesAsync();
-
-			return Ok(new { ok = true });
-		}
-
-		// =====================
-		// =      Avatar       =
-		// =====================
-
-		/// <summary>
-		/// GET /api/user/avatar 取得目前頭像（沒有則空）
-		/// </summary>
-		[HttpGet("avatar")]
-		public async Task<IActionResult> GetAvatar()
-		{
-			try
-			{
-				var user = await GetCurrentUserAsync();
-				if (!(user.ImgId is int fileId) || fileId <= 0)
-					return Ok(new { fileId = (int?)null, fileUrl = "" });
-
-				var dto = await _fileService.GetFileById(fileId);
-				return Ok(new
-				{
-					fileId = dto?.FileId,
-					fileUrl = dto?.FileUrl ?? ""
-				});
-			}
-			catch (UnauthorizedAccessException)
-			{
-				return Unauthorized(new { error = "未登入" });
-			}
-		}
-
-		//密碼變更
-		public class ChangePasswordDto
-		{
-			public string OldPassword { get; set; } = "";
-			public string NewPassword { get; set; } = "";
-		}
-
+		/// <summary>改完密碼其他裝置都要重新登入，這個瀏覽器換上回傳的新憑證</summary>
 		[HttpPost("change-password")]
-		public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordDto dto)
+		[EnableRateLimiting(RateLimits.SignIn)]
+		public async Task<ApiResponse<SignInDto>> ChangePassword([FromBody] ChangePasswordDto form)
 		{
-			if (string.IsNullOrWhiteSpace(dto.OldPassword) || string.IsNullOrWhiteSpace(dto.NewPassword))
-				return BadRequest(new { error = "密碼不可為空" });
-			if (dto.NewPassword.Length > 100)
-				return BadRequest(new { error = "新密碼最多 100 字" });
-
-			var user = await GetCurrentUserAsync();
-
-			var result = await _userMgr.ChangePasswordAsync(user, dto.OldPassword, dto.NewPassword);
-			if (!result.Succeeded)
-				return BadRequest(new { error = string.Join("; ", result.Errors.Select(e => e.Description)) });
-
-			user.RevisedDate = DateTime.UtcNow;
-			await _appDb.SaveChangesAsync();
-
-			// 改密碼後撤銷這個帳號所有 refresh token（其他裝置要重新登入）；這次的 access token 到期前仍可用
-			await _refreshTokens.RevokeAllForUserAsync(user.Id, "password changed");
-
-			return Ok(new { ok = true });
+			var user = await _current.GetRequiredUserAsync();
+			await _profiles.ChangePasswordAsync(user, form.OldPassword, form.NewPassword);
+			return ApiResponse<SignInDto>.Ok(await _session.RestartAsync(user, "password changed"), "密碼已變更，其他裝置需要重新登入");
 		}
 
-		/// <summary>
-		/// POST /api/user/avatar (multipart/form-data) 上傳/更換
-		/// 檔案大小上限 5MB（雖設置 RequestSizeLimit 10MB，但邏輯上仍以 5MB 限制）
-		/// </summary>
+		/// <summary>刪除帳戶：停用並清掉個人資料，不能復原</summary>
+		[HttpPost("me/delete")]
+		[EnableRateLimiting(RateLimits.SignIn)]
+		public async Task<ApiResponse<object>> DeleteMe([FromServices] AccountStatusCheck status, [FromBody] DeleteAccountDto form, CancellationToken ct)
+		{
+			var user = await _current.GetRequiredUserAsync(ct);
+			await _deletion.DeleteAsync(user, form, ct);
+			status.Forget(user.Id);
+			await _session.EndAsync();
+			return ApiResponse<object>.Ok(null!, "帳戶已刪除");
+		}
+
+		#endregion
+
+		#region 大頭貼
+
+		/// <summary>沒有大頭貼時 data 是 null</summary>
+		[HttpGet("avatar")]
+		public async Task<ApiResponse<UploadedAsset?>> GetAvatar(CancellationToken ct)
+		{
+			var user = await _current.GetRequiredUserAsync(ct);
+			var file = user.ImgId is > 0 ? await _fileService.GetFileById(user.ImgId.Value, ct) : null;
+			return ApiResponse<UploadedAsset?>.Ok(file == null ? null : new UploadedAsset(file.FileId, file.FileUrl));
+		}
+
 		[HttpPost("avatar")]
 		[Consumes("multipart/form-data")]
-		[RequestSizeLimit(10 * 1024 * 1024)]
-		public async Task<IActionResult> UploadAvatar([FromForm] UploadAvatarForm form)
-		{
-			var file = form.File;
+		[RequestSizeLimit(6_000_000)]
+		[EnableRateLimiting(RateLimits.Submit)]
+		public async Task<ApiResponse<UploadedAsset>> UploadAvatar(IFormFile? file, CancellationToken ct)
+			=> ApiResponse<UploadedAsset>.Ok(await _profiles.ChangeAvatarAsync(await _current.GetRequiredUserAsync(ct), file, ct), "大頭貼已更新");
 
-			if (file == null || file.Length == 0)
-				return BadRequest(new { error = "請選擇圖片檔案" });
-			if (!file.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
-				return BadRequest(new { error = "僅接受圖片檔案" });
-			if (file.Length > 5 * 1024 * 1024)
-				return BadRequest(new { error = "檔案過大，請小於 5MB" });
-
-			try
-			{
-				var user = await GetCurrentUserAsync();
-
-				// 1) 透過共用 Repo 上傳到 Cloudinary 並寫 DB
-				//    moduleId/progId 用固定路徑：USER/Avatar
-				var upload = new AssetFileUploadDto
-				{
-					ModuleId = "USER",
-					ProgId = "Avatar",
-					Meta = new List<AssetFileDetailsDto>
-					{
-						new AssetFileDetailsDto
-						{
-							File = file,
-							AltText = $"{user.LastName}{user.FirstName} avatar",
-							Caption = "user avatar",
-							IsActive = true
-						}
-					}
-				};
-
-				var result = await _fileRepo.AddFilesAsync(upload);
-
-				if (result.Files.FirstOrDefault() is not { } uploaded)
-					return StatusCode(500, new { error = "上傳失敗，請稍後再試" });
-
-				// 2) 若原本有頭像 → 軟刪舊檔（統一透過 Repo）
-				if (user.ImgId is int oldId && oldId > 0)
-				{
-					await _fileRepo.DeleteImage(oldId);
-				}
-
-				// 3) 綁定到使用者
-				user.ImgId = uploaded.FileId;
-				await _appDb.SaveChangesAsync();
-
-				return Ok(new { fileId = uploaded.FileId, fileUrl = uploaded.FileUrl });
-			}
-			catch (UnauthorizedAccessException)
-			{
-				return Unauthorized(new { error = "未登入" });
-			}
-		}
-
-		/// <summary>
-		/// DELETE /api/user/avatar 移除目前頭像
-		/// </summary>
 		[HttpDelete("avatar")]
-		public async Task<IActionResult> DeleteAvatar()
+		public async Task<ApiResponse<object>> DeleteAvatar()
 		{
-			try
-			{
-				var user = await GetCurrentUserAsync();
-				if (!(user.ImgId is int fileId) || fileId <= 0)
-					return Ok(new { ok = true }); // 本來就沒有
-
-				// 軟刪檔案（你的 Repo 預設軟刪）
-				await _fileRepo.DeleteImage(fileId);
-
-				user.ImgId = null;
-				await _appDb.SaveChangesAsync();
-
-				return Ok(new { ok = true });
-			}
-			catch (UnauthorizedAccessException)
-			{
-				return Unauthorized(new { error = "未登入" });
-			}
+			await _profiles.RemoveAvatarAsync(await _current.GetRequiredUserAsync());
+			return ApiResponse<object>.Ok(null!, "大頭貼已移除");
 		}
+
+		#endregion
 
 		/// <summary>
 		/// 依會員等級代碼取得等級資料
@@ -354,7 +149,7 @@ namespace tHerdBackend.SharedApi.Controllers.Module.USER
 		{
 			try
 			{
-				var numberId = await GetCurrentUserNumberIdAsync();
+				var numberId = _current.GetRequiredUserNumberId();
 
 				var list = await _herdDb.UserNotifications
 					.AsNoTracking()
@@ -395,7 +190,7 @@ namespace tHerdBackend.SharedApi.Controllers.Module.USER
 		{
 			try
 			{
-				var numberId = await GetCurrentUserNumberIdAsync();
+				var numberId = _current.GetRequiredUserNumberId();
 
 				var count = await _herdDb.UserNotificationHistories
 					.AsNoTracking()
@@ -426,7 +221,7 @@ namespace tHerdBackend.SharedApi.Controllers.Module.USER
 		{
 			try
 			{
-				var numberId = await GetCurrentUserNumberIdAsync();
+				var numberId = _current.GetRequiredUserNumberId();
 				page = page <= 0 ? 1 : page;
 				pageSize = ClampPageSize(pageSize, 20);
 
@@ -475,7 +270,7 @@ namespace tHerdBackend.SharedApi.Controllers.Module.USER
 		{
 			try
 			{
-				var numberId = await GetCurrentUserNumberIdAsync();
+				var numberId = _current.GetRequiredUserNumberId();
 
 				var row = await _herdDb.UserNotificationHistories
 					.Where(n => n.NotificationHistoryId == id && n.UserNumberId == numberId)
@@ -509,7 +304,7 @@ namespace tHerdBackend.SharedApi.Controllers.Module.USER
 		{
 			try
 			{
-				var numberId = await GetCurrentUserNumberIdAsync();
+				var numberId = _current.GetRequiredUserNumberId();
 
 				var q = _herdDb.UserNotificationHistories
 					.Where(n => n.UserNumberId == numberId && !n.IsRead);
@@ -552,7 +347,7 @@ namespace tHerdBackend.SharedApi.Controllers.Module.USER
 
 			try
 			{
-				var numberId = await GetCurrentUserNumberIdAsync();
+				var numberId = _current.GetRequiredUserNumberId();
 
 				// 可選：確認商品存在且已發佈
 				var prodExists = await _herdDb.ProdProducts
@@ -602,7 +397,7 @@ namespace tHerdBackend.SharedApi.Controllers.Module.USER
 
 			try
 			{
-				var numberId = await GetCurrentUserNumberIdAsync();
+				var numberId = _current.GetRequiredUserNumberId();
 
 				var row = await _herdDb.ProdProductFavorites.FindAsync(productId, numberId);
 				if (row == null)
@@ -632,7 +427,7 @@ namespace tHerdBackend.SharedApi.Controllers.Module.USER
 
 			try
 			{
-				var numberId = await GetCurrentUserNumberIdAsync();
+				var numberId = _current.GetRequiredUserNumberId();
 
 				var row = await _herdDb.ProdProductFavorites.FindAsync(dto.ProductId, numberId);
 				if (row == null)
@@ -684,7 +479,7 @@ namespace tHerdBackend.SharedApi.Controllers.Module.USER
 		{
 			try
 			{
-				var numberId = await GetCurrentUserNumberIdAsync();
+				var numberId = _current.GetRequiredUserNumberId();
 				page = page <= 0 ? 1 : page;
 				pageSize = ClampPageSize(pageSize, 10);
 
@@ -725,7 +520,7 @@ namespace tHerdBackend.SharedApi.Controllers.Module.USER
 		{
 			try
 			{
-				var numberId = await GetCurrentUserNumberIdAsync();
+				var numberId = _current.GetRequiredUserNumberId();
 
 				var count = await _herdDb.ProdProductFavorites
 					.AsNoTracking()
@@ -750,7 +545,7 @@ namespace tHerdBackend.SharedApi.Controllers.Module.USER
 		{
 			try
 			{
-				var numberId = await GetCurrentUserNumberIdAsync();
+				var numberId = _current.GetRequiredUserNumberId();
 
 				var ids = await _herdDb.ProdProductFavorites
 					.AsNoTracking()

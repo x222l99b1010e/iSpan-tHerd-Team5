@@ -5,7 +5,7 @@ namespace tHerdBackend.Services.USER
 {
 	public static class MemberAccountServiceCollectionExtensions
 	{
-		/// <summary>前台會員的登入、註冊與兩步驟驗證；要先註冊 Identity</summary>
+		/// <summary>前台會員的登入、註冊、兩步驟驗證與個人資料；要先註冊 Identity</summary>
 		public static IServiceCollection AddMemberAccounts(this IServiceCollection services)
 		{
 			services.AddSingleton<FrontSite>();
@@ -15,6 +15,8 @@ namespace tHerdBackend.Services.USER
 			services.AddScoped<TwoFactorService>();
 			services.AddScoped<MemberAccountService>();
 			services.AddScoped<MemberSignInService>();
+			services.AddScoped<MemberProfileService>();
+			services.AddScoped<MemberDeletionService>();
 			return services;
 		}
 	}

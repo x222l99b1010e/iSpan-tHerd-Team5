@@ -1,16 +1,5 @@
 <template>
-  <div class="myaccount container py-4 rewards-page">
-    <div class="breadcrumb">
-      <router-link :to="{ name: 'userme' }">我的帳戶</router-link>
-      <span>我的優惠券</span>
-    </div>
-
-    <div class="layout">
-      <aside class="sidebar">
-        <MyAccountSidebar />
-      </aside>
-
-      <main class="content">
+  <AccountLayout title="我的優惠券">
         <div class="header">
           <h2 class="title">我的優惠券</h2>
           <el-button :loading="loading" @click="load(paged.page)">重新整理</el-button>
@@ -50,15 +39,13 @@
             />
           </div>
         </el-skeleton>
-      </main>
-    </div>
-  </div>
+  </AccountLayout>
 </template>
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import MyAccountSidebar from '@/components/account/MyAccountSidebar.vue'
+import AccountLayout from '@/components/account/AccountLayout.vue'
 import CouponCard from '@/components/modules/mkt/CouponCard.vue'
 import { usePagedList } from '@/composables/usePagedList'
 import { formatDateTime } from '@/utils/dateFormat'
@@ -88,38 +75,6 @@ const use = (row) => router.push({ name: 'Cart', query: { coupon: row.couponCode
 </script>
 
 <style scoped>
-.myaccount, .rewards-page { max-width: 1200px; }
-.breadcrumb {
-  display:flex; gap:8px; color:#666; font-size:14px; margin-bottom:12px;
-  transform: translateX(100px);
-}
-.breadcrumb a { color:#4183c4; }
-
-.layout {
-  display: grid;
-  grid-template-columns: 300px 1fr;
-  gap: 20px;
-  height: calc(100vh - 160px);
-}
-
-.sidebar {
-  min-width: 0;
-  min-height: 0;
-  display: flex;
-  transform: translateX(100px);
-}
-.sidebar :deep(.myaccount-sidebar) {
-  height: 100%;
-}
-
-.content {
-  min-width: 0;
-  min-height: 0;
-  height: 100%;
-  overflow: auto;
-  padding-right: 4px;
-}
-
 .title { font-size:22px; font-weight:700; color:#2c3e50; }
 
 .header {
@@ -135,10 +90,4 @@ const use = (row) => router.push({ name: 'Cart', query: { coupon: row.couponCode
 
 .empty { padding:40px 16px; text-align:center; color:#4a5568; }
 .empty .link { display:inline-block; margin-top:6px; color:#4183c4; }
-
-@media (max-width: 992px) {
-  .layout { grid-template-columns: 1fr; gap: 16px; height: auto; }
-  .sidebar { transform: none; }
-  .content { height: auto; overflow: visible; }
-}
 </style>

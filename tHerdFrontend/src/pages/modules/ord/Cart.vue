@@ -445,9 +445,10 @@ async function prefillReceiver() {
   if (!auth.isAuthenticated) return
   try {
     const { data } = await http.get('/user/me/detail')
-    receiver.name ||= data.name ?? ''
-    receiver.phone ||= data.phoneNumber ?? ''
-    receiver.address ||= data.address ?? ''
+    const member = data.data
+    receiver.name ||= member.name ?? ''
+    receiver.phone ||= member.phoneNumber ?? ''
+    receiver.address ||= member.address ?? ''
   } catch (err) {
     // 帶不出會員資料時由客人自己填
     console.error('載入會員資料失敗', err)
