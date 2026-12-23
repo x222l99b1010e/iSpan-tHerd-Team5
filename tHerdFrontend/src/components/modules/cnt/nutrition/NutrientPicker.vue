@@ -25,7 +25,7 @@
         <i class="bi" :class="isOpen(group.name) ? 'bi-chevron-down' : 'bi-chevron-right'"></i> {{ group.name }}
         <span v-if="countIn(group)">（已勾 {{ countIn(group) }}）</span>
       </button>
-      <div v-show="isOpen(group.name)" class="d-flex flex-wrap gap-2 mt-2">
+      <div v-if="isOpen(group.name)" class="d-flex flex-wrap gap-2 mt-2">
         <label v-for="analyte in group.items" :key="analyte.analyteId" class="item border rounded bg-light px-3 py-1">
           <input v-model="picked" type="checkbox" class="form-check-input me-1" :value="analyte.analyteId" :disabled="picked.length >= max && !picked.includes(analyte.analyteId)" />
           {{ analyte.name }}

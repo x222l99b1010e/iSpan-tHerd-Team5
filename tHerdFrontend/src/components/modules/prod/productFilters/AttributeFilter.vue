@@ -15,7 +15,7 @@
       {{ attribute.attributeName }}
       <i class="bi" :class="isOpen(attribute.attributeId) ? 'bi-chevron-up' : 'bi-chevron-down'"></i>
     </button>
-    <div v-show="isOpen(attribute.attributeId)" class="p-2 d-flex flex-wrap gap-2">
+    <div v-if="isOpen(attribute.attributeId)" class="p-2 d-flex flex-wrap gap-2">
       <button
         v-for="option in attribute.options"
         :key="option.attributeOptionId"
