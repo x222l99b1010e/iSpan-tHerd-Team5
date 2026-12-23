@@ -62,6 +62,7 @@
       <li>Google：用 Google 帳號登入，以及「我不是機器人」的檢查。</li>
       <li>綠界、LINE Pay：付款。</li>
       <li>Cloudinary：存放圖片，包含您上傳的大頭貼與附件。</li>
+      <li>Unsplash：健康中心上方的背景照片。</li>
     </ul>
     <p>使用這些功能時，資料也會依他們自己的隱私政策處理。</p>
 

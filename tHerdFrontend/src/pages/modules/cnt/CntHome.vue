@@ -1,20 +1,20 @@
 <!-- 健康中心首頁 -->
 <template>
   <div>
-    <section class="hero rounded-3 text-center text-white py-5 px-3">
+    <section class="hero rounded-3 text-white px-4 px-lg-5">
       <h1 class="display-5 fw-bold">健康中心</h1>
       <p class="lead fw-bold mb-3">探索健康知識，認識食材營養</p>
-      <p class="hero-text mx-auto mb-0">閱讀健康文章，也可以查詢食材的營養成分，用圖表比較不同食材的差異。</p>
+      <p class="hero-text mb-0">閱讀健康文章，也可以查詢食材的營養成分，用圖表比較不同食材的差異。</p>
     </section>
 
     <section class="py-5">
       <div class="d-flex align-items-center mb-3">
         <h2 class="mb-0 main-color-green-text">最新健康文章</h2>
-        <router-link :to="{ name: 'cnt-articles' }" class="btn teal-reflect-button ms-auto">查看全部 →</router-link>
+        <router-link :to="{ name: 'cnt-articles' }" class="btn btn-primary ms-auto">查看全部 →</router-link>
       </div>
       <p v-if="errorMessage" class="text-center py-5">
         <span class="text-danger d-block mb-3">{{ errorMessage }}</span>
-        <button type="button" class="btn main-color-green" @click="load">重新載入</button>
+        <button type="button" class="btn btn-primary" @click="load">重新載入</button>
       </p>
       <p v-else-if="!articles" class="text-center text-muted py-5">文章載入中…</p>
       <p v-else-if="!articles.length" class="text-center text-muted py-5">目前還沒有文章</p>
@@ -53,7 +53,7 @@ import { randomCovers } from '@/utils/articleCovers'
 const LATEST_COUNT = 3
 const NUTRITION_TOOLS = [
   { title: '單項食材分析', text: '查一種食材每 100 公克的營養成分，看看哪些營養素最多。', icon: 'bi-search-heart', to: { name: 'cnt-nutrition' } },
-  { title: '多項食材比較', text: '一次比較 2 到 6 種食材，用長條圖、雷達圖等圖表看出差異。', icon: 'bi-bar-chart-line', to: { name: 'cnt-nutrition-compare' } },
+  { title: '多項食材比較', text: '一次比較 2 到 8 種食材，用長條圖、雷達圖等圖表看出差異。', icon: 'bi-bar-chart-line', to: { name: 'cnt-nutrition-compare' } },
 ]
 
 /** 每次進到這一頁都重新挑 */
@@ -73,13 +73,25 @@ load()
 </script>
 
 <style scoped>
+/* 字的後面蓋深一點才看得清楚，右邊露出植物；圖片讀不到時仍然有底色 */
 .hero {
+  padding-top: 4rem;
+  padding-bottom: 4rem;
   background:
-    radial-gradient(60% 60% at 50% 40%, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0) 60%),
-    linear-gradient(160deg, var(--main-color) 0%, rgb(38, 150, 140) 60%, rgb(120, 180, 120) 100%);
+    linear-gradient(90deg, var(--main-color) 40%, rgba(0, 112, 131, 0.4) 72%, rgba(0, 112, 131, 0.2) 100%),
+    url('https://images.unsplash.com/photo-1501004318641-b39e6451bec6?q=80&w=1920&auto=format&fit=crop') right 62% / 62% auto no-repeat,
+    var(--main-color);
 }
 .hero-text {
-  max-width: 680px;
+  max-width: 30rem;
+  text-wrap: balance;
+}
+@media (max-width: 767px) {
+  .hero {
+    background:
+      linear-gradient(rgba(0, 112, 131, 0.88), rgba(0, 112, 131, 0.88)),
+      url('https://images.unsplash.com/photo-1501004318641-b39e6451bec6?q=80&w=1920&auto=format&fit=crop') center / cover no-repeat;
+  }
 }
 .tool {
   background: #fff;
