@@ -14,7 +14,7 @@
         <h1 v-else class="h2 fw-bold mb-4">{{ title }}</h1>
 
         <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap">
-          <button type="button" class="btn btn-outline-success btn-sm d-lg-none" data-bs-toggle="offcanvas" data-bs-target="#product-filter">
+          <button type="button" class="btn btn-outline-primary btn-sm d-lg-none" data-bs-toggle="offcanvas" data-bs-target="#product-filter">
             <i class="bi bi-funnel me-1"></i>篩選<span v-if="filterCount">（{{ filterCount }}）</span>
           </button>
           <div class="text-muted small">{{ rangeText }}</div>

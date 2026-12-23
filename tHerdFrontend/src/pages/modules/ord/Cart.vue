@@ -153,7 +153,7 @@
 
             <button
               type="button"
-              class="btn btn-outline-success w-100 mb-3"
+              class="btn btn-outline-primary w-100 mb-3"
               :disabled="locked || !amount.betterCoupon"
               @click="applyCoupon(amount.betterCoupon.couponCode)"
             >
