@@ -71,7 +71,7 @@
 </template>
 
 <script>
-import axios from 'axios'
+import { http } from '@/api/http'
 
 export default {
   props: { brandId: { type: Number, required: true } },
@@ -96,7 +96,7 @@ export default {
   async created() {
     this.currentTaxId = this.taxIds[Math.floor(Math.random() * this.taxIds.length)]
     try {
-      const { data } = await axios.get(`/api/sup/Brands/${this.brandId}/overview`)
+      const { data } = await http.get(`/sup/Brands/${this.brandId}/overview`)
       if (data?.success) {
         this.brandOverview = data.data
         this.$emit('update:brandInfoAvailable', true)

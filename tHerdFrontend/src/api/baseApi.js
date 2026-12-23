@@ -4,7 +4,7 @@
  * 特色：統一錯誤處理、請求配置、回應格式化
  */
 
-import apiClient from '../core/api/api'
+import { http } from '@/api/http'
 
 /**
  * 基礎 API 類別
@@ -19,7 +19,7 @@ class BaseApi {
    * @returns {Promise} API 回應資料
    */
   async get(url, params = {}, config = {}) {
-    const response = await apiClient.get(url, {
+    const response = await http.get(url, {
       params,
       ...config,
     })
@@ -36,7 +36,7 @@ class BaseApi {
    * @returns {Promise} API 回應資料
    */
   async post(url, data = {}, config = {}) {
-    const response = await apiClient.post(url, data, config)
+    const response = await http.post(url, data, config)
     const { data: responseData, success, message } = response.data
     return { ...response, data: responseData, success: success, message: message }
   }
@@ -49,7 +49,7 @@ class BaseApi {
    * @returns {Promise} API 回應資料
    */
   async put(url, data = {}, config = {}) {
-    const response = await apiClient.put(url, data, config)
+    const response = await http.put(url, data, config)
     const { data: responseData, success, message } = response.data
     return { ...response, data: responseData, success: success, message: message }
   }
@@ -62,7 +62,7 @@ class BaseApi {
    * @returns {Promise} API 回應資料
    */
   async patch(url, data = {}, config = {}) {
-    const response = await apiClient.patch(url, data, config)
+    const response = await http.patch(url, data, config)
     const { data: responseData, success, message } = response.data
     return { ...response, data: responseData, success: success, message: message }
   }
@@ -74,7 +74,7 @@ class BaseApi {
    * @returns {Promise} API 回應資料
    */
   async delete(url, config = {}) {
-    const response = await apiClient.delete(url, config)
+    const response = await http.delete(url, config)
     const { data: responseData, success, message } = response.data
     return { ...response, data: responseData, success: success, message: message }
   }

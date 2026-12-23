@@ -92,7 +92,6 @@
 <script setup>
 import { ref, onMounted, nextTick, watch, computed } from 'vue'
 import { toBrandSlug } from '@/utils/supSlugify'
-import axios from 'axios'
 import { http } from '@/api/http' // 需要登入的呼叫走這個：自動帶 token、過期自動續期
 import { useAuthStore } from '@/stores/auth'
 // [新增] 2. 直接匯入 notify
@@ -204,7 +203,7 @@ const discountMap = ref({})
 
 async function fetchAllDiscounts() {
   try {
-    const res = await axios.get('/api/sup/Brands/discounts')
+    const res = await http.get('/sup/Brands/discounts')
     const list = res?.data?.data ?? []
     discountMap.value = Object.fromEntries(
       list.filter((d) => d.discountRate && d.discountRate < 1).map((d) => [d.brandId, d]),

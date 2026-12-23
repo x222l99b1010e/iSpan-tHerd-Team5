@@ -1,10 +1,5 @@
 // src/pages/modules/cnt/api/cntService.js
-import axios from "axios";
-import { http } from "@/api/http"; // ★ 新增
-import { API_ORIGIN } from "@/utils/apiOrigin";
-
-// 📌 統一 API 基底位址
-const API_BASE = `${API_ORIGIN}/api/cnt`;
+import { http } from "@/api/http";
 
 /* ----------------------------------------------------
  * 📰 文章 Article API
@@ -18,7 +13,7 @@ const API_BASE = `${API_ORIGIN}/api/cnt`;
  */
 export async function getArticleCategories() {
     try {
-        const { data } = await axios.get(`${API_BASE}/categories`);
+        const { data } = await http.get(`/cnt/categories`);
         // ⚙️ 安全處理：確保回傳陣列存在，且排除「首頁」
         const items = (data?.items || []).filter(c => c.name !== "首頁");
         return { items };
@@ -43,7 +38,7 @@ export async function getArticleList({
     try {
         const params = { q, page, pageSize };
         if (categoryId) params.categoryId = categoryId;
-        const { data } = await axios.get(`${API_BASE}/list`, { params });
+        const { data } = await http.get(`/cnt/list`, { params });
         return data; // { items, total, page, pageSize }
     } catch (err) {
         console.error("getArticleList 錯誤:", err);
@@ -84,7 +79,7 @@ export async function getNutritionList({
 } = {}) {
     try {
         const params = { page, pageSize, keyword, categoryId, sort, all };
-        const { data } = await axios.get(`${API_BASE}/nutrition/list`, { params });
+        const { data } = await http.get(`/cnt/nutrition/list`, { params });
         return data; // { items, total, page, pageSize }
     } catch (err) {
         console.error("getNutritionList 錯誤:", err);
@@ -98,7 +93,7 @@ export async function getNutritionList({
  */
 export async function getNutritionDetail(id) {
     try {
-        const { data } = await axios.get(`${API_BASE}/nutrition/${id}`);
+        const { data } = await http.get(`/cnt/nutrition/${id}`);
         return data;
     } catch (err) {
         console.error("getNutritionDetail 錯誤:", err);
@@ -112,7 +107,7 @@ export async function getNutritionDetail(id) {
  */
 export async function getFoodCategories() {
     try {
-        const { data } = await axios.get(`${API_BASE}/nutrition/foodcategories`);
+        const { data } = await http.get(`/cnt/nutrition/foodcategories`);
         return data;
     } catch (err) {
         console.error("getFoodCategories 錯誤:", err);
@@ -128,7 +123,7 @@ export async function getFoodCategories() {
  */
 export async function getNutritionCompare(sampleIds, analyteIds) {
     try {
-        const { data } = await axios.get(`${API_BASE}/nutrition/compare`, {
+        const { data } = await http.get(`/cnt/nutrition/compare`, {
             params: { sampleIds, analyteIds },
         });
         return data;
@@ -144,7 +139,7 @@ export async function getNutritionCompare(sampleIds, analyteIds) {
  */
 export async function getAnalyteList(isPopular = false) {
     try {
-        const { data } = await axios.get(`${API_BASE}/nutrition/analytes`, {
+        const { data } = await http.get(`/cnt/nutrition/analytes`, {
             params: { isPopular },
         });
         return data; // { items: [{ analyteId, analyteName, unit, category }, ...] }

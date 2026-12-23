@@ -1,10 +1,8 @@
 <script setup>
 import { ref, onMounted } from 'vue'
-import axios from 'axios'
-import { API_ORIGIN } from '@/utils/apiOrigin'
+import { http } from '@/api/http'
 import LogisticsCalculator from './LogisticsCalculator.vue'
 
-const baseAddress = API_ORIGIN
 const logisticsList = ref([])
 const ratesMap = ref({})
 const openIds = ref([])
@@ -14,7 +12,7 @@ const error = ref('')
 onMounted(async () => {
   loading.value = true
   try {
-    const { data } = await axios.get(`${baseAddress}/api/sup/Logistics`)
+    const { data } = await http.get(`/sup/Logistics`)
     logisticsList.value = data.data
     // console.log('logisticsList:', logisticsList.value)
   } catch (err) {
@@ -33,7 +31,7 @@ async function fetchRates(id) {
     return
   }
   if (ratesMap.value[id]) return
-  const { data } = await axios.get(`${baseAddress}/api/sup/LogisticsRate/bylogistics/${id}`)
+  const { data } = await http.get(`/sup/LogisticsRate/bylogistics/${id}`)
   ratesMap.value[id] = data.data ?? data
 }
 function toggle(id) {

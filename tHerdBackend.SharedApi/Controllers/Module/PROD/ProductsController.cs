@@ -351,9 +351,7 @@ namespace tHerdBackend.SharedApi.Controllers.Module.PROD
         /// </summary>
         /// <param name="productId"></param>
         /// <returns></returns>
-		// 查詢用 GET；前台目前送 POST，保留相容
 		[HttpGet("stats/{productId:int}")]
-		[HttpPost("stats/{productId:int}")]
         public async Task<IActionResult> GetProductStats(int productId)
         {
             if (productId <= 0)

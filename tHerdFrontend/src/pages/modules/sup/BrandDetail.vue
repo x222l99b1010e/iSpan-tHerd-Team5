@@ -137,7 +137,6 @@
 <script setup>
 import { ref, onMounted, watch, nextTick, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import axios from 'axios'
 import { http } from '@/api/http' // 需要登入的呼叫走這個：自動帶 token、過期自動續期
 import { Vibrant } from 'node-vibrant/browser'
 import { getBrandDetail, getBrandContentImages } from '@/core/api/modules/sup/supBrands'
@@ -206,7 +205,7 @@ async function extractDominantByPopulation(imgUrl, fallback = { ...DEFAULT_RGB }
 // 取得 layout 設定與對應內容
 const fetchActiveLayout = async (brandId) => {
   try {
-    const res = await axios.get(`/api/sup/Brands/${brandId}/layout/active`)
+    const res = await http.get(`/sup/Brands/${brandId}/layout/active`)
     if (!res?.data?.layoutJson) {
       layoutBlocks.value = []
       return
@@ -221,13 +220,13 @@ const fetchActiveLayout = async (brandId) => {
           return { type: 'Banner', data: { linkUrl: block.linkUrl } }
         }
         case 'Accordion': {
-          const a = await axios.get(`/api/sup/Brands/${brandId}/accordion/${block.contentId}`)
+          const a = await http.get(`/sup/Brands/${brandId}/accordion/${block.contentId}`)
           // console.log('[Accordion API raw]', a.data)
           // 🟢 直接解構成正確格式
           return { type: 'Accordion', data: a.data.data }
         }
         case 'Article': {
-          const a = await axios.get(`/api/sup/Brands/${brandId}/article/${block.contentId}`)
+          const a = await http.get(`/sup/Brands/${brandId}/article/${block.contentId}`)
           // console.log('[Article API raw]', a.data)
           return { type: 'Article', data: a.data.data }
         }
@@ -349,7 +348,7 @@ const fetchBrandProducts = async (page = 1) => {
     const brandId = Number(route.params.brandId)
     if (!brandId) return
     const filter = { BrandId: brandId, PageIndex: page, PageSize: pageSize }
-    const resp = await axios.post('/api/prod/Products/search', filter)
+    const resp = await http.post('/prod/Products/search', filter)
     if (resp.data && resp.data.data) {
       products.value = resp.data.data.items || []
       totalCount.value = resp.data.data.totalCount || 0
@@ -422,7 +421,7 @@ const barStyle = computed(() => {
 
 async function fetchBrandDiscount(brandId) {
   try {
-    const res = await axios.get(`/api/sup/Brands/discount/bybrand/${brandId}`)
+    const res = await http.get(`/sup/Brands/discount/bybrand/${brandId}`)
     const data = res?.data?.data
     if (data && data.discountRate) {
       discountInfo.value = data

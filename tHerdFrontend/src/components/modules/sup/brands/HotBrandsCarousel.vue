@@ -46,7 +46,7 @@
 </template>
 
 <script setup>
-import axios from 'axios'
+import { http } from '@/api/http'
 import { ref, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { toBrandSlug } from '@/utils/supSlugify'
 import { Crown, Trophy, Medal } from 'lucide-vue-next'
@@ -109,7 +109,7 @@ async function fetchTopBrands() {
   loading.value = true
   error.value = ''
   try {
-    const res = await axios.get('/api/sup/Brands/top-sales')
+    const res = await http.get('/sup/Brands/top-sales')
     if (res.data?.success) {
       brands.value = Array.isArray(res.data.data) ? res.data.data.slice(0, 10) : []
     } else {

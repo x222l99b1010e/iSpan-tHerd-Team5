@@ -22,7 +22,7 @@
 <script setup>
 import { isSafeLink } from '@/utils/safeLink'
 import { ref, onMounted } from 'vue'
-import axios from 'axios'
+import { http } from '@/api/http'
 
 // ✅ 組件設定
 const props = defineProps({
@@ -65,7 +65,7 @@ async function loadPopupAd() {
       return
     }
 
-    const res = await axios.get('/api/mkt/ad/PopupList')
+    const res = await http.get('/mkt/ad/PopupList')
     const list = res.data || []
 
     if (list.length > 0) {

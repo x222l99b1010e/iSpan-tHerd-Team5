@@ -59,7 +59,7 @@
 <script setup>
 import { isSafeLink } from '@/utils/safeLink'
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
-import axios from 'axios'
+import { http } from '@/api/http'
 
 const slides = ref([])
 const currentIndex = ref(0)
@@ -101,7 +101,7 @@ function goToShop(link) {
 // 📡 從後端抓輪播圖
 async function loadCarouselAds() {
   try {
-    const res = await axios.get('/api/mkt/ad/CarouselList')
+    const res = await http.get('/mkt/ad/CarouselList')
     slides.value = res.data || []
     if (slides.value.length > 0) {
       startAutoSlide()

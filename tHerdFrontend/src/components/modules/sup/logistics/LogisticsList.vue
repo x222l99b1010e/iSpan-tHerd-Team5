@@ -25,10 +25,8 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import axios from 'axios'
-import { API_ORIGIN } from '@/utils/apiOrigin'
+import { http } from '@/api/http'
 
-const baseAddress = API_ORIGIN
 
 const logisticsList = ref([])
 const loading = ref(false)
@@ -37,8 +35,7 @@ const error = ref('')
 onMounted(async () => {
   loading.value = true
   try {
-    // 取得全部啟用中物流商資料（用 baseAddress 組成完整 API 路徑）
-    const res = await axios.get(`${baseAddress}/api/sup/Logistics/active`)
+    const res = await http.get(`/sup/Logistics/active`)
     logisticsList.value = res.data.data
   } catch (err) {
     error.value = '載入失敗: ' + (err?.response?.data?.message || err.message)

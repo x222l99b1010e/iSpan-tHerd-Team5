@@ -4,13 +4,8 @@
  */
 
 import MockAdapter from 'axios-mock-adapter'
-import apiClient from '../../core/api/api'
+import { http } from '@/api/http'
 import { isMockEnabled } from './mockConfig'
-
-// 建立 Mock Adapter 實例
-const mock = new MockAdapter(apiClient, {
-  onNoMatch: 'passthrough', // 沒有符合的請求會繼續發送到真實 API
-})
 
 /**
  * 模擬商品列表資料
@@ -810,6 +805,9 @@ const mockReviewsData = [
  * 註冊商品相關的 Mock API
  */
 export function setupProductMock() {
+  // 沒有設定假資料的請求照常送到後端
+  const mock = new MockAdapter(http, { onNoMatch: 'passthrough' })
+
   // ==================== 商品列表 ====================
   if (isMockEnabled('product', 'getProductList')) {
     mock.onGet(/\/prod\/Products(\?.*)?$/).reply((config) => {

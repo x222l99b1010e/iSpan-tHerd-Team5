@@ -20,7 +20,7 @@
 </template>
 
 <script>
-import axios from 'axios'
+import { http } from '@/api/http'
 
 export default {
   name: 'Marquee',
@@ -46,7 +46,7 @@ export default {
     // 📡 從後端撈跑馬燈資料
     async fetchMarqueeData() {
       try {
-        const res = await axios.get('/api/mkt/ad/MarqueeList')
+        const res = await http.get('/mkt/ad/MarqueeList')
         if (Array.isArray(res.data) && res.data.length > 0) {
           this.promoList = res.data.map(item => ({
             title: item.title || '(未命名公告)',

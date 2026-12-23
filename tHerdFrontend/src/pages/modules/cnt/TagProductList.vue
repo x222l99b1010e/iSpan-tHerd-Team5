@@ -143,7 +143,7 @@
 <script setup>
 import { ref, onMounted, watch } from "vue";
 import { useRouter } from "vue-router";
-import axios from "axios";
+import { http } from '@/api/http'
 import { API_ORIGIN } from "@/utils/apiOrigin";
 import ProductCard from "@/components/modules/prod/card/ProductCard.vue";
 
@@ -207,7 +207,7 @@ function fixImageUrl(path) {
 // 取得標籤資訊
 async function loadTagInfo() {
   try {
-    const { data } = await axios.get(`/api/cnt/tags/${props.tagId}`);
+    const { data } = await http.get(`/cnt/tags/${props.tagId}`);
     tagInfo.value = data || {};
   } catch (err) {
     console.error("載入標籤資訊失敗", err);
@@ -223,7 +223,7 @@ async function loadTagInfo() {
 // 從後端抓「這個標籤底下的商品」
 async function loadProducts() {
   try {
-    const res = await axios.get(`/api/cnt/tags/${props.tagId}/products`, {
+    const res = await http.get(`/cnt/tags/${props.tagId}/products`, {
       params: {
         page: page.value,
         pageSize: pageSize.value,

@@ -1,9 +1,7 @@
 <script setup>
 import { ref, onMounted, watch } from 'vue'
-import axios from 'axios'
-import { API_ORIGIN } from '@/utils/apiOrigin'
+import { http } from '@/api/http'
 
-const baseAddress = API_ORIGIN
 const logisticsList = ref([])
 const selectedMethod = ref(null)
 const weight = ref('')
@@ -16,7 +14,7 @@ const rates = ref([])
 onMounted(async () => {
   loading.value = true
   try {
-    const { data } = await axios.get(`${baseAddress}/api/sup/Logistics`)
+    const { data } = await http.get(`/sup/Logistics`)
     logisticsList.value = data.data
   } catch (err) {
     error.value = '物流商載入失敗: ' + (err?.response?.data?.message || err.message)
@@ -31,8 +29,8 @@ watch(selectedMethod, async (val) => {
   if (!val) return
   rateLoading.value = true
   try {
-    const { data } = await axios.get(
-      `${baseAddress}/api/sup/LogisticsRate/bylogistics/${val.logisticsId}`,
+    const { data } = await http.get(
+      `/sup/LogisticsRate/bylogistics/${val.logisticsId}`,
     )
     rates.value = data.data
   } catch (err) {
