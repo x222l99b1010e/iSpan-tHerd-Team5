@@ -17,7 +17,7 @@ namespace tHerdBackend.Infra.Repository.PROD
         /// <summary>購物車沒有設定上限時，最多幾項商品</summary>
         private const int DefaultMaxItems = 20;
 
-        // 訪客編號由後端 /auth/guest 發（GUID），欄位是 varchar(50)
+        // 訪客編號由後端 /auth/guest 發，欄位是 varchar(50)
         private static readonly Regex SessionIdPattern = new("^[A-Za-z0-9-]{1,50}$", RegexOptions.Compiled);
 
         public ShoppingCartRepository(
@@ -162,6 +162,33 @@ namespace tHerdBackend.Infra.Repository.PROD
                 if (needDispose) conn.Dispose();
             }
         }
+
+        public Task MergeGuestCartAsync(string sessionId, int userNumberId, CancellationToken ct = default)
+            => _db.InTransactionAsync(async () =>
+            {
+                // 會員還沒有購物車時，訪客那台直接改成會員的；已經有時把商品搬過去。
+                // 超過品項上限也先留著，免得客人選的東西不見，購物車頁會再檢查庫存
+                await _db.Database.ExecuteSqlAsync($@"
+DECLARE @guest int = (SELECT CartId FROM ORD_ShoppingCart WITH (UPDLOCK, HOLDLOCK) WHERE SessionId = {sessionId} AND UserNumberId IS NULL);
+IF @guest IS NULL RETURN;
+DECLARE @member int = (SELECT CartId FROM ORD_ShoppingCart WITH (UPDLOCK, HOLDLOCK) WHERE UserNumberId = {userNumberId});
+IF @member IS NULL
+BEGIN
+    UPDATE ORD_ShoppingCart SET UserNumberId = {userNumberId}, SessionId = NULL, RevisedDate = {TaiwanTime.Now} WHERE CartId = @guest;
+    RETURN;
+END;
+UPDATE mine SET Qty = IIF(mine.Qty + theirs.Qty > {SkuSale.MaxQtyPerItem}, {SkuSale.MaxQtyPerItem}, mine.Qty + theirs.Qty)
+  FROM ORD_ShoppingCartItem mine
+  JOIN ORD_ShoppingCartItem theirs ON theirs.CartId = @guest AND theirs.SkuId = mine.SkuId
+ WHERE mine.CartId = @member;
+UPDATE theirs SET CartId = @member
+  FROM ORD_ShoppingCartItem theirs
+ WHERE theirs.CartId = @guest AND NOT EXISTS (SELECT 1 FROM ORD_ShoppingCartItem mine WHERE mine.CartId = @member AND mine.SkuId = theirs.SkuId);
+DELETE FROM ORD_ShoppingCartItem WHERE CartId = @guest;
+DELETE FROM ORD_ShoppingCart WHERE CartId = @guest;
+UPDATE ORD_ShoppingCart SET RevisedDate = {TaiwanTime.Now} WHERE CartId = @member;", ct);
+                return true;
+            }, ct);
 
         /// <summary>
         /// 取得購物車摘要（商品數量 / 總數量 / 小計）

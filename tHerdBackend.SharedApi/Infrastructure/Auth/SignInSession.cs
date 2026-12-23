@@ -3,6 +3,7 @@ using Microsoft.IdentityModel.Tokens;
 using System.Text.RegularExpressions;
 using tHerdBackend.Core.Abstractions.Security;
 using tHerdBackend.Core.DTOs.USER;
+using tHerdBackend.Core.Interfaces.PROD;
 using tHerdBackend.Services.USER;
 
 namespace tHerdBackend.SharedApi.Infrastructure.Auth
@@ -32,9 +33,11 @@ namespace tHerdBackend.SharedApi.Infrastructure.Auth
 		private readonly IJwtTokenService _jwt;
 		private readonly IRefreshTokenService _refreshTokens;
 		private readonly OneTimeTickets _tickets;
+		private readonly IShoppingCartRepository _carts;
+		private readonly ILogger<SignInSession> _logger;
 
 		public SignInSession(IHttpContextAccessor http, IWebHostEnvironment env, UserManager<ApplicationUser> users, IJwtTokenService jwt,
-			IRefreshTokenService refreshTokens, OneTimeTickets tickets)
+			IRefreshTokenService refreshTokens, OneTimeTickets tickets, IShoppingCartRepository carts, ILogger<SignInSession> logger)
 		{
 			_http = http;
 			_env = env;
@@ -42,6 +45,8 @@ namespace tHerdBackend.SharedApi.Infrastructure.Auth
 			_jwt = jwt;
 			_refreshTokens = refreshTokens;
 			_tickets = tickets;
+			_carts = carts;
+			_logger = logger;
 		}
 
 		private HttpContext Context => _http.HttpContext!;
@@ -57,11 +62,12 @@ namespace tHerdBackend.SharedApi.Infrastructure.Auth
 			return await StartAsync(user, remember);
 		}
 
-		/// <summary>完成登入：發憑證</summary>
+		/// <summary>完成登入：發憑證，並把這個瀏覽器的訪客購物車併進會員的</summary>
 		public async Task<SignInDto> StartAsync(ApplicationUser user, bool remember)
 		{
 			var (result, jti) = await CreateAsync(user);
 			WriteRefreshCookie(await _refreshTokens.IssueAsync(user.Id, jti, LifetimeOf(remember)), remember);
+			await MergeGuestCartAsync(user);
 			return result;
 		}
 
@@ -144,6 +150,20 @@ namespace tHerdBackend.SharedApi.Infrastructure.Auth
 
 		private string? ReadGuestId()
 			=> Context.Request.Cookies[GuestCookie] is { } id && GuestIdPattern.IsMatch(id) ? id : null;
+
+		private async Task MergeGuestCartAsync(ApplicationUser user)
+		{
+			if (ReadGuestId() is not { } guestId) return;
+			try
+			{
+				await _carts.MergeGuestCartAsync(guestId, user.UserNumberId);
+			}
+			catch (Exception ex)
+			{
+				// 購物車沒併成功不影響登入，訪客的購物車還在
+				_logger.LogError(ex, "訪客購物車合併失敗 UserNumberId={UserNumberId}", user.UserNumberId);
+			}
+		}
 
 		#endregion
 
