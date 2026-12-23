@@ -1,0 +1,138 @@
+@using tHerdBackend.Core.DTOs.PROD
+@{
+    ViewData["Title"] = "商品評價";
+}
+
+<div class="card mb-4">
+    <div class="card-header list-head">
+        <h6 class="m-0" data-help="會員買過商品、訂單完成後可以寫一則評價，送出就直接公開。隱藏後前台看不到，也不算進商品的平均分數與則數；資料會保留，隨時可以恢復。">評價清單</h6>
+        <div class="list-actions">
+            <button type="button" id="btnShow" class="btn btn-outline-primary"><i class="fa-solid fa-eye me-1"></i>恢復勾選</button>
+            <button type="button" id="btnHide" class="btn btn-outline-danger"><i class="fa-solid fa-eye-slash me-1"></i>隱藏勾選</button>
+        </div>
+    </div>
+    <div class="card-body list-wait">
+        <div class="list-toolbar list-filter">
+            <div class="list-fields">
+                <div class="list-field list-field-wide">
+                    <label for="keyword">關鍵字</label>
+                    <input type="text" id="keyword" class="form-control" placeholder="評價標題、內容、商品名稱" maxlength="100">
+                </div>
+                <div class="list-field">
+                    <label for="productId">商品編號</label>
+                    <input type="number" id="productId" class="form-control" min="1">
+                </div>
+                <div class="list-field">
+                    <label for="userNumberId">會員編號</label>
+                    <input type="number" id="userNumberId" class="form-control" min="1">
+                </div>
+                <div class="list-field">
+                    <label for="rating">星等</label>
+                    <select id="rating" class="form-select">
+                        <option value="">全部</option>
+                        @for (var stars = 5; stars >= 1; stars--)
+                        {
+                            <option value="@stars">@stars 顆星</option>
+                        }
+                    </select>
+                </div>
+            </div>
+            <div class="list-buttons">
+                <button type="button" id="btnSearch" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass me-1"></i>查詢</button>
+            </div>
+        </div>
+        <partial name="_ListTabs" model='("tab", ReviewFilter.All, ReviewFilter.Tabs.AsEnumerable())' />
+
+        <table id="reviewTable" class="grid-select w-100">
+            <thead>
+                <tr>
+                    <th><input type="checkbox" data-check-all class="form-check-input" aria-label="全選這一頁" /></th>
+                    <th>商品</th>
+                    <th>星等</th>
+                    <th>評價</th>
+                    <th>會員</th>
+                    <th>評價時間</th>
+                    <th>狀態</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        $(function () {
+            const url = { list: '@Url.Action("List")', details: '@Url.Action("Details")', setVisible: '@Url.Action("SetVisible")' };
+            const small = text => `<div class="small text-muted text-truncate">${tHerd.escapeHtml(text)}</div>`;
+            const fields = { tab: '#tab', keyword: '#keyword', productId: '#productId', userNumberId: '#userNumberId', rating: '#rating' };
+
+            const table = tHerd.queryTable('#reviewTable', url.list, fields, {
+                order: [[5, 'desc']],
+                columns: [
+                    { data: null, orderable: false, render: tHerd.cell.check('title') },
+                    {
+                        data: 'productName', className: 'cell-truncate',
+                        render: (name, type, row) => type === 'display' ? tHerd.escapeHtml(name) + small(`編號 ${row.productId}`) : name
+                    },
+                    {
+                        data: 'rating',
+                        render: (rating, type) => type !== 'display' ? rating
+                            : `<span class="text-nowrap" role="img" aria-label="${rating} 顆星">${[1, 2, 3, 4, 5].map(i => `<i class="fa-${i <= rating ? 'solid' : 'regular'} fa-star text-warning"></i>`).join('')}</span>`
+                    },
+                    {
+                        data: 'title', orderable: false, className: 'cell-truncate',
+                        render: (title, type, row) => type === 'display' ? tHerd.cell.text(title, type) + small(row.content || '') : title
+                    },
+                    {
+                        data: 'userName', orderable: false,
+                        render: (name, type, row) => type === 'display' ? tHerd.escapeHtml(name || '找不到帳號') + small(`編號 ${row.userNumberId}`) : name
+                    },
+                    { data: 'createdDate', render: tHerd.cell.dateTime },
+                    {
+                        data: 'isVisible', orderable: false,
+                        render: on => on ? '<span class="badge bg-success">公開中</span>' : '<span class="badge bg-secondary">已隱藏</span>'
+                    },
+                    {
+                        data: 'isVisible', orderable: false,
+                        render: (on, type) => tHerd.cell.buttons(['details', on ? { action: 'hide', text: '隱藏', icon: 'eye-slash', kind: 'danger' }
+                            : { action: 'show', text: '恢復', icon: 'eye', kind: 'primary' }])(on, type)
+                    }
+                ]
+            });
+            const picked = tHerd.rowSelect('#reviewTable');
+            const saved = result => {
+                tHerd.done(result.message);
+                table.ajax.reload(null, false);
+            };
+
+            async function setVisible(rows, visible, button) {
+                const what = visible ? '恢復' : '隱藏';
+                const ok = await tHerd.confirm({
+                    title: rows.length === 1 ? `${what}這則評價？` : `${what}勾選的 ${rows.length} 則評價？`,
+                    text: visible ? '恢復後前台會重新顯示，也會算進商品的平均分數。' : '隱藏後前台看不到，也不算進商品的平均分數，之後可以再恢復。',
+                    confirmText: what,
+                    danger: !visible
+                });
+                const result = ok && await tHerd.post(url.setVisible, { ids: rows.map(row => row.reviewId), visible }, { button });
+                if (result) saved(result);
+            }
+
+            tHerd.rowActions('#reviewTable', {
+                details: row => tHerd.dialog({ title: '評價內容', size: 'lg', url: `${url.details}?id=${row.reviewId}`, onSaved: saved }),
+                hide: (row, button) => setVisible([row], false, button),
+                show: (row, button) => setVisible([row], true, button)
+            });
+
+            // 勾選的裡面只處理需要改的
+            [['btnShow', true], ['btnHide', false]].forEach(([id, visible]) => {
+                document.getElementById(id).addEventListener('click', e => {
+                    const rows = picked();
+                    const changing = rows.filter(row => row.isVisible !== visible);
+                    if (changing.length) setVisible(changing, visible, e.currentTarget);
+                    else tHerd.warn(rows.length ? `勾選的評價都已經${visible ? '公開' : '隱藏'}了` : `請先勾選要${visible ? '恢復' : '隱藏'}的評價`);
+                });
+            });
+        });
+    </script>
+}
