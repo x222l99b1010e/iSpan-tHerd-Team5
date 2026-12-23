@@ -3,7 +3,7 @@
   <div class="account-layout container py-4">
     <nav class="crumbs" aria-label="目前位置">
       <router-link :to="{ name: 'userme' }">我的帳戶</router-link>
-      <span aria-current="page">{{ title }}</span>
+      <h1 aria-current="page">{{ title }}</h1>
     </nav>
     <div class="columns">
       <MyAccountSidebar />
@@ -33,8 +33,11 @@ defineProps({
   color: #666;
   font-size: 14px;
 }
-.crumbs a {
-  color: #4183c4;
+.crumbs h1 {
+  margin: 0;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
 }
 .columns {
   display: grid;

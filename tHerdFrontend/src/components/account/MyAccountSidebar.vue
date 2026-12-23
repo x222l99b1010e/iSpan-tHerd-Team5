@@ -31,7 +31,7 @@ const GROUPS = [
 <style scoped>
 .myaccount-sidebar {
   position: sticky;
-  top: 92px;
+  top: calc(var(--header-height) + 24px);
   border: 1px solid rgb(77, 180, 193);
   border-radius: 6px;
   background: #fff;

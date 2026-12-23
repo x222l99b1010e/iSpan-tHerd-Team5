@@ -73,9 +73,9 @@
 
 <script setup>
 import { onMounted, ref } from 'vue'
-import { ElMessage } from 'element-plus'
 import QRCode from 'qrcode'
 import { http, errorText } from '@/api/http'
+import { errorToast, toast } from '@/utils/sweetalert'
 
 const status = ref(null)
 const loadError = ref('')
@@ -131,16 +131,16 @@ const disable = () =>
   run(async () => {
     await http.post('/auth/2fa/disable', { code: code.value })
     recoveryCodes.value = []
-    ElMessage.success('已經停用兩步驟驗證')
+    toast('已經停用兩步驟驗證')
     await load()
   })
 
 async function copyCodes() {
   try {
     await navigator.clipboard.writeText(recoveryCodes.value.join('\n'))
-    ElMessage.success('已經複製')
+    toast('已經複製')
   } catch {
-    ElMessage.error('瀏覽器不允許複製，請手動選取')
+    errorToast('瀏覽器不允許複製，請手動選取')
   }
 }
 
