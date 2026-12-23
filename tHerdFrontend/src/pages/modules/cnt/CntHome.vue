@@ -20,7 +20,7 @@
       <p v-else-if="!articles.length" class="text-center text-muted py-5">目前還沒有文章</p>
       <div v-else class="row g-4">
         <div v-for="(article, index) in articles" :key="article.pageId" class="col-12 col-md-6 col-xl-4">
-          <ArticleCard :article="article" :cover="index" />
+          <ArticleCard :article="article" :cover="covers[index]" />
         </div>
       </div>
     </section>
@@ -41,9 +41,12 @@ import { ref } from 'vue'
 import { errorText } from '@/api/http'
 import { getLatestArticles } from '@/api/modules/cnt/articles'
 import ArticleCard from '@/components/modules/cnt/ArticleCard.vue'
+import { randomCovers } from '@/utils/articleCovers'
 
 const LATEST_COUNT = 3
 
+/** 每次進到這一頁都重新挑 */
+const covers = randomCovers(LATEST_COUNT)
 const articles = ref(null)
 const errorMessage = ref('')
 
