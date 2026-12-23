@@ -16,7 +16,7 @@ namespace tHerdBackend.Services.CNT
 
 		// 清單只要開頭幾十個字，不用把整段內容讀出來；HTML 標籤很佔字數，所以多讀一些
 		private const int ExcerptSourceLength = 4000;
-		private const int DefaultPreviewLength = 150;
+		private const int DefaultPreviewLength = 200;
 
 		private readonly tHerdDBContext _db;
 
