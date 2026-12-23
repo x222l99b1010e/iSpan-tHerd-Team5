@@ -10,6 +10,7 @@ using tHerdBackend.Core.Interfaces.SUP;
 using tHerdBackend.Core.Utilities;
 using tHerdBackend.Core.Web_Datatables;
 using tHerdBackend.Infra.DBSetting;
+using tHerdBackend.Infra.Helpers;
 using tHerdBackend.Infra.Models;
 
 namespace tHerdBackend.Services.ORD
@@ -319,7 +320,7 @@ namespace tHerdBackend.Services.ORD
 					.ToListAsync(ct))
 				.MinBy(w => (w.UsedDate!.Value - order.CreatedDate).Duration());
 			if (wallet == null) return false;
-			wallet.Status = "unuse";
+			wallet.Status = WalletCoupons.Unused;
 			wallet.UsedDate = null;
 			return true;
 		}

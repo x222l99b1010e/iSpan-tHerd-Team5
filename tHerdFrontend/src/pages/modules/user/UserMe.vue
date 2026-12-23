@@ -254,16 +254,14 @@ async function loadMemberRank() {
 }
 
 // 推薦碼領券
-// const claiming = ref(false)
 async function claimReferralCoupon() {
-  if (!profile.value || !profile.value.usedReferralCode) return
+  if (claiming.value) return
   claiming.value = true
   try {
-    const { data } = await http.post('/mkt/referral/claim', { code: profile.value.usedReferralCode })
-    ElMessage.success(`已領取推薦優惠券（#${data.couponId} / ${data.couponName}），可至錢包/結帳使用`)
+    const { data } = await http.post('/mkt/coupon/invite/claim')
+    ElMessage.success(`已領取「${data.data}」，可以在我的優惠券或結帳時使用`)
   } catch (err) {
-    const msg = err?.response?.data?.error || err?.response?.data?.message
-    ElMessage.error(msg || '領取失敗，請稍後再試')
+    ElMessage.error(err.response?.data?.message || '領取失敗，請稍後再試')
   } finally {
     claiming.value = false
   }

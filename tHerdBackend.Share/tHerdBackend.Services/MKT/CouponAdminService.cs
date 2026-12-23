@@ -8,7 +8,6 @@ using tHerdBackend.Core.Utilities;
 using tHerdBackend.Core.Web_Datatables;
 using tHerdBackend.Infra.DBSetting;
 using tHerdBackend.Infra.Models;
-using tHerdBackend.Infra.Services.MKT;
 
 namespace tHerdBackend.Services.MKT
 {
@@ -190,7 +189,7 @@ namespace tHerdBackend.Services.MKT
 			if (form.DiscountType is not (CouponEditDto.ByAmount or CouponEditDto.ByPercent)) Add(nameof(form.Discount), "請選擇折抵方式");
 			if (form.DiscountType == CouponEditDto.ByPercent && form.Discount > 100) Add(nameof(form.Discount), "百分比請填 1 到 100");
 
-			// 生日禮、會員分級、翻牌遊戲券靠名稱與優惠碼辨識：這些券不能改，一般券也不能取成這樣
+			// 生日禮、會員分級、翻牌遊戲與推薦碼的券靠名稱與優惠碼辨識：這些券不能改，一般券也不能取成這樣
 			if (original != null && MktCouponService.IsReserved(original.CouponName, original.CouponCode))
 			{
 				form.CouponName = original.CouponName;
@@ -200,7 +199,7 @@ namespace tHerdBackend.Services.MKT
 			if (MktCouponService.IsReserved(form.CouponName, null)) Add(nameof(form.CouponName), "這個名稱是系統保留給生日禮與會員分級券的，請換一個");
 			else if (await _db.MktCoupons.AnyAsync(c => c.CouponId != form.CouponId && c.CouponName == form.CouponName, ct))
 				Add(nameof(form.CouponName), "已經有同名的優惠券");
-			if (MktCouponService.IsReserved(null, form.CouponCode)) Add(nameof(form.CouponCode), "GAME 開頭的優惠碼保留給翻牌遊戲，請換一個");
+			if (MktCouponService.IsReserved(null, form.CouponCode)) Add(nameof(form.CouponCode), "這個優惠碼是系統保留給翻牌遊戲與推薦碼券的，請換一個");
 			else if (await _db.MktCoupons.AnyAsync(c => c.CouponId != form.CouponId && c.CouponCode == form.CouponCode, ct))
 				Add(nameof(form.CouponCode), "這個優惠碼已經有其他優惠券在用");
 			return errors;

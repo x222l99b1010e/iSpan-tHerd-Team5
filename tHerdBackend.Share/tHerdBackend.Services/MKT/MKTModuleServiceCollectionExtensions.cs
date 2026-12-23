@@ -1,7 +1,6 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
 using tHerdBackend.Core.Interfaces.MKT;
 using tHerdBackend.Infra.Repository.MKT;
-using tHerdBackend.Infra.Services.MKT;
 
 namespace tHerdBackend.Services.MKT
 {

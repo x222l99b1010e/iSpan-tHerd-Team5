@@ -76,7 +76,7 @@ namespace tHerdBackend.Services.MKT
 
 			if (owned.Count == 0) return "您的券夾裡沒有這張優惠券";
 			if (owned.Any(x => x.IsUsable)) return "這張優惠券設定有誤，請聯絡客服";
-			var unused = owned.Where(x => x.Status == "unuse" && x.UsedDate == null).ToList();
+			var unused = owned.Where(x => x.Status == WalletCoupons.Unused && x.UsedDate == null).ToList();
 			if (unused.Count == 0) return "這張優惠券已經使用過";
 			var first = unused[0];
 			if (!first.IsActive || first.CouponStatus != "pActive") return "這張優惠券已經停用";
@@ -84,7 +84,7 @@ namespace tHerdBackend.Services.MKT
 		}
 
 		// 沒填當作沒有門檻；不是數字或是負數代表設定錯誤，回傳 null
-		private static decimal? Threshold(string? condition)
+		internal static decimal? Threshold(string? condition)
 			=> string.IsNullOrWhiteSpace(condition) ? 0
 				: decimal.TryParse(condition.Trim(), out var value) && value >= 0 ? value : null;
 

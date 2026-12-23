@@ -4,6 +4,7 @@ using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Interfaces.SUP;
 using tHerdBackend.Core.Utilities;
 using tHerdBackend.Infra.DBSetting;
+using tHerdBackend.Infra.Helpers;
 using tHerdBackend.Infra.Models;
 
 namespace tHerdBackend.Services.ORD
@@ -109,7 +110,7 @@ namespace tHerdBackend.Services.ORD
 				});
 				// 同一張券被兩筆結帳同時使用時，只有一筆會成功
 				var used = await _db.UserCouponWallets
-					.Where(w => w.CouponWalletId == coupon.CouponWalletId && w.UserNumberId == order.UserNumberId && w.Status == "unuse")
+					.Where(w => w.CouponWalletId == coupon.CouponWalletId && w.UserNumberId == order.UserNumberId && w.Status == WalletCoupons.Unused)
 					.ExecuteUpdateAsync(set => set.SetProperty(w => w.Status, "used").SetProperty(w => w.UsedDate, now), ct);
 				if (used == 0) throw new UserFacingException("這張優惠券剛剛用在別的訂單了，請重新選擇");
 			}

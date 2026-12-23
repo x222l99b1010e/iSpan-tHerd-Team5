@@ -461,6 +461,13 @@ function fillDemo() {
 const goLogin = () => router.push({ name: 'userlogin', query: { redirect: route.fullPath } })
 const continueShopping = () => router.push({ name: 'home' })
 
+// 從我的優惠券按「去使用」過來時直接套用，網址上的代碼用過就拿掉
+async function openCart() {
+  const { coupon, ...query } = route.query
+  await load(typeof coupon === 'string' ? { code: coupon } : undefined)
+  if (coupon) router.replace({ query })
+}
+
 // 從綠界按上一頁回來時，瀏覽器會還原離開前的畫面，要重新讀購物車
 function onPageShow(event) {
   if (!event.persisted) return
@@ -471,7 +478,7 @@ function onPageShow(event) {
 
 onMounted(() => {
   window.addEventListener('pageshow', onPageShow)
-  load()
+  openCart()
   prefillReceiver()
 })
 onBeforeUnmount(() => window.removeEventListener('pageshow', onPageShow))
