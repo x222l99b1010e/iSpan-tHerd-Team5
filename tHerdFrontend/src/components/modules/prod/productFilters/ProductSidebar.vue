@@ -16,7 +16,7 @@
       </div>
       <div class="d-flex justify-content-between p-2 border-top bg-white">
         <button type="button" class="btn btn-outline-secondary btn-sm" @click="clear">清除篩選</button>
-        <button class="btn btn-success btn-sm" :disabled="!!priceError">套用</button>
+        <button class="btn btn-primary btn-sm" :disabled="!!priceError">套用</button>
       </div>
     </form>
   </aside>
@@ -86,7 +86,7 @@ onBeforeUnmount(close)
   .filter-panel {
     position: sticky;
     top: calc(var(--header-height) + 24px);
-    max-height: calc(100vh - 110px);
+    max-height: calc(100vh - 240px); /* 頁面在最上面時，下方的「套用」也要看得到 */
     display: flex;
     background: #fff;
     border: 1px solid #dee2e6;

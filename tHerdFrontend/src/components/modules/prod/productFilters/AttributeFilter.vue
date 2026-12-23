@@ -21,7 +21,7 @@
         :key="option.attributeOptionId"
         type="button"
         class="btn btn-sm"
-        :class="namesOf(attribute.attributeId).includes(option.optionName) ? 'btn-success' : 'btn-outline-secondary'"
+        :class="namesOf(attribute.attributeId).includes(option.optionName) ? 'btn-primary' : 'btn-outline-secondary'"
         :aria-pressed="namesOf(attribute.attributeId).includes(option.optionName)"
         @click="toggleOption(attribute.attributeId, option.optionName)"
       >

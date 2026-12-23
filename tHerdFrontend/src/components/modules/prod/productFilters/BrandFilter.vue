@@ -8,7 +8,7 @@
       讀不到品牌
       <button type="button" class="btn btn-link btn-sm p-0" @click="load">重新載入</button>
     </div>
-    <div v-else class="brand-list border rounded p-2">
+    <div v-else class="border rounded p-2">
       <div v-if="shown.length" class="form-check mb-1 border-bottom pb-1">
         <input
           id="brand-all"
@@ -20,10 +20,12 @@
         />
         <label class="form-check-label fw-bold" for="brand-all">{{ keyword.trim() ? '全選搜尋到的品牌' : '全選' }}</label>
       </div>
-      <div v-for="brand in shown" :key="brand.brandId" class="form-check">
+      <div v-for="brand in listed" :key="brand.brandId" class="form-check">
         <input :id="`brand-${brand.brandId}`" v-model="selected" class="form-check-input" type="checkbox" :value="brand.brandId" />
         <label class="form-check-label" :for="`brand-${brand.brandId}`">{{ brand.brandName }}</label>
       </div>
+      <button v-if="listed.length < shown.length" type="button" class="btn btn-link btn-sm p-0 mt-1" @click="expanded = true">顯示全部 {{ shown.length }} 個品牌</button>
+      <button v-else-if="expanded && !keyword.trim()" type="button" class="btn btn-link btn-sm p-0 mt-1" @click="expanded = false">收合</button>
       <div v-if="!shown.length" class="text-muted text-center py-2">{{ loading ? '載入中…' : '沒有符合的品牌' }}</div>
     </div>
   </fieldset>
@@ -58,6 +60,10 @@ const shown = computed(() => {
   const text = keyword.value.trim().toLowerCase()
   return text ? brands.value.filter((brand) => brand.brandName.toLowerCase().includes(text)) : brands.value
 })
+/** 沒有搜尋時先列前幾個，已經勾選的一定會列出來 */
+const FIRST = 8
+const expanded = ref(false)
+const listed = computed(() => (expanded.value || keyword.value.trim() ? shown.value : shown.value.filter((brand, i) => i < FIRST || selected.value.includes(brand.brandId))))
 const shownSelected = computed(() => shown.value.filter((brand) => selected.value.includes(brand.brandId)).length)
 
 function toggleShown(on) {
@@ -66,10 +72,3 @@ function toggleShown(on) {
   selected.value = on ? [...others, ...ids] : others
 }
 </script>
-
-<style scoped>
-.brand-list {
-  max-height: 200px;
-  overflow-y: auto;
-}
-</style>
