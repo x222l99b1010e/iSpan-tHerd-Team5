@@ -1,54 +1,62 @@
-<!-- /src/pages/modules/user/UserLoginCallback.vue -->
+<!-- 從 Google 登入回來 -->
 <template>
-  <div class="container py-4">
-    <div class="card p-3 text-center">
-      <h4>正在處理登入…</h4>
-      <p class="text-muted">請稍候</p>
-    </div>
-  </div>
+  <AuthCard title="Google 登入">
+    <TwoFactorForm v-if="ticket" :ticket="ticket" @success="finish" @cancel="backToSignIn" />
+    <template v-else-if="error">
+      <div class="alert alert-danger" role="alert">{{ error }}</div>
+      <button type="button" class="btn btn-primary" @click="backToSignIn">
+        <span class="main-color-white-text">回到登入</span>
+      </button>
+    </template>
+    <p v-else class="text-center text-muted mb-0">正在登入，請稍候…</p>
+  </AuthCard>
 </template>
 
 <script setup>
-import { onMounted } from 'vue'
+import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import AuthCard from '@/components/modules/user/AuthCard.vue'
+import TwoFactorForm from '@/components/modules/user/TwoFactorForm.vue'
 import { useAuthStore } from '@/stores/auth'
+import { http, errorText } from '@/api/http'
+import { isMyGoogleSignIn } from '@/utils/googleSignIn'
+import { safePath } from '@/utils/safeLink'
 
+const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
-const auth = useAuthStore()
 
-function safeRedirect(raw) {
-  try {
-    const decoded = decodeURIComponent(raw || '/')
-    // 只允許相對路徑，或同網域（必要時可放寬白名單）
-    if (decoded.startsWith('/')) return decoded
-    return '/'
-  } catch { return '/' }
+// 代碼用一次就失效，先記下來再從網址拿掉，按上一頁或重新整理才不會又送一次
+const { code, state, error: failure, redirect } = route.query
+const back = safePath(redirect)
+const ticket = ref('')
+const error = ref('')
+
+function finish(result) {
+  auth.signIn(result)
+  router.replace(back)
+}
+
+function backToSignIn() {
+  router.replace({ name: 'userlogin', query: { redirect: back } })
 }
 
 onMounted(async () => {
-  const token     = route.query.token && String(route.query.token)
-  const refresh   = route.query.refresh && String(route.query.refresh)
-  const exp       = route.query.exp && String(route.query.exp)        // ISO 8601
-  const remember  = route.query.rememberMe === '1'
-  const redirect  = safeRedirect((route.query.redirect && String(route.query.redirect)) || '/')
-
-  if (!token) {
-    router.replace({ name: 'userlogin' })
+  window.history.replaceState(window.history.state, '', route.path)
+  if (!isMyGoogleSignIn(state)) {
+    error.value = '這次登入不是從這個瀏覽器開始的，或已經用過了，請重新登入'
     return
   }
-
+  if (failure || !code) {
+    error.value = failure || 'Google 登入沒有完成，請再試一次'
+    return
+  }
   try {
-    await auth.loginWithExternalToken(token, {
-      rememberMe: remember,
-      refreshToken: refresh || null,
-      accessTokenExpiresAt: exp || null
-    })
-    // 清除 query 再前往目的地，避免 token 留在歷史紀錄
-    router.replace({ path: redirect })
+    const { data } = await http.post('/auth/external/exchange', { code })
+    if (data.data.twoFactorTicket) ticket.value = data.data.twoFactorTicket
+    else finish(data.data)
   } catch (e) {
-    console.error(e)
-    router.replace({ name: 'userlogin' })
+    error.value = errorText(e, 'Google 登入沒有完成，請再試一次')
   }
 })
 </script>

@@ -1,9 +1,8 @@
 ﻿using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using System.Net;
 using System.Text.Json;
 namespace tHerdBackend.SharedApi.Infrastructure.Auth
 {
+	/// <summary>沒有預期到的錯誤，原因只寫進紀錄檔。要給客人看的訊息用 UserFacingException</summary>
 	public class ProblemDetailsExceptionMiddleware
 	{
 		private readonly RequestDelegate _next;
@@ -39,7 +38,6 @@ namespace tHerdBackend.SharedApi.Infrastructure.Auth
 				UnauthorizedAccessException => StatusCodes.Status401Unauthorized,
 				KeyNotFoundException => StatusCodes.Status404NotFound,
 				ArgumentException => StatusCodes.Status400BadRequest,
-				DbUpdateException => StatusCodes.Status409Conflict,
 				_ => StatusCodes.Status500InternalServerError
 			};
 
@@ -48,7 +46,6 @@ namespace tHerdBackend.SharedApi.Infrastructure.Auth
 				StatusCodes.Status401Unauthorized => "Unauthorized",
 				StatusCodes.Status404NotFound => "Not Found",
 				StatusCodes.Status400BadRequest => "Bad Request",
-				StatusCodes.Status409Conflict => "Conflict",
 				_ => "Server Error"
 			};
 
@@ -57,7 +54,6 @@ namespace tHerdBackend.SharedApi.Infrastructure.Auth
 				StatusCodes.Status401Unauthorized => "https://httpstatuses.io/401",
 				StatusCodes.Status404NotFound => "https://httpstatuses.io/404",
 				StatusCodes.Status400BadRequest => "https://httpstatuses.io/400",
-				StatusCodes.Status409Conflict => "https://httpstatuses.io/409",
 				_ => "https://httpstatuses.io/500"
 			};
 

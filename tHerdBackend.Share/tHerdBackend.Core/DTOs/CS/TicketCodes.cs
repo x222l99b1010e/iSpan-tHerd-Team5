@@ -22,8 +22,6 @@ namespace tHerdBackend.Core.DTOs.CS
 		public const int MessageMinLength = 5;
 		public const int MessageMaxLength = 4000;
 		public const int ReplyMaxLength = 20000;
-		public const int MaxImageBytes = 5 * 1024 * 1024;
-		public const int MyTicketsMax = 200;
 
 		public static string StatusText(int status) => status switch
 		{

@@ -1,0 +1,65 @@
+<!-- 首頁最上面的公告，一則跑完換下一則。沒有公告時不顯示 -->
+<template>
+  <div v-if="current" class="marquee">
+    <component :is="parseLink(current.link) ? 'button' : 'div'" :key="index" type="button" class="content" @animationend="next" @click="openLink(current.link)">
+      <strong>{{ current.title }}</strong>
+      <span class="ms-3">{{ current.description }}</span>
+    </component>
+  </div>
+</template>
+
+<script setup>
+import { computed, ref } from 'vue'
+import { getAds } from '@/api/modules/mkt/ads'
+import { useOpenLink } from '@/composables/useOpenLink'
+import { parseLink } from '@/utils/safeLink'
+
+const openLink = useOpenLink()
+const ads = ref([])
+const index = ref(0)
+const current = computed(() => ads.value[index.value % ads.value.length])
+const next = () => index.value++
+
+// 公告只是附帶的資訊，讀不到就不顯示
+getAds('Marquee').then((list) => (ads.value = list), () => {})
+</script>
+
+<style scoped>
+.marquee {
+  padding: 0.5rem 0;
+  overflow: hidden;
+  color: #fff;
+  white-space: nowrap;
+  background: linear-gradient(135deg, #0f7285, #11806a);
+}
+.content {
+  display: inline-block;
+  padding: 0;
+  padding-left: 100vw;
+  color: inherit;
+  background: none;
+  border: none;
+  animation: marquee 12s linear;
+}
+.content:hover,
+.content:focus-visible {
+  animation-play-state: paused;
+}
+@keyframes marquee {
+  to {
+    transform: translateX(-100%);
+  }
+}
+
+/* 系統設定「減少動態效果」時不捲動 */
+@media (prefers-reduced-motion: reduce) {
+  .content {
+    display: block;
+    width: 100%;
+    padding: 0 1rem;
+    white-space: normal;
+    text-align: center;
+    animation: none;
+  }
+}
+</style>

@@ -1,174 +1,159 @@
-﻿using System;
-using System.Linq;
-using System.Net.Http;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using System.Threading;
-using System.Threading.Tasks;
 using Microsoft.Extensions.Options;
 
-namespace tHerdBackend.Services.Payments
+namespace tHerdBackend.Services.CNT.Payments
 {
-	/// <summary>
-	/// appsettings.json 中的 LinePay 設定
-	/// </summary>
+	/// <summary>設定檔的 LinePay 區段</summary>
 	public class LinePayOptions
 	{
-		public string ChannelId { get; set; } = string.Empty;
-		public string ChannelSecret { get; set; } = string.Empty;
-		public string BaseUrl { get; set; } = string.Empty;
-		public string ConfirmUrl { get; set; } = string.Empty;
-		public string CancelUrl { get; set; } = string.Empty;
+		public string ChannelId { get; set; } = "";
+		public string ChannelSecret { get; set; } = "";
+		public string BaseUrl { get; set; } = "";
+
+		/// <summary>付款完、取消時 LINE Pay 要導回來的網址（這個網站的 api/cnt/payments/linepay/confirm 與 cancel）</summary>
+		public string ConfirmUrl { get; set; } = "";
+		public string CancelUrl { get; set; } = "";
 	}
 
-	public record LinePayRequestResult(
-		string TransactionId,
-		string PaymentUrl
-	);
+	/// <summary>LINE Pay 沒有接受請求，或連不上、逾時、回應看不懂</summary>
+	public class LinePayException(string message, Exception? inner = null) : Exception(message, inner);
 
-	/// <summary>
-	/// 專門跟 LINE Pay 溝通的 HttpClient 包裝。
-	/// 逾時由註冊 HttpClient 時設定（見 CNTModuleServiceCollectionExtensions）。
-	/// </summary>
+	public record LinePayRequest(string TransactionId, string PaymentUrl);
+
+	/// <summary>一筆交易在 LINE Pay 那邊的狀態</summary>
+	public enum LinePayState
+	{
+		/// <summary>會員還沒有同意付款</summary>
+		Waiting,
+		/// <summary>會員同意了，等網站確認後才會扣款</summary>
+		Approved,
+		/// <summary>已經扣款</summary>
+		Paid,
+		/// <summary>會員取消或逾時</summary>
+		Cancelled,
+		Failed
+	}
+
+	/// <summary>LINE Pay Online API v3。每個方法都只有兩種結果：成功，或丟 <see cref="LinePayException"/></summary>
 	public class LinePayClient
 	{
-		private readonly HttpClient _http;
-		private readonly LinePayOptions _opt;
+		private const string Success = "0000";
+		private const string AlreadyRefunded = "1165";
 
-		public LinePayClient(HttpClient http, IOptions<LinePayOptions> opt)
+		// 官方文件要求確認付款至少等 40 秒，其他至少 20 秒
+		private static readonly TimeSpan ConfirmTimeout = TimeSpan.FromSeconds(40);
+		private static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(20);
+
+		private readonly HttpClient _http;
+		private readonly LinePayOptions _options;
+
+		public LinePayClient(HttpClient http, IOptions<LinePayOptions> options)
 		{
 			_http = http;
-			_opt = opt.Value;
-
-			if (!string.IsNullOrWhiteSpace(_opt.BaseUrl))
-			{
-				_http.BaseAddress = new Uri(_opt.BaseUrl);
-			}
+			_options = options.Value;
+			if (IsConfigured) _http.BaseAddress = new Uri(_options.BaseUrl);
 		}
 
-		/// <summary>
-		/// 建立 LINE Pay 付款請求，回傳交易編號 + 付款網址
-		/// </summary>
-		public async Task<LinePayRequestResult> RequestPaymentAsync(
-			int purchaseId,
-			int pageId,
-			string title,
-			decimal amount,
-			CancellationToken ct = default)
+		public bool IsConfigured => new[] { _options.BaseUrl, _options.ChannelId, _options.ChannelSecret, _options.ConfirmUrl, _options.CancelUrl }.All(value => !string.IsNullOrWhiteSpace(value));
+
+		/// <summary>建立付款，回傳交易編號與要導去的付款網址</summary>
+		public async Task<LinePayRequest> RequestAsync(int purchaseId, string title, decimal amount, CancellationToken ct = default)
 		{
-			const string uri = "/v3/payments/request";
-
-			// LINE Pay 的金額是整數（新台幣）；有小數或不是正數就不送出，避免被截斷成別的金額
-			if (amount <= 0 || amount != decimal.Truncate(amount))
-				throw new InvalidOperationException("付款金額必須是大於 0 的整數");
-
-			var intAmount = (int)amount;
-
-			var bodyObj = new
+			var price = WholeAmount(amount);
+			var name = title.Length > 100 ? title[..100] : title;
+			var info = await SendAsync(HttpMethod.Post, "/v3/payments/request", new
 			{
-				amount = intAmount,
+				amount = price,
 				currency = "TWD",
-				// 同一筆購買重新付款時 orderId 不能重複，所以加上請求時間
-				orderId = $"ARTICLE-{pageId}-PUR-{purchaseId}-{DateTime.Now:yyMMddHHmmss}",
-				packages = new[]
-				{
-					new
-					{
-						id = "1",
-						amount = intAmount,
-						name = title,
-						products = new[]
-						{
-							new { name = title, quantity = 1, price = intAmount }
-						}
-					}
-				},
+				// 同一筆購買重新付款時，訂單編號也不能重複
+				orderId = $"ARTICLE-{purchaseId}-{Guid.NewGuid():N}",
+				packages = new[] { new { id = "1", amount = price, name, products = new[] { new { name, quantity = 1, price } } } },
 				redirectUrls = new
 				{
-					confirmUrl = $"{_opt.ConfirmUrl}?purchaseId={purchaseId}",
-					cancelUrl = $"{_opt.CancelUrl}?purchaseId={purchaseId}"
+					confirmUrl = $"{_options.ConfirmUrl}?purchaseId={purchaseId}",
+					cancelUrl = $"{_options.CancelUrl}?purchaseId={purchaseId}"
 				}
-			};
-
-			var bodyJson = JsonSerializer.Serialize(bodyObj);
-			var nonce = Guid.NewGuid().ToString("N");
-			var signature = BuildSignature(uri, bodyJson, nonce);
-
-			using var msg = new HttpRequestMessage(HttpMethod.Post, uri);
-			msg.Headers.Add("X-LINE-ChannelId", _opt.ChannelId);
-			msg.Headers.Add("X-LINE-Authorization-Nonce", nonce);
-			msg.Headers.Add("X-LINE-Authorization", signature);
-			msg.Content = new StringContent(bodyJson, Encoding.UTF8, "application/json");
-
-			using var resp = await _http.SendAsync(msg, ct);
-			resp.EnsureSuccessStatusCode();
-
-			var json = await resp.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: ct);
-
-			var returnCode = json.GetProperty("returnCode").GetString();
-			if (returnCode != "0000")
+			}, DefaultTimeout, ct);
+			try
 			{
-				throw new InvalidOperationException($"LINE Pay request failed, returnCode={returnCode}");
+				return new(info.GetProperty("transactionId").GetInt64().ToString(), info.GetProperty("paymentUrl").GetProperty("web").GetString()!);
 			}
-
-			var info = json.GetProperty("info");
-			var transactionId = info.GetProperty("transactionId").GetInt64().ToString();
-			var paymentUrl = info.GetProperty("paymentUrl").GetProperty("web").GetString()
-							 ?? throw new InvalidOperationException("LINE Pay 回傳沒有 paymentUrl.web");
-
-			return new LinePayRequestResult(transactionId, paymentUrl);
-		}
-
-		/// <summary>
-		/// 付款完成後向 LINE Pay 確認交易（Confirm API），回傳 returnCode（"0000" 才是成功）。
-		/// 金額要用建立付款時記下的金額，不是網址上的值。
-		/// </summary>
-		public async Task<string> ConfirmAsync(
-			string transactionId,
-			decimal amount,
-			CancellationToken ct = default)
-		{
-			// 交易編號只會是數字，先檢查再放進網址路徑
-			if (string.IsNullOrEmpty(transactionId) || transactionId.Length > 50 || !transactionId.All(char.IsAsciiDigit))
-				throw new InvalidOperationException("交易編號格式不正確");
-
-			if (amount <= 0 || amount != decimal.Truncate(amount))
-				throw new InvalidOperationException("付款金額必須是大於 0 的整數");
-
-			var uri = $"/v3/payments/{transactionId}/confirm";
-
-			var bodyObj = new
+			catch (Exception ex) when (ex is KeyNotFoundException or InvalidOperationException or FormatException)
 			{
-				amount = (int)amount,
-				currency = "TWD"
-			};
-
-			var bodyJson = JsonSerializer.Serialize(bodyObj);
-			var nonce = Guid.NewGuid().ToString("N");
-			var signature = BuildSignature(uri, bodyJson, nonce);
-
-			using var msg = new HttpRequestMessage(HttpMethod.Post, uri);
-			msg.Headers.Add("X-LINE-ChannelId", _opt.ChannelId);
-			msg.Headers.Add("X-LINE-Authorization-Nonce", nonce);
-			msg.Headers.Add("X-LINE-Authorization", signature);
-			msg.Content = new StringContent(bodyJson, Encoding.UTF8, "application/json");
-
-			using var resp = await _http.SendAsync(msg, ct);
-			resp.EnsureSuccessStatusCode();
-
-			var json = await resp.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: ct);
-			return json.GetProperty("returnCode").GetString() ?? "";
+				throw new LinePayException("建立付款的回應沒有交易編號或付款網址", ex);
+			}
 		}
 
-		private string BuildSignature(string uri, string body, string nonce)
+		/// <summary>會員同意後真正扣款，金額要和建立付款時一樣</summary>
+		public Task ConfirmAsync(string transactionId, decimal amount, CancellationToken ct = default)
+			=> SendAsync(HttpMethod.Post, $"/v3/payments/{Checked(transactionId)}/confirm", new { amount = WholeAmount(amount), currency = "TWD" }, ConfirmTimeout, ct);
+
+		public async Task<LinePayState> CheckAsync(string transactionId, CancellationToken ct = default)
 		{
-			// 簽章規則：ChannelSecret + uri + body + nonce 做 HMAC-SHA256 再 base64
-			var data = _opt.ChannelSecret + uri + body + nonce;
-			using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(_opt.ChannelSecret));
-			var hash = hmac.ComputeHash(Encoding.UTF8.GetBytes(data));
-			return Convert.ToBase64String(hash);
+			var (code, _) = await CallAsync(HttpMethod.Get, $"/v3/payments/requests/{Checked(transactionId)}/check", null, DefaultTimeout, ct);
+			return code switch
+			{
+				"0000" => LinePayState.Waiting,
+				"0110" => LinePayState.Approved,
+				"0121" => LinePayState.Cancelled,
+				"0122" => LinePayState.Failed,
+				"0123" => LinePayState.Paid,
+				_ => throw new LinePayException($"查詢付款狀態失敗，代碼 {code}")
+			};
 		}
+
+		/// <summary>全額退款。已經退過也算成功</summary>
+		public async Task RefundAsync(string transactionId, CancellationToken ct = default)
+		{
+			var (code, _) = await CallAsync(HttpMethod.Post, $"/v3/payments/{Checked(transactionId)}/refund", new { }, DefaultTimeout, ct);
+			if (code is not (Success or AlreadyRefunded)) throw new LinePayException($"退款失敗，代碼 {code}");
+		}
+
+		private async Task<JsonElement> SendAsync(HttpMethod method, string path, object? body, TimeSpan timeout, CancellationToken ct)
+		{
+			var (code, info) = await CallAsync(method, path, body, timeout, ct);
+			return code == Success ? info : throw new LinePayException($"LINE Pay 沒有接受請求，代碼 {code}");
+		}
+
+		private async Task<(string Code, JsonElement Info)> CallAsync(HttpMethod method, string path, object? body, TimeSpan timeout, CancellationToken ct)
+		{
+			if (!IsConfigured) throw new LinePayException("沒有設定 LinePay");
+
+			var json = body == null ? "" : JsonSerializer.Serialize(body);
+			var nonce = Guid.NewGuid().ToString("N");
+			using var request = new HttpRequestMessage(method, path);
+			request.Headers.Add("X-LINE-ChannelId", _options.ChannelId);
+			request.Headers.Add("X-LINE-Authorization-Nonce", nonce);
+			request.Headers.Add("X-LINE-Authorization", Sign(_options.ChannelSecret + path + json + nonce));
+			if (body != null) request.Content = new StringContent(json, Encoding.UTF8, "application/json");
+
+			using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+			limit.CancelAfter(timeout);
+			try
+			{
+				using var response = await _http.SendAsync(request, limit.Token);
+				response.EnsureSuccessStatusCode();
+				var result = await response.Content.ReadFromJsonAsync<JsonElement>(limit.Token);
+				return (result.GetProperty("returnCode").GetString() ?? "", result.TryGetProperty("info", out var info) ? info : default);
+			}
+			catch (Exception ex) when (ex is HttpRequestException or JsonException or KeyNotFoundException or InvalidOperationException
+				|| (ex is OperationCanceledException && !ct.IsCancellationRequested))
+			{
+				throw new LinePayException("連不上 LINE Pay、逾時，或回應看不懂", ex);
+			}
+		}
+
+		private string Sign(string message) => Convert.ToBase64String(HMACSHA256.HashData(Encoding.UTF8.GetBytes(_options.ChannelSecret), Encoding.UTF8.GetBytes(message)));
+
+		// 交易編號會放進網址
+		private static string Checked(string transactionId)
+			=> transactionId is { Length: > 0 and <= 50 } && transactionId.All(char.IsAsciiDigit) ? transactionId : throw new LinePayException("交易編號格式不正確");
+
+		// 新台幣沒有小數，有小數時不送出，避免扣到別的金額
+		private static int WholeAmount(decimal amount)
+			=> amount is > 0 and <= int.MaxValue && amount == decimal.Truncate(amount) ? (int)amount : throw new LinePayException("付款金額必須是大於 0 的整數");
 	}
 }

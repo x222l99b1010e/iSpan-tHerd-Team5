@@ -15,8 +15,6 @@ namespace tHerdBackend.Services.ORD
 	public class ReturnAdminService : IReturnAdminService
 	{
 		private const string NotFound = "找不到這張申請，請重新整理";
-		private const string LegacyPartial = "partial";
-		private const string ScopeOrder = "order";
 
 		private readonly tHerdDBContext _db;
 		private readonly IOrderAdminService _orders;
@@ -34,12 +32,8 @@ namespace tHerdBackend.Services.ORD
 
 		private async Task<OrderCodeBook> CodesAsync(CancellationToken ct) => _codes ??= await OrderCodeBook.LoadAsync(_db, ct);
 
-		// 舊資料的 full、partial 就是現在的 order、items
-		private static bool IsWholeOrder(string scope)
-			=> !OrderState.Is(scope, ReturnCodes.ScopeItems) && !OrderState.Is(scope, LegacyPartial);
-
 		private static string ScopeText(OrderCodeBook codes, string scope)
-			=> codes.Text(ReturnCodes.ScopeCodeId, IsWholeOrder(scope) ? ScopeOrder : ReturnCodes.ScopeItems);
+			=> codes.Text(ReturnCodes.ScopeCodeId, ReturnCodes.IsWholeOrder(scope) ? ReturnCodes.ScopeOrder : ReturnCodes.ScopeItems);
 
 		#region 查詢
 
@@ -109,7 +103,7 @@ namespace tHerdBackend.Services.ORD
 						i.RmaItemId,
 						i.OrderItem.Product.ProductName,
 						i.OrderItem.Sku.SpecCode,
-						i.OrderItem.UnitPrice,
+						i.OrderItemId,
 						OrderedQty = i.OrderItem.Qty,
 						i.Qty,
 						i.ApprovedQty,
@@ -124,9 +118,7 @@ namespace tHerdBackend.Services.ORD
 			var row = request.Row;
 			var codes = await CodesAsync(ct);
 			var order = (await _orders.GetDetailsAsync([row.OrderId], ct))[0];
-			// 代碼表沒有的原因代碼（前台送出的舊值）只顯示會員寫的文字
-			var reason = codes.Find(ReturnCodes.ReasonCodeId, row.ReasonCode)?.Text;
-			var reasonParts = new[] { reason, row.ReasonText?.Trim() }.Where(part => !string.IsNullOrEmpty(part)).Distinct();
+			var refundUnits = await RefundUnitsAsync(row.OrderId, ct);
 			return new ReturnDetailsDto
 			{
 				ReturnRequestId = id,
@@ -134,10 +126,10 @@ namespace tHerdBackend.Services.ORD
 				RequestType = row.RequestType.ToLowerInvariant(),
 				TypeText = codes.Text(ReturnCodes.TypeCodeId, row.RequestType),
 				ScopeText = ScopeText(codes, row.RefundScope),
-				IsWholeOrder = IsWholeOrder(row.RefundScope),
+				IsWholeOrder = ReturnCodes.IsWholeOrder(row.RefundScope),
 				Status = row.Status.ToLowerInvariant(),
 				StatusText = codes.Text(ReturnStatuses.CodeId, row.Status),
-				ReasonText = string.Join("：", reasonParts) is { Length: > 0 } text ? text : "沒有填寫",
+				ReasonText = codes.ReturnReasonText(row.ReasonCode, row.ReasonText),
 				AttachmentUrl = request.FileUrl,
 				CreatedDate = row.CreatedDate,
 				Reviewer = row.Reviewer == null ? null : AuditInfoDto.Person(row.Reviewer, request.ReviewerName),
@@ -155,7 +147,7 @@ namespace tHerdBackend.Services.ORD
 					OrderedQty = i.OrderedQty,
 					Qty = i.Qty,
 					ApprovedQty = i.ApprovedQty,
-					RefundUnitAmount = i.RefundUnitAmount ?? RefundUnitAmount(i.UnitPrice, order.Subtotal, order.DiscountTotal)
+					RefundUnitAmount = i.RefundUnitAmount ?? refundUnits[i.OrderItemId]
 				}),
 				Restock = await RestockRowsAsync(row, ct)
 			};
@@ -166,7 +158,7 @@ namespace tHerdBackend.Services.ORD
 		{
 			if (!OrderState.Is(request.Status, ReturnStatuses.Refunding)) return [];
 
-			var isWholeOrder = IsWholeOrder(request.RefundScope);
+			var isWholeOrder = ReturnCodes.IsWholeOrder(request.RefundScope);
 			var items = await _db.OrdOrderItems.AsNoTracking()
 				.Where(i => i.OrderId == request.OrderId && !ShippingStatuses.BeforeShipment.Contains(i.Order.ShippingStatusId))
 				.OrderBy(i => i.OrderItemId)
@@ -188,11 +180,26 @@ namespace tHerdBackend.Services.ORD
 				.ToList();
 		}
 
-		/// <summary>退一件該退多少：訂單有折扣時按比例扣掉，四捨五入到元</summary>
-		private static decimal RefundUnitAmount(decimal unitPrice, decimal subtotal, decimal discount)
+		/// <summary>
+		/// 訂單的每項商品退一件該退多少，四捨五入到元。
+		/// 品牌折扣只扣有打折的品牌，和結帳同一個算法；優惠券折在整張訂單上，按比例扣
+		/// </summary>
+		private async Task<Dictionary<int, decimal>> RefundUnitsAsync(int orderId, CancellationToken ct)
 		{
-			var paidRate = subtotal > 0 ? 1 - Math.Clamp(discount / subtotal, 0, 1) : 1;
-			return Math.Round(unitPrice * paidRate, 0, MidpointRounding.AwayFromZero);
+			var order = await _db.OrdOrders.AsNoTracking().Where(o => o.OrderId == orderId)
+				.Select(o => new
+				{
+					o.Subtotal,
+					o.DiscountTotal,
+					Brands = o.OrdOrderAdjustments.Where(a => a.BrandId != null && a.DiscountRate != null).Select(a => new { a.BrandId, a.DiscountRate }).ToList(),
+					Items = o.OrdOrderItems.Select(i => new { i.OrderItemId, i.UnitPrice, i.Product.BrandId }).ToList()
+				})
+				.FirstAsync(ct);
+			var rates = order.Brands.ToDictionary(b => b.BrandId!.Value, b => b.DiscountRate!.Value);
+			var paidRate = order.Subtotal > 0 ? 1 - Math.Clamp(order.DiscountTotal / order.Subtotal, 0, 1) : 1;
+			return order.Items.ToDictionary(i => i.OrderItemId, i => rates.Count > 0
+				? BrandPricing.UnitPrice(i.UnitPrice, rates.GetValueOrDefault(i.BrandId, 1))
+				: Math.Round(i.UnitPrice * paidRate, 0, MidpointRounding.AwayFromZero));
 		}
 
 		#endregion
@@ -242,7 +249,7 @@ namespace tHerdBackend.Services.ORD
 
 			var order = await _db.OrdOrders.AsNoTracking().FirstAsync(o => o.OrderId == request.OrderId, ct);
 			string message;
-			if (IsWholeOrder(request.RefundScope))
+			if (ReturnCodes.IsWholeOrder(request.RefundScope))
 			{
 				message = isRefund ? $"已核准整筆退款，訂單實付 {(order.Subtotal - order.DiscountTotal + order.ShippingFee).ToMoney()}" : "已核准整筆補寄";
 			}
@@ -252,13 +259,14 @@ namespace tHerdBackend.Services.ORD
 				errors.AddRange(await CheckItemsAsync(items, form, ct));
 				if (errors.Count > 0) return ("", errors);
 
+				var refundUnits = await RefundUnitsAsync(order.OrderId, ct);
 				decimal amount = 0;
 				foreach (var item in items)
 				{
 					item.ApprovedQty = form.Items.First(i => i.RmaItemId == item.RmaItemId).ApprovedQty!.Value;
 					item.RefundQty = isRefund ? item.ApprovedQty : 0;
 					item.ReshipQty = isRefund ? 0 : item.ApprovedQty;
-					item.RefundUnitAmount = isRefund ? RefundUnitAmount(item.OrderItem.UnitPrice, order.Subtotal, order.DiscountTotal) : null;
+					item.RefundUnitAmount = isRefund ? refundUnits[item.OrderItemId] : null;
 					item.RevisedDate = now;
 					amount += item.RefundQty * (item.RefundUnitAmount ?? 0);
 				}
@@ -311,7 +319,7 @@ namespace tHerdBackend.Services.ORD
 				await _db.SaveChangesAsync(ct);
 
 				var message = "已結案";
-				if (isRefund && IsWholeOrder(request.RefundScope) && await MarkRefundedAsync(request.OrderId, userId, ct))
+				if (isRefund && ReturnCodes.IsWholeOrder(request.RefundScope) && await MarkRefundedAsync(request.OrderId, userId, ct))
 					message += "，訂單付款狀態改成已退款";
 				if (restock.Count > 0) message += $"。已加回庫存 {await RestockAsync(request, restock, userId, ct)} 件";
 				return (message, errors);

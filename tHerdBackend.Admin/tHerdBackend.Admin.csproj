@@ -29,4 +29,8 @@
     <ProjectReference Include="..\tHerdBackend.StyleMain\tHerdBackend.UIKit.Rcl\tHerdBackend.UIKit.Rcl.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Content Update="secrets.example.json" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+
 </Project>

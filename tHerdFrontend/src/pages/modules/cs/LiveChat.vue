@@ -1,121 +1,89 @@
+<!-- 和客服人員即時對話 -->
 <template>
-  <div class="center-narrow py-5">
-    <h3 class="text-center mb-4 main-color-green-text">即時客服聊天室（SignalR）</h3>
+  <div class="container narrow py-5">
+    <h1 class="h2 text-center mb-2 main-color-green-text">即時客服</h1>
+    <p class="text-center" role="status">
+      <template v-if="state === 'connected'"><i class="bi bi-circle-fill status" :class="isStaffOnline ? 'text-success' : 'text-secondary'" aria-hidden="true"></i> {{ isStaffOnline ? '客服人員在線上' : '目前沒有客服人員在線上' }}</template>
+      <template v-else-if="state === 'connecting'">連線中…</template>
+      <template v-else><span class="text-danger">連不上客服，10 秒後自動再試。</span><button type="button" class="btn btn-link btn-sm" @click="connect">現在就試</button></template>
+    </p>
+    <div v-if="state === 'connected' && !isStaffOnline" class="alert alert-warning">
+      可以先留言，客服上線後會看到。想用信箱收到回覆，請改填<router-link :to="{ name: 'TicketCreate' }">客服表單</router-link>。
+    </div>
 
-    <div class="text-center mb-3">
-  <span :class="connected ? 'text-success' : 'text-danger'">
-    ● {{ connected ? '已連線' : '未連線' }}
-  </span>
-</div>
+    <div ref="talk" class="talk border rounded-4 shadow-sm p-3 bg-light" role="log" aria-live="polite" tabindex="0" aria-label="對話內容">
+      <ChatBubble v-for="message in messages" :key="message.messageId" :is-mine="!message.isStaff" :time="message.createdDate">{{ message.text }}</ChatBubble>
+      <p v-if="!messages.length" class="text-center text-muted mt-5">{{ state === 'connected' ? '請輸入您的問題，和訂單有關的話請附上訂單編號' : '' }}</p>
+    </div>
 
-    <!-- 聊天框 -->
-    <div class="chat-box border rounded-4 shadow-sm p-3 bg-white" style="height:400px; overflow-y:auto;">
-      <div
-        v-for="(m, i) in messages"
-        :key="i"
-        :class="['my-2', m.sender === userName ? 'text-end' : 'text-start']"
-      >
-        <div
-          :class="[
-            'd-inline-block px-3 py-2 rounded-4',
-            m.sender === userName
-              ? 'bg-primary text-white'
-              : 'bg-light border'
-          ]"
-        >
-          <small v-if="m.sender !== userName" class="text-muted">{{ m.sender }}：</small>
-          {{ m.text }}
-        </div>
+    <form class="mt-3" @submit.prevent="submit">
+      <div class="input-group">
+        <textarea v-model="input" class="form-control" rows="2" :maxlength="MESSAGE_MAX" placeholder="輸入訊息，Enter 送出、Shift+Enter 換行" aria-label="訊息" @keydown.enter="sendByEnter"></textarea>
+        <button class="btn btn-primary px-4" :disabled="state !== 'connected' || sending || !input.trim()">送出</button>
       </div>
-    </div>
-
-    <!-- 輸入框 -->
-    <div class="input-group mt-3">
-      <input
-        v-model="msg"
-        type="text"
-        class="form-control"
-        placeholder="輸入訊息..."
-        @keyup.enter="send"
-      />
-      <button class="btn btn-primary" @click="send">送出</button>
-    </div>
+      <div v-if="sendError" class="text-danger small mt-1" role="alert">{{ sendError }}</div>
+    </form>
+    <p class="text-muted small mt-2">{{ auth.isAuthenticated ? '對話跟著您的帳號，下次打開還看得到，保留 180 天。' : '沒有登入時，對話只留在這個分頁，關掉就看不到了。' }}</p>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
-import * as signalR from '@microsoft/signalr'
+import { nextTick, ref, watch } from 'vue'
+import ChatBubble from '@/components/modules/cs/ChatBubble.vue'
+import { useLiveChat } from '@/composables/modules/cs/useLiveChat'
 import { useAuthStore } from '@/stores/auth'
-import { API_ORIGIN } from '@/utils/apiOrigin'
 
-const messages = ref([])
-const msg = ref('')
-const chatId = ref('chat-demo-001')
-const connected = ref(false)
+const MESSAGE_MAX = 1000
+
 const auth = useAuthStore()
-// 聊天室顯示的名字要和後端 ChatHub 一致：會員用姓名（沒有就「會員編號」），沒登入是「訪客」
-const userName = computed(() => {
-  if (!auth.accessToken) return '訪客'
-  return auth.user?.name || (auth.user?.userNumberId ? `會員${auth.user.userNumberId}` : '訪客')
-})
-let connection = null
+const { messages, state, isStaffOnline, connect, send } = useLiveChat()
 
-onMounted(async () => {
-  // 有登入就帶會員 token（伺服器依身分決定聊天室；沒登入以訪客身分連線）
-  connection = new signalR.HubConnectionBuilder()
-    .withUrl(`${API_ORIGIN}/chatHub`, {
-      accessTokenFactory: () => auth.accessToken || '',
-    })
-    .withAutomaticReconnect()
-    .build()
+const talk = ref(null)
+watch(
+  () => messages.value.length,
+  async () => {
+    await nextTick()
+    if (talk.value) talk.value.scrollTop = talk.value.scrollHeight
+  },
+)
 
-  // === 狀態監控 ===
-  connection.onreconnected(() => (connected.value = true))
-  connection.onclose(() => (connected.value = false))
+const input = ref('')
+const sending = ref(false)
+const sendError = ref('')
 
-  // === 接收訊息事件 ===
-  connection.on('ReceiveMessage', (sender, text) => {
-    messages.value.push({ sender, text })
-    scrollToBottom()
-  })
-
+async function submit() {
+  const text = input.value.trim()
+  if (!text || sending.value || state.value !== 'connected') return
+  sending.value = true
+  sendError.value = ''
   try {
-    await connection.start()
-    console.log('✅ SignalR 已連線')
-    connected.value = true
-    await connection.invoke('JoinChat', chatId.value)
+    await send(text)
+    if (input.value.trim() === text) input.value = ''
   } catch (err) {
-    console.error('❌ 連線失敗', err)
-    connected.value = false
+    sendError.value = err.isExpected ? err.message : '訊息沒有送出去，請稍後再試'
+  } finally {
+    sending.value = false
   }
-})
-
-async function send() {
-  if (!msg.value.trim()) return
-  if (!connection || connection.state !== signalR.HubConnectionState.Connected) {
-    alert('尚未連線，請稍候再試。')
-    return
-  }
-  await connection.invoke('SendMessage', chatId.value, msg.value)
-  msg.value = ''
 }
 
-function scrollToBottom() {
-  const box = document.querySelector('.chat-box')
-  if (box) box.scrollTop = box.scrollHeight
+// 輸入法選字時按的 Enter 不送出
+function sendByEnter(event) {
+  if (event.shiftKey || event.isComposing) return
+  event.preventDefault()
+  submit()
 }
-
-onUnmounted(() => {
-  if (connection) connection.stop()
-})
 </script>
 
-
-
-
 <style scoped>
-.chat-box {
-  background-color: #f9f9f9;
+.narrow {
+  max-width: 720px;
+}
+.status {
+  font-size: 0.6rem;
+  vertical-align: middle;
+}
+.talk {
+  height: 400px;
+  overflow-y: auto;
 }
 </style>

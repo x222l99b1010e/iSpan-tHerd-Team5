@@ -80,8 +80,8 @@
                         <span asp-validation-for="BrandId"></span>
                     </div>
                     <div class="col-md-2 col-4">
-                        <label asp-for="Weight" class="form-label required"></label>
-                        <input asp-for="Weight" type="number" class="form-control" required min="0" step="0.01" />
+                        <label asp-for="Weight" class="form-label required" data-help="含包裝的重量，結帳時用來算運費。例如 454 克的瓶裝大約填 500。"></label>
+                        <input asp-for="Weight" type="number" class="form-control" required min="0" step="0.01" value="@Model.Weight?.ToString("0.##")" />
                         <span asp-validation-for="Weight"></span>
                     </div>
                     <div class="col-md-2 col-4">

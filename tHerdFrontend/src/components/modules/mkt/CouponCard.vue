@@ -1,68 +1,61 @@
+<!-- 一張優惠券。右側按鈕可以用插槽換掉，沒有給就是「領取」 -->
 <template>
-  <div 
-    class="ticket-coupon"
-    :class="{ received: coupon.isReceived }"
-  >
-    <!-- 左側內容 -->
+  <div class="ticket-coupon" :class="{ received: dimmed }">
     <div class="ticket-info">
-      <h5 class="fw-bold mb-1">{{ coupon.couponName }}</h5>
+      <h3 class="h5 fw-bold mb-1">{{ coupon.couponName }}</h3>
       <p class="mb-1 text-muted">{{ coupon.couponCode }}</p>
       <small class="text-secondary">
-        有效期限：{{ formatDate(coupon.endDate) }}
+        <span class="d-block">{{ coupon.threshold > 0 ? `滿 ${formatPrice(coupon.threshold)} 可以使用` : '沒有消費門檻' }}</span>
+        <span class="d-block"><slot name="period">{{ period }}</slot></span>
       </small>
     </div>
 
-    <!-- 右側折扣：背景色＋字色 -->
-    <div 
-      class="ticket-price" 
-      :style="{ backgroundColor: couponColor, color: textColor }"
-    >
-      <div class="amount">NT$ {{ coupon.discountAmount }}</div>
-      <button
-        class="use-btn"
-        :disabled="coupon.isReceived"
-        @click="$emit('receive', coupon)"
-      >
-        {{ coupon.isReceived ? '已領取' : '領取' }}
-      </button>
+    <div class="ticket-price" :style="{ backgroundColor: color.back, color: color.text }">
+      <div class="amount">{{ coupon.discountAmount > 0 ? formatPrice(coupon.discountAmount) : percentText }}</div>
+      <slot>
+        <button type="button" class="use-btn" :disabled="disabled || coupon.isReceived" @click="$emit('claim', coupon)">
+          {{ coupon.isReceived ? '已領取' : '領取' }}
+        </button>
+      </slot>
     </div>
   </div>
 </template>
 
 <script setup>
 import { computed } from 'vue'
+import { formatDateTime } from '@/utils/dateFormat'
+import { formatPrice } from '@/utils/productUtils'
 
 const props = defineProps({
-  coupon: Object
+  coupon: { type: Object, required: true },
+  dimmed: { type: Boolean, default: false },
+  disabled: { type: Boolean, default: false },
+})
+defineEmits(['claim'])
+
+const period = computed(() => {
+  const { validHours, endDate } = props.coupon
+  const end = endDate ? `領取到 ${formatDateTime(endDate)}` : ''
+  const hours = validHours > 0 ? `領取後 ${validHours} 小時內有效` : ''
+  return [end, hours].filter(Boolean).join('，') || '無期限'
 })
 
-function formatDate(dateStr) {
-  if (!dateStr) return '無期限'
-  const d = new Date(dateStr)
-  return `${d.getFullYear()}/${(d.getMonth()+1).toString().padStart(2,'0')}/${d.getDate().toString().padStart(2,'0')}`
-}
-
-// 🎨 根據 couponName 判斷背景色
-const couponColor = computed(() => {
-  const name = props.coupon.couponName || ''
-  if (name.includes('生日') || name.includes('節慶') || name.includes('聖誕')) {
-    return 'rgb(178, 34, 34)'        // 紅
-  } else if (name.includes('新客') || name.includes('首購')) {
-    return 'rgb(242, 140, 40)'       // 橘
-  } else if (name.includes('免運') || name.includes('運費')) {
-    return 'rgb(242, 201, 76)'       // 黃
-  } else if (name.includes('中秋') || name.includes('專屬')) {
-    return 'rgb(123, 92, 168)'       // 紫
-  } else if (name.includes('限時') || name.includes('活動')) {
-    return 'rgb(27, 42, 73)'         // 深藍
-  } else {
-    return 'rgb(0, 112, 131)'        // 主色
-  }
+/** 折掉 15% 是 85 折，折掉 20% 是 8 折 */
+const percentText = computed(() => {
+  const left = 100 - props.coupon.discountPercent
+  return left > 0 ? `${String(left).replace(/0$/, '')} 折` : '全額折抵'
 })
 
-// 🖤 黃底字體變黑，其他維持白色
-const textColor = computed(() => {
-  return couponColor.value === 'rgb(242, 201, 76)' ? 'black' : 'white'
+const COLORS = [
+  [/生日|節慶|聖誕/, 'rgb(178, 34, 34)'],
+  [/新客|首購/, 'rgb(242, 140, 40)', 'black'],
+  [/免運|運費/, 'rgb(242, 201, 76)', 'black'],
+  [/中秋|專屬/, 'rgb(123, 92, 168)'],
+  [/限時|活動/, 'rgb(27, 42, 73)'],
+]
+const color = computed(() => {
+  const [, back = 'rgb(0, 112, 131)', text = 'white'] = COLORS.find(([words]) => words.test(props.coupon.couponName)) ?? []
+  return { back, text }
 })
 </script>
 
@@ -91,6 +84,8 @@ const textColor = computed(() => {
 
 .ticket-info {
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
   padding: 16px 20px;
   border-right: 2px dashed #ccc;
 }
@@ -131,7 +126,7 @@ const textColor = computed(() => {
   cursor: not-allowed;
 }
 
-/* 券邊圓形 */
+/* 券邊的缺口 */
 .ticket-coupon::before,
 .ticket-coupon::after {
   content: '';
@@ -147,7 +142,6 @@ const textColor = computed(() => {
 .ticket-coupon::before { left: -10px; }
 .ticket-coupon::after { right: -10px; }
 
-/* 📱 RWD 手機版 */
 @media (max-width: 768px) {
   .ticket-coupon {
     flex-direction: column;

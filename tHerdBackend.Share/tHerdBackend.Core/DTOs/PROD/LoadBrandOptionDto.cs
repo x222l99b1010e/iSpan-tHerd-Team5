@@ -13,12 +13,12 @@
         /// <summary>
         /// 品牌名稱
         /// </summary>
-        public string BrandName { get; set; }
+        public string BrandName { get; set; } = "";
 
         /// <summary>
         /// 品牌簡碼，唯一，非空，英文
         /// </summary>
-        public string BrandCode { get; set; }
+        public string BrandCode { get; set; } = "";
 
         /// <summary>
         /// 關聯供應商
@@ -28,6 +28,6 @@
         /// <summary>
         /// 供應商名稱
         /// </summary>
-        public string SupplierName { get; set; }
+        public string SupplierName { get; set; } = "";
     }
 }

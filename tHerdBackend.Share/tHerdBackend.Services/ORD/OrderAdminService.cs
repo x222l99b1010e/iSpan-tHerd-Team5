@@ -10,6 +10,7 @@ using tHerdBackend.Core.Interfaces.SUP;
 using tHerdBackend.Core.Utilities;
 using tHerdBackend.Core.Web_Datatables;
 using tHerdBackend.Infra.DBSetting;
+using tHerdBackend.Infra.Helpers;
 using tHerdBackend.Infra.Models;
 
 namespace tHerdBackend.Services.ORD
@@ -319,7 +320,7 @@ namespace tHerdBackend.Services.ORD
 					.ToListAsync(ct))
 				.MinBy(w => (w.UsedDate!.Value - order.CreatedDate).Duration());
 			if (wallet == null) return false;
-			wallet.Status = "unuse";
+			wallet.Status = WalletCoupons.Unused;
 			wallet.UsedDate = null;
 			return true;
 		}
@@ -358,8 +359,8 @@ namespace tHerdBackend.Services.ORD
 				&& (o.PaymentStatus == PaymentStatuses.Pending || o.PaymentStatus == PaymentStatuses.Failed)
 				&& ShippingStatuses.BeforeShipment.Contains(o.ShippingStatusId)
 				&& (o.OrderStatusId == OrderStatuses.Pending || o.OrderStatusId == OrderStatuses.Confirmed || o.OrderStatusId == OrderStatuses.Processing)
-				&& !o.OrdPayments.Any(p => p.Status != PaymentStatuses.Pending && p.Status != PaymentStatuses.Failed)
-				&& !_db.OrdEcpayReturnNotifications.Any(n => n.MerchantTradeNo == o.OrderNo && n.RtnCode == 1 && n.SimulatePaid != true));
+				&& !o.OrdPayments.Any(p => p.Status != PaymentStatuses.Pending && p.Status != PaymentStatuses.Failed && !p.SimulatePaid)
+				&& !_db.OrdEcpayReturnNotifications.Any(n => (n.MerchantTradeNo == o.OrderNo || n.MerchantTradeNo.StartsWith(o.OrderNo + OrderNumbers.RetryMark)) && n.RtnCode == 1 && n.SimulatePaid != true));
 
 		public async Task SetVisibleAsync(int orderId, bool visible, CancellationToken ct = default)
 		{

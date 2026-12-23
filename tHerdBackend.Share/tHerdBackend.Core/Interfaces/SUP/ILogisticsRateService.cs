@@ -1,36 +1,11 @@
-﻿using tHerdBackend.Core.DTOs.SUP.Logistics;
-
-public interface ILogisticsRateService
+namespace tHerdBackend.Core.Interfaces.SUP
 {
-	/// <summary>
-	/// 檢查物流商是否存在
-	/// </summary>
-	Task<bool> CheckLogisticsExistsAsync(int logisticsId);
-
-
-	/// <summary>
-	/// 計算運費
-	/// </summary>
-	Task<ShippingFeeDto.ShippingFeeResponseDto> CalculateShippingFeeAsync(
-		ShippingFeeDto.ShippingFeeRequestDto req,
-		CancellationToken ct = default);
-
-	/// <summary>
-	/// 訂單運費：每個品項的商品重量 × 數量加總後，依物流商費率區間計算。
-	/// 參數不合法、SKU 不存在、物流商停用或沒有費率時 Success = false。
-	/// </summary>
-	Task<ShippingFeeDto.OrderShippingFeeResult> CalculateOrderShippingFeeAsync(
-		IReadOnlyCollection<(int SkuId, int Qty)> items,
-		int logisticsId,
-		CancellationToken ct = default);
-
-	/// <summary>
-	/// 依物流商ID取得所有運費率
-	/// </summary>
-	Task<List<LogisticsRateDto>> GetByLogisticsIdAsync(
-		int logisticsId,
-		CancellationToken ct = default);
+	public interface ILogisticsRateService
+	{
+		/// <summary>
+		/// 這個總重（公斤）要多少運費。上限大於等於總重的級距裡取上限最小的一段，級距之間有空隙時算在下一段。
+		/// 物流商停用或沒有費率時 Error 是給會員看的原因
+		/// </summary>
+		Task<(decimal Fee, string? Error)> GetFeeAsync(decimal totalKilograms, int logisticsId, CancellationToken ct = default);
+	}
 }
-
-
-

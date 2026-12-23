@@ -1,342 +1,155 @@
-<!-- src/pages/modules/cnt/NutritionList.vue -->
+<!-- 食材營養資料庫。查詢條件都放在網址上 -->
 <template>
-  <div ref="pageRef" class="nutrition-page">
-    <!-- 🔍 搜尋列（卡片化 + 緊湊 + 主題按鈕） -->
-    <el-card class="search-card">
-      <div class="search-row">
-        <!-- 關鍵字 -->
-        <el-input
-          v-model="q.keyword"
-          placeholder="輸入關鍵字（例如：小麥、牛肉、豆腐）"
-          clearable
-          class="w-80"
-          @keyup.enter.native="applySearch"
-          @clear="onKeywordCleared"
-        />
+  <div>
+    <h1 class="h2 main-color-green-text">單項食材分析</h1>
+    <p class="text-muted">查詢一種食材每 100 公克的營養成分。</p>
 
-        <!-- 分類：下拉（顯示中文；查詢傳 ID） -->
-        <el-select
-          v-model="q.categoryId"
-          class="w-56"
-          clearable
-          filterable
-          placeholder="選擇分類（可輸入關鍵字過濾）"
-          @change="applySearch"
-          @clear="onCategoryCleared"
-        >
-          <el-option label="全部分類" :value="null" />
-          <el-option
-            v-for="c in categories"
-            :key="c.id"
-            :label="c.name"
-            :value="c.id"
-          />
-        </el-select>
-
-        <!-- 排序（維持你後端的 name/newest/category/popular 等） -->
-        <el-select v-model="q.sort" class="w-56" placeholder="排序方式" @change="applySearch">
-          <el-option label="名稱字串排序" value="name" />
-          <el-option label="最新資料" value="newest" />
-          <el-option label="依分類" value="category" />
-          <el-option label="熱門（保留）" value="popular" />
-          <el-option label="依營養素 (α-維生素E)" value="nutrient:1105" />
-        </el-select>
-
-        <!-- 搜尋按鈕：主色 + 白字 + hover glow -->
-        <el-button
-          :loading="loading"
-          class="btn-strong teal-reflect-button btn-wide"
-          @click="applySearch"
-          title="執行查詢"
-        >
-          搜尋
-        </el-button>
-
-        <el-button class="btn-wide" @click="clearFilters">清除篩選</el-button>
-
-        <div class="ml-auto total-hint">
-          共 <b>{{ total }}</b> 筆
+    <form class="search-card border rounded-3 bg-light p-3 mb-3" role="search" @submit.prevent="go({ keyword: input.trim() })">
+      <div class="row g-2 align-items-end">
+        <div class="col-12 col-md-4">
+          <label for="food-keyword" class="form-label small mb-1">食材名稱</label>
+          <input id="food-keyword" v-model="input" type="search" class="form-control" placeholder="例如：小麥、牛肉、豆腐" maxlength="100" />
+        </div>
+        <div class="col-6 col-md-3">
+          <label for="food-category" class="form-label small mb-1">分類</label>
+          <select id="food-category" class="form-select" :value="filters.categoryId ?? ''" @change="go({ categoryId: Number($event.target.value) || null })">
+            <option value="">全部分類</option>
+            <option v-for="category in categories" :key="category.id" :value="category.id">{{ category.name }}</option>
+          </select>
+        </div>
+        <div class="col-6 col-md-3">
+          <label for="food-sort" class="form-label small mb-1">排序</label>
+          <select id="food-sort" class="form-select" :value="filters.sort" @change="go({ sort: $event.target.value })">
+            <option v-for="(text, value) in SORTS" :key="value" :value="value">{{ text }}</option>
+            <optgroup v-if="sortAnalytes.length" label="每 100 克含量由高到低">
+              <option v-for="analyte in sortAnalytes" :key="analyte.analyteId" :value="`${ANALYTE_SORT}${analyte.analyteId}`">{{ analyte.name }}</option>
+            </optgroup>
+          </select>
+        </div>
+        <div class="col-12 col-md-2 d-flex gap-2">
+          <button class="btn btn-primary flex-fill">搜尋</button>
+          <button type="button" class="btn btn-outline-secondary flex-fill" @click="go({ keyword: '', categoryId: null, sort: 'name' })">清除</button>
         </div>
       </div>
-    </el-card>
+    </form>
 
-    <!-- 📋 表格（保留 Element 行為；視覺主題化） -->
-    <el-card class="table-card">
-      <el-table
-        :data="items"
-        stripe
-        border
-        height="60vh"
-        class="brand-table"
-      >
-        <el-table-column prop="sampleId" label="ID" width="90" />
-        <el-table-column prop="sampleName" label="食材名稱" min-width="220" />
-        <el-table-column prop="categoryName" label="分類" width="180" />
-        <el-table-column prop="aliasName" label="別名" min-width="220" />
-
-        <!-- ✅ 僅此按鈕能跳轉 -->
-        <el-table-column label="操作" width="160" fixed="right">
-          <template #default="{ row }">
-            <el-button
-              size="small"
-              class="btn-strong teal-reflect-button btn-compact"
-              @click="toDetail(row)"  
-              title="查看詳情"
-            >
-              查看
-            </el-button>
-          </template>
-        </el-table-column>
-      </el-table>
-
-
-      <!-- 📄 分頁（預設 24；使用者可切換） -->
-      <div class="pager-wrap">
-        <el-pagination
-          background
-          class="brand-pagination"
-          layout="prev, pager, next, jumper, ->, sizes, total"
-          :total="total"
-          :current-page="q.page"
-          :page-sizes="[12, 24, 48, 100]"
-          :page-size="q.pageSize"
-          @current-change="(p) => { q.page = p; fetchData() }"
-          @size-change="(s) => { q.pageSize = s; q.page = 1; fetchData() }"
-        />
+    <div v-if="errorText" class="text-center py-5">
+      <p class="text-danger">{{ errorText }}</p>
+      <button type="button" class="btn btn-primary" @click="load(filters.page)">重新載入</button>
+    </div>
+    <template v-else>
+      <div class="d-flex justify-content-between align-items-center mb-2" data-paged-list>
+        <span class="text-muted">共 {{ paged.total.toLocaleString() }} 種食材</span>
+        <label class="d-flex align-items-center gap-2 text-muted text-nowrap">
+          每頁
+          <select class="form-select form-select-sm" :value="filters.pageSize" @change="go({ pageSize: Number($event.target.value) })">
+            <option v-for="size in PAGE_SIZES" :key="size" :value="size">{{ size }}</option>
+          </select>
+        </label>
       </div>
-    </el-card>
+      <div class="table-responsive border rounded-3">
+        <table class="table table-striped table-hover align-middle mb-0" :class="{ 'opacity-50': loading }">
+          <thead class="food-head">
+            <tr>
+              <th scope="col">食材名稱</th>
+              <th scope="col" class="d-none d-sm-table-cell">分類</th>
+              <th scope="col" class="d-none d-md-table-cell">別名</th>
+              <th v-if="sortedAnalyte" scope="col" class="text-end">{{ sortedAnalyte.name }}</th>
+              <th scope="col"><span class="visually-hidden">操作</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="food in paged.items" :key="food.sampleId">
+              <td>
+                {{ food.name }}
+                <small v-if="food.nameEn" class="d-block text-muted">{{ food.nameEn }}</small>
+                <small class="d-sm-none text-muted">{{ food.categoryName }}</small>
+              </td>
+              <td class="d-none d-sm-table-cell">{{ food.categoryName }}</td>
+              <td class="d-none d-md-table-cell">{{ food.aliasName }}</td>
+              <td v-if="sortedAnalyte" class="text-end text-nowrap">{{ formatAmount(food.nutrientValue, sortedAnalyte.unit) }}</td>
+              <td class="text-end">
+                <router-link :to="{ name: 'cnt-nutrition-detail', params: { id: food.sampleId } }" class="btn btn-sm btn-outline-primary rounded-pill px-3 text-nowrap" :aria-label="`查看${food.name}的營養成分`">查看</router-link>
+              </td>
+            </tr>
+            <tr v-if="!paged.items.length">
+              <td colspan="5" class="text-center text-muted py-5">{{ loading ? '載入中…' : '找不到符合的食材，試試其他關鍵字或分類' }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <PagerBar :page="paged.page" :page-size="paged.pageSize" :total="paged.total" :disabled="loading" @change="go({ page: $event })" />
+    </template>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted, nextTick } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { getNutritionList, getFoodCategories } from './api/cntService'
+import { getAnalytes, getFoodCategories } from '@/api/modules/cnt/nutrition'
+import PagerBar from '@/components/ui/PagerBar.vue'
+import { usePagedList } from '@/composables/usePagedList'
+import { formatAmount } from '@/utils/nutrition'
 
+const SORTS = { name: '名稱', newest: '最近新增', category: '分類' }
+/** 依營養素排序時，排序的值是「analyte-編號」 */
+const ANALYTE_SORT = 'analyte-'
+const PAGE_SIZES = [12, 24, 48, 100]
+const DEFAULTS = { keyword: '', categoryId: null, sort: 'name', pageSize: 24, page: 1 }
+
+const route = useRoute()
 const router = useRouter()
-const route  = useRoute()
 
-// 分類列表（for 下拉）
+const filters = computed(() => {
+  const { q, categoryId, sort, size, page } = route.query
+  return {
+    keyword: String(q ?? ''),
+    categoryId: Number(categoryId) || null,
+    sort: String(sort ?? DEFAULTS.sort),
+    pageSize: PAGE_SIZES.includes(Number(size)) ? Number(size) : DEFAULTS.pageSize,
+    page: Number(page) || 1,
+  }
+})
+const analyteId = computed(() => Number(filters.value.sort.split(ANALYTE_SORT)[1]) || null)
+
+/** 條件改變時從第一頁開始；和預設一樣的不放進網址 */
+function go(changes) {
+  const next = { ...filters.value, page: 1, ...changes }
+  const changed = (key) => (next[key] === DEFAULTS[key] ? undefined : next[key])
+  router.push({ query: { q: changed('keyword'), categoryId: changed('categoryId'), sort: changed('sort'), size: changed('pageSize'), page: changed('page') } })
+}
+
+const input = ref('')
+watch(
+  () => filters.value.keyword,
+  (keyword) => (input.value = keyword),
+  { immediate: true },
+)
+
+const { paged, loading, errorText, load } = usePagedList(
+  '/cnt/nutrition/foods',
+  () => ({
+    pageSize: filters.value.pageSize,
+    keyword: filters.value.keyword || undefined,
+    categoryId: filters.value.categoryId ?? undefined,
+    ...(analyteId.value ? { analyteId: analyteId.value } : { sort: filters.value.sort }),
+  }),
+  '食材讀取失敗',
+)
+watch(filters, ({ page }) => load(page), { immediate: true })
+
+// 選單讀不到時仍然可以用關鍵字查
 const categories = ref([])
-
-// 🔎 查詢參數（預設 24 筆）
-const q = ref({
-  keyword: '',
-  categoryId: null, // 用中文選單，但實際傳 ID 給後端
-  sort: 'name',
-  page: 1,
-  pageSize: 24
-})
-
-// 📦 狀態
-const items   = ref([])
-const total   = ref(0)
-const loading = ref(false)
-
-// 🧭 首頁 scroll 支援：?scroll=nutrition | list → 進頁即捲動至此模組
-const pageRef = ref(null)
-async function ensureScrollIfNeeded() {
-  const s = String(route.query.scroll || '').toLowerCase()
-  if (s === 'nutrition' || s === 'list') {
-    await nextTick()
-    pageRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }
-}
-
-// 📡 讀取列表
-async function fetchData() {
-  loading.value = true
-  try {
-    const { items: list, total: tt } = await getNutritionList(q.value)
-    items.value = Array.isArray(list) ? list : []
-    total.value = Number(tt || 0)
-  } catch (err) {
-    console.warn('[NutritionList] 讀取失敗：', err)
-    items.value = []
-    total.value = 0
-  } finally {
-    loading.value = false
-  }
-}
-
-// 📥 讀取分類（下拉）
-async function loadCategories() {
-  try {
-    const data = await getFoodCategories()
-    categories.value = Array.isArray(data) ? data : []
-  } catch (e) {
-    console.warn('[NutritionList] 讀取分類失敗：', e)
-    categories.value = []
-  }
-}
-
-// 🔎 立即搜尋：重置到第 1 頁
-function applySearch() {
-  q.value.page = 1
-  fetchData()
-}
-
-// 清除篩選：關鍵字、分類、排序回到預設（每頁筆數不動）
-function clearFilters() {
-  q.value = { keyword: '', categoryId: null, sort: 'name', page: 1, pageSize: q.value.pageSize }
-  fetchData()
-}
-
-// 清除 keyword/分類時也要重查，避免 UI 看起來沒反應
-function onKeywordCleared() {
-  applySearch()
-}
-function onCategoryCleared() {
-  q.value.categoryId = null
-  applySearch()
-}
-
-// 🔁 詳細頁導向
-function toDetail(row) {
-  const id = row?.sampleId ?? row
-  router.push({ name: 'cnt-nutrition-detail', params: { id } })
-}
-
-// 🚀 初次載入
-onMounted(async () => {
-  await loadCategories()
-  await fetchData()
-  await ensureScrollIfNeeded()
-})
+const analytes = ref([])
+getFoodCategories().then((list) => (categories.value = list), () => {})
+getAnalytes().then((list) => (analytes.value = list), () => {})
+const sortedAnalyte = computed(() => analytes.value.find((analyte) => analyte.analyteId === analyteId.value))
+const sortAnalytes = computed(() => analytes.value.filter((analyte) => analyte.isCommon || analyte === sortedAnalyte.value))
 </script>
 
 <style scoped>
-/* ======================
-   版面 & 卡片化
-   ====================== */
-.nutrition-page {
-  max-width: 1080px;
-  margin: 0 auto;
-  padding: 1rem;
-}
-
-.search-card,
-.table-card {
-  border-radius: 14px;
-  border: 1px solid #e9eef1;
-  box-shadow: 0 10px 22px rgba(0,0,0,.06), 0 2px 8px rgba(0,0,0,.04);
-  overflow: hidden;
-}
-.search-card {
-  background: #f8f9fa;
-  margin-bottom: 1rem;
-}
-.table-card {
-  background: #fff;
-}
-
-/* ======================
-   搜尋列（緊湊 + 主題按鈕）
-   ====================== */
-.search-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: .75rem;
-}
-.total-hint {
-  color: #6b7280;
-  font-size: .95rem;
-}
-.w-80 { width: 20rem; min-width: 16rem; }
-.w-56 { width: 14rem; min-width: 12rem; }
-.ml-auto { margin-left: auto; }
-
-/* 主題按鈕（白字 + 亮度 + hover glow）
-   修正：height 與 line-height 要一致，避免不同瀏覽器造成垂直位移 */
-.btn-strong {
-  color: #fff !important;
-  font-weight: 600;
-  border: none;
-  padding: 0 16px;
-  height: 40px;               /* ✅ 修正：40 / 40 一致 */
-  line-height: 40px;          /* ✅ */
-  background: linear-gradient(180deg, rgba(0,112,131,1) 0%, rgba(0,112,131,.88) 100%);
-  box-shadow: 0 8px 18px rgba(0,112,131,.28), inset 0 0 0 1px rgba(255,255,255,.12);
-  transition: transform .08s ease, box-shadow .18s ease, filter .18s ease;
-}
-.btn-strong:hover {
-  filter: saturate(1.05) brightness(1.02);
-  box-shadow: 0 10px 22px rgba(0,112,131,.34), 0 2px 8px rgba(0,0,0,.06);
-  transform: translateY(-1px);
-}
-.btn-wide { padding: 0 30px; font-size: 16px; }
-.btn-compact { padding: 0 12px; height: 32px; line-height: 32px; font-size: 14px; }
-
-/* ======================
-   表格（品牌主題）
-   ====================== */
-:deep(.brand-table .el-table__header th) {
-  background: rgb(0,112,131);  /* 主色：深藍綠（PPT主題） */
-  color: #fff;
-  font-weight: 700;
-  letter-spacing: .3px;
-}
-:deep(.brand-table .el-table__row) {
-  transition: background-color .18s ease, box-shadow .18s ease;
-}
-:deep(.brand-table .el-table__row:hover) {
-  background-color: #f5fbfb;
-  cursor: default; /* 改為普通滑鼠，不會誤導可點擊 */
-}
-:deep(.brand-table) {
-  border-radius: 12px;
-  overflow: hidden;
-}
-
-/* ======================
-   分頁（深綠膠囊主題）
-   ====================== */
-.pager-wrap {
-  display: flex;
-  justify-content: end;
-  padding-top: .75rem;
-}
-
-:deep(.brand-pagination .el-pagination.is-background .btn-prev),
-:deep(.brand-pagination .el-pagination.is-background .btn-next),
-:deep(.brand-pagination .el-pagination.is-background .el-pager li) {
-  border-radius: 999px;
-  margin: 0 2px;
-  min-width: 36px;
-  height: 36px;
-  line-height: 36px;
-}
-
-/* hover / active → 主色 + 白字 + glow */
-:deep(.brand-pagination .el-pagination.is-background .el-pager li:hover),
-:deep(.brand-pagination .el-pagination.is-background .el-pager li.is-active) {
-  background: linear-gradient(180deg, rgba(0,112,131,.96) 0%, rgba(0,112,131,.86) 100%);
-  color: #fff;
-  box-shadow: 0 6px 14px rgba(0,112,131,.25);
-}
-
-/* sizes / jumper：白底 + 綠描邊 + hover 輕亮 */
-:deep(.brand-pagination .el-pagination__jump),
-:deep(.brand-pagination .el-pagination__sizes .el-input .el-input__wrapper) {
-  border-radius: 999px;
-}
-:deep(.brand-pagination .el-pagination__sizes .el-input .el-input__wrapper) {
-  border: 1px solid rgba(0,112,131,.28);
-  box-shadow: none;
-}
-:deep(.brand-pagination .el-pagination__sizes .el-input.is-focus .el-input__wrapper),
-:deep(.brand-pagination .el-pagination__sizes .el-input .el-input__wrapper:hover) {
-  border-color: rgba(0,112,131,.6);
-}
-
-/* ======================
-   RWD
-   ====================== */
-@media (max-width: 1024px) {
-  .w-80 { width: 100%; }
-  .w-56 { width: 100%; }
-  .ml-auto { margin-left: 0; }
-  .total-hint { width: 100%; text-align: right; }
+.food-head {
+  --bs-table-bg: var(--main-color);
+  --bs-table-color: #fff;
 }
 </style>

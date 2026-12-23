@@ -1,166 +1,127 @@
+<!-- 健康中心的外框：左邊是選單，小螢幕時收在按鈕裡 -->
 <template>
-  <div class="d-flex min-vh-100 cnt-layout">
-    <!-- 左側選單 -->
+  <div class="d-lg-flex">
     <aside class="sidebar bg-light border-end p-3 shadow-sm">
-      <h5 class="main-color-green-text mb-3">健康中心</h5>
+      <div class="d-flex justify-content-between align-items-center">
+        <h2 class="h5 main-color-green-text mb-0">
+          <router-link :to="{ name: 'cnt-home' }" class="text-reset text-decoration-none">健康中心</router-link>
+        </h2>
+        <button type="button" class="btn btn-sm btn-primary d-lg-none" aria-controls="cnt-menu" :aria-expanded="menuOpen" @click="menuOpen = !menuOpen">
+          <i class="bi" :class="menuOpen ? 'bi-x-lg' : 'bi-list'"></i> 選單
+        </button>
+      </div>
 
-      <ul class="list-unstyled">
-        <!-- 📰 健康文章 -->
-        <li>
-          <button
-            class="btn w-100 text-start fw-semibold mb-2 sidebar-btn"
-            @click="toggle('articles')"
-          >
-            <i class="bi bi-journal-text me-1"></i> 健康文章
-            <span class="float-end" :class="{ 'rotate-90': openMenu === 'articles' }">›</span>
+      <nav id="cnt-menu" class="mt-3 d-lg-block" :class="{ 'd-none': !menuOpen }" aria-label="健康中心">
+        <section v-for="group in groups" :key="group.name" class="mb-3">
+          <button type="button" class="btn w-100 text-start fw-semibold group-button" :aria-expanded="openGroup === group.name" @click="toggle(group.name)">
+            <i class="bi me-1" :class="group.icon"></i> {{ group.name }}
+            <i class="bi bi-chevron-right float-end arrow" :class="{ open: openGroup === group.name }"></i>
           </button>
-
-          <transition name="expand">
-            <ul v-show="openMenu === 'articles'" class="submenu ps-3 small">
-              <!-- 全部文章 -->
-              <li>
-                <router-link
-                  :to="{ path: '/cnt/articles' }"
-                  class="submenu-link"
-                  :class="{ 'active-link': !route.query.categoryId }"
-                >
-                  全部文章
-                </router-link>
-              </li>
-
-              <li v-for="cat in articleCats" :key="cat.id">
-                <router-link
-                  :to="{ path: '/cnt/articles', query: { categoryId: cat.id } }"
-                  class="submenu-link d-flex justify-content-between align-items-center"
-                  :class="{ 'active-link': route.query.categoryId == cat.id }"
-                >
-                  <span>{{ cat.name }}</span>
-                  <small class="text-muted">({{ cat.articleCount }})</small>
-                </router-link>
-              </li>
-            </ul>
-          </transition>
-        </li>
-
-        <!-- 🧪 營養分析 -->
-        <li class="mt-3">
-          <button
-            class="btn w-100 text-start fw-semibold mb-2 sidebar-btn"
-            @click="toggle('nutrition')"
-          >
-            <i class="bi bi-clipboard-data me-1"></i> 營養分析
-            <span class="float-end" :class="{ 'rotate-90': openMenu === 'nutrition' }">›</span>
-          </button>
-
-          <transition name="expand">
-            <ul v-show="openMenu === 'nutrition'" class="submenu ps-3 small">
-              <li>
-                <router-link
-                  to="/cnt/nutrition"
-                  class="submenu-link"
-                  active-class="active-link"
-                >
-                  單項食材分析
-                </router-link>
-              </li>
-              <li>
-                <router-link
-                  to="/cnt/nutrition/compare"
-                  class="submenu-link"
-                  active-class="active-link"
-                >
-                  多項食材比較
-                </router-link>
-              </li>
-            </ul>
-          </transition>
-        </li>
-      </ul>
+          <ul v-show="openGroup === group.name" class="list-unstyled ps-3 mt-1 mb-0 small">
+            <li v-for="link in group.links" :key="link.text">
+              <router-link :to="link.to" class="menu-link d-flex justify-content-between" :class="{ active: link.active }" @click="menuOpen = false">
+                <span>{{ link.text }}</span>
+                <span v-if="link.count" class="text-muted">({{ link.count }})</span>
+              </router-link>
+            </li>
+          </ul>
+        </section>
+      </nav>
     </aside>
 
-    <!-- 主內容 -->
-    <main class="flex-grow-1 p-4 bg-white">
+    <div class="flex-grow-1 content p-3 p-lg-4">
       <router-view />
-    </main>
+    </div>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted } from "vue"
-import { getArticleCategories } from "@/pages/modules/cnt/api/cntService" // ✅ 改用統一 service
+import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { useArticleCategories } from '@/composables/modules/cnt/useArticleCategories'
+
+const ARTICLES = '健康文章'
+const NUTRITION = '營養分析'
 
 const route = useRoute()
-const openMenu = ref(null)
-const articleCats = ref([])
+const { categories, total } = useArticleCategories()
 
-// 🚀 從後端撈 CNT_PageType + 文章數量
-async function loadCategories() {
-  try {
-    const { items } = await getArticleCategories()
-    articleCats.value = items // 已自動排除首頁分類
-  } catch (err) {
-    console.error("載入分類失敗：", err)
-  }
-}
+const groups = computed(() => {
+  const onList = route.name === 'cnt-articles'
+  const categoryId = Number(route.query.categoryId) || null
+  return [
+    {
+      name: ARTICLES,
+      icon: 'bi-journal-text',
+      links: [
+        { text: '全部文章', count: total.value, to: { name: 'cnt-articles' }, active: onList && !categoryId },
+        ...categories.value.map(({ id, name, articleCount }) => ({
+          text: name,
+          count: articleCount,
+          to: { name: 'cnt-articles', query: { categoryId: id } },
+          active: onList && categoryId === id,
+        })),
+      ],
+    },
+    {
+      name: NUTRITION,
+      icon: 'bi-clipboard-data',
+      links: [
+        { text: '單項食材分析', to: { name: 'cnt-nutrition' }, active: ['cnt-nutrition', 'cnt-nutrition-detail'].includes(route.name) },
+        { text: '多項食材比較', to: { name: 'cnt-nutrition-compare' }, active: route.name === 'cnt-nutrition-compare' },
+      ],
+    },
+  ]
+})
 
-function toggle(menu) {
-  openMenu.value = openMenu.value === menu ? null : menu
-}
-
-onMounted(loadCategories)
+const menuOpen = ref(false)
+const openGroup = ref('')
+const toggle = (name) => (openGroup.value = openGroup.value === name ? '' : name)
+watch(
+  () => route.name,
+  (name) => {
+    if (String(name).startsWith('cnt-nutrition')) openGroup.value = NUTRITION
+    else if (String(name).startsWith('cnt-article')) openGroup.value = ARTICLES
+  },
+  { immediate: true },
+)
 </script>
 
 <style scoped>
-.sidebar {
-  width: 240px;
-  transition: all 0.3s ease;
+/* 內容可以縮到比表格、圖表還窄，寬的部分在自己的區塊裡捲動 */
+.content {
+  min-width: 0;
 }
-.sidebar-btn {
+.group-button {
   color: #004c4c;
-  background: #f9f9f9;
-  border-radius: 8px;
+  background: #f1f4f4;
 }
-.sidebar-btn:hover {
+.group-button:hover {
   background: #e7f4f2;
-  color: #007078;
 }
-.submenu {
-  overflow: hidden;
-  padding-top: 4px;
+.arrow {
+  transition: transform 0.2s ease;
 }
-.submenu-link {
-  display: block;
+.arrow.open {
+  transform: rotate(90deg);
+}
+.menu-link {
   padding: 6px 10px;
-  border-radius: 6px;
-  color: #007078;
+  color: var(--main-color);
   text-decoration: none;
+  border-radius: 6px;
 }
-.submenu-link:hover {
+.menu-link:hover {
   background: #d8f1ef;
 }
-.active-link {
+.menu-link.active {
   font-weight: 600;
-  color: #004c4c !important;
+  color: #004c4c;
   background: #c9ebe7;
 }
-.expand-enter-active,
-.expand-leave-active {
-  transition: all 0.25s ease-out;
-}
-.expand-enter-from,
-.expand-leave-to {
-  max-height: 0;
-  opacity: 0;
-}
-.expand-enter-to,
-.expand-leave-from {
-  max-height: 200px;
-  opacity: 1;
-}
-.rotate-90 {
-  display: inline-block;
-  transform: rotate(90deg);
-  transition: transform 0.25s ease;
+@media (min-width: 992px) {
+  .sidebar {
+    flex: 0 0 240px;
+  }
 }
 </style>

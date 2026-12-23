@@ -1,0 +1,182 @@
+using Microsoft.EntityFrameworkCore;
+using tHerdBackend.Core.DTOs.Common;
+using tHerdBackend.Core.DTOs.ORD;
+using tHerdBackend.Core.Exceptions;
+using tHerdBackend.Core.Interfaces.ORD;
+using tHerdBackend.Core.Utilities;
+using tHerdBackend.Infra.DBSetting;
+using tHerdBackend.Infra.Helpers;
+using tHerdBackend.Infra.Models;
+
+namespace tHerdBackend.Services.ORD
+{
+	public class CartService : ICartService
+	{
+		private const string ItemNotFound = "購物車裡沒有這項商品，請重新整理";
+		private const string CartChanged = "購物車的內容有變動，請確認後再結帳";
+
+		private readonly tHerdDBContext _db;
+		private readonly IOrderCalculationService _calculation;
+		private readonly OrderPlacer _placer;
+		private readonly IECPayService _ecpay;
+		private readonly ShippingOptionsService _shipping;
+
+		public CartService(tHerdDBContext db, IOrderCalculationService calculation, OrderPlacer placer, IECPayService ecpay, ShippingOptionsService shipping)
+		{
+			_db = db;
+			_calculation = calculation;
+			_placer = placer;
+			_ecpay = ecpay;
+			_shipping = shipping;
+		}
+
+		#region 購物車
+
+		public async Task<CartDto> GetAsync(int userNumberId, string? couponCode, int? logisticsId, CancellationToken ct = default)
+		{
+			var logistics = await LogisticsAsync(ct);
+			var cart = new CartDto
+			{
+				Logistics = logistics,
+				LogisticsId = logistics.Find(l => l.LogisticsId == logisticsId)?.LogisticsId ?? logistics.FirstOrDefault()?.LogisticsId ?? 0
+			};
+
+			var rows = await ItemsOf(userNumberId).AsNoTracking()
+				.OrderBy(i => i.CartItemId)
+				.Select(i => new { i.CartItemId, SkuId = i.SkuId!.Value, i.Qty })
+				.ToListAsync(ct);
+			if (rows.Count == 0) return cart;
+
+			var skuIds = rows.ConvertAll(r => r.SkuId);
+			var skus = await _db.ProdProductSkus.AsNoTracking()
+				.Where(s => skuIds.Contains(s.SkuId))
+				.SelectSaleInfo(TaiwanTime.Now)
+				.ToDictionaryAsync(s => s.SkuId, ct);
+			cart.Items = rows.ConvertAll(r =>
+			{
+				var sku = skus[r.SkuId];
+				return new CartItemDto
+				{
+					CartItemId = r.CartItemId,
+					ProductId = sku.ProductId,
+					SkuId = r.SkuId,
+					ProductName = sku.ProductName,
+					SkuName = sku.SpecName ?? "",
+					UnitPrice = sku.UnitPrice,
+					SalePrice = sku.Price,
+					Quantity = r.Qty,
+					StockQty = sku.SellableQty,
+					DisabledReason = sku.WhyNot(r.Qty)
+				};
+			});
+
+			var amount = await _calculation.CalculateAsync(userNumberId,
+				rows.ConvertAll(r => new OrderItemDto { SkuId = r.SkuId, Quantity = r.Qty }), couponCode, cart.LogisticsId, ct);
+			var usable = amount.CouponOffers.Where(o => o.DiscountAmount > amount.Discount).ToList();
+			cart.Amount = new CartAmountDto
+			{
+				// 優惠價比單價高的舊資料，不要顯示成負的優惠
+				ListTotal = cart.Items.Where(i => i.IsValid).Sum(i => Math.Max(i.UnitPrice, i.SalePrice) * i.Quantity),
+				Subtotal = amount.Subtotal,
+				Discount = amount.Discount,
+				BrandDiscounts = amount.BrandDiscounts,
+				Coupon = amount.Coupon,
+				CouponMessage = amount.CouponMessage,
+				ShippingFee = amount.ShippingFee,
+				ShippingError = amount.ShippingError,
+				Total = amount.Total,
+				FreeShippingThreshold = amount.FreeShippingThreshold,
+				NeedMoreForFreeShipping = amount.NeedMoreForFreeShipping,
+				BetterCoupon = usable.Find(o => o.Gap == 0),
+				NextCoupon = usable.Find(o => o.Gap > 0)
+			};
+			return cart;
+		}
+
+		public async Task UpdateQtyAsync(int userNumberId, int cartItemId, int qty, CancellationToken ct = default)
+		{
+			if (qty is < 1 or > SkuSale.MaxQtyPerItem) throw new UserFacingException($"數量需介於 1～{SkuSale.MaxQtyPerItem}");
+
+			var item = await ItemsOf(userNumberId).FirstOrDefaultAsync(i => i.CartItemId == cartItemId, ct)
+				?? throw new UserFacingException(ItemNotFound);
+			// 庫存變少時仍然可以往下調，只擋增加
+			if (qty > item.Qty)
+			{
+				var sku = await _db.ProdProductSkus.AsNoTracking().Where(s => s.SkuId == item.SkuId).SelectSaleInfo(TaiwanTime.Now).FirstAsync(ct);
+				if (sku.WhyNot(qty) is { } problem) throw new UserFacingException(problem);
+			}
+			item.Qty = qty;
+			await _db.SaveChangesAsync(ct);
+		}
+
+		public async Task RemoveAsync(int userNumberId, int cartItemId, CancellationToken ct = default)
+		{
+			var removed = await ItemsOf(userNumberId).Where(i => i.CartItemId == cartItemId).ExecuteDeleteAsync(ct);
+			if (removed == 0) throw new UserFacingException(ItemNotFound);
+		}
+
+		private IQueryable<OrdShoppingCartItem> ItemsOf(int userNumberId)
+			=> _db.OrdShoppingCartItems.Where(i => i.Cart.UserNumberId == userNumberId && i.SkuId != null);
+
+		private async Task<List<CartLogisticsDto>> LogisticsAsync(CancellationToken ct)
+			=> (await _shipping.ListAsync(ct)).ConvertAll(l => new CartLogisticsDto(l.LogisticsId, $"{l.ShippingMethod}（{l.LogisticsName}）"));
+
+		#endregion
+
+		#region 結帳
+
+		public async Task<CheckoutResultDto> CheckoutAsync(int userNumberId, CheckoutRequest request, CancellationToken ct = default)
+		{
+			if (request.CartItems is not { Count: > 0 } seen) throw new UserFacingException("購物車是空的");
+			var (name, phone, address) = CheckReceiver(request);
+			if ((await LogisticsAsync(ct)).All(l => l.LogisticsId != request.LogisticsId)) throw new UserFacingException("請選擇配送方式");
+
+			return await _db.InTransactionAsync(async () =>
+			{
+				// 鎖住這位會員的購物車。連按兩次時第二次要等第一次做完，那時商品已經移出購物車，不會多一張訂單
+				await _db.Database.ExecuteSqlAsync($"SELECT CartId FROM ORD_ShoppingCart WITH (UPDLOCK, HOLDLOCK) WHERE UserNumberId = {userNumberId}", ct);
+				var cart = await ItemsOf(userNumberId).AsNoTracking()
+					.Select(i => new { i.CartItemId, SkuId = i.SkuId!.Value, i.Qty })
+					.ToDictionaryAsync(i => i.SkuId, ct);
+				if (cart.Count == 0) throw new UserFacingException("購物車是空的。如果剛才已經按過結帳，請到「我的訂單」付款");
+
+				if (seen.DistinctBy(i => i.SkuId).Count() != seen.Count || seen.Any(i => cart.GetValueOrDefault(i.SkuId)?.Qty != i.Quantity))
+					throw new UserFacingException(CartChanged);
+
+				var (order, amount) = await _placer.PlaceAsync(new OrderDraft
+				{
+					UserNumberId = userNumberId,
+					Items = seen,
+					ReceiverName = name,
+					ReceiverPhone = phone,
+					ReceiverAddress = address,
+					LogisticsId = request.LogisticsId,
+					CouponCode = request.CouponCode,
+					ExpectedTotal = request.ExpectedTotal,
+					StockUserId = AuditInfoDto.SystemUserId
+				}, ct);
+
+				// 只移出這次買的，沒有結帳的商品留著
+				var bought = seen.ConvertAll(i => cart[i.SkuId].CartItemId);
+				await _db.OrdShoppingCartItems.Where(i => bought.Contains(i.CartItemId)).ExecuteDeleteAsync(ct);
+
+				return new CheckoutResultDto(order.OrderId, order.OrderNo, amount.Total,
+					_ecpay.CreatePaymentForm(order.OrderNo, OrderPaymentService.AmountOf(order), OrderPaymentService.ItemName));
+			}, ct);
+		}
+
+		private static (string Name, string Phone, string Address) CheckReceiver(CheckoutRequest request)
+		{
+			const int maxName = 50;
+			var name = request.ReceiverName?.Trim() ?? "";
+			var phone = request.ReceiverPhone?.Trim() ?? "";
+			var address = request.ReceiverAddress?.Trim() ?? "";
+			if (name.Length == 0 || phone.Length == 0 || address.Length == 0) throw new UserFacingException("請填寫收件人姓名、電話與地址");
+			if (name.Length > maxName) throw new UserFacingException($"收件人姓名最多 {maxName} 字");
+			if ((UserProfileRules.CheckPhone(phone) ?? UserProfileRules.CheckAddress(address)) is { } problem) throw new UserFacingException(problem);
+			return (name, phone, address);
+		}
+
+		#endregion
+	}
+}

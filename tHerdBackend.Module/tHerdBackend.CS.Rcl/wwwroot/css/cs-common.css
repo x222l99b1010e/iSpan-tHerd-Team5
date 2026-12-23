@@ -55,12 +55,6 @@
     height: auto;
 }
 
-.talk-note {
-    align-self: center;
-    font-size: .8125rem;
-    color: var(--admin-neutral);
-}
-
 .ticket-image {
     max-width: 12rem;
     max-height: 9rem;

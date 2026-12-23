@@ -1583,11 +1583,9 @@ public partial class tHerdDBContext : DbContext
 
             entity.ToTable("ORD_EcpayReturnNotification", tb => tb.HasComment("綠界付款結果通知"));
 
-            entity.HasIndex(e => e.MerchantTradeNo, "UQ_EcpayReturnNotification_MerchantTradeNo")
-                .IsUnique()
-                .HasFilter("([MerchantTradeNo] IS NOT NULL)");
+            entity.HasIndex(e => e.MerchantTradeNo, "IX_EcpayReturnNotification_MerchantTradeNo");
 
-            entity.HasIndex(e => e.TradeNo, "UQ_EcpayReturnNotification_TradeNo").IsUnique();
+            entity.HasIndex(e => e.TradeNo, "IX_EcpayReturnNotification_TradeNo");
 
             entity.Property(e => e.NotificationId).HasComment("通知ID");
             entity.Property(e => e.CheckMacValue)

@@ -1,138 +1,79 @@
-<!--
-  RecentlyViewedHero.vue - 最近瀏覽商品區塊（改為使用通用 ProductCard）
--->
+<!-- 最近瀏覽的商品，可以左右捲動 -->
 <template>
-  <div v-if="recentProducts.length > 0" class="recently-viewed-hero container position-relative">
-    <h3 class="fw-bold text-center mb-4">最近瀏覽的商品</h3>
+  <section v-if="products.length" class="recently-viewed container position-relative">
+    <SectionHeading title="最近瀏覽的商品" />
 
-    <!-- 左右箭頭控制 -->
-    <button class="scroll-btn left" @click="scrollLeft">
-      <i class="bi bi-chevron-left"></i>
-    </button>
-    <button class="scroll-btn right" @click="scrollRight">
-      <i class="bi bi-chevron-right"></i>
-    </button>
+    <template v-if="scrollable">
+      <button type="button" class="arrow-button scroll-btn left" aria-label="往左捲動" @click="scroll(-300)"><i class="bi bi-chevron-left"></i></button>
+      <button type="button" class="arrow-button scroll-btn right" aria-label="往右捲動" @click="scroll(300)"><i class="bi bi-chevron-right"></i></button>
+    </template>
 
-    <!-- 橫向可捲動列 -->
-    <div ref="scrollContainer" class="scroll-container d-flex flex-nowrap gap-3 overflow-auto px-2">
-      <div
-        v-for="p in recentProducts"
-        :key="p.productId"
-        class="flex-shrink-0"
-        style="width: 220px;"
-      >
-        <ProductCard
-          :product="p"
-          @add-to-cart="handleAddToCart(p)"
-          @toggle-wishlist="$emit('toggle-wishlist', p)"
-          @quick-view="$emit('quick-view', p)"
-        />
+    <div ref="track" class="scroll-container d-flex flex-nowrap gap-3 overflow-auto px-2 py-1">
+      <div v-for="product in products" :key="product.productId" class="card-slot flex-shrink-0">
+        <ProductCard :product="product" compact />
       </div>
     </div>
-  </div>
+  </section>
 </template>
 
 <script setup>
-import { ref, onMounted, onBeforeUnmount, computed } from 'vue'
-import ProductCard from '@/components/modules/prod/card/RecentlyViewedCard.vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import ProductCard from '@/components/modules/prod/card/ProductCard.vue'
+import SectionHeading from '@/components/ui/SectionHeading.vue'
+import { RECENTLY_VIEWED_CHANGED, readRecentlyViewed } from '@/utils/recentlyViewed'
 
-const STORAGE_KEY = 'recently_viewed_products'
-const rawRecentProducts = ref([])
-const scrollContainer = ref(null)
+const products = ref([])
+const track = ref(null)
+/** 商品放得下時不用顯示左右按鈕 */
+const scrollable = ref(false)
 
-const emit = defineEmits(['add-to-cart', 'toggle-wishlist', 'quick-view'])
-
-function handleAddToCart(product) {
-  // 統一由這裡往上發送
-  // 讓 ProductDetail.vue 的 @add-to-cart 正確接收到商品物件
-  if (product) {
-    console.log('🛒 最近瀏覽點擊加入購物車:', product.productName)
-    emit('add-to-cart', product)
-  }
-}
-
-const recentProducts = computed(() =>
-  rawRecentProducts.value.slice(0, 12).map(p => ({
-    productId: p.productId ?? p.id,
-    productName: p.productName ?? p.name ?? '',
-    brandName: p.brandName ?? p.brand ?? '',
-    imageUrl: p.imageUrl ?? p.image ?? '',
-    billingPrice: p.currentPrice ?? p.billingPrice ?? p.price ?? 0,
-    listPrice: p.originalPrice ?? p.listPrice ?? p.msrp ?? 0,
-    avgRating: p.avgRating ?? p.rating ?? 0,
-    reviewCount: p.reviewCount ?? p.reviews ?? 0,
-    badgeName: p.badgeName ?? p.badge ?? null,
-    mainSkuId: p.mainSkuId ?? p.productId
-  }))
-)
-
-function loadRecentlyViewed() {
-  const list = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]')
-  rawRecentProducts.value = Array.isArray(list) ? list : []
-}
-
-function scrollLeft() {
-  if (scrollContainer.value)
-    scrollContainer.value.scrollBy({ left: -300, behavior: 'smooth' })
-}
-function scrollRight() {
-  if (scrollContainer.value)
-    scrollContainer.value.scrollBy({ left: 300, behavior: 'smooth' })
-}
-
-function handleRecentlyViewedUpdated() {
-  loadRecentlyViewed()
-}
+const load = () => (products.value = readRecentlyViewed())
+const measure = () => (scrollable.value = track.value?.scrollWidth > track.value?.clientWidth + 1)
+watch(products, measure, { flush: 'post' })
+const scroll = (left) => track.value.scrollBy({ left, behavior: 'smooth' })
 
 onMounted(() => {
-  loadRecentlyViewed()
-  window.addEventListener('recently-viewed-updated', handleRecentlyViewedUpdated)
+  load()
+  window.addEventListener(RECENTLY_VIEWED_CHANGED, load)
+  window.addEventListener('resize', measure)
 })
 onBeforeUnmount(() => {
-  window.removeEventListener('recently-viewed-updated', handleRecentlyViewedUpdated)
+  window.removeEventListener(RECENTLY_VIEWED_CHANGED, load)
+  window.removeEventListener('resize', measure)
 })
 </script>
 
 <style scoped>
-.recently-viewed-hero {
-  position: relative;
+.recently-viewed {
   padding-bottom: 2rem;
 }
-
-/* 橫向滾動區 */
+.card-slot {
+  width: 220px;
+}
 .scroll-container {
-  scroll-behavior: smooth;
-  scrollbar-width: none; /* Firefox */
+  scrollbar-width: none;
 }
 .scroll-container::-webkit-scrollbar {
-  display: none; /* Chrome */
+  display: none;
 }
-
-/* 左右箭頭按鈕 */
 .scroll-btn {
   position: absolute;
-  top: 45%;
+  top: 50%;
   transform: translateY(-50%);
   z-index: 10;
-  background: #0f5b5c;
-  color: white;
-  border: none;
-  border-radius: 50%;
-  width: 36px;
-  height: 36px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: background 0.2s;
-}
-.scroll-btn:hover {
-  background: #0b3f40;
 }
 .scroll-btn.left {
   left: -10px;
 }
 .scroll-btn.right {
   right: -10px;
+}
+@media (max-width: 1240px) {
+  .scroll-btn.left {
+    left: 0;
+  }
+  .scroll-btn.right {
+    right: 0;
+  }
 }
 </style>

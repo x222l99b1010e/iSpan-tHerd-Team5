@@ -37,6 +37,9 @@ namespace tHerdBackend.Services.ORD
 			_ => Options(OrderStatuses.CodeId, OrderStatuses.All)
 		};
 
+		/// <summary>代碼表的全部選項，照代碼排</summary>
+		public IReadOnlyList<StatusOption> Options(string codeId) => _codes.GetValueOrDefault(codeId, new());
+
 		// 不在流程裡的代碼排最後
 		private List<StatusOption> Options(string codeId, string[] order)
 			=> _codes.GetValueOrDefault(codeId, new())
@@ -50,5 +53,12 @@ namespace tHerdBackend.Services.ORD
 		public string Text(string codeId, string? value) => Find(codeId, value)?.Text ?? value ?? "";
 
 		public string Text(OrderStatusField field, string? value) => Text(CodeIdOf(field), value);
+
+		/// <summary>退換貨原因：代碼的中文加上會員寫的說明。代碼表沒有的代碼（前台送出的舊值）只顯示說明</summary>
+		public string ReturnReasonText(string? code, string? note)
+		{
+			var parts = new[] { Find(ReturnCodes.ReasonCodeId, code)?.Text, note?.Trim() }.Where(part => !string.IsNullOrEmpty(part)).Distinct();
+			return string.Join("：", parts) is { Length: > 0 } text ? text : "沒有填寫";
+		}
 	}
 }

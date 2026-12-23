@@ -1,21 +1,9 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Security.Cryptography;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace tHerdBackend.Services.USER
 {
 	public class GenerateMailPassword
 	{
-		public static string GenerateNumericCode(int len = 6)
-		{
-			var sb = new StringBuilder(len);
-			for (var i = 0; i < len; i++) sb.Append(RandomNumberGenerator.GetInt32(10));
-			return sb.ToString();
-		}
-
 		public static string GenerateTempPassword(int len)
 		{
 			// 避免易混淆字元（移除 l I 1 O 0）

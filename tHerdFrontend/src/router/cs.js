@@ -1,59 +1,45 @@
-// src/router/cs.js
 export default [
   {
     path: '/cs/faq',
     name: 'FaqSearch',
     component: () => import('@/pages/modules/cs/FaqSearch.vue'),
-    meta: { title: '常見問題搜尋' }
+    meta: { title: '常見問題' },
   },
-    {
-    path: '/cs/ticket',               
+  {
+    path: '/cs/ticket',
     name: 'TicketCreate',
     component: () => import('@/pages/modules/cs/TicketCreate.vue'),
-    meta: { title: '聯絡我們' }      // 可在標題或麵包屑顯示
-  },
-    {
-    path: '/cs/ticket/success',
-    name: 'CsTicketSuccess',
-    component: () => import('@/pages/modules/cs/TicketSuccess.vue'),
-    meta: { title: '送出成功' }
+    meta: { title: '客服表單' },
   },
   {
     path: '/cs/tickets',
     name: 'TicketList',
     component: () => import('@/pages/modules/cs/TicketList.vue'),
-    meta: { title: '我的工單' ,requiresAuth: true}
+    meta: { title: '客服紀錄', requiresAuth: true },
   },
   {
-    path: '/cs/tickets/:id',
+    path: '/cs/tickets/:id(\\d+)',
     name: 'TicketDetail',
     component: () => import('@/pages/modules/cs/TicketDetail.vue'),
-    meta: { title: '工單詳情', requiresAuth: true }
+    props: (route) => ({ id: Number(route.params.id) }),
+    meta: { title: '客服紀錄', requiresAuth: true },
   },
   {
-  path: '/cs/chat',
-  name: 'CsChat',
-  component: () => import('@/pages/modules/cs/CsChat.vue'),
-  meta: { title: '智能客服' }
-},
-{
-  path: '/cs/live-chat',
-  name: 'LiveChat',
-  component: () => import('@/pages/modules/cs/LiveChat.vue'),
-  meta: { title: '即時聊天室客服' }
-},
- {
-    path: '/about',
-    name: 'AboutTHerd',
-    component: () => import('@/pages/modules/cs/AboutTHerd.vue'),
-    meta: { title: '關於我們 - tHerd' } 
+    path: '/cs/chat',
+    name: 'CsChat',
+    component: () => import('@/pages/modules/cs/CsChat.vue'),
+    meta: { title: '智能客服' },
   },
   {
-  path: '/return-policy',
-  name: 'ReturnPolicy',
-  component: () => import('@/pages/modules/cs/ReturnPolicy.vue'),
-  meta: { title: '退貨政策 - tHerd' }
-},
-
-
-];
+    path: '/cs/live-chat',
+    name: 'LiveChat',
+    component: () => import('@/pages/modules/cs/LiveChat.vue'),
+    meta: { title: '即時客服' },
+  },
+  {
+    path: '/return-policy',
+    name: 'ReturnPolicy',
+    component: () => import('@/pages/modules/cs/ReturnPolicy.vue'),
+    meta: { title: '退貨政策' },
+  },
+]

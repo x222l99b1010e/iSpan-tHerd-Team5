@@ -1,254 +1,97 @@
-<!--
-  ProductInfo.vue - 商品資訊組件
-  功能：商品標題、評分、規格選擇、價格、加入購物車
--->
+<!-- 商品名稱、評分、庫存與規格選擇 -->
 <template>
   <div class="product-info">
-    <!-- 品牌優惠跑馬燈 -->
-    <div v-if="brandPromotion" class="brand-promo-marquee">
+    <div v-if="promotion" class="brand-promo-marquee">
       <div class="promo-track">
-        <div class="promo-content">
+        <!-- 兩份一樣的內容接在一起，捲動才不會斷 -->
+        <div v-for="copy in 2" :key="copy" class="promo-content" :aria-hidden="copy === 2">
           <i class="bi bi-megaphone-fill text-success me-2"></i>
-          <strong class="me-2">{{ brandPromotion.title }}</strong>
-          <span class="promo-desc">{{ brandPromotion.desc }}</span>
-          <span v-if="brandPromotion.daysLeft > 0" class="countdown ms-3 text-danger fw-bold">
-            ⏰ 剩 {{ brandPromotion.daysLeft }} 天
-          </span>
-        </div>
-        <div class="promo-content">
-          <i class="bi bi-megaphone-fill text-success me-2"></i>
-          <strong class="me-2">{{ brandPromotion.title }}</strong>
-          <span class="promo-desc">{{ brandPromotion.desc }}</span>
-          <span v-if="brandPromotion.daysLeft > 0" class="countdown ms-3 text-danger fw-bold">
-            ⏰ 剩 {{ brandPromotion.daysLeft }} 天
-          </span>
+          <strong class="me-2">{{ promotion.title }}</strong>
+          <span>{{ promotion.period }}</span>
+          <span class="ms-3 text-danger fw-bold"><i class="bi bi-alarm me-1"></i>{{ promotion.left }}</span>
         </div>
       </div>
     </div>
 
-    <!-- 商品標籤 -->
-    <div class="brand-badge mb-3">
-      <span class="badge bg-warning text-dark">{{ product.badgeName }}</span>
-    </div>
+    <span v-if="product.badgeName" class="badge bg-warning text-dark mb-3">{{ product.badgeName }}</span>
 
-    <!-- 商品標題 -->
     <h1 class="product-title">{{ product.productName }}</h1>
+    <p class="text-muted mb-2">
+      由 <router-link :to="toBrandSlug(product.brandName, product.brandId)">{{ product.brandName }}</router-link>
+    </p>
 
-    <!-- 品牌名稱 -->
-    <p class="brand-name text-muted mb-2">由 {{ product.brandName }}</p>
-
-    <!-- 評分與評價 -->
-    <div class="rating-section mb-3">
-      <span class="rating-value">{{ product.avgRating || 0 }}</span>
-      <div class="stars">
-        <span v-for="i in 5" :key="i" class="star">
-          <i
-            class="bi"
-            :class="
-              i <= Math.floor(product.avgRating || 0)
-                ? 'bi-star-fill text-warning'
-                : 'bi-star text-warning'
-            "
-          ></i>
-        </span>
-      </div>
-      <a href="#reviews" class="reviews-link" @click.prevent="scrollToReviews">
-        {{ product.reviewCount || 0 }} 則評價
-      </a>
+    <div class="d-flex align-items-center gap-2 mb-3">
+      <span class="fw-semibold">{{ product.avgRating }}</span>
+      <StarRating :rating="product.avgRating" />
+      <button type="button" class="btn btn-link p-0 text-decoration-none" @click="$emit('show-reviews')">{{ product.reviewCount }} 則評價</button>
     </div>
 
-    <!-- 即時庫存顯示 -->
-    <div class="stock-status mb-3">
-      <span v-if="selectedSpec?.stockQty > 20" class="badge bg-success">
-        庫存 {{ selectedSpec.stockQty }} 件
-      </span>
-      <span v-else-if="selectedSpec?.stockQty > 0" class="badge bg-warning text-dark">
-        庫存緊張：僅剩 {{ selectedSpec.stockQty }} 件
-      </span>
+    <div class="mb-3">
+      <span v-if="!sku" class="badge bg-danger">目前沒有可以購買的規格</span>
+      <span v-else-if="sku.stockQty > LOW_STOCK" class="badge bg-success">庫存 {{ sku.stockQty }} 件</span>
+      <span v-else-if="sku.stockQty > 0" class="badge bg-warning text-dark">庫存緊張：僅剩 {{ sku.stockQty }} 件</span>
       <span v-else class="badge bg-danger">暫無庫存</span>
     </div>
 
-    <!-- 促銷訊息 : 暫時不放，要跟MKT串 -->
-    <!-- div class="promo-message mb-3 p-3 bg-light border-start border-warning border-4">
-      <i class="bi bi-gift-fill text-warning me-2"></i>
-      <strong>「定期自動送貨優惠」特價品</strong>
-      <p class="mb-0 mt-1 small">首次訂購可享 30% 優惠至多批！後續訂購享 15% 折扣！</p>
-    </div-->
-
-    <!-- 規格選擇 -->
-    <div class="spec-section mb-4">
-      <label class="form-label fw-bold">
-        規格: {{ selectedSpec?.optionName}}
-      </label>
-
+    <fieldset v-if="product.skus.length" class="mb-4">
+      <legend class="fs-6 fw-bold">規格：{{ sku?.optionName }}</legend>
       <div class="spec-options">
         <button
-          v-for="spec in product.skus"
-          v-show="spec.isActive"
-          :key="spec.skuId"
+          v-for="item in product.skus"
+          :key="item.skuId"
+          type="button"
           class="spec-button"
-          :class="{
-            active: selectedSpec?.skuId === spec.skuId,
-            disabled: !spec.hasStock,
-          }"
-          :disabled="!spec.hasStock"
-          @click="spec.hasStock && selectSpec(spec)"
+          :class="{ active: item.skuId === sku?.skuId }"
+          :aria-pressed="item.skuId === sku?.skuId"
+          :disabled="item.stockQty <= 0"
+          @click="sku = item"
         >
-
-          <!-- 規格名稱：黃底 -->
-          <div v-if="spec.optionName" class="spec-name-box">
-            <div class="spec-name">{{ spec.optionName }}</div>
-          </div>
-
-          <div class="spec-price">
-            <!-- 有優惠價 -->
-            <template v-if="spec.salePrice && spec.salePrice > 0 && spec.salePrice < spec.unitPrice">
-              <div class="price-old text-muted text-decoration-line-through small">
-                NT${{ spec.unitPrice }}
-              </div>
-              <div class="price-sale text-danger fw-bold">
-                NT${{ spec.salePrice }}
-              </div>
-            </template>
-
-            <!-- 沒有優惠價 -->
-            <template v-else>
-              <div class="price-normal text-dark fw-semibold">
-                NT${{ spec.unitPrice || spec.listPrice }}
-              </div>
-            </template>
-          </div>
+          <span v-if="item.optionName" class="spec-name">{{ item.optionName }}</span>
+          <span class="spec-price">
+            <span v-if="item.listPrice > item.billingPrice" class="old">{{ formatPrice(item.listPrice) }}</span>
+            <span class="now" :class="{ sale: item.listPrice > item.billingPrice }">{{ formatPrice(item.billingPrice) }}</span>
+            <span v-if="item.stockQty <= 0" class="old text-decoration-none">暫無庫存</span>
+          </span>
         </button>
       </div>
-    </div>
+    </fieldset>
 
-    <!-- 商品基本資訊 -->
-    <div class="product-meta mb-4">
-      <ul class="list-unstyled small">
-        <!--li><strong>包裝規格：</strong>{{ selectedSpec?.optionName || product.PackageType }}</li-->
-        <!--li><strong>效期：</strong>{{ formatDate(product.expiryDate) }}</li-->
-        <li v-if="product.dimensions">
-          <strong>約尺寸：</strong>{{ product.weight / 10 }}公克，{{ product.dimensions }}
-        </li>
-        <li><strong>商品編號：</strong>{{ product.productId }}</li>
-        <li><strong>產品代碼：</strong>{{ product.productCode }}</li>
-        <li><strong>UPC 代碼：</strong>{{ product.upcCode }}</li>
-      </ul>
-    </div>
-
-    <!-- 包裝描述 : 暫時不放，要跟物流串 -->
-    <!-- div class="package-info mb-4 p-3 bg-light rounded">
-      <p class="mb-0 small">
-        包裝使用可全面回收的瓶罐，無 BPA 成分，無 PVC 塑膠材質，按此
-        <a href="#" class="text-primary">比較</a>
-      </p>
-    </div-->
-
-    <!-- 警語說明 : 暫時不放，要另外建Table -->
-    <!-- div class="warning-info mb-4">
-      <p class="small mb-1">
-        <i class="bi bi-shield-check text-success me-1"></i>
-        無添加製造程序所需之外的成分
-      </p>
-      <p class="small mb-0">
-        嗜睡藥物或酒精飲料與本產品一起服用時，會增強嗜睡的效果。
-        <a href="#" class="text-primary">比較</a>
-      </p>
-    </div-->
+    <ul class="list-unstyled small mb-4">
+      <li v-if="product.weight"><strong>包裝重量：</strong>約 {{ product.weight }} 公克</li>
+      <li><strong>商品編號：</strong>{{ product.productId }}</li>
+      <li v-if="product.productCode"><strong>產品代碼：</strong>{{ product.productCode }}</li>
+    </ul>
   </div>
 </template>
 
 <script setup>
-import { onMounted, computed } from 'vue'
-import * as bootstrap from 'bootstrap'
+import { computed } from 'vue'
+import StarRating from '@/components/modules/prod/common/StarRating.vue'
+import { formatDate } from '@/utils/dateFormat'
+import { foldText, formatPrice } from '@/utils/productUtils'
+import { toBrandSlug } from '@/utils/supSlugify'
 
-const props = defineProps({
-  product: Object,
-  selectedSpec: Object
-})
-const emit = defineEmits(['spec-selected'])
+/** 剩這個數量以下就提醒庫存緊張 */
+const LOW_STOCK = 20
+const DAY = 24 * 60 * 60 * 1000
 
-/**
- * 選擇規格
- */
-const selectSpec = (spec) => {
-  emit('spec-selected', spec)
-}
+const props = defineProps({ product: { type: Object, required: true } })
+defineEmits(['show-reviews'])
 
-// 頁面載入時，若有 mainSkuId，自動選定對應規格
-onMounted(() => {
-  if (props.product?.mainSkuId && props.product?.skus?.length) {
-    const mainSpec = props.product.skus.find(
-      (s) => s.skuId === props.product.mainSkuId
-    )
-    if (mainSpec) {
-      selectSpec(mainSpec)
-    }
-  }
-})
+/** 選中的規格，沒有能賣的規格時是 null */
+const sku = defineModel('sku', { type: Object, default: null })
 
-function scrollToReviews() {
-  // 切換到顧客評價分頁
-  const reviewsTab = document.querySelector('[data-bs-target="#reviews"]')
-  if (!reviewsTab) return console.warn('找不到 reviews 分頁按鈕')
-
-  const tab = new bootstrap.Tab(reviewsTab)
-  tab.show()
-
-  // 延遲滾動，確保 Tab 動畫已完成
-  setTimeout(() => {
-    const section = document.querySelector('#reviews')
-    if (section) {
-      const headerOffset = 80 // 若有固定導覽列，可調整高度
-      const elementPosition = section.getBoundingClientRect().top + window.scrollY
-      const offsetPosition = elementPosition - headerOffset
-      window.scrollTo({ top: offsetPosition, behavior: 'smooth' })
-    }
-  }, 200)
-}
-
-/**
- * 品牌優惠顯示設定（過期自動隱藏）
- */
-const brandPromotion = computed(() => {
-  const p = props.product
-  if (!p) return null
-
-  // 無折扣率或 >= 1（無優惠）
-  if (!p.brandDiscountRate || p.brandDiscountRate >= 1) return null
-
-  // 沒有日期也不顯示
-  if (!p.brandDiscountStart || !p.brandDiscountEnd) return null
-
-  const now = new Date()
-  const start = new Date(p.brandDiscountStart)
-  const end = new Date(p.brandDiscountEnd)
-
-  // ✅ 若未開始或已結束 → 不顯示
-  if (now < start || now > end) return null
-
-  // ✅ 活動進行中 → 顯示跑馬燈
-  const rate = (p.brandDiscountRate * 10).toFixed(1).replace(/\.0$/, '') // 0.9 → 9
-  const startText = formatDate(p.brandDiscountStart)
-  const endText = formatDate(p.brandDiscountEnd)
-
-  const daysLeft = Math.ceil((end - now) / (1000 * 60 * 60 * 24))
-
+/** 進行中的品牌折扣，日期由後端判斷；結束日當天還算 */
+const promotion = computed(() => {
+  const { brandName, brandDiscountRate: rate, brandDiscountStart: start, brandDiscountEnd: end } = props.product
+  if (!rate) return null
+  const days = Math.round((new Date(`${end}T00:00`) - new Date().setHours(0, 0, 0, 0)) / DAY)
   return {
-    title: `${p.brandName} 全館 ${rate} 折優惠 🔥`,
-    desc: `活動期間：${startText} ～ ${endText}`,
-    daysLeft
+    title: `${brandName} 全館 ${foldText(rate)}優惠`,
+    period: `活動期間：${formatDate(start)}～${formatDate(end)}`,
+    left: days > 0 ? `剩 ${days} 天` : '今天是最後一天',
   }
 })
-
-/**
- * 格式化日期
- */
-const formatDate = (dateString) => {
-  if (!dateString) return 'N/A'
-  const date = new Date(dateString)
-  return `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日`
-}
 </script>
 
 <style scoped>
@@ -257,239 +100,105 @@ const formatDate = (dateString) => {
   padding: 30px;
   border-radius: 8px;
 }
-
-/* 品牌標籤 */
-.brand-badge .badge {
-  font-size: 0.75rem;
-  padding: 0.35rem 0.65rem;
-}
-
-/* 商品標題 */
 .product-title {
   font-size: 1.5rem;
   font-weight: 600;
   color: #333;
   line-height: 1.4;
-  margin-bottom: 0.5rem;
 }
 
-.brand-name {
-  font-size: 0.9rem;
-}
-
-/* 評分區域 */
-.rating-section {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.stars {
-  display: flex;
-  gap: 2px;
-}
-
-.star i {
-  font-size: 1rem;
-}
-
-.rating-value {
-  font-weight: 600;
-  color: #333;
-}
-
-.reviews-link {
-  color: #0066c0;
-  text-decoration: none;
-}
-
-.reviews-link:hover {
-  text-decoration: underline;
-}
-
-/* 規格選擇 */
 .spec-options {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
   gap: 10px;
-  flex-wrap: wrap;
 }
-
 .spec-button {
-  flex: 1;
-  min-width: 120px;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
   border: 2px solid #d0d0d0;
   border-radius: 8px;
   background: #fff;
-  cursor: pointer;
-  transition: all 0.3s ease;
-  text-align: center;
-  padding: 0; /* 拿掉多餘間距，讓子區塊自己控制 */
   overflow: hidden;
+  transition: all 0.3s ease;
 }
-
-.spec-button:hover:not(.disabled) {
-  border-color: #f68b1e;
-  box-shadow: 0 2px 8px rgba(246, 139, 30, 0.2);
-}
-
-.spec-button.active {
-  border-color: #f68b1e;
-  background-color: #fff7f0;
-  box-shadow: 0 2px 8px rgba(246, 139, 30, 0.3);
-}
-
-.spec-button.disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.spec-name {
-  font-size: 0.9rem;
-  font-weight: 600;
-  color: #333;
-}
-
-/* 規格名稱區：黃底 */
-.spec-name-box {
-  background-color: #fff8e1; /* 🔹淡黃色底 */
-  padding: 8px 0;
-}
-
-.spec-price {
-  font-size: 1.1rem;
-  color: #d32f2f;
-  font-weight: 700;
-}
-
-.price-old {
-  font-size: 0.7rem;
-  color: #999;
-  text-decoration: line-through;
-  display: block;
-}
-
-.spec-price-box {
-  background-color: #f8f9fa; /* 🔹淡灰底 */
-  padding: 6px 0;
-  border-top: 1px solid #e0e0e0;
-}
-
-.price-sale {
-  font-size: 1rem;
-  font-weight: 700;
-  color: #d32f2f;
-}
-
-.price-normal {
-  font-size: 1rem;
-  font-weight: 600;
-  color: #333;
-}
-
-/* Hover 與選中狀態 */
-.spec-button:hover {
+.spec-button:hover:not(:disabled) {
   border-color: #f5c542;
   box-shadow: 0 2px 8px rgba(245, 197, 66, 0.25);
 }
-
 .spec-button.active {
   border-color: #f5c542;
   box-shadow: 0 0 0 3px rgba(245, 197, 66, 0.3);
 }
-
-/* ✅ 品牌跑馬燈樣式 */
-.brand-promo-marquee {
-  background: #e9f8ec;
-  border-left: 5px solid #28a745;
-  height: 30px;
-  overflow: hidden;
-  position: relative;
+.spec-button:disabled {
+  background-color: #f5f5f5;
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.spec-name {
+  flex: 1;
+  padding: 8px 4px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #333;
+  background-color: #fff8e1;
+}
+.spec-price {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 4px;
+}
+.old {
+  font-size: 0.75rem;
+  color: #6c757d;
+  text-decoration: line-through;
+}
+.now {
+  font-weight: 600;
+  color: #333;
+}
+.now.sale {
+  font-weight: 700;
+  color: #d32f2f;
 }
 
+.brand-promo-marquee {
+  height: 30px;
+  margin-bottom: 1rem;
+  background: #e9f8ec;
+  border-left: 5px solid #28a745;
+  overflow: hidden;
+}
 .promo-track {
   display: flex;
   width: max-content;
-  animation: marquee 7s linear infinite;
-  will-change: transform;
+  animation: marquee 12s linear infinite;
 }
-
 .promo-content {
   display: flex;
   align-items: center;
+  height: 30px;
+  padding-right: 4rem;
   white-space: nowrap;
-  padding-right: 4rem; /* 兩段之間的間距 */
   color: #155724;
   font-size: 0.95rem;
-  font-weight: 500;
 }
-
-/* 無縫滾動動畫：移動半段寬度 */
-@keyframes marquee {
-  0% {
-    transform: translateX(0);
-  }
-  100% {
-    transform: translateX(-50%);
-  }
-}
-
-/* 讓描述文字有對比感 */
-.promo-desc {
-  color: #0d6e27;
-}
-
-/* hover 暫停滾動 */
 .brand-promo-marquee:hover .promo-track {
   animation-play-state: paused;
 }
-
-/* 響應式設計 */
+@keyframes marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .promo-track {
+    animation: none;
+  }
+}
 @media (max-width: 768px) {
-  .spec-options {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr); /* 每行兩個 */
-    gap: 8px;
-  }
-
-  .spec-button {
-    min-width: auto; /* 移除固定寬度 */
-    width: 100%;
-    padding: 0;
-  }
-
-  .spec-name-box {
-    padding: 6px 0;
-  }
-
-  .spec-price,
-  .spec-price-box {
-    padding: 4px 0;
-  }
-
-  .price-sale {
-    font-size: 0.9rem;
-  }
-
-  .price-old {
-    font-size: 0.65rem;
-  }
-
-    /* 無庫存按鈕樣式 */
-  .spec-button.disabled,
-  .spec-button:disabled {
-    background-color: #f5f5f5;
-    border-color: #ddd;
-    color: #aaa;
-    cursor: not-allowed;
-    opacity: 0.6;
-    box-shadow: none;
-    pointer-events: none;
-  }
-
-  /* 無庫存時禁止 hover 效果 */
-  .spec-button.disabled:hover {
-    border-color: #ddd;
-    box-shadow: none;
+  .product-info {
+    padding: 16px;
   }
 }
 </style>

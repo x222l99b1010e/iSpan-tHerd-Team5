@@ -1,123 +1,115 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
-using tHerdBackend.Core.DTOs.MKT;
 using tHerdBackend.Core.DTOs.ORD;
 using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Interfaces.MKT;
+using tHerdBackend.Core.Interfaces.SUP;
+using tHerdBackend.Core.Utilities;
+using tHerdBackend.Infra.Helpers;
 using tHerdBackend.Infra.Models;
 
 namespace tHerdBackend.Services.ORD
 {
-    public interface IOrderCalculationService
-    {
-        /// <summary>
-        /// 試算訂單金額。單價一律依 SkuId 從資料庫讀（忽略 items 帶的 SalePrice），
-        /// 優惠券只有會員錢包裡有一張未使用的才給折扣。
-        /// </summary>
-        Task<CalculationResult> CalculateAsync(int? userNumberId, List<OrderItemDto> items, string? couponCode, int? logisticsId = null);
-    }
+	public interface IOrderCalculationService
+	{
+		/// <summary>
+		/// 試算訂單金額。商品不能賣、優惠券不能用、算不出運費都不會丟例外，原因寫在結果裡，
+		/// 購物車照樣顯示得出來；要成立訂單時由 OrderPlacer 擋下
+		/// </summary>
+		Task<CalculationResult> CalculateAsync(int userNumberId, IReadOnlyList<OrderItemDto> items, string? couponCode, int? logisticsId = null, CancellationToken ct = default);
+	}
 
-    public class OrderCalculationService : IOrderCalculationService
-    {
-        private readonly tHerdDBContext _context;
-        private readonly IMktPromotionService _promotionService;
-        private readonly ILogisticsRateService _logisticsRateService;
+	public class OrderCalculationService : IOrderCalculationService
+	{
+		private const int DefaultLogisticsId = 1000;
+		public const decimal FreeShippingThreshold = 1500;
 
-        // 預設物流商（前台沒有選物流時）
-        private const int DefaultLogisticsId = 1000;
+		private readonly tHerdDBContext _db;
+		private readonly IMktPromotionService _coupons;
+		private readonly ILogisticsRateService _rates;
 
-		public OrderCalculationService(tHerdDBContext context, IMktPromotionService promotionService, ILogisticsRateService logisticsRateService)
+		public OrderCalculationService(tHerdDBContext db, IMktPromotionService coupons, ILogisticsRateService rates)
 		{
-			_context = context;
-			_promotionService = promotionService;
-			_logisticsRateService = logisticsRateService;
+			_db = db;
+			_coupons = coupons;
+			_rates = rates;
 		}
 
-		public async Task<CalculationResult> CalculateAsync(int? userNumberId, List<OrderItemDto> items, string? couponCode, int? logisticsId = null)
+		public async Task<CalculationResult> CalculateAsync(int userNumberId, IReadOnlyList<OrderItemDto> items, string? couponCode, int? logisticsId = null, CancellationToken ct = default)
 		{
-			// 單價以資料庫為準：前端送來的 SalePrice 可以被竄改，不能拿來算錢
-			var skuIds = items.Select(x => x.SkuId).Distinct().ToList();
-			var dbPrices = await _context.ProdProductSkus
-				.AsNoTracking()
+			if (items.Any(i => i.Quantity <= 0)) throw new UserFacingException("數量不正確");
+
+			var skuIds = items.Select(i => i.SkuId).Distinct().ToList();
+			var skus = await _db.ProdProductSkus.AsNoTracking()
 				.Where(s => skuIds.Contains(s.SkuId))
-				.Select(s => new { s.SkuId, Price = s.SalePrice > 0 ? s.SalePrice : s.UnitPrice })
-				.ToDictionaryAsync(s => s.SkuId, s => s.Price);
+				.SelectSaleInfo(TaiwanTime.Now)
+				.ToDictionaryAsync(s => s.SkuId, ct);
+
+			var result = new CalculationResult { FreeShippingThreshold = FreeShippingThreshold };
+			var sellable = new List<(SkuSaleInfo Sku, int Qty)>();
 			foreach (var item in items)
 			{
-				// 優惠價 0 視為沒有優惠價（改用單價）；兩者都不是正數就不能成交
-				if (!dbPrices.TryGetValue(item.SkuId, out var price) || price == null || price <= 0)
-					throw new UserFacingException($"商品沒有售價：SKU {item.SkuId}");
-				item.SalePrice = price.Value;
-			}
-
-			decimal subtotal = items.Sum(x => x.SalePrice * x.Quantity);
-
-			// === 運費：滿 1500 免運；未滿時依每個品項的重量 × 數量加總，套物流商費率 ===
-			// 直接呼叫運費服務（同一個 DbContext），算不出來時不收固定運費，而是回錯誤讓使用者知道
-			decimal shippingFee = 0;
-			if (subtotal < 1500 && items.Any())
-			{
-				var ship = await _logisticsRateService.CalculateOrderShippingFeeAsync(
-					items.Select(x => (x.SkuId, x.Quantity)).ToList(),
-					logisticsId ?? DefaultLogisticsId);
-				if (!ship.Success)
-					throw new UserFacingException($"無法計算運費：{ship.Message}");
-				shippingFee = ship.ShippingFee;
-			}
-
-			// === 優惠 ===
-			decimal discount = 0;
-			string? appliedCouponCode = null;
-
-			// 優惠券要會員自己持有、而且還沒用過；訪客或沒有這張券的一律不折扣
-			var ownsCoupon = false;
-			if (!string.IsNullOrWhiteSpace(couponCode) && userNumberId.HasValue)
-			{
-				var code = couponCode.Trim();
-				ownsCoupon = await (from w in _context.UserCouponWallets
-									  join c in _context.MktCoupons on w.CouponId equals c.CouponId
-									  where w.UserNumberId == userNumberId.Value
-											&& w.Status == "unuse"
-											&& c.CouponCode == code
-									  select w.CouponWalletId).AnyAsync();
-			}
-
-			if (ownsCoupon)
-			{
-				// 直接呼叫 MKT 的試算服務（不走 HTTP，部署位址改變不影響折扣）
-				var promo = await _promotionService.CalculatePromotionAsync(new PromotionCalculateRequestDto
+				if (!skus.TryGetValue(item.SkuId, out var sku))
 				{
-					UserNumberId = userNumberId!.Value,
-					Subtotal = subtotal,
-					CouponId = couponCode!.Trim()
-				});
-
-				if (promo.Success && promo.Data != null)
-				{
-					discount = promo.Data.TotalDiscount;
-					if (discount > 0)
-						appliedCouponCode = couponCode.Trim();
+					result.Items.Add(new PricedItem(item.SkuId, 0, "", item.Quantity, 0, "商品不存在"));
+					continue;
 				}
+				var problem = sku.WhyNot(item.Quantity);
+				result.Items.Add(new PricedItem(sku.SkuId, sku.ProductId, sku.ProductName, item.Quantity, sku.Price, problem));
+				if (problem == null) sellable.Add((sku, item.Quantity));
 			}
+			// 不能買的商品不算錢，和畫面上灰掉的項目一致
+			if (sellable.Count == 0) return result;
 
-			// 折扣最多折到商品小計為止，總額不會變負數
-			discount = Math.Min(Math.Max(discount, 0), subtotal);
-			var total = subtotal + shippingFee - discount;
+			result.Subtotal = sellable.Sum(x => x.Sku.Price * x.Qty);
+			await ApplyDiscountAsync(result, sellable, userNumberId, couponCode?.Trim(), ct);
 
-			return new CalculationResult
+			// 滿額免運看折扣前的小計
+			if (result.Subtotal < FreeShippingThreshold)
 			{
-				Subtotal = subtotal,
-				ShippingFee = shippingFee,
-				Discount = discount,
-				Total = total,
-				AppliedCouponCode = appliedCouponCode,
-				FreeShippingThreshold = 1500,
-				NeedMoreForFreeShipping = subtotal < 1500 ? 1500 - subtotal : 0
-			};
+				var grams = sellable.Sum(x => x.Sku.WeightGrams * x.Qty);
+				var (fee, error) = await _rates.GetFeeAsync(grams / 1000m, logisticsId ?? DefaultLogisticsId, ct);
+				result.ShippingFee = fee;
+				result.ShippingError = error;
+			}
+			return result;
 		}
 
-    }
+		/// <summary>品牌折扣和優惠券只用一種，取折比較多的；一樣多時用品牌折扣，把券留給會員</summary>
+		private async Task ApplyDiscountAsync(CalculationResult result, List<(SkuSaleInfo Sku, int Qty)> items, int userNumberId, string? couponCode, CancellationToken ct)
+		{
+			var brands = items.Where(x => x.Sku.BrandRate != null)
+				.GroupBy(x => new { x.Sku.BrandId, x.Sku.BrandName, Rate = x.Sku.BrandRate!.Value })
+				.Select(g => new BrandDiscountLine(g.Key.BrandId, g.Key.BrandName, g.Key.Rate,
+					g.Sum(x => (x.Sku.Price - BrandPricing.UnitPrice(x.Sku.Price, g.Key.Rate)) * x.Qty)))
+				.Where(line => line.Amount > 0)
+				.OrderByDescending(line => line.Amount)
+				.ToList();
+			var brandTotal = brands.Sum(line => line.Amount);
+
+			result.CouponOffers = await _coupons.GetOffersAsync(userNumberId, result.Subtotal, ct);
+			if (!string.IsNullOrEmpty(couponCode))
+			{
+				var offer = result.CouponOffers.Find(o => string.Equals(o.CouponCode, couponCode, StringComparison.OrdinalIgnoreCase));
+				if (offer == null || offer.Gap > 0)
+				{
+					result.IsCouponInvalid = true;
+					result.CouponMessage = offer == null
+						? await _coupons.ExplainAsync(userNumberId, couponCode, ct)
+						: $"這張優惠券要滿 {offer.Threshold.ToMoney()} 才能用，還差 {offer.Gap.ToMoney()}";
+				}
+				else if (offer.DiscountAmount > brandTotal)
+				{
+					result.Coupon = offer;
+					result.Discount = offer.DiscountAmount;
+					return;
+				}
+				else
+				{
+					result.CouponMessage = "品牌折扣比較划算，這次沒有用到優惠券，券會留著";
+				}
+			}
+			result.BrandDiscounts = brands;
+			result.Discount = brandTotal;
+		}
+	}
 }

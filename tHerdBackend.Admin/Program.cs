@@ -1,6 +1,5 @@
 ﻿using CloudinaryDotNet;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.AspNetCore.Mvc.Authorization;
@@ -16,6 +15,7 @@ using tHerdBackend.Core.DTOs.USER;
 using tHerdBackend.CS.Rcl.Areas.CS.Controllers;
 using tHerdBackend.Infra;
 using tHerdBackend.Infra.Models;
+using tHerdBackend.Services.Common;
 using tHerdBackend.Services.USER;
 using tHerdBackend.UIKit.Rcl;
 using tHerdBackend.USER.Rcl.Services;
@@ -105,7 +105,7 @@ namespace tHerdBackend.Admin
 			builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 			builder.Services.AddUserAdmin();
 			builder.Services.AddScoped<PasswordResetLink>();
-			AddKeyStorage(builder);
+			builder.Services.AddKeyStorage(builder.Configuration, "tHerdBackend.Admin", "AdminKeys");
 
             var account = new Account(
                 builder.Configuration["CloudinarySettings:CloudName"],
@@ -233,24 +233,6 @@ namespace tHerdBackend.Admin
             messages.SetMissingBindRequiredValueAccessor(field => $"缺少{field}");
             messages.SetMissingKeyOrValueAccessor(() => "有欄位沒有填");
             messages.SetMissingRequestBodyRequiredValueAccessor(() => "沒有收到資料");
-        }
-
-        /// <summary>
-        /// 登入 cookie、防偽 token、重設密碼連結都用這組金鑰加密，存起來重啟才不會讓大家被登出。
-        /// 拿到金鑰就能偽造登入，所以放在專案資料夾以外，並用 Windows 帳號加密。
-        /// 位置可用 DataProtection:KeyPath 指定，預設在執行帳號的 LocalAppData
-        /// </summary>
-        private static void AddKeyStorage(WebApplicationBuilder builder)
-        {
-            var path = builder.Configuration["DataProtection:KeyPath"];
-            if (string.IsNullOrWhiteSpace(path))
-                path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "tHerd", "AdminKeys");
-
-            var protection = builder.Services.AddDataProtection()
-                .SetApplicationName("tHerdBackend.Admin")
-                .PersistKeysToFileSystem(new DirectoryInfo(path));
-            if (OperatingSystem.IsWindows())
-                protection.ProtectKeysWithDpapi();
         }
     }
 }

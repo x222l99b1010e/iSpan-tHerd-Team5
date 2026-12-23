@@ -1,169 +1,103 @@
+<!-- 首頁的彈出廣告，有好幾則時隨機放一則。Esc、右上角與「今日不再顯示」都可以關 -->
 <template>
-  <div v-if="visible && ad" class="popup-overlay">
-    <div class="popup-content">
-      <button class="close-btn" @click="closePopup">✕</button>
-
-      <!-- 圖片 -->
-      <img
-        :src="ad.imageUrl"
-        alt="廣告"
-        class="ad-image"
-        @click="goToLink(ad.link)"
-      />
-
-      <!-- 下方功能列 -->
-      <div class="popup-footer">
-        <button class="dismiss-btn" @click="dismissToday">今日不再顯示</button>
-      </div>
-    </div>
-  </div>
+  <dialog v-if="ad" ref="dialog" class="ad-popup" :aria-label="ad.title || '廣告'" @click.self="close">
+    <button type="button" class="close" aria-label="關閉廣告" @click="close"><i class="bi bi-x-lg"></i></button>
+    <component :is="parseLink(ad.link) ? 'button' : 'div'" type="button" class="picture" @click="open">
+      <img :src="ad.imageUrl" :alt="ad.title || '廣告'" />
+    </component>
+    <button type="button" class="dismiss" @click="dismissToday">今日不再顯示</button>
+  </dialog>
 </template>
 
 <script setup>
-import { isSafeLink } from '@/utils/safeLink'
-import { ref, onMounted } from 'vue'
-import axios from 'axios'
+import { nextTick, onMounted, onUnmounted, ref, useTemplateRef } from 'vue'
+import { getAds } from '@/api/modules/mkt/ads'
+import { useOpenLink } from '@/composables/useOpenLink'
+import { formatDate } from '@/utils/dateFormat'
+import { parseLink } from '@/utils/safeLink'
 
-// ✅ 組件設定
-const props = defineProps({
-  autoShow: {
-    type: Boolean,
-    default: true
-  }
-})
+const DISMISS_KEY = 'popupDismissDate'
+const today = () => formatDate(new Date())
 
-const visible = ref(false)
+const openLink = useOpenLink()
+const dialog = useTemplateRef('dialog')
 const ad = ref(null)
 
-// === 🧭 關閉廣告 ===
-function closePopup() {
-  visible.value = false
-}
-
-// === 🚫 今日不再顯示 ===
-function dismissToday() {
-  const today = new Date().toISOString().split('T')[0]
-  localStorage.setItem('popupDismissDate', today)
-  visible.value = false
-}
-
-
-// === 🔗 點擊圖片開啟連結 ===
-function goToLink(link) {
-  if (isSafeLink(link)) window.location.href = link.trim()
-}
-
-// === 📡 從後端載入廣告資料 ===
-async function loadPopupAd() {
-  try {
-    const today = new Date().toISOString().split('T')[0]
-    const lastDismiss = localStorage.getItem('popupDismissDate')
-
-    // ✅ 若今日已選擇「不再顯示」則直接 return
-    if (lastDismiss === today) {
-      console.log('今日已關閉廣告，不再顯示')
-      return
-    }
-
-    const res = await axios.get('/api/mkt/ad/PopupList')
-    const list = res.data || []
-
-    if (list.length > 0) {
-      ad.value = list[Math.floor(Math.random() * list.length)]
-      if (props.autoShow) visible.value = true
-    }
-  } catch (err) {
-    console.error('載入彈出式廣告失敗：', err)
-  }
-}
-
-onMounted(() => {
-  loadPopupAd()
+let left = false
+onUnmounted(() => (left = true))
+onMounted(async () => {
+  if (localStorage.getItem(DISMISS_KEY) === today()) return
+  // 讀不到廣告就不顯示
+  const ads = (await getAds('Popup').catch(() => [])).filter((item) => item.imageUrl)
+  if (left || !ads.length) return
+  ad.value = ads[Math.floor(Math.random() * ads.length)]
+  await nextTick()
+  dialog.value?.showModal()
 })
+
+const close = () => dialog.value.close()
+function open() {
+  if (!parseLink(ad.value.link)) return
+  close()
+  openLink(ad.value.link)
+}
+function dismissToday() {
+  localStorage.setItem(DISMISS_KEY, today())
+  close()
+}
 </script>
 
 <style scoped>
-.popup-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: rgba(0, 0, 0, 0.5);
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  z-index: 3000;
-}
-
-.popup-content {
-  position: relative;
-  background: transparent;
-  border-radius: 0;
-  overflow: visible;
-  box-shadow: none;
+.ad-popup {
+  width: fit-content;
   max-width: 90vw;
-  max-height: 90vh;
+  max-height: 95vh;
+  padding: 0;
+  margin: auto;
+  text-align: center;
+  background: transparent;
+  border: none;
 }
-
-.ad-image {
+.ad-popup::backdrop {
+  background: rgba(0, 0, 0, 0.5);
+}
+.picture {
   display: block;
-  width: 100%;
-  height: auto;
-  max-width: 1300px;
-  max-height: 90vh;
-  object-fit: contain;
-  cursor: pointer;
+  padding: 0;
+  background: none;
+  border: none;
 }
-
-.close-btn {
+.picture img {
+  display: block;
+  max-width: min(90vw, 1300px);
+  max-height: 80vh;
+  object-fit: contain;
+}
+.close {
   position: absolute;
   top: 10px;
   right: 10px;
+  width: 40px;
+  height: 40px;
+  color: #fff;
   background: rgba(0, 0, 0, 0.5);
-  color: white;
   border: none;
-  font-size: 22px;
-  cursor: pointer;
-  padding: 4px 8px;
   border-radius: 50%;
-  z-index: 10;
-  transition: background 0.2s;
 }
-.close-btn:hover {
+.close:hover {
   background: rgba(0, 0, 0, 0.8);
 }
-
-/* 📅 今日不再顯示按鈕 */
-.popup-footer {
-  text-align: center;
-  margin-top: 8px;
-}
-.dismiss-btn {
-  background: rgba(255, 255, 255, 0.9);
-  color: #007083;
-  border: 1px solid #007083;
+.dismiss {
+  padding: 6px 16px;
+  margin: 8px 0;
+  font-size: 0.9rem;
+  color: var(--main-color);
+  background: #fff;
+  border: 1px solid var(--main-color);
   border-radius: 20px;
-  padding: 4px 12px;
-  font-size: 14px;
-  cursor: pointer;
-  transition: all 0.2s ease;
 }
-.dismiss-btn:hover {
-  background: #007083;
+.dismiss:hover {
   color: #fff;
-}
-
-@media (max-width: 768px) {
-  .ad-image {
-    max-width: 95vw;
-    max-height: 80vh;
-  }
-  .close-btn {
-    font-size: 18px;
-    top: 6px;
-    right: 6px;
-    padding: 3px 6px;
-  }
+  background: var(--main-color);
 }
 </style>

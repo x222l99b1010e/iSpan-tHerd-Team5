@@ -1,136 +1,230 @@
-﻿using Microsoft.AspNetCore.SignalR;
-using System.Collections.Concurrent;
-using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.SignalR;
+using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Threading.RateLimiting;
+using tHerdBackend.Core.DTOs.CS;
+using tHerdBackend.Core.Exceptions;
+using tHerdBackend.Core.ValueObjects;
+using tHerdBackend.Services.Common.Auth;
+using tHerdBackend.Services.CS;
 
 namespace tHerdBackend.SharedApi.Hubs
 {
-	/// <summary>
-	/// 即時客服聊天室。
-	/// - 身分只看 JWT：帶 Member 以外角色的是客服（後台聊天頁向後台取 token），其他登入者是會員，沒帶 token 是訪客。
-	/// - 房間由伺服器決定：會員固定在「member-會員編號」、訪客固定在「guest-連線編號」，前端傳的房間只對客服有效。
-	/// - 客服加入「cs-staff」群組，收得到所有房間的訊息；客服回覆時指定房間。
-	/// - 訊息以純文字傳送，前端一律用文字顯示。
-	/// </summary>
-	public class ChatHub : Hub
+	public interface IChatClient
 	{
-		public const int MaxMessageLength = 1000;
-		private const string StaffGroup = "cs-staff";
-		private const string MemberRole = "Member";
+		/// <summary>給客人：同一段對話有新訊息</summary>
+		Task ReceiveMessage(ChatMessageDto message);
 
-		private static readonly Regex RoomPattern = new(@"^(member-\d{1,10}|guest-[A-Za-z0-9_-]{1,64})$",
-			RegexOptions.Compiled | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+		/// <summary>給客人：有沒有客服在線上</summary>
+		Task StaffOnlineChanged(bool isOnline);
 
-		/// <summary>連線編號 → 身分（斷線時移除）</summary>
-		private static readonly ConcurrentDictionary<string, ChatUserInfo> _connections = new();
+		/// <summary>給客服：某段對話有新訊息</summary>
+		Task RoomChanged(ChatRoomDto room, ChatMessageDto message);
 
-		public sealed class ChatUserInfo
-		{
-			public string DisplayName { get; init; } = "";
-			public bool IsStaff { get; init; }
-			public string? Room { get; init; } // 客服為 null
-		}
+		/// <summary>給客服：客人上線或離線</summary>
+		Task RoomOnlineChanged(int sessionId, bool isOnline);
+	}
 
-		private ChatUserInfo Resolve()
-		{
-			if (_connections.TryGetValue(Context.ConnectionId, out var cached))
-				return cached;
+	/// <summary>
+	/// 即時客服。連線後先呼叫 Open（客人）或 OpenStaff（客服），決定這個連線的身分。
+	/// 會員看登入憑證；訪客第一次說話後拿到一張憑證，重新整理時帶回來就能接著說。
+	/// 訊息是純文字，都會存進資料庫
+	/// </summary>
+	public class ChatHub : Hub<IChatClient>
+	{
+		private const string StaffGroup = "staff";
+		private const string CustomerGroup = "customers";
+		private const string StateKey = "chat";
+		private const int MessagesPerMinute = 20;
 
-			var user = Context.User;
-			var info = new ChatUserInfo();
-			if (user?.Identity?.IsAuthenticated == true)
+		// 登入的會員各算各的，訪客依連線來源算
+		private static readonly PartitionedRateLimiter<string> SendLimit = PartitionedRateLimiter.Create<string, string>(key =>
+			RateLimitPartition.GetSlidingWindowLimiter(key, _ => new SlidingWindowRateLimiterOptions
 			{
-				var name = user.FindFirst("name")?.Value?.Trim();
-				var roles = user.FindAll("role").Select(r => r.Value).ToList();
-				var isStaff = roles.Any(r => !string.Equals(r, MemberRole, StringComparison.OrdinalIgnoreCase));
-				var numberId = int.TryParse(user.FindFirst("user_number_id")?.Value, out var n) && n > 0 ? n : (int?)null;
+				PermitLimit = MessagesPerMinute,
+				Window = TimeSpan.FromMinutes(1),
+				SegmentsPerWindow = 6
+			}));
 
-				if (isStaff)
-				{
-					info = new ChatUserInfo { DisplayName = $"{(string.IsNullOrEmpty(name) ? "客服人員" : name)}(客服)", IsStaff = true };
-				}
-				else if (numberId.HasValue)
-				{
-					info = new ChatUserInfo
-					{
-						DisplayName = string.IsNullOrEmpty(name) ? $"會員{numberId}" : name,
-						Room = $"member-{numberId}"
-					};
-				}
-			}
-
-			if (!info.IsStaff && info.Room == null)
-				info = new ChatUserInfo { DisplayName = "訪客", Room = $"guest-{Context.ConnectionId}" };
-
-			_connections[Context.ConnectionId] = info;
-			return info;
-		}
-
-		public override async Task OnConnectedAsync()
+		private sealed class Connection
 		{
-			var me = Resolve();
-			if (me.IsStaff)
-				await Groups.AddToGroupAsync(Context.ConnectionId, StaffGroup);
-			else
-				await Groups.AddToGroupAsync(Context.ConnectionId, me.Room!);
+			public bool IsStaff { get; init; }
+			public int? UserId { get; init; }
+			public int? SessionId { get; set; }
 
-			await Clients.Caller.SendAsync("ReceiveMessage", "系統", $"{me.DisplayName} 已連線", me.Room);
-			await base.OnConnectedAsync();
+			/// <summary>這位客人所有分頁共用的代號；訪客還沒說話時沒有</summary>
+			public string? Customer => IsStaff ? null : CustomerKey(UserId, SessionId);
 		}
+
+		private readonly ChatSessionService _sessions;
+		private readonly ChatPresence _presence;
+		private readonly IDataProtector _tickets;
+		private readonly ILogger<ChatHub> _logger;
+
+		public ChatHub(ChatSessionService sessions, ChatPresence presence, IDataProtectionProvider protection, ILogger<ChatHub> logger)
+		{
+			_sessions = sessions;
+			_presence = presence;
+			_tickets = protection.CreateProtector("CustomerChat.GuestSession");
+			_logger = logger;
+		}
+
+		private static string? CustomerKey(int? userId, int? sessionId) => userId != null ? $"member-{userId}" : sessionId != null ? $"guest-{sessionId}" : null;
+
+		private Connection? State => Context.Items.TryGetValue(StateKey, out var state) ? (Connection?)state : null;
+
+		private int? CurrentUserId => int.TryParse(Context.User?.FindFirstValue(JwtTokenService.UserNumberIdClaim), out var id) && id > 0 ? id : null;
+
+		#region 客人
+
+		/// <summary>打開聊天室，拿到之前的對話</summary>
+		public Task<ApiResponse<ChatOpenedDto>> Open(string? ticket) => RunAsync(async () =>
+		{
+			if (State != null) throw new UserFacingException("聊天室已經開了");
+
+			var userId = CurrentUserId;
+			var sessionId = userId is { } member ? await _sessions.FindByMemberAsync(member, Context.ConnectionAborted) : await ReadTicketAsync(ticket);
+			var state = new Connection { UserId = userId, SessionId = sessionId };
+			Context.Items[StateKey] = state;
+
+			await Groups.AddToGroupAsync(Context.ConnectionId, CustomerGroup);
+			await JoinAsync(state);
+			return new ChatOpenedDto(_presence.IsStaffOnline, sessionId is { } id ? await _sessions.GetMessagesAsync(id, Context.ConnectionAborted) : []);
+		});
+
+		public Task<ApiResponse<ChatSentDto>> Send(string? text) => RunAsync(async () =>
+		{
+			if (State is not { IsStaff: false } state) throw new UserFacingException("聊天室還沒準備好，請重新整理");
+			var message = CheckText(text);
+			var source = state.UserId is { } member ? $"member-{member}" : Context.GetHttpContext()?.Connection.RemoteIpAddress?.ToString() ?? "";
+			using var lease = SendLimit.AttemptAcquire(source);
+			if (!lease.IsAcquired) throw new UserFacingException("訊息送得太快了，請一分鐘後再試");
+
+			// 客人可能一送出就關掉頁面，已經收到的訊息還是要存
+			var (sessionId, saved) = await _sessions.AddFromCustomerAsync(state.SessionId, state.UserId, message, CancellationToken.None);
+			var isNewCustomer = state.Customer == null;
+			state.SessionId = sessionId;
+			if (isNewCustomer) await JoinAsync(state);
+
+			await Clients.OthersInGroup(state.Customer!).ReceiveMessage(saved);
+			await Clients.Group(StaffGroup).RoomChanged(await GetRoomAsync(sessionId), saved);
+			return new ChatSentDto(saved, state.UserId == null ? _tickets.Protect(sessionId.ToString()) : null);
+		});
+
+		private async Task JoinAsync(Connection state)
+		{
+			if (state.Customer is not { } customer) return;
+			await Groups.AddToGroupAsync(Context.ConnectionId, customer);
+			if (_presence.AddCustomer(customer) && state.SessionId is { } sessionId) await Clients.Group(StaffGroup).RoomOnlineChanged(sessionId, true);
+		}
+
+		private async Task<int?> ReadTicketAsync(string? ticket)
+		{
+			if (string.IsNullOrEmpty(ticket)) return null;
+			try
+			{
+				var sessionId = int.Parse(_tickets.Unprotect(ticket));
+				return await _sessions.IsGuestSessionAsync(sessionId, Context.ConnectionAborted) ? sessionId : null;
+			}
+			catch (CryptographicException)
+			{
+				// 改過的，或金鑰已經換掉的憑證：當成新的訪客
+				return null;
+			}
+		}
+
+		#endregion
+
+		#region 客服
+
+		/// <summary>進入客服模式，拿到最近的對話</summary>
+		public Task<ApiResponse<List<ChatRoomDto>>> OpenStaff() => RunAsync(async () =>
+		{
+			if (State != null) throw new UserFacingException("聊天室已經開了");
+			if (Context.User?.HasClaim(c => c.Type == ChatCodes.StaffClaim) != true) throw new UserFacingException("聊天室沒有認出客服身分，請從後台的「即時客服」進入");
+
+			Context.Items[StateKey] = new Connection { IsStaff = true };
+			await Groups.AddToGroupAsync(Context.ConnectionId, StaffGroup);
+			if (_presence.AddStaff(Context.ConnectionId)) await Clients.Group(CustomerGroup).StaffOnlineChanged(true);
+
+			var rooms = await _sessions.GetRoomsAsync(Context.ConnectionAborted);
+			rooms.ForEach(MarkOnline);
+			return rooms;
+		});
+
+		public Task<ApiResponse<List<ChatMessageDto>>> Read(int sessionId) => RunAsync(() =>
+		{
+			RequireStaff();
+			return _sessions.GetMessagesAsync(sessionId, Context.ConnectionAborted);
+		});
+
+		public Task<ApiResponse<ChatMessageDto>> Reply(int sessionId, string? text) => RunAsync(async () =>
+		{
+			RequireStaff();
+			var (userId, message) = await _sessions.AddFromStaffAsync(sessionId, CheckText(text), CancellationToken.None);
+			await Clients.Group(CustomerKey(userId, sessionId)!).ReceiveMessage(message);
+			await Clients.OthersInGroup(StaffGroup).RoomChanged(await GetRoomAsync(sessionId), message);
+			return message;
+		});
+
+		private void RequireStaff()
+		{
+			if (State is not { IsStaff: true }) throw new UserFacingException("聊天室沒有認出客服身分，請重新整理");
+		}
+
+		private async Task<ChatRoomDto> GetRoomAsync(int sessionId)
+		{
+			var room = await _sessions.GetRoomAsync(sessionId);
+			MarkOnline(room);
+			return room;
+		}
+
+		private void MarkOnline(ChatRoomDto room) => room.IsOnline = _presence.IsOnline(CustomerKey(room.UserId, room.SessionId)!);
+
+		#endregion
 
 		public override async Task OnDisconnectedAsync(Exception? exception)
 		{
-			if (_connections.TryRemove(Context.ConnectionId, out var me) && !me.IsStaff)
+			if (State is { } state)
 			{
-				// 只通知客服，不廣播給其他會員
-				await Clients.Group(StaffGroup).SendAsync("ReceiveMessage", "系統", $"{me.DisplayName} 已離線", me.Room);
+				if (state.IsStaff)
+				{
+					if (_presence.RemoveStaff(Context.ConnectionId)) await Clients.Group(CustomerGroup).StaffOnlineChanged(false);
+				}
+				else if (state.Customer is { } customer && _presence.RemoveCustomer(customer))
+				{
+					// 會員可能是在別的分頁說的話，這個連線不知道是哪一段對話
+					var sessionId = state.SessionId ?? (state.UserId is { } member ? await _sessions.FindByMemberAsync(member) : null);
+					if (sessionId is { } id) await Clients.Group(StaffGroup).RoomOnlineChanged(id, false);
+				}
 			}
 			await base.OnDisconnectedAsync(exception);
 		}
 
-		/// <summary>會員、訪客：房間固定，參數忽略。客服已在客服群組收全部房間的訊息，不另外加入房間（避免重複收到）。</summary>
-		public async Task JoinChat(string? chatId)
+		private static string CheckText(string? text)
 		{
-			var me = Resolve();
-			if (!me.IsStaff)
-			{
-				await Clients.Group(StaffGroup).SendAsync("ReceiveMessage", "系統", $"{me.DisplayName} 已加入聊天室", me.Room);
-				await Clients.Caller.SendAsync("ReceiveMessage", "系統", "已加入聊天室，請輸入您的問題", me.Room);
-				return;
-			}
-
-			await Clients.Caller.SendAsync("ReceiveMessage", "系統", "已進入客服模式，會收到所有聊天室的訊息", null);
+			var message = text?.Trim() ?? "";
+			if (message.Length == 0) throw new UserFacingException("請輸入訊息");
+			return message.Length <= ChatCodes.MaxMessageLength ? message : throw new UserFacingException($"訊息最多 {ChatCodes.MaxMessageLength} 字");
 		}
 
-		/// <summary>會員、訪客：送到自己的房間與客服。客服：送到指定房間（必填）與其他客服。</summary>
-		public async Task SendMessage(string? chatId, string? message)
+		// 和 API 一樣：預期內的錯誤把原因交給畫面，其他的只記錄
+		private async Task<ApiResponse<T>> RunAsync<T>(Func<Task<T>> work)
 		{
-			var text = message?.Trim() ?? "";
-			if (text.Length == 0)
-				return;
-			if (text.Length > MaxMessageLength)
+			try
 			{
-				await Clients.Caller.SendAsync("ReceiveMessage", "系統", $"訊息最多 {MaxMessageLength} 字", null);
-				return;
+				return ApiResponse<T>.Ok(await work());
 			}
-
-			var me = Resolve();
-			string room;
-			if (me.IsStaff)
+			catch (UserFacingException ex)
 			{
-				if (chatId == null || !RoomPattern.IsMatch(chatId))
-				{
-					await Clients.Caller.SendAsync("ReceiveMessage", "系統", "請先選擇要回覆的聊天室", null);
-					return;
-				}
-				room = chatId;
+				return ApiResponse<T>.Fail(ex.Message);
 			}
-			else
+			catch (Exception ex) when (ex is not OperationCanceledException)
 			{
-				room = me.Room!;
+				_logger.LogError(ex, "聊天室處理失敗");
+				return ApiResponse<T>.Fail("聊天室暫時無法使用，請稍後再試");
 			}
-
-			// 房間內的會員與全部客服都收到（客服只在客服群組，不會重複收到）
-			await Clients.Groups(room, StaffGroup).SendAsync("ReceiveMessage", me.DisplayName, text, room);
 		}
 	}
 }

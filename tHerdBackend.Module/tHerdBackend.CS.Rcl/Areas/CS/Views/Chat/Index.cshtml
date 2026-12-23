@@ -8,14 +8,14 @@
 
 <div class="card mb-4">
     <div class="card-header list-head">
-        <h6 class="m-0" data-help="客戶在前台打開客服視窗後會出現在左邊。對話不會存進系統，只留在這個分頁，關掉就沒有了；要留下紀錄請客戶改填客服表單。">客戶對話</h6>
+        <h6 class="m-0" data-help="客戶在前台的即時客服送出訊息後會出現在左邊，紅色數字是還沒回覆的訊息數。沒有客服在線上時的留言也會留著。對話預設保留 180 天，之後自動刪除。訪客關掉分頁後就看不到回覆，要後續聯絡請對方填客服表單。">客戶對話</h6>
         <div class="list-actions align-items-center">
             <span id="chatStatus" role="status">連線中…</span>
             <button type="button" id="btnReconnect" class="btn btn-outline-secondary d-none"><i class="fa-solid fa-rotate me-1"></i>立即重新連線</button>
         </div>
     </div>
     <div class="card-body">
-        <div class="chat" id="chat" data-hub="@ViewData["HubUrl"]" data-token="@Url.Action("HubToken")" data-staff="@ViewData["StaffId"]">
+        <div class="chat" id="chat" data-hub="@ViewData["HubUrl"]" data-token="@Url.Action("HubToken")">
             <div class="chat-rooms">
                 <div class="chat-head">對話</div>
                 <div class="chat-list" id="chatList"></div>

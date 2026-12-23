@@ -5,9 +5,13 @@ using System.Text.Json.Serialization;
 
 namespace tHerdBackend.Core.DTOs.Common
 {
-	/// <summary>
-	/// 共用分頁結果
-	/// </summary>
+	public static class Paging
+	{
+		/// <summary>頁碼太小或超過最後一頁時，改成最接近的那一頁</summary>
+		public static int Clamp(int page, int total, int pageSize) => Math.Clamp(page, 1, Math.Max(1, (total + pageSize - 1) / pageSize));
+	}
+
+	/// <summary>一頁的資料與總筆數。頁碼從 1 起</summary>
 	public class PagedResult<T>
 	{
 		public PagedResult() { }
@@ -20,20 +24,16 @@ namespace tHerdBackend.Core.DTOs.Common
 			PageSize = pageSize;
 		}
 
-		public int TotalCount { get; set; }     // 全部筆數
-		public int PageIndex { get; set; }      // 第幾頁（從 1 起）
-		public int PageSize { get; set; }       // 每頁筆數
+		public int TotalCount { get; set; }
+		public int PageIndex { get; set; }
+		public int PageSize { get; set; }
 		public List<T> Items { get; set; } = new();
 
-		// —— 兼容新鍵名（只讀映射，不重複存值，避免不同步）——
+		/// <summary>前台讀的是 total 與 page，和上面兩個是同一個值</summary>
 		[JsonPropertyName("total")]
 		public int Total => TotalCount;
 
 		[JsonPropertyName("page")]
 		public int Page => PageIndex;
-
-		// 若前端希望鍵名是小寫 items，就不需要處理；已是 Items → items（預設 camelCase）
-		// System.Text.Json 預設把 Items 輸出成 items
-		// 就不用再加別名。這裡保留 Items 即可。
 	}
 }

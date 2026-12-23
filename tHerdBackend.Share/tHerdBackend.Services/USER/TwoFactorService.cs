@@ -1,0 +1,77 @@
+using Microsoft.AspNetCore.Identity;
+using tHerdBackend.Core.DTOs.USER;
+using tHerdBackend.Core.Exceptions;
+
+namespace tHerdBackend.Services.USER
+{
+	/// <summary>會員的兩步驟驗證：設定、啟用、停用與檢查驗證碼</summary>
+	public class TwoFactorService
+	{
+		private const string Issuer = "tHerd";
+		private const int RecoveryCodeCount = 10;
+
+		private readonly UserManager<ApplicationUser> _users;
+		private readonly LockoutGuard _guard;
+
+		public TwoFactorService(UserManager<ApplicationUser> users, LockoutGuard guard)
+		{
+			_users = users;
+			_guard = guard;
+		}
+
+		public async Task<TwoFactorStatusDto> GetStatusAsync(ApplicationUser user) => new()
+		{
+			IsEnabled = user.TwoFactorEnabled,
+			RecoveryCodesLeft = user.TwoFactorEnabled ? await _users.CountRecoveryCodesAsync(user) : 0,
+			HasPassword = await _users.HasPasswordAsync(user)
+		};
+
+		/// <summary>換一把新的金鑰給驗證器掃描。金鑰只在這裡給一次，已經啟用的帳號拿不到</summary>
+		public async Task<TwoFactorSetupDto> StartSetupAsync(ApplicationUser user, string? password)
+		{
+			if (user.TwoFactorEnabled) throw new UserFacingException("兩步驟驗證已經啟用。要換手機或驗證器，請先停用再重新設定");
+			await _guard.RequirePasswordAsync(user, password);
+
+			AccountEditor.Ensure(await _users.ResetAuthenticatorKeyAsync(user));
+			var key = await _users.GetAuthenticatorKeyAsync(user) ?? throw new InvalidOperationException("沒有產生驗證器金鑰");
+			return new TwoFactorSetupDto
+			{
+				SharedKey = string.Join(' ', key.Chunk(4).Select(part => new string(part))),
+				AuthenticatorUri = $"otpauth://totp/{Issuer}:{Uri.EscapeDataString(user.Email!)}?secret={key}&issuer={Issuer}&digits=6"
+			};
+		}
+
+		/// <summary>驗證器掃描後輸入第一組驗證碼才算啟用，回傳復原碼</summary>
+		public async Task<IReadOnlyList<string>> EnableAsync(ApplicationUser user, string? code)
+		{
+			if (user.TwoFactorEnabled) throw new UserFacingException("兩步驟驗證已經啟用");
+			await _guard.RequireAsync(user, () => IsAuthenticatorCodeAsync(user, Clean(code)), "驗證碼不正確。請確認手機的時間是自動設定，再輸入目前顯示的 6 位數字");
+
+			AccountEditor.Ensure(await _users.SetTwoFactorEnabledAsync(user, true));
+			return (await _users.GenerateNewTwoFactorRecoveryCodesAsync(user, RecoveryCodeCount))!.ToList();
+		}
+
+		public async Task DisableAsync(ApplicationUser user, string? code)
+		{
+			if (!user.TwoFactorEnabled) throw new UserFacingException("兩步驟驗證沒有啟用");
+			await RequireCodeAsync(user, code);
+			AccountEditor.Ensure(await _users.SetTwoFactorEnabledAsync(user, false));
+			AccountEditor.Ensure(await _users.ResetAuthenticatorKeyAsync(user));
+		}
+
+		/// <summary>檢查驗證器的 6 位數字，或是復原碼（用過就失效）</summary>
+		public Task RequireCodeAsync(ApplicationUser user, string? code)
+			=> _guard.RequireAsync(user, async () =>
+			{
+				var text = Clean(code);
+				if (text.Length == 6 && text.All(char.IsAsciiDigit)) return await IsAuthenticatorCodeAsync(user, text);
+				// 復原碼是 10 個字，中間有一個連字號
+				return text.Length == 10 && (await _users.RedeemTwoFactorRecoveryCodeAsync(user, $"{text[..5]}-{text[5..]}")).Succeeded;
+			}, "驗證碼不正確，請輸入驗證器目前的 6 位數字，或一組沒用過的復原碼");
+
+		private Task<bool> IsAuthenticatorCodeAsync(ApplicationUser user, string code)
+			=> _users.VerifyTwoFactorTokenAsync(user, TokenOptions.DefaultAuthenticatorProvider, code);
+
+		private static string Clean(string? code) => (code ?? "").Replace(" ", "").Replace("-", "").ToUpperInvariant();
+	}
+}

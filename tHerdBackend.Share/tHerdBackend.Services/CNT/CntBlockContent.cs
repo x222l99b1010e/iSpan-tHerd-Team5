@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using tHerdBackend.Services.Common;
 
@@ -60,6 +61,28 @@ namespace tHerdBackend.Services.CNT
 				default:
 					return string.Empty;
 			}
+		}
+
+		/// <summary>
+		/// 幾段 HTML 依序接成一段純文字，最多 maxLength 個字，超過時加上「…」。
+		/// 內容可能是截斷的，最後一個沒有結束的標籤會一起拿掉
+		/// </summary>
+		public static string Excerpt(IEnumerable<string?> htmlParts, int maxLength)
+		{
+			if (maxLength <= 0) return "";
+			var text = new StringBuilder();
+			foreach (var html in htmlParts)
+			{
+				if (text.Length > maxLength) break;
+				if (string.IsNullOrEmpty(html)) continue;
+				var cut = html.LastIndexOf('<');
+				var whole = cut >= 0 && html.IndexOf('>', cut) < 0 ? html[..cut] : html;
+				foreach (var word in HtmlWhitelist.ToText(HtmlWhitelist.SanitizeRichForDisplay(whole)).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
+					text.Append(text.Length > 0 ? " " : "").Append(word);
+			}
+			if (text.Length <= maxLength) return text.ToString();
+			if (char.IsHighSurrogate(text[maxLength - 1])) maxLength--; // 表情符號佔兩個字元，不能切一半
+			return text.ToString(0, maxLength).TrimEnd() + "…";
 		}
 
 		// CTA：只保留 text、url、title、desc 四個欄位，值不是字串或過長就捨棄，url 不合法就拿掉

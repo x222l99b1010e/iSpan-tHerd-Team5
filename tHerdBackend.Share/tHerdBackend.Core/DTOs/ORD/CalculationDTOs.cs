@@ -1,44 +1,52 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using tHerdBackend.Core.DTOs.ORD;
-using System.Collections.Generic;
+using tHerdBackend.Core.DTOs.MKT;
 
 namespace tHerdBackend.Core.DTOs.ORD
 {
-    /// <summary>
-    /// 訂單項目
-    /// </summary>
-    public class OrderItemDto
-    {
-        public int SkuId { get; set; }
-        public decimal SalePrice { get; set; }
-        public int Quantity { get; set; }
-    }
+	/// <summary>要買的一項商品。單價一律由後端查，不收前端給的</summary>
+	public class OrderItemDto
+	{
+		public int SkuId { get; set; }
+		public int Quantity { get; set; }
+	}
 
-    /// <summary>
-    /// 計算訂單請求
-    /// </summary>
-    public class CalculateOrderRequest
-    {
-        public int? UserNumberId { get; set; }
-        public List<OrderItemDto> CartItems { get; set; } = new();
-        public string? CouponCode { get; set; }
-    }
+	/// <summary>訂單金額試算的結果。購物車顯示的、訂單存的、送綠界的都是這一份</summary>
+	public class CalculationResult
+	{
+		public List<PricedItem> Items { get; set; } = [];
 
-    /// <summary>
-    /// 計算結果
-    /// </summary>
-    public class CalculationResult
-    {
-        public decimal Subtotal { get; set; }
-        public decimal ShippingFee { get; set; }
-        public decimal Discount { get; set; }
-        public decimal Total { get; set; }
-        public string? AppliedCouponCode { get; set; }
-        public decimal FreeShippingThreshold { get; set; }
-        public decimal NeedMoreForFreeShipping { get; set; }
-    }
+		public decimal Subtotal { get; set; }
+
+		/// <summary>這次用的折扣：品牌折扣和優惠券只用一種，取折比較多的</summary>
+		public decimal Discount { get; set; }
+
+		/// <summary>有用到的品牌折扣；改用優惠券時是空的</summary>
+		public List<BrandDiscountLine> BrandDiscounts { get; set; } = [];
+
+		/// <summary>有用到的優惠券；品牌折扣比較划算時是 null，券會留著</summary>
+		public CouponOfferDto? Coupon { get; set; }
+
+		/// <summary>有輸入優惠券卻沒用到的原因</summary>
+		public string? CouponMessage { get; set; }
+
+		/// <summary>輸入的優惠券不能用，不可以默默照原價成立訂單</summary>
+		public bool IsCouponInvalid { get; set; }
+
+		public decimal ShippingFee { get; set; }
+
+		/// <summary>算不出運費的原因，這時不能結帳</summary>
+		public string? ShippingError { get; set; }
+
+		public decimal Total => Subtotal - Discount + ShippingFee;
+
+		public decimal FreeShippingThreshold { get; set; }
+		public decimal NeedMoreForFreeShipping => Math.Max(FreeShippingThreshold - Subtotal, 0);
+
+		/// <summary>手上所有的券用在這次購物車的結果</summary>
+		public List<CouponOfferDto> CouponOffers { get; set; } = [];
+	}
+
+	public record PricedItem(int SkuId, int ProductId, string ProductName, int Quantity, decimal Price, string? Problem);
+
+	/// <summary>一個品牌折掉的金額。Rate 0.8 是 8 折</summary>
+	public record BrandDiscountLine(int BrandId, string BrandName, decimal Rate, decimal Amount);
 }

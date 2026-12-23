@@ -13,5 +13,5 @@ namespace tHerdBackend.Core.DTOs.ORD
 		public int Quantity { get; set; }
 	}
 
-	public record TestOrderResultDto(string OrderNo, decimal Subtotal, decimal ShippingFee, decimal Total);
+	public record TestOrderResultDto(string OrderNo, decimal Subtotal, decimal Discount, decimal ShippingFee, decimal Total);
 }

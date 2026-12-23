@@ -1,408 +1,273 @@
+<!-- 翻牌記憶遊戲。牌面與分數都在後端，畫面只拿得到翻開的牌 -->
 <template>
-  <div class="memory-game" :class="{ flash: showFlash }">
-    <!-- ✅ 若尚未玩過 -->
-    <div v-if="!hasPlayed">
-      <!-- 開始畫面 -->
-      <div v-if="!gameStarted && !showCountdown" class="start-screen">
-        <h2 class="main-color-green-text">翻牌記憶遊戲</h2>
-        <p class="main-color-green-text">限時 30 秒，配對越多優惠越大！</p>
-        <button @click="prepareStart" class="start-btn">開始遊戲</button>
-      </div>
+  <div class="memory-game">
+    <h1 class="game-title">翻牌記憶遊戲</h1>
 
-      <!-- 倒數畫面 -->
-      <div v-else-if="showCountdown" class="countdown">{{ countdownText }}</div>
+    <div v-if="phase === 'loading'" class="py-5">
+      <div class="spinner-border main-color-green-text" role="status"><span class="visually-hidden">載入中</span></div>
+    </div>
 
-      <!-- 遊戲主畫面 -->
-      <div v-else>
-        <div class="header">
-          <h2 class="main-color-green-text">翻牌記憶遊戲</h2>
-          <p class="timer main-color-green-text">剩餘時間：{{ timeLeft }} 秒</p>
-          <p class="score main-color-green-text" :class="{ 'score-animate': scoreAnimate }">
-            分數：{{ score }}
-          </p>
-        </div>
+    <div v-else-if="phase === 'error'" class="py-4">
+      <p class="hint">{{ errorText }}</p>
+      <button type="button" class="btn btn-primary" @click="retry">{{ retryText }}</button>
+    </div>
 
-        <div class="grid">
-          <GameCard
-            v-for="(card, index) in cards"
-            :key="index"
-            :image="card.image"
-            :isFlipped="card.flipped"
-            :isMatched="card.matched"
-            @flip="flipCard(index)"
-          />
-        </div>
+    <div v-else-if="phase === 'ready'" class="py-5">
+      <p class="hint">限時 {{ playSeconds }} 秒，配對越多優惠越大，每天可以玩一次</p>
+      <button type="button" class="btn btn-primary fs-5" @click="prepareStart">開始遊戲</button>
+    </div>
 
-        <div class="demo-actions">
-        <button @click="forceEndGame" class="teal-reflect-button">
-          Demo(隨機分數)
-        </button>
-      </div>
+    <div v-else-if="phase === 'countdown'" class="countdown">{{ countdown > 0 ? countdown : 'GO!' }}</div>
 
-
-      </div>
-
-      <!-- ✅ Modal 使用 teleport 掛在 body，避免被覆蓋 -->
-      <teleport to="body">
-        <div id="modal-debug-anchor"></div> <!-- 🔧 測試用 -->
-        <GameResultModal
-          v-if="isGameOver"
-          :score="score"
-          :isClear="isClear"
-          @submit="submitScore"
+    <template v-else-if="phase === 'playing'">
+      <p class="hint" role="timer">剩餘時間：{{ secondsLeft }} 秒</p>
+      <p class="hint">分數：{{ score }}</p>
+      <div class="grid">
+        <GameCard
+          v-for="(card, index) in cards"
+          :key="index"
+          :image="card.image"
+          :is-flipped="card.flipped"
+          :is-matched="card.matched"
+          @flip="flip(index)"
         />
-      </teleport>
-    </div>
+      </div>
+    </template>
 
-    <!-- ✅ 今日已玩過 -->
-    <div v-else class="played-message">
-      <h2 class="main-color-green-text">今日已玩過遊戲</h2>
-      <p class="main-color-green-text">請明天再來挑戰吧！</p>
-    </div>
-
-    <!-- 🎆 彩帶 -->
-    <div v-if="showConfetti" class="confetti-container">
-      <div v-for="n in 50" :key="n" class="confetti"></div>
+    <div v-else class="result">
+      <p class="hint">今天的成績：<strong>{{ score }}</strong> 分</p>
+      <template v-if="reward">
+        <p class="hint">{{ reward.isReceived ? '這張獎勵券您已經領過了' : '恭喜獲得優惠券' }}</p>
+        <CouponCard class="text-start" :coupon="reward" :dimmed="reward.isReceived" :disabled="claimingId !== null" @claim="claim" />
+      </template>
+      <p v-else class="hint">{{ score > 0 ? '這個分數的獎勵券目前沒有開放' : '這次沒有配對成功' }}</p>
+      <p class="text-muted mt-3">明天可以再來挑戰</p>
+      <router-link class="btn btn-primary" :to="{ name: 'home' }">回首頁</router-link>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted, nextTick } from 'vue'
-import http from '@/api/http' // ✅ 改用全域 http（自動附 JWT）
+import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { http } from '@/api/http'
+import CouponCard from '@/components/modules/mkt/CouponCard.vue'
+import { useCouponClaim } from '@/composables/useCouponClaim'
 import GameCard from './GameCard.vue'
-import GameResultModal from './GameResultModal.vue'
-import { useRouter } from 'vue-router'
-import { useAuthStore } from '@/stores/auth' // ✅ 取得登入資訊
 
+const MISS_SHOW_MS = 800
+const SINGLE_CARD_MS = 3000
+const FLIP_MS = 600
 
-// ✅ 防止重複掛載
-if (window.__MEMORY_GAME_ACTIVE__) {
-  console.warn('⚠️ MemoryGame 已存在，阻止重複渲染')
-  throw new Error('MemoryGame duplicated')
-}
-window.__MEMORY_GAME_ACTIVE__ = true
-
-const cards = ref([])
-const firstCard = ref(null)
-const secondCard = ref(null)
-const lockBoard = ref(false)
+const phase = ref('loading')
+const playSeconds = ref(30)
+const secondsLeft = ref(0)
+const countdown = ref(3)
 const score = ref(0)
-const timeLeft = ref(30)
-const isGameOver = ref(false)
-const isClear = ref(false)
-const showFlash = ref(false)
-const showConfetti = ref(false)
-const hasPlayed = ref(false)
-const timer = ref(null)
-const gameStarted = ref(false)
-const showCountdown = ref(false)
-const countdownText = ref('')
-const scoreAnimate = ref(false)
-const router = useRouter()
-const auth = useAuthStore()
+const cards = ref([])
+const reward = ref(null)
+const errorText = ref('')
+const retryText = ref('')
+const { claimingId, claim } = useCouponClaim()
 
-const user = auth.user
-const userNumberId = user?.userNumberId || user?.user_number_id // ✅ 從登入資訊取
+let retryAction = null
+let endsAt = 0
+let ticking = null
+let covering = null
+let isBusy = false
+let isLeft = false
 
-const images = [
-  '/images/Game/game01.png',
-  '/images/Game/game02.png',
-  '/images/Game/game03.png',
-  '/images/Game/game04.png',
-  '/images/Game/game05.png',
-  '/images/Game/game06.png',
-  '/images/Game/game07.png',
-  '/images/Game/game08.png',
-  '/images/Game/game09.png',
-  '/images/Game/game10.png'
-]
+const imageOf = (number) => `/images/Game/game${String(number).padStart(2, '0')}.png`
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
-// ✅ 檢查今日是否已玩過
-async function checkTodayPlayed() {
-  try {
-    if (!userNumberId) {
-      console.warn('⚠️ 尚未登入，無法檢查遊戲紀錄')
-      return
-    }
-
-    const { data } = await http.get(`/mkt/MktGameRecord/${userNumberId}`)
-    if (data && data.played === true) {
-      hasPlayed.value = true
-      console.log('🎮 今日已玩過遊戲')
-    } else {
-      hasPlayed.value = false
-      console.log('🆕 今日尚未遊玩')
-    }
-  } catch (err) {
-    console.error('檢查遊戲狀態失敗', err)
-  }
-}
-
-function shuffleCards() {
-  const doubled = [...images, ...images]
-  cards.value = doubled
-    .sort(() => Math.random() - 0.5)
-    .map(img => ({ image: img, flipped: false, matched: false }))
-}
-
-function prepareStart() {
-  showCountdown.value = true
-  countdownText.value = '3'
-  let count = 3
-  const countdown = setInterval(() => {
-    count--
-    countdownText.value = count > 0 ? String(count) : 'GO!'
-    if (count < 0) {
-      clearInterval(countdown)
-      showCountdown.value = false
-      startGame()
-    }
-  }, 1000)
-}
-
-function startGame() {
-  gameStarted.value = true
-  shuffleCards()
-  score.value = 0
-  timeLeft.value = 30
-  isGameOver.value = false
-  isClear.value = false
-  startTimer()
-}
-
-function startTimer() {
-  if (timer.value) clearInterval(timer.value)
-  timer.value = setInterval(() => {
-    timeLeft.value--
-    if (timeLeft.value <= 0) endGame(false)
-  }, 1000)
-}
-
-async function flipCard(index) {
-  if (lockBoard.value || cards.value[index].flipped || isGameOver.value) return
-  cards.value[index].flipped = true
-
-  if (firstCard.value === null) {
-    firstCard.value = index
-    const currentIndex = index
-    setTimeout(() => {
-      if (firstCard.value === currentIndex && !cards.value[currentIndex].matched && !secondCard.value) {
-        cards.value[currentIndex].flipped = false
-        firstCard.value = null
-      }
-    }, 3000)
-    return
-  }
-
-  secondCard.value = index
-  lockBoard.value = true
-
-  const first = cards.value[firstCard.value]
-  const second = cards.value[secondCard.value]
-
-  if (first.image === second.image) {
-    score.value++
-    scoreAnimate.value = true
-    setTimeout(() => (scoreAnimate.value = false), 800)
-    first.matched = true
-    second.matched = true
-    resetBoard()
-
-    await nextTick()
-    if (cards.value.every(c => c.matched)) endGame(true)
-  } else {
-    setTimeout(() => {
-      first.flipped = false
-      second.flipped = false
-      resetBoard()
-    }, 800)
-  }
-}
-
-function resetBoard() {
-  firstCard.value = null
-  secondCard.value = null
-  lockBoard.value = false
-}
-
-function endGame(isPerfect) {
-  clearInterval(timer.value)
-  timer.value = null
-  setTimeout(() => {
-    isGameOver.value = true
-    isClear.value = isPerfect
-    console.log('🎯 結算觸發，isClear=', isPerfect)
-  }, 200)
-}
-
-// ✅ 遊戲結果送出
-async function submitScore() {
-  if (!userNumberId) {
-    alert('⚠️ 尚未登入會員，無法上傳遊戲結果')
-    return
-  }
-
-  const dto = {
-    userNumberId,
-    score: score.value,
-    couponAmount: score.value * 10,
-    playedDate: new Date(),
-    createdDate: new Date()
-  }
-
-  try {
-    const res = await http.post('/mkt/MktGameRecord', dto)
-    console.log('🎯 遊戲結果送出成功：', res.data)
-
-    hasPlayed.value = true
-    isGameOver.value = false
-    gameStarted.value = false
-
-    // ✅ 暫存分數 + 通知優惠券頁更新
-    localStorage.setItem('gameScore', score.value)
-    localStorage.setItem('refreshCoupons', 'true')
-
-    setTimeout(() => {
-      router.push('/') // ✅ 回首頁
-    }, 1000)
-  } catch (err) {
-    console.error('紀錄失敗', err)
-  }
-}
-
-import Swal from 'sweetalert2'
-
-// 🎯 Demo 專用：一鍵結束遊戲 → 顯示品牌風格分數視窗 → 自動上傳
-async function forceEndGame() {
-  clearInterval(timer.value)
-  timer.value = null
-
-  // ✅ 產生隨機分數 0~10
-  const randomScore = Math.floor(Math.random() * 10)+1
-  score.value = randomScore
-  isClear.value = randomScore >= 8 // 高分算通關
-
-  console.log(`Demo 模式，隨機分數：${randomScore}`)
-
-  // ✅ SweetAlert 品牌風格彈窗
-  const result = await Swal.fire({
-    title: 'Demo 模式',
-    html: `
-      <div style="
-        font-size:1.4rem;
-        color:#007083;
-        margin-top:10px;
-        font-weight:600;">
-        您的隨機分數：
-        <span style="font-size:2rem;color:#007083;">
-          ${randomScore} 分
-        </span>
-      </div>
-      <p style="margin-top:10px;color:#444;font-size:1rem;">
-        ${isClear.value ? '成功通關！' : '再接再厲，下次挑戰更高分！'}
-      </p>
-    `,
-    icon: isClear.value ? 'success' : 'info',
-    background: '#ffffff',
-    color: '#007083',
-    showConfirmButton: true,
-    confirmButtonText: '確認',
-    confirmButtonColor: '#007083',
-    customClass: {
-      popup: 'th-brand-popup'
-    },
-    allowOutsideClick: false,
-  })
-
-  // ✅ 確認後自動上傳分數與導回首頁
-  if (result.isConfirmed) {
-    await submitScore()
-  }
-}
-
-
-
-onMounted(checkTodayPlayed)
-onUnmounted(() => {
-  if (timer.value) clearInterval(timer.value)
-  delete window.__MEMORY_GAME_ACTIVE__
+onMounted(loadToday)
+onBeforeUnmount(() => {
+  isLeft = true
+  stopTimers()
 })
+
+function stopTimers() {
+  clearInterval(ticking)
+  clearTimeout(covering)
+}
+
+/** 讀取失敗時停在這個畫面，可以再送一次 */
+async function send(request, fallback, retryLabel, action) {
+  try {
+    const { data } = await request()
+    if (!isLeft) show(data.data)
+  } catch (err) {
+    console.error(fallback, err)
+    if (isLeft) return
+    errorText.value = err.response?.data?.message || fallback
+    retryText.value = retryLabel
+    retryAction = action
+    phase.value = 'error'
+  }
+}
+
+function retry() {
+  phase.value = 'loading'
+  retryAction()
+}
+
+function loadToday() {
+  return send(() => http.get('/mkt/game'), '遊戲讀取失敗，請稍後再試', '重新讀取', loadToday)
+}
+function start() {
+  return send(() => http.post('/mkt/game/start'), '遊戲沒有開始，請稍後再試', '重新讀取', loadToday)
+}
+function finish() {
+  return send(() => http.post('/mkt/game/finish'), '成績還沒有送出', '重新送出', finish)
+}
+
+function show(game) {
+  score.value = game.score
+  if (game.status === 'ready') playSeconds.value = game.playSeconds
+  if (game.status === 'finished') reward.value = game.reward
+  if (game.status === 'playing') {
+    cards.value = game.cards.map((image) => ({ image: image && imageOf(image), flipped: false, matched: image !== null }))
+    isBusy = false
+    startClock(game.secondsLeft)
+  }
+  phase.value = game.status
+}
+
+async function prepareStart() {
+  phase.value = 'countdown'
+  for (countdown.value = 3; countdown.value >= 0; countdown.value--) {
+    await wait(1000)
+    if (isLeft) return
+  }
+  phase.value = 'loading'
+  start()
+}
+
+function startClock(seconds) {
+  endsAt = Date.now() + seconds * 1000
+  const tick = () => {
+    secondsLeft.value = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000))
+    if (Date.now() >= endsAt) end()
+  }
+  stopTimers()
+  ticking = setInterval(tick, 200)
+  tick()
+}
+
+function end() {
+  stopTimers()
+  isBusy = true
+  phase.value = 'loading'
+  finish()
+}
+
+async function flip(index) {
+  if (isBusy || phase.value !== 'playing') return
+  isBusy = true
+  clearTimeout(covering)
+  try {
+    const { data } = await http.post(`/mkt/game/flip/${index}`)
+    if (isLeft || phase.value !== 'playing') return
+    await apply(index, data.data)
+  } catch (err) {
+    // 時間到的那一瞬間翻的牌不算，由倒數結束去結算
+    console.warn('這次翻牌沒有成功', err)
+  } finally {
+    if (phase.value === 'playing') isBusy = false
+  }
+}
+
+async function apply(index, result) {
+  const card = cards.value[index]
+  card.image = imageOf(result.image)
+  card.flipped = true
+  score.value = result.score
+
+  if (result.pairIndex === null) {
+    // 只有這一張是翻開的，過一段時間自動蓋回去
+    cards.value.forEach((other) => (other.flipped = other === card))
+    covering = setTimeout(() => cover(card), SINGLE_CARD_MS)
+    return
+  }
+  const pair = cards.value[result.pairIndex]
+  pair.flipped = true
+  if (result.isMatch) {
+    card.matched = pair.matched = true
+    if (result.isClear) {
+      await wait(FLIP_MS)
+      if (!isLeft && phase.value === 'playing') end()
+    }
+    return
+  }
+  await wait(MISS_SHOW_MS)
+  cover(card)
+  cover(pair)
+}
+
+function cover(card) {
+  if (!card.matched) card.flipped = false
+}
 </script>
 
 <style scoped>
 .memory-game {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 20px 12px;
   text-align: center;
-  padding: 20px;
-  overflow: visible;
 }
-
-.start-screen {
-  margin-top: 100px;
+.hint {
+  font-size: 1.4rem;
+  color: var(--main-color);
 }
-
-.start-btn {
-  margin-top: 20px;
-  padding: 10px 20px;
-  background: #007083;
-  color: #fff;
-  border: none;
-  border-radius: 8px;
-  cursor: pointer;
-  font-size: 18px;
-}
-
 .countdown {
   font-size: 80px;
-  color: #007083;
+  color: var(--main-color);
   font-weight: bold;
   animation: zoom 1s ease-in-out infinite;
 }
-
 @keyframes zoom {
-  0%,100% { transform: scale(1); opacity: 1; }
-  50% { transform: scale(1.4); opacity: 0.7; }
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.4);
+    opacity: 0.7;
+  }
 }
-
 .grid {
   display: grid;
-  grid-template-columns: repeat(5, 110px);
-  grid-template-rows: repeat(2, 150px);
+  grid-template-columns: repeat(5, minmax(0, 110px));
   gap: 12px;
   justify-content: center;
 }
-
-/* ✨ 更深色金屬反光文字效果（自動播放） */
-h2.main-color-green-text {
+.result {
+  max-width: 480px;
+  margin: 0 auto;
+}
+/* 標題的反光效果 */
+.game-title {
   font-size: 2.8rem;
   font-weight: 700;
-  text-transform: none;
-  position: relative;
-  color: rgb(0, 112, 131);
   background: linear-gradient(
     120deg,
     rgb(0, 90, 110) 0%,
     rgb(0, 135, 150) 30%,
     rgb(0, 180, 190) 45%,
-    rgb(0, 112, 131) 60%,
+    var(--main-color) 60%,
     rgb(0, 90, 110) 100%
   );
   background-size: 300% 300%;
-
-  /* ✅ 建議這樣寫：先標準屬性，再加前綴 */
   background-clip: text;
   -webkit-background-clip: text;
-
   -webkit-text-fill-color: transparent;
-  animation: tealReflect 2.2s linear infinite;
+  animation: teal-reflect 2.2s linear infinite;
   text-shadow:
     0 0 6px rgba(0, 112, 131, 0.5),
     0 0 12px rgba(0, 112, 131, 0.3);
 }
-
-
-/* 💫 自動播放的掃光動畫 */
-@keyframes tealReflect {
+@keyframes teal-reflect {
   0% {
     background-position: 200% 0;
   }
@@ -410,42 +275,19 @@ h2.main-color-green-text {
     background-position: -200% 0;
   }
 }
-
-
-
-/* ✅ 其他段落與標題放大 */
-p.main-color-green-text {
-  font-size: 1.4rem;
-  color: rgb(0, 112, 131);
+@media (max-width: 576px) {
+  .grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .game-title {
+    font-size: 2rem;
+  }
 }
-
-.demo-actions {
-  margin-top: 24px;
+@media (prefers-reduced-motion: reduce) {
+  .game-title,
+  .countdown {
+    animation: none;
+  }
 }
-
-/* ✅ SweetAlert 品牌風格補充樣式 */
-:deep(.th-brand-popup) {
-  border-radius: 20px !important;
-  box-shadow: 0 4px 16px rgba(0, 112, 131, 0.35) !important;
-  padding: 1.5rem !important;
-}
-
-:deep(.swal2-confirm) {
-  border-radius: 40px !important;
-  font-size: 1.1rem !important;
-  font-weight: 600 !important;
-  padding: 10px 28px !important;
-  background: linear-gradient(135deg, rgb(0,140,160), rgb(0,112,131)) !important;
-  color: #fff !important;
-  box-shadow: 0 2px 8px rgba(0, 112, 131, 0.4) !important;
-  transition: all 0.3s ease !important;
-}
-
-:deep(.swal2-confirm:hover) {
-  transform: translateY(-2px) !important;
-  box-shadow: 0 4px 12px rgba(0, 112, 131, 0.5) !important;
-}
-
-
-
 </style>
