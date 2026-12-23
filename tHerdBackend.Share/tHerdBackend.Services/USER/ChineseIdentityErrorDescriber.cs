@@ -1,9 +1,9 @@
 using Microsoft.AspNetCore.Identity;
 
-namespace tHerdBackend.Admin.Infrastructure.Auth
+namespace tHerdBackend.Services.USER
 {
 	/// <summary>
-	/// 後台畫面是中文，Identity 回報的錯誤訊息也用中文（代碼維持原樣）。
+	/// 畫面是中文，Identity 回報的錯誤訊息也用中文（代碼維持原樣）；前台、後台共用。
 	/// </summary>
 	public class ChineseIdentityErrorDescriber : IdentityErrorDescriber
 	{

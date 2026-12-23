@@ -1,6 +1,7 @@
 ﻿using tHerdBackend.Infra.Helpers;
 using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Distributed;
 using System.ComponentModel.DataAnnotations;
@@ -10,6 +11,8 @@ using System.Threading.Tasks;
 using tHerdBackend.Core.Interfaces.SYS;
 using tHerdBackend.Infra.DBSetting;
 using tHerdBackend.Infra.Models;
+using tHerdBackend.Services.Common;
+using tHerdBackend.SharedApi.Infrastructure;
 
 namespace tHerdBackend.SharedApi.Controllers.Module.MKT
 {
@@ -22,7 +25,7 @@ namespace tHerdBackend.SharedApi.Controllers.Module.MKT
         private readonly ISysAssetFileService _fileService;
         private readonly IDistributedCache _cache;
         private readonly ILogger<NewsletterController> _logger;
-        private readonly IConfiguration _cfg;
+        private readonly FrontSite _site;
 
         // 同一個信箱 10 分鐘內只寄一次；同一個 IP 一小時最多 5 次
         private static readonly TimeSpan EmailCooldown = TimeSpan.FromMinutes(10);
@@ -30,17 +33,18 @@ namespace tHerdBackend.SharedApi.Controllers.Module.MKT
         private const int MaxPerIpPerWindow = 5;
 
         public NewsletterController(IEmailSender emailSender, tHerdDBContext db, ISysAssetFileService fileService,
-            IDistributedCache cache, ILogger<NewsletterController> logger, IConfiguration cfg)
+            IDistributedCache cache, ILogger<NewsletterController> logger, FrontSite site)
         {
             _emailSender = emailSender;
             _db = db;
             _fileService = fileService;
             _cache = cache;
             _logger = logger;
-            _cfg = cfg;
+            _site = site;
         }
 
         [HttpPost("subscribe")]
+        [EnableRateLimiting(RateLimits.Mail)]
         public async Task<IActionResult> Subscribe([FromBody] SubscribeDto dto)
         {
             var email = dto?.Email?.Trim();
@@ -164,7 +168,7 @@ namespace tHerdBackend.SharedApi.Controllers.Module.MKT
             if (Uri.TryCreate(link, UriKind.Absolute, out var abs))
                 return abs.Scheme == Uri.UriSchemeHttp || abs.Scheme == Uri.UriSchemeHttps ? abs.ToString() : null;
             if (link.StartsWith("/") && !link.StartsWith("//") && !link.StartsWith("/\\"))
-                return (_cfg["MKT:Newsletter:FrontBaseUrl"] ?? "http://localhost:5173").TrimEnd('/') + link;
+                return _site.Url(link);
             return null;
         }
 

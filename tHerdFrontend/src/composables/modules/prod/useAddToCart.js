@@ -30,8 +30,6 @@ export function useAddToCart() {
     }
 
     try {
-      // 初始化 Auth（建立 guest / 取得 user）
-      await auth.init()
       const sessionId = await auth.ensureGuest()
 
       // 組 payload

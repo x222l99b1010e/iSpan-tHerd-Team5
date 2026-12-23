@@ -6,8 +6,7 @@ using tHerdBackend.Core.DTOs.CNT;
 using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Interfaces.CNT;
 using tHerdBackend.Infra.Models;
-
-
+using tHerdBackend.Services.Common;
 
 namespace tHerdBackend.SharedApi.Controllers.Module.CNT
 {
@@ -18,27 +17,23 @@ namespace tHerdBackend.SharedApi.Controllers.Module.CNT
 	{
 		private readonly ICntPurchaseService _svc;
 		private readonly tHerdDBContext _db;
-		private readonly IConfiguration _cfg;
+		private readonly FrontSite _site;
 		private readonly IWebHostEnvironment _env;
 		private readonly ILogger<CntPurchaseController> _logger;
 
 		public CntPurchaseController(
 			ICntPurchaseService svc,
 			tHerdDBContext db,
-			IConfiguration cfg,
+			FrontSite site,
 			IWebHostEnvironment env,
 			ILogger<CntPurchaseController> logger)
 		{
 			_svc = svc;
 			_db = db;
-			_cfg = cfg;
+			_site = site;
 			_env = env;
 			_logger = logger;
 		}
-
-		/// <summary>付款完成、取消後導回的前台網址（設定值 Cnt:FrontBaseUrl，沒設就用本機前台）</summary>
-		private string FrontBaseUrl =>
-			(_cfg["Cnt:FrontBaseUrl"] ?? "http://localhost:5173").TrimEnd('/');
 
 		// 建立 / 重新使用購買紀錄
 		[HttpPost("articles/{id:int}/purchase")]
@@ -107,14 +102,14 @@ namespace tHerdBackend.SharedApi.Controllers.Module.CNT
 			{
 				case PurchaseConfirmResult.Paid:
 				case PurchaseConfirmResult.AlreadyPaid:
-					return Redirect($"{FrontBaseUrl}/cnt/article/{outcome.PageId}?paid=1");
+					return Redirect(_site.Url($"/cnt/article/{outcome.PageId}?paid=1"));
 
 				case PurchaseConfirmResult.NotFound:
-					return Redirect($"{FrontBaseUrl}/cnt/articles?payfail=1");
+					return Redirect(_site.Url("/cnt/articles?payfail=1"));
 
 				default:
 					// 交易編號不符、LINE Pay 回覆不成立、連不上 LINE Pay：回文章頁並標示付款失敗
-					return Redirect($"{FrontBaseUrl}/cnt/article/{outcome.PageId}?payfail=1");
+					return Redirect(_site.Url($"/cnt/article/{outcome.PageId}?payfail=1"));
 			}
 		}
 
@@ -134,9 +129,9 @@ namespace tHerdBackend.SharedApi.Controllers.Module.CNT
 				.FirstOrDefaultAsync(ct);
 
 			if (pageId == null)
-				return Redirect($"{FrontBaseUrl}/cnt/articles?cancel=1");
+				return Redirect(_site.Url("/cnt/articles?cancel=1"));
 
-			return Redirect($"{FrontBaseUrl}/cnt/article/{pageId.Value}?cancel=1");
+			return Redirect(_site.Url($"/cnt/article/{pageId.Value}?cancel=1"));
 		}
 
 		// 會員中心：我購買的文章

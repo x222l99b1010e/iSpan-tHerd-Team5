@@ -1,10 +1,12 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using tHerdBackend.Core.DTOs.CS;
 using tHerdBackend.Core.DTOs.USER;
 using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Interfaces.CS;
 using tHerdBackend.Core.ValueObjects;
+using tHerdBackend.SharedApi.Infrastructure;
 
 /// <summary>
 /// 前台客服工單。全部工單清單與客服回覆只在後台（CS／CsTickets）操作，這裡不提供。
@@ -73,6 +75,7 @@ public class CsTicketsController : ControllerBase
     [HttpPost("create")]
     [AllowAnonymous]
     [RequestSizeLimit(6_000_000)]
+    [EnableRateLimiting(RateLimits.Submit)]
     public async Task<ActionResult<ApiResponse<object>>> CreateAsync([FromForm] TicketIn dto, IFormFile? image)
     {
         var userNumberId = CurrentUserNumberId();

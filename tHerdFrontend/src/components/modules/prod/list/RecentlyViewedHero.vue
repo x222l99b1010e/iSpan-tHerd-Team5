@@ -35,8 +35,8 @@
 <script setup>
 import { ref, onMounted, onBeforeUnmount, computed } from 'vue'
 import ProductCard from '@/components/modules/prod/card/RecentlyViewedCard.vue'
+import { RECENTLY_VIEWED_CHANGED, readRecentlyViewed } from '@/utils/recentlyViewed'
 
-const STORAGE_KEY = 'recently_viewed_products'
 const rawRecentProducts = ref([])
 const scrollContainer = ref(null)
 
@@ -46,7 +46,6 @@ function handleAddToCart(product) {
   // 統一由這裡往上發送
   // 讓 ProductDetail.vue 的 @add-to-cart 正確接收到商品物件
   if (product) {
-    console.log('🛒 最近瀏覽點擊加入購物車:', product.productName)
     emit('add-to-cart', product)
   }
 }
@@ -67,8 +66,7 @@ const recentProducts = computed(() =>
 )
 
 function loadRecentlyViewed() {
-  const list = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]')
-  rawRecentProducts.value = Array.isArray(list) ? list : []
+  rawRecentProducts.value = readRecentlyViewed()
 }
 
 function scrollLeft() {
@@ -80,16 +78,12 @@ function scrollRight() {
     scrollContainer.value.scrollBy({ left: 300, behavior: 'smooth' })
 }
 
-function handleRecentlyViewedUpdated() {
-  loadRecentlyViewed()
-}
-
 onMounted(() => {
   loadRecentlyViewed()
-  window.addEventListener('recently-viewed-updated', handleRecentlyViewedUpdated)
+  window.addEventListener(RECENTLY_VIEWED_CHANGED, loadRecentlyViewed)
 })
 onBeforeUnmount(() => {
-  window.removeEventListener('recently-viewed-updated', handleRecentlyViewedUpdated)
+  window.removeEventListener(RECENTLY_VIEWED_CHANGED, loadRecentlyViewed)
 })
 </script>
 

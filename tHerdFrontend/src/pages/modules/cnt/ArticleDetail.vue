@@ -711,7 +711,6 @@ async function loadPage() {
 
   // 3. 從後端拿文章詳情
   const res = await getArticleDetail(pageId);
-  console.log('detail API 回傳', res);   // 👈 這行看一下實際回傳
   if (res) {
     canViewFullContent.value = res.canViewFullContent ?? true;
     if (res.data) {
@@ -848,18 +847,13 @@ const igIconSvg = `
 
 // ===== 付費遮罩 CTA（示範用）=====
 function onLogin() {
-  const returnUrl = route.fullPath || route.path || `/cnt/article/${route.params.id}`
-
-  router.push({
-    name: 'userlogin',  // ✅ 換成真正存在的 route name
-    query: { returnUrl },
-  })
+  router.push({ name: 'userlogin', query: { redirect: route.fullPath } })
 }
 
 async function onPurchase() {
   // 1) 沒登入先導去登入
   if (!isLogin.value) {
-    router.push({ name: 'userlogin', query: { returnUrl: route.fullPath } });
+    onLogin();
     return;
   }
 
@@ -872,7 +866,6 @@ async function onPurchase() {
 
     // 3) 建立 / 取得訂單（後端會回 PurchaseSummaryDto）
     const summary = await cntArticlesApi.createPurchase(pageId, "LINEPAY");
-    console.log("建立訂單成功", summary);
     lastPurchase.value = summary;
 
     // 4) 取出付款網址（不同命名都試一下）

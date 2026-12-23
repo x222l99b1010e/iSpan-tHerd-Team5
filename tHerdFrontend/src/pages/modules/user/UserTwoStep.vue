@@ -1,136 +1,170 @@
-<!-- /src/pages/modules/user/UserTwoStep.vue -->
 <template>
-  <div class="container py-4" style="max-width:720px">
-    <h2 class="mb-2" style="font-weight:bold">兩步驗證</h2>
-    <p class="text-muted">使用驗證器 App（Google Authenticator / 1Password / Microsoft Authenticator 等）產生 6 位數驗證碼。</p>
+  <div class="container py-4 page">
+    <h1 class="h3 fw-bold mb-2">兩步驟驗證</h1>
+    <p class="text-muted">
+      登入時除了密碼，再輸入手機驗證器 App（Google Authenticator、Microsoft Authenticator、1Password 等）產生的 6 位數字。就算密碼被別人知道，沒有您的手機也登不進來。
+    </p>
 
-    <div class="card p-3 mb-3">
-      <h5 class="mb-2">步驟 1：設定驗證器</h5>
-      <div v-if="busySetup" class="text-muted">載入中…</div>
-      <div v-else>
-        <!-- ★ 新增：QR Code 圖片 -->
-        <div v-if="qrDataUrl" class="mb-2">
-          <img :src="qrDataUrl" alt="Authenticator QR" style="width:220px;height:220px;border:1px solid #eee;border-radius:8px;padding:6px;background:#fff" />
-        </div>
-        <div class="mb-2">
-          <div class="small text-muted">金鑰（如無法掃 QR 可手動輸入）：</div>
-          <code class="fs-5">{{ sharedKey || '—' }}</code>
-        </div>
-        <div class="mb-2" v-if="authenticatorUri">
-          <a :href="authenticatorUri" target="_blank">以支援的驗證器開啟（otpauth URI）</a>
-        </div>
-        <div class="small text-muted">Issuer：{{ issuerHint }}</div>
-      </div>  
+    <div v-if="loadError" class="alert alert-danger" role="alert">
+      {{ loadError }} <button type="button" class="btn btn-sm btn-outline-danger ms-2" @click="load">重新載入</button>
     </div>
+    <p v-else-if="!status" class="text-muted">載入中…</p>
 
-    <div class="card p-3 mb-3">
-      <h5 class="mb-2">步驟 2：輸入 6 位數驗證碼以啟用或停用</h5>
-      <div class="d-flex gap-2">
-        <input class="form-control" v-model.trim="code" maxlength="6" placeholder="000000" style="max-width:160px" />
-        <button class="btn btn-primary" :disabled="busyEnable || code.length !== 6" @click="enable2fa">
-          {{ busyEnable ? '驗證中…' : '啟用 2FA' }}
-        </button>
-        <button class="btn btn-outline-danger ms-auto" :disabled="busyDisable || code.length !== 6" @click="disable2fa">停用 2FA</button>
+    <template v-else>
+      <!-- 剛啟用：復原碼只在這時候看得到 -->
+      <div v-if="recoveryCodes.length" class="card p-3 mb-3 border-success">
+        <h2 class="h5">已經啟用，請保存這 {{ recoveryCodes.length }} 組復原碼</h2>
+        <p>手機遺失或換手機時，可以用復原碼代替驗證碼登入，每組只能用一次。<strong>離開這一頁之後就看不到了</strong>，請抄下來或存到密碼管理工具。</p>
+        <ul class="codes">
+          <li v-for="item in recoveryCodes" :key="item"><code>{{ item }}</code></li>
+        </ul>
+        <div>
+          <button type="button" class="btn btn-outline-secondary" @click="copyCodes">複製全部</button>
+        </div>
       </div>
-      <div v-if="msg" :class="['alert', isErr ? 'alert-danger' : 'alert-success', 'mt-3', 'py-2']">{{ msg }}</div>
-    </div>
 
-    <div class="card p-3" v-if="recoveryCodes.length">
-      <h5>復原碼（請妥善保存）</h5>
-      <p class="text-muted">當無法使用驗證器時，可用任一組復原碼通過驗證（每組只能用一次）。</p>
-      <ul class="mb-0">
-        <li v-for="c in recoveryCodes" :key="c"><code>{{ c }}</code></li>
-      </ul>
-    </div>
+      <!-- 已啟用 -->
+      <form v-if="status.isEnabled" class="card p-3" @submit.prevent="disable">
+        <h2 class="h5"><span class="badge text-bg-success me-2">已啟用</span>停用兩步驟驗證</h2>
+        <p>
+          復原碼還剩 {{ status.recoveryCodesLeft }} 組。
+          <template v-if="status.recoveryCodesLeft < 3">快用完了，請停用後再重新設定一次，就會有新的復原碼。</template>
+          換手機時也請先停用，再用新手機重新設定。
+        </p>
+        <label class="form-label" for="disable-code">輸入驗證器的 6 位數字，或一組復原碼</label>
+        <input id="disable-code" v-model.trim="code" class="form-control code-input" maxlength="20" autocomplete="one-time-code" />
+        <div v-if="error" class="alert alert-danger py-2 mt-3 mb-0" role="alert">{{ error }}</div>
+        <div class="mt-3">
+          <button class="btn btn-outline-danger" :disabled="busy || code.length < 6">{{ busy ? '處理中…' : '停用' }}</button>
+        </div>
+      </form>
+
+      <div v-else-if="!status.hasPassword" class="alert alert-info">
+        這個帳號用 Google 登入，還沒有密碼。要啟用兩步驟驗證，請先登出，在登入頁按「忘記密碼」設定一組密碼。
+      </div>
+
+      <!-- 設定第一步：確認是本人 -->
+      <form v-else-if="!setup" class="card p-3" @submit.prevent="start">
+        <h2 class="h5"><span class="badge text-bg-secondary me-2">未啟用</span>開始設定</h2>
+        <label class="form-label" for="setup-password">先輸入登入密碼，確認是您本人</label>
+        <input id="setup-password" v-model="password" type="password" class="form-control" autocomplete="current-password" maxlength="100" />
+        <div v-if="error" class="alert alert-danger py-2 mt-3 mb-0" role="alert">{{ error }}</div>
+        <div class="mt-3">
+          <button class="btn btn-primary" :disabled="busy || !password">{{ busy ? '處理中…' : '下一步' }}</button>
+        </div>
+      </form>
+
+      <!-- 設定第二步：掃描 -->
+      <form v-else class="card p-3" @submit.prevent="enable">
+        <h2 class="h5">用驗證器 App 掃描</h2>
+        <img v-if="qrCode" :src="qrCode" alt="驗證器要掃描的 QR 碼" class="qr" />
+        <p class="small text-muted mt-2">不能掃描時，在 App 選「輸入設定金鑰」，填入：<br /><code class="fs-6">{{ setup.sharedKey }}</code></p>
+        <label class="form-label" for="enable-code">輸入 App 顯示的 6 位數字</label>
+        <input id="enable-code" v-model.trim="code" class="form-control code-input" maxlength="7" inputmode="numeric" autocomplete="one-time-code" placeholder="000000" />
+        <div v-if="error" class="alert alert-danger py-2 mt-3 mb-0" role="alert">{{ error }}</div>
+        <div class="mt-3 d-flex gap-2">
+          <button class="btn btn-primary" :disabled="busy || code.length < 6">{{ busy ? '驗證中…' : '啟用' }}</button>
+          <button type="button" class="btn btn-link" :disabled="busy" @click="setup = null">取消</button>
+        </div>
+      </form>
+    </template>
   </div>
 </template>
 
 <script setup>
-import { onMounted, ref,nextTick  } from 'vue'
-import { http } from '@/api/http'
+import { onMounted, ref } from 'vue'
+import { ElMessage } from 'element-plus'
 import QRCode from 'qrcode'
+import { http, errorText } from '@/api/http'
 
-const busySetup = ref(true)
-const busyEnable = ref(false)
-const busyDisable = ref(false)
-const sharedKey = ref('')
-const authenticatorUri = ref('')
-const issuerHint = 'tHerd' // 與後端 issuer 保持一致
-const qrDataUrl = ref('') 
-const code = ref('')
-const msg = ref('')
-const isErr = ref(false)
+const status = ref(null)
+const loadError = ref('')
+const setup = ref(null)
+const qrCode = ref('')
 const recoveryCodes = ref([])
+const password = ref('')
+const code = ref('')
+const busy = ref(false)
+const error = ref('')
 
-async function genQr () {          // ★ 新增：把 otpauth URI 轉成 QR data URL
-  if (!authenticatorUri.value) {
-    qrDataUrl.value = ''
-    return
+async function load() {
+  loadError.value = ''
+  try {
+    const { data } = await http.get('/auth/2fa')
+    status.value = data.data
+  } catch (e) {
+    loadError.value = errorText(e, '沒有讀到目前的設定')
   }
-  // 等 DOM 稍微穩定（非必要，但較穩），再產圖
-  await nextTick()
-  qrDataUrl.value = await QRCode.toDataURL(authenticatorUri.value, {
-    width: 220,    // 你可以調整
-    margin: 1,
-    errorCorrectionLevel: 'M'
+}
+
+async function run(work) {
+  busy.value = true
+  error.value = ''
+  try {
+    await work()
+    password.value = ''
+    code.value = ''
+  } catch (e) {
+    error.value = errorText(e)
+  } finally {
+    busy.value = false
+  }
+}
+
+const start = () =>
+  run(async () => {
+    const { data } = await http.post('/auth/2fa/setup', { password: password.value })
+    qrCode.value = await QRCode.toDataURL(data.data.authenticatorUri, { width: 220, margin: 1 })
+    setup.value = data.data
   })
-}
 
-async function refreshMeDetailBadge() {
-  try {
-    const { data } = await http.get('/user/me/detail')
-    // 若你想即時同步到側欄，可以透過全域 store 或 event bus 告知；
-    // 簡化作法：當前頁面顯示提示即可，側欄下次進頁或刷新會自己抓。
-  } catch {}
-}
-
-async function loadSetup() {
-  busySetup.value = true
-  try {
-    const { data } = await http.get('/auth/2fa/setup')
-    sharedKey.value = data.sharedKey || ''
-    authenticatorUri.value = data.authenticatorUri || ''
-    await genQr() //★ 新增：載到 otpauth 後立刻產 QR
-  } catch (e) {
-    msg.value = '讀取設定資料失敗，請稍後再試'
-    isErr.value = true
-  } finally {
-    busySetup.value = false
-  }
-}
-async function enable2fa() {
-  msg.value = ''
-  isErr.value = false
-  recoveryCodes.value = []
-  busyEnable.value = true
-  try {
+const enable = () =>
+  run(async () => {
     const { data } = await http.post('/auth/2fa/enable', { code: code.value })
-    recoveryCodes.value = data.recoveryCodes || []
-    msg.value = '已成功啟用 2FA！請妥善保存復原碼。'
-    await refreshMeDetailBadge() // 可選
-  } catch (e) {
-    msg.value = e?.response?.data?.error || '啟用失敗，請確認驗證碼或稍後再試'
-    isErr.value = true
-  } finally {
-    busyEnable.value = false
-  }
-}
-async function disable2fa() {
-  msg.value = ''
-  isErr.value = false
-  busyDisable.value = true
-  try {
+    recoveryCodes.value = data.data
+    setup.value = null
+    qrCode.value = ''
+    await load()
+  })
+
+const disable = () =>
+  run(async () => {
     await http.post('/auth/2fa/disable', { code: code.value })
-    msg.value = '已停用 2FA。'
-    await loadSetup()
-    await refreshMeDetailBadge() // 可選
-  } catch (e) {
-    msg.value = e?.response?.data?.error || '停用失敗，請稍後再試'
-    isErr.value = true
-  } finally {
-    busyDisable.value = false
+    recoveryCodes.value = []
+    ElMessage.success('已經停用兩步驟驗證')
+    await load()
+  })
+
+async function copyCodes() {
+  try {
+    await navigator.clipboard.writeText(recoveryCodes.value.join('\n'))
+    ElMessage.success('已經複製')
+  } catch {
+    ElMessage.error('瀏覽器不允許複製，請手動選取')
   }
 }
 
-onMounted(loadSetup)
+onMounted(load)
 </script>
+
+<style scoped>
+.page {
+  max-width: 720px;
+}
+.code-input {
+  max-width: 220px;
+}
+.qr {
+  width: 220px;
+  height: 220px;
+  padding: 6px;
+  border: 1px solid #eee;
+  border-radius: 8px;
+}
+.codes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 4px 16px;
+  padding-left: 1.2rem;
+}
+</style>

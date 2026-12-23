@@ -55,10 +55,9 @@
             <ul class="dropdown-menu dropdown-menu-end">
               <li v-if="!isLogin"><a class="dropdown-item"  @click.prevent="$router.push({ name: 'userlogin', query: { redirect: $route.fullPath }})" href="#">登入</a></li>
               <li v-if="!isLogin"><a class="dropdown-item"  @click.prevent="$router.push({ name: 'userregister' })" href="#">註冊</a></li>
-              <li v-if="isLogin"><a class="dropdown-item"  @click="onLogout" href="#">登出</a></li>
+              <li v-if="isLogin"><a class="dropdown-item"  @click.prevent="signOut" href="#">登出</a></li>
               <li><hr class="dropdown-divider" /></li>
               <li><a class="dropdown-item"  @click.prevent="$router.push({ name: 'userme' })" href="#">我的帳戶</a></li>
-              <!-- 修正完在把我的帳戶新增：v-if="isLogin" -->
             </ul>
           </div>
           <!-- 訂單 -->
@@ -141,13 +140,17 @@
 </template>
 
 <script>
-import { Dropdown } from 'bootstrap'
 import { mapStores } from 'pinia'
 import { useAuthStore } from '@/stores/auth'
 import { useCartStore } from '@/composables/modules/prod/cartStore'
+import { useSignOut } from '@/composables/useSignOut'
 
 export default {
   name: 'AppHeader',
+
+  setup() {
+    return { signOut: useSignOut() }
+  },
 
   computed: {
     // 讓 this.authStore 可用，且能即時反應登入狀態
@@ -162,41 +165,20 @@ export default {
   data() {
     return {
       searchQuery: '',
-      cartCount: 0,
     };
   },
 
   mounted() {
-    // 確保刷新頁面後能從 storage 載回登入狀態
-    this.authStore.init?.()
-
-    // 🔹 確保 Pinia 實例已建立後再載入
     this.cartStore.refreshCartCount()
-
-    const btn = this.$el.querySelector('.dropdown > [data-bs-toggle="dropdown"]')
-    if (!btn) return
-
-    const inst = Dropdown.getOrCreateInstance(btn, { autoClose: true })
-
-    // 捕獲階段先攔，避免其他全域 click 監聽吃掉事件
-    this.__onClickCapture = (e) => {
-      e.preventDefault()
-      e.stopImmediatePropagation()
-      inst.toggle()
-    }
-    btn.addEventListener('click', this.__onClickCapture, { capture: true })
-  },
-
-  beforeUnmount() {
-    const btn = this.$el.querySelector('.dropdown > [data-bs-toggle="dropdown"]')
-    if (btn && this.__onClickCapture) {
-      btn.removeEventListener('click', this.__onClickCapture, { capture: true })
-    }
   },
   
   watch: {
     '$route.query.q'(value) {
       if (this.$route.name === 'product-main-search') this.searchQuery = value ?? ''
+    },
+    // 登入、登出後換成另一個人的購物車
+    isLogin() {
+      this.cartStore.refreshCartCount()
     },
   },
 
@@ -237,15 +219,6 @@ export default {
   goToOrders() {
     this.$router.push('/orders'); 
   },
-  
-  async onLogout() {
-      const ok = window.confirm('確定要登出嗎？');
-  if (!ok) return; // 使用者按了取消
-
-  await this.authStore.logout();
-  this.$router.replace({ name: 'home' });
-      
-    },
 },
 };
 </script>

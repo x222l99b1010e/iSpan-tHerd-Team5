@@ -44,6 +44,7 @@
 import AppButton from '@/components/ui/AppButton.vue'
 import { useRouter } from 'vue-router'
 import Swal from 'sweetalert2'
+import { useAuthStore } from '@/stores/auth'
 
 export default {
   name: 'PromoBanner',
@@ -54,10 +55,10 @@ export default {
   },
   setup() {
     const router = useRouter()
+    const auth = useAuthStore()
 
     async function goToGame() {
-      const token = localStorage.getItem('accessToken')
-      if (!token) {
+      if (!auth.isAuthenticated) {
         await Swal.fire({
           icon: 'warning',
           title: '請先登入會員',
@@ -78,14 +79,12 @@ export default {
           }
         }).then((result) => {
           if (result.isConfirmed) {
-            // ✅ 導向 UserLogin 頁面（可用 name 或 path）
-            router.push({ name: 'userlogin' })
+            router.push({ name: 'userlogin', query: { redirect: '/mkt/game' } })
           }
         })
         return
       }
 
-      // ✅ 已登入 → 前往遊戲頁面
       router.push('/mkt/game')
     }
 

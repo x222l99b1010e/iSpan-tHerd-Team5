@@ -1,29 +1,19 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using tHerdBackend.Core.Abstractions.Security;
-
 namespace tHerdBackend.Core.Abstractions.Security
 {
+	/// <summary>前台登入的續期憑證。資料庫只存雜湊，明文只在發出的那一次拿得到</summary>
 	public interface IRefreshTokenService
 	{
-		// 建立 refresh：回傳「明文 token」(給前端) 與 保存後的資訊
-		Task<(string plainToken, RefreshTokenInfo saved)> IssueAsync(
-			string userId, string jwtId, TimeSpan? lifetime = null);
+		Task<string> IssueAsync(string userId, string jwtId, TimeSpan lifetime);
 
-		// 由明文 refresh 驗證有效性：回傳 userId 與目前這顆 token 的資訊
-		Task<(string userId, RefreshTokenInfo current)> ValidateAsync(string refreshTokenPlain);
+		/// <summary>檢查憑證還能不能用；不能用時丟 SecurityTokenException</summary>
+		Task<RefreshTokenInfo> ValidateAsync(string refreshTokenPlain);
 
-		// 旋轉：撤銷 current + 產生新 refresh，回傳新明文與保存後資訊
-		Task<(string plainToken, RefreshTokenInfo saved)> RotateAsync(
-			RefreshTokenInfo current, string newJwtId, string userId, TimeSpan? lifetime = null);
+		/// <summary>換一張新的，舊的作廢；不能換時丟 SecurityTokenException</summary>
+		Task<string> RotateAsync(RefreshTokenInfo current, string newJwtId, TimeSpan lifetime);
 
-		// 撤銷指定的 token
 		Task RevokeAsync(long tokenId, string reason = "revoked");
 
-		// 撤銷這個使用者所有還有效的 refresh token（重設密碼、偵測到重放時用）
+		/// <summary>這個帳號的所有裝置都要重新登入</summary>
 		Task RevokeAllForUserAsync(string userId, string reason = "revoked");
 	}
 }

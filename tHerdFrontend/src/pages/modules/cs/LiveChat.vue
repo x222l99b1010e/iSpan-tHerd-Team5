@@ -65,7 +65,7 @@ onMounted(async () => {
   // 有登入就帶會員 token（伺服器依身分決定聊天室；沒登入以訪客身分連線）
   connection = new signalR.HubConnectionBuilder()
     .withUrl(`${API_ORIGIN}/chatHub`, {
-      accessTokenFactory: () => auth.accessToken || '',
+      accessTokenFactory: () => auth.getFreshToken(),
     })
     .withAutomaticReconnect()
     .build()

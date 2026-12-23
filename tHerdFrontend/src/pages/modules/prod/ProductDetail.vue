@@ -96,6 +96,7 @@ import ProductTabs from '@/components/modules/prod/detail/ProductTabs.vue'
 import RecentlyViewedHero from '@/components/modules/prod/list/RecentlyViewedHero.vue'
 import { http } from '@/api/http'
 import { useAuthStore } from '@/stores/auth'
+import { addRecentlyViewed, updateRecentlyViewed } from '@/utils/recentlyViewed'
 
 // 加入購物車
 import { useAddToCart } from '@/composables/modules/prod/useAddToCart'
@@ -174,16 +175,9 @@ const loadProduct = async () => {
 /* 🕒 記錄最近瀏覽商品 */
 function saveRecentlyViewed(p) {
   if (!p) return
-  const key = 'recently_viewed_products'
-  let list = JSON.parse(localStorage.getItem(key)) || []
-
-  // 移除重複
-  list = list.filter(x => x.productId !== p.productId)
-
-  // 儲存完整資料
-  list.unshift({
+  addRecentlyViewed({
     productId: p.productId,
-    mainSkuId: p.mainSkuId || p.productId, // ✅ 主 SKU
+    mainSkuId: p.mainSkuId || p.productId,
     productName: p.productName,
     brandName: p.brandName,
     imageUrl: p.imageUrl || '',
@@ -194,20 +188,14 @@ function saveRecentlyViewed(p) {
     salePrice: p.salePrice || 0,                      // 折扣價
     badgeName: p.badgeName || null,                   // 顯示標章
 
-    // 新增：即時同步收藏 / 按讚數
     favoriteCount: p.favoriteCount || 0,
     likeCount: p.likeCount || 0
   })
-
-  // 最多只留 10 筆
-  if (list.length > 10) list = list.slice(0, 10)
-
-  localStorage.setItem(key, JSON.stringify(list))
-  window.dispatchEvent(new CustomEvent('recently-viewed-updated'))
 }
 
 /* ❤️ 讀取收藏清單 */
 async function loadFavoriteIds() {
+  if (!auth.isAuthenticated) return
   try {
     const { data } = await http.get('/user/favorites/ids')
     favoriteIds.value = Array.isArray(data) ? data : []
@@ -233,16 +221,10 @@ async function checkLikeStatus() {
 }
 
 function updateRecentlyViewedStats(updatedProduct) {
-  const key = 'recently_viewed_products'
-  let list = JSON.parse(localStorage.getItem(key)) || []
-  const idx = list.findIndex(x => x.productId === updatedProduct.productId)
-
-  if (idx !== -1) {
-    list[idx].favoriteCount = updatedProduct.favoriteCount || 0
-    list[idx].likeCount = updatedProduct.likeCount || 0
-    localStorage.setItem(key, JSON.stringify(list))
-    window.dispatchEvent(new CustomEvent('recently-viewed-updated'))
-  }
+  updateRecentlyViewed(updatedProduct.productId, {
+    favoriteCount: updatedProduct.favoriteCount || 0,
+    likeCount: updatedProduct.likeCount || 0,
+  })
 }
 
 /**
@@ -298,7 +280,7 @@ async function handleAddToCart(fromSkuOrProduct = null, qty = quantity.value) {
 /* ❤️ 收藏切換 */
 const handleToggleFavorite = async () => {
   if (!product.value) return
-  if (!auth?.user) return router.push({ name: 'userlogin', query: { returnUrl: route.fullPath } })
+  if (!auth?.user) return router.push({ name: 'userlogin', query: { redirect: route.fullPath } })
   if (togglingFavorite.value) return
 
   togglingFavorite.value = true
@@ -325,7 +307,7 @@ const handleToggleFavorite = async () => {
 const handleToggleLike = async () => {
   if (!product.value) return
   if (!auth?.user) {
-    return router.push({ name: 'userlogin', query: { returnUrl: route.fullPath } })
+    return router.push({ name: 'userlogin', query: { redirect: route.fullPath } })
   }
   if (togglingLike.value) return
   togglingLike.value = true

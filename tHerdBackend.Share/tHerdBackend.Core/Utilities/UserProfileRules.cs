@@ -11,6 +11,7 @@ namespace tHerdBackend.Core.Utilities
 		public const int MaxAddressLength = 100;
 		public const int MaxPhoneLength = 20;
 		public const int MaxEmailLength = 256;
+		public const int MaxPasswordLength = 100;
 
 		/// <summary>密碼規則的說明與樣式，和 Program.cs 的 Identity 密碼設定一致（最後由 Identity 檢查，畫面只先提醒）</summary>
 		public const string PasswordHint = "密碼需至少 8 碼，並同時包含英文大寫、英文小寫、數字與符號（例如 ! @ #）。";
@@ -19,6 +20,8 @@ namespace tHerdBackend.Core.Utilities
 		/// <summary>性別選項：畫面的下拉與後端檢查都用這一份</summary>
 		public static readonly IReadOnlyList<string> Genders = new[] { "男", "女", "不透露" };
 		public const string DefaultGender = "不透露";
+
+		private const string DeletedEmailDomain = "@deleted.invalid";
 
 		private static readonly Regex PhonePattern = new(@"^[0-9+\-\s()#]{1,20}$", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
 
@@ -40,6 +43,11 @@ namespace tHerdBackend.Core.Utilities
 			if (!new System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(e)) return "Email 格式不正確";
 			return null;
 		}
+
+		/// <summary>已刪除帳戶的信箱：欄位必填而且不能重複，用收不到信的網域代替（.invalid 不會有人註冊）</summary>
+		public static string DeletedEmail(int userNumberId) => $"deleted-{userNumberId}{DeletedEmailDomain}";
+
+		public static bool IsDeletedEmail(string? email) => email?.EndsWith(DeletedEmailDomain, StringComparison.OrdinalIgnoreCase) == true;
 
 		public static string? CheckPhone(string? phone)
 		{

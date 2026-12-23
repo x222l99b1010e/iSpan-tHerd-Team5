@@ -1,8 +1,8 @@
-// /src/stores/auth.ts
-import { defineStore } from 'pinia';
-import { http } from '@/api/http';
+import { defineStore } from 'pinia'
+import { http } from '@/api/http'
+import { clearRecentlyViewed } from '@/utils/recentlyViewed'
 
-export interface MeDto {
+export interface Member {
   id: string
   email: string
   name: string
@@ -10,212 +10,134 @@ export interface MeDto {
   roles: string[]
 }
 
-const TOKEN_KEYS = ['accessToken', 'accessExpiresAt', 'refreshToken']
-
-// 登入時取消「記住我」，token 放在 sessionStorage（關掉分頁就沒了）；其他情況放 localStorage。
-// 讀取兩邊都找，寫入（續期）時寫回原本放的那一邊，清除時兩邊都清。
-function readStored(key: string): string {
-  return localStorage.getItem(key) ?? sessionStorage.getItem(key) ?? ''
+/** 後端登入類端點的回應：成功時有 accessToken，還差一步時是另外兩個欄位之一 */
+export interface SignInResult {
+  accessToken?: string
+  expiresAt?: string
+  user?: Member
+  twoFactorTicket?: string
+  needsEmailConfirm?: boolean
 }
-function currentTokenStorage(): Storage {
-  return !localStorage.getItem('accessToken') && sessionStorage.getItem('accessToken')
-    ? sessionStorage
-    : localStorage
+
+type EndReason = 'logout' | 'expired' | 'other-tab'
+
+// 登入憑證只放在記憶體，續期憑證在 HttpOnly cookie，被注入的腳本都拿不走。
+// 瀏覽器只記「有登入過、是哪個會員」，用來決定開網頁時要不要續期，也讓其他分頁知道登入、登出
+const MEMBER_KEY = 'tHerd.member'
+
+// 舊版把憑證放在這裡
+const OLD_KEYS = ['accessToken', 'accessExpiresAt', 'refreshToken']
+
+const REFRESH_TIMEOUT = 8000
+
+let starting: Promise<void> | null = null
+let refreshing: Promise<boolean> | null = null
+
+/** 同一個瀏覽器的分頁共用一張續期憑證，一次只讓一個分頁換 */
+function oneTabAtATime<T>(work: () => Promise<T>): Promise<T> {
+  return navigator.locks ? navigator.locks.request('tHerd.refresh', work) : work()
 }
 
 export const useAuthStore = defineStore('auth', {
   state: () => ({
-    accessToken: '' as string,
-    accessExpiresAt: '' as string,
-    refreshToken: '' as string,
-    user: null as MeDto | null,
-    guestId: '' as string, 
-    _loadedFromStorage: false,   // 已載入 localStorage？
-    isReady: false,              // 前端可用的「初始化完成」旗標
+    accessToken: '',
+    expiresAt: '',
+    user: null as Member | null,
+    guestId: '',
+    endedBy: '' as EndReason | '',
   }),
 
   getters: {
-    isAuthenticated: (s) => !!s.accessToken, //（必要時可加入 expiresAt 檢查）
+    isAuthenticated: (state) => !!state.accessToken,
   },
 
   actions: {
-    loadFromStorage() {
-      if (this._loadedFromStorage) return
-      this.accessToken = readStored('accessToken')
-      this.accessExpiresAt = readStored('accessExpiresAt')
-      this.refreshToken = readStored('refreshToken')
-      this._loadedFromStorage = true
-      // ★ 同步 axios 預設標頭（避免第一個請求來得比攔截器還早的邊緣狀況）
-  if (this.accessToken) {
-    http.defaults.headers.common.Authorization = `Bearer ${this.accessToken}`
-  } else {
-    delete http.defaults.headers.common.Authorization
-  }
+    /** 開網頁時用續期憑證恢復登入。訪客不用等；伺服器沒有回應時先以訪客身分顯示 */
+    init(): Promise<void> {
+      return (starting ??= (async () => {
+        for (const key of OLD_KEYS) {
+          localStorage.removeItem(key)
+          sessionStorage.removeItem(key)
+        }
+        window.addEventListener('storage', (event) => this.followOtherTab(event))
+        if (localStorage.getItem(MEMBER_KEY)) await this.refresh()
+      })())
     },
 
-    setTokenPair(accessToken: string, accessExpiresAt: string, refreshToken?: string) {
-      if (!accessToken || !accessExpiresAt) return
-      const storage = currentTokenStorage()
-      this.accessToken = accessToken
-      this.accessExpiresAt = accessExpiresAt
-      if (refreshToken) {
-        this.refreshToken = refreshToken
-        storage.setItem('refreshToken', refreshToken)
-      }
-      storage.setItem('accessToken', accessToken)
-      storage.setItem('accessExpiresAt', accessExpiresAt)
-      http.defaults.headers.common.Authorization = `Bearer ${accessToken}`
+    /** 登入類端點回傳成功後，存下這個瀏覽器的登入狀態 */
+    signIn(result: SignInResult) {
+      this.accessToken = result.accessToken ?? ''
+      this.expiresAt = result.expiresAt ?? ''
+      this.user = result.user ?? null
+      this.endedBy = ''
+      if (this.user) localStorage.setItem(MEMBER_KEY, this.user.id)
     },
 
-    clear() {
-      this.accessToken = ''
-      this.accessExpiresAt = ''
-      this.refreshToken = ''
-      this.user = null
-      for (const k of TOKEN_KEYS) {
-        localStorage.removeItem(k)
-        sessionStorage.removeItem(k)
-      }
-      delete http.defaults.headers.common.Authorization
+    /** 換一張新的登入憑證；回傳還有沒有登入。連不上伺服器時不算登出，下次再試 */
+    refresh(): Promise<boolean> {
+      return (refreshing ??= oneTabAtATime(async () => {
+        try {
+          const { data } = await http.post('/auth/refresh', null, { timeout: REFRESH_TIMEOUT, skipRefresh: true })
+          this.signIn(data.data)
+          return true
+        } catch (error: any) {
+          if (error.response?.status === 401) this.end('expired')
+          return false
+        }
+      }).finally(() => {
+        refreshing = null
+      }))
     },
 
-    async loginWithExternalToken(
-  token: string,
-  opts: { rememberMe?: boolean; refreshToken?: string | null; accessTokenExpiresAt?: string | null } = {}
-) {
-  const rememberMe = opts.rememberMe !== false; // 預設 true
-  const storage = rememberMe ? localStorage : sessionStorage;
-  const otherStorage = rememberMe ? sessionStorage : localStorage;
-
-  // 狀態
-  this.accessToken = token;
-  if (opts.accessTokenExpiresAt) this.accessExpiresAt = opts.accessTokenExpiresAt;
-  if (opts.refreshToken) this.refreshToken = opts.refreshToken;
-
-  // 持久化（沿用你原本的 key 命名：accessToken / accessExpiresAt / refreshToken）
-  storage.setItem('accessToken', token);
-  if (opts.accessTokenExpiresAt) storage.setItem('accessExpiresAt', opts.accessTokenExpiresAt);
-  if (opts.refreshToken) storage.setItem('refreshToken', opts.refreshToken);
-
-  // 清掉另一個儲存區，避免兩邊同時殘留舊值
-  otherStorage.removeItem('accessToken');
-  otherStorage.removeItem('accessExpiresAt');
-  otherStorage.removeItem('refreshToken');
-
-  // 設定 http Authorization header
-  http.defaults.headers.common.Authorization = `Bearer ${token}`;
-
-  // 取使用者資料（失敗不拋錯，交給後續流程處理）
-  try {
-    const { data } = await http.get('/auth/me');
-    this.user = data;
-  } catch {
-    this.user = null;
-  }
-},
-
-async ensureGuest() {
-      if (this.guestId) return this.guestId
-      // 這一請求會讓後端建立/讀取 Session，回傳 guestId
-      const { data } = await http.get('/auth/guest')
-      this.guestId = data.guestId
-      return this.guestId
+    /** 要自己帶憑證的連線（聊天室）用：快過期就先換一張 */
+    async getFreshToken(): Promise<string> {
+      if (this.accessToken && new Date(this.expiresAt).getTime() - Date.now() < 60_000) await this.refresh()
+      return this.accessToken
     },
 
-    // ★ 取得/快取目前登入者
-     async ensureUser(force = false) {
-      if (!this.isAuthenticated) {
-        this.user = null
-        return null
-      }
-      if (this.user && !force) return this.user
-      const { data } = await http.get<MeDto>('/auth/me')  // 攔截器會自動帶 Authorization
-      this.user = data
-      return data
+    /** 改過個人資料後重讀，頁首的姓名才會跟著變 */
+    async reloadUser() {
+      const { data } = await http.get('/auth/me')
+      this.user = data.data
     },
-
-   // 供攔截器呼叫的刷新：只管 token，不變動 user
-    async refresh() {
-      if (!this.refreshToken) throw new Error('No refresh token')
-      const { data } = await http.post<{ accessToken: string; accessExpiresAt: string; refreshToken: string }>(
-        '/auth/refresh',
-        { refreshToken: this.refreshToken }
-      )
-      this.setTokenPair(data.accessToken, data.accessExpiresAt, data.refreshToken)
-      return data.accessToken
-    },
-
-    // ★ 新增：正式登入
-    async login(
-  email: string,
-  password: string,
-  opts?: { recaptchaToken?: string; rememberMe?: boolean }
-) {
-  const payload: any = { email, password };
-  if (opts?.recaptchaToken) payload.recaptchaToken = opts.recaptchaToken;
-  if (typeof opts?.rememberMe === 'boolean') payload.rememberMe = opts.rememberMe;
-
-  const { data } = await http.post('/auth/login', payload);
-
-  if (data.refreshToken) this.setTokenPair(data.accessToken, data.accessExpiresAt, data.refreshToken);
-  else this.setTokenPair(data.accessToken, data.accessExpiresAt);
-
-  if (data.user) this.user = data.user;
-  else await this.ensureUser(true);
-  return data;
-},
 
     async logout() {
       try {
-        if (this.refreshToken) {
-          await http.post('/auth/logout', { refreshToken: this.refreshToken })
-        }
-      } catch {
-        // 後端已過期/撤銷也無妨
+        await http.post('/auth/logout')
       } finally {
-        this.clear()
+        this.end('logout')
       }
     },
 
-    // ★ 新增：一次性初始化（頁面啟動或守門員等到它完成）
-    async init() {
-      if (this.isReady) return
-      this.loadFromStorage()
-      try {
-        if (this.accessToken) {
-          // 有 token 時嘗試拉一次 /auth/me（失敗就交給攔截器處理 refresh/清空）
-          await this.ensureUser()
-        } else {
-          this.user = null
-                // ★ 未登入就確保建立/讀取 guest Session
-      await this.ensureGuest()
-        }
-      } catch {
-        // 不拋錯，交給路由守門員處理導向
-      } finally {
-        this.isReady = true
+    /** 清掉這個瀏覽器的登入狀態與瀏覽紀錄，共用電腦的下一個人才不會看到 */
+    end(reason: EndReason) {
+      this.endedBy = reason
+      this.accessToken = ''
+      this.expiresAt = ''
+      this.user = null
+      if (reason !== 'other-tab') localStorage.removeItem(MEMBER_KEY)
+      clearRecentlyViewed()
+    },
+
+    followOtherTab(event: StorageEvent) {
+      if (event.key !== MEMBER_KEY) return
+      if (!event.newValue) {
+        if (this.isAuthenticated) this.end('other-tab')
+      } else if (!this.isAuthenticated) {
+        this.refresh()
+      } else if (event.newValue !== this.user?.id) {
+        // 另一個分頁換了帳號，畫面上還是前一個會員的資料
+        location.reload()
       }
     },
 
-    // ★ 開發專用：向後端拿固定測試 token
-  async devLogin() {
-  // const res = await http.post('/auth/dev-token');
-  // console.log('[DEV-LOGIN payload]', res.data, Object.keys(res.data));
-  // const { accessToken, accessExpiresAt } = res.data; // 先假設是這兩個鍵
-  // if (!accessToken || !accessExpiresAt) {
-  //   throw new Error('Bad payload: ' + JSON.stringify(res.data));
-  // }
-  // this.setToken(accessToken, accessExpiresAt);
-  // return res.data;
-  const { data } = await http.post<{
-        accessToken: string
-        accessExpiresAt: string
-        refreshToken?: string
-        user?: MeDto
-      }>('/auth/dev-token')
-      this.setTokenPair(data.accessToken, data.accessExpiresAt, data.refreshToken)
-      if (data.user) this.user = data.user
-      return data
-    }, 
+    /** 訪客購物車的編號，由後端放在 cookie */
+    async ensureGuest(): Promise<string> {
+      if (!this.guestId) {
+        const { data } = await http.get('/auth/guest')
+        this.guestId = data.data
+      }
+      return this.guestId
+    },
   },
-});
+})
