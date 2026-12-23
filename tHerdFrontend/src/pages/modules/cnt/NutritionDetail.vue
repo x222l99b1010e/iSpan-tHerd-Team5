@@ -1,7 +1,7 @@
 <!-- 一種食材的營養成分 -->
 <template>
   <div>
-    <router-link :to="{ name: 'cnt-nutrition' }" class="btn btn-sm teal-reflect-button mb-3">← 查詢其他食材</router-link>
+    <router-link :to="{ name: 'cnt-nutrition' }" class="btn btn-sm btn-outline-primary mb-3"><i class="bi bi-arrow-left"></i> 查詢其他食材</router-link>
 
     <div v-if="errorMessage" class="text-center py-5">
       <p class="fs-5">{{ errorMessage }}</p>
@@ -34,7 +34,7 @@
               <option :value="5">前 5 項</option>
               <option :value="10">前 10 項</option>
             </select>
-            <button type="button" class="btn btn-sm silver-reflect-button" :disabled="!chartOption" @click="exportPng"><i class="bi bi-download"></i> 匯出 PNG</button>
+            <button type="button" class="btn btn-sm btn-outline-primary" :disabled="!chartOption" @click="exportPng"><i class="bi bi-download"></i> 匯出 PNG</button>
           </div>
         </div>
         <EChart v-if="chartOption" :option="chartOption" :label="chartTitle" />
@@ -49,7 +49,9 @@
           <select v-model="sort" class="form-select form-select-sm w-auto" aria-label="排序">
             <option v-for="(text, value) in SORTS" :key="value" :value="value">{{ text }}</option>
           </select>
-          <button type="button" class="btn btn-sm silver-reflect-button" @click="toggleAll">{{ allOpen ? '全部收合' : '全部展開' }}</button>
+          <button type="button" class="btn btn-sm btn-outline-primary" @click="toggleAll">
+            <i class="bi" :class="allOpen ? 'bi-arrows-collapse' : 'bi-arrows-expand'"></i> {{ allOpen ? '全部收合' : '全部展開' }}
+          </button>
         </div>
         <p v-if="!groups.length" class="text-center text-muted py-4 mb-0">找不到符合的營養素</p>
         <div v-for="group in groups" :key="group.name" class="border rounded-3 mb-2 overflow-hidden">

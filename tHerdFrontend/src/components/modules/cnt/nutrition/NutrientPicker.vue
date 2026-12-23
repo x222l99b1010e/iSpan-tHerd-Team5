@@ -10,9 +10,11 @@
     </div>
     <div class="d-flex flex-wrap gap-2 mb-3">
       <input v-model.trim="keyword" type="search" class="form-control form-control-sm search" placeholder="搜尋營養素" aria-label="搜尋營養素" />
-      <button type="button" class="btn btn-sm silver-reflect-button" @click="toggleAll">{{ allOpen ? '全部收合' : '全部展開' }}</button>
-      <button type="button" class="btn btn-sm silver-reflect-button" :disabled="!canPickMore" @click="pickShown">勾選列出的</button>
-      <button type="button" class="btn btn-sm silver-reflect-button" :disabled="!picked.length" @click="picked = []">清空勾選</button>
+      <button type="button" class="btn btn-sm btn-outline-primary" @click="toggleAll">
+        <i class="bi" :class="allOpen ? 'bi-arrows-collapse' : 'bi-arrows-expand'"></i> {{ allOpen ? '全部收合' : '全部展開' }}
+      </button>
+      <button type="button" class="btn btn-sm btn-outline-primary" :disabled="!canPickMore" @click="pickShown"><i class="bi bi-check2-all"></i> 勾選列出的</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" :disabled="!picked.length" @click="picked = []"><i class="bi bi-x-lg"></i> 清空勾選</button>
     </div>
 
     <p v-if="errorMessage" class="text-center py-3 mb-0">
@@ -21,12 +23,20 @@
     </p>
     <p v-else-if="!groups.length" class="text-center text-muted py-3 mb-0">{{ analytes ? '找不到符合的營養素' : '載入中…' }}</p>
     <div v-for="group in groups" v-else :key="group.name" class="mb-3">
-      <button type="button" class="btn btn-sm rounded-pill fw-semibold px-3 group-button" :style="{ '--group-color': colorOf(group.name) }" :aria-expanded="isOpen(group.name)" @click="toggle(group.name)">
-        <i class="bi" :class="isOpen(group.name) ? 'bi-chevron-down' : 'bi-chevron-right'"></i> {{ group.name }}
-        <span v-if="countIn(group)">（已勾 {{ countIn(group) }}）</span>
+      <button
+        type="button"
+        class="btn w-100 text-start d-flex align-items-center gap-2 group-button"
+        :style="{ '--group-color': colorOf(group.name) }"
+        :aria-expanded="isOpen(group.name)"
+        @click="toggle(group.name)"
+      >
+        <span class="dot rounded-circle"></span>
+        <span class="fw-semibold">{{ group.name }}</span>
+        <span v-if="countIn(group)" class="badge rounded-pill count">已勾 {{ countIn(group) }}</span>
+        <i class="bi ms-auto" :class="isOpen(group.name) ? 'bi-chevron-down' : 'bi-chevron-right'"></i>
       </button>
       <div v-if="isOpen(group.name)" class="d-flex flex-wrap gap-2 mt-2">
-        <label v-for="analyte in group.items" :key="analyte.analyteId" class="item border rounded bg-light px-3 py-1">
+        <label v-for="analyte in group.items" :key="analyte.analyteId" class="item border rounded-pill px-3 py-1" :class="{ picked: picked.includes(analyte.analyteId) }">
           <input v-model="picked" type="checkbox" class="form-check-input me-1" :value="analyte.analyteId" :disabled="picked.length >= max && !picked.includes(analyte.analyteId)" />
           {{ analyte.name }}
           <small class="text-muted">{{ analyte.unit ?? '比值' }}</small>
@@ -99,13 +109,34 @@ const pickShown = () => (picked.value = [...new Set([...picked.value, ...shown.v
   color: color-mix(in srgb, var(--group-color) 65%, #000);
 }
 .group-button {
-  background: color-mix(in srgb, var(--group-color) 10%, #fff);
-  border-left: 6px solid var(--group-color);
+  background: color-mix(in srgb, var(--group-color) 8%, #fff);
 }
 .group-button:hover {
-  background: color-mix(in srgb, var(--group-color) 18%, #fff);
+  background: color-mix(in srgb, var(--group-color) 15%, #fff);
+}
+.dot {
+  width: 10px;
+  height: 10px;
+  background: var(--group-color);
+}
+.count {
+  background: var(--group-color);
+}
+.item {
+  cursor: pointer;
+  background: #fff;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease;
 }
 .item:hover {
-  box-shadow: 0 0 0 2px rgba(0, 112, 131, 0.2);
+  border-color: var(--main-color) !important;
+}
+.item .form-check-input:not(:checked) {
+  border-color: #7fa9ae;
+}
+.item.picked {
+  background: #e3f3f3;
+  border-color: var(--main-color) !important;
 }
 </style>

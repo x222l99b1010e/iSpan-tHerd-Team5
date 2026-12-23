@@ -13,7 +13,9 @@
         </select>
       </div>
       <div class="col-5 col-md-2">
-        <button type="button" class="btn silver-reflect-button w-100" :aria-expanded="open" @click="open = !open">{{ open ? '收起清單' : '瀏覽食材' }}</button>
+        <button type="button" class="btn btn-outline-primary w-100 text-nowrap" :aria-expanded="open" @click="open = !open">
+          <i class="bi" :class="open ? 'bi-chevron-up' : 'bi-list-ul'"></i> {{ open ? '收起清單' : '瀏覽食材' }}
+        </button>
       </div>
     </div>
 
@@ -27,8 +29,8 @@
           <span>
             {{ food.name }} <small class="text-muted">{{ food.categoryName }}</small>
           </span>
-          <button v-if="isPicked(food)" type="button" class="btn btn-sm btn-outline-danger text-nowrap" @click="remove(food.sampleId)">移除</button>
-          <button v-else type="button" class="btn btn-sm btn-outline-primary text-nowrap" :disabled="picked.length >= max" @click="add(food)">加入</button>
+          <button v-if="isPicked(food)" type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3 text-nowrap" @click="remove(food.sampleId)">移除</button>
+          <button v-else type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 text-nowrap" :disabled="picked.length >= max" @click="add(food)">加入</button>
         </div>
         <p v-if="!foods.length" class="text-center text-muted py-3 mb-0">{{ loading ? '載入中…' : '找不到符合的食材' }}</p>
         <button v-else-if="foods.length < total" type="button" class="btn btn-sm btn-link w-100 my-2" :disabled="loading" @click="search(page + 1)">
@@ -44,7 +46,7 @@
         <button type="button" class="btn-close remove" :aria-label="`移除${food.name}`" @click="remove(food.sampleId)"></button>
       </span>
       <span v-if="!picked.length" class="text-muted">還沒有選，請選 2 到 {{ max }} 種</span>
-      <button v-else type="button" class="btn btn-sm silver-reflect-button" @click="picked = []">清空</button>
+      <button v-else type="button" class="btn btn-sm btn-outline-secondary" @click="picked = []"><i class="bi bi-x-lg"></i> 清空</button>
     </div>
   </section>
 </template>

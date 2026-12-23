@@ -69,7 +69,7 @@
               <td class="d-none d-md-table-cell">{{ food.aliasName }}</td>
               <td v-if="sortedAnalyte" class="text-end text-nowrap">{{ formatAmount(food.nutrientValue, sortedAnalyte.unit) }}</td>
               <td class="text-end">
-                <router-link :to="{ name: 'cnt-nutrition-detail', params: { id: food.sampleId } }" class="btn btn-sm teal-reflect-button text-nowrap" :aria-label="`查看${food.name}的營養成分`">查看</router-link>
+                <router-link :to="{ name: 'cnt-nutrition-detail', params: { id: food.sampleId } }" class="btn btn-sm btn-outline-primary rounded-pill px-3 text-nowrap" :aria-label="`查看${food.name}的營養成分`">查看</router-link>
               </td>
             </tr>
             <tr v-if="!paged.items.length">

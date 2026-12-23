@@ -6,8 +6,8 @@
       <select v-model="type" class="form-select form-select-sm w-auto" aria-label="圖表類型">
         <option v-for="(chart, key) in COMPARISON_CHARTS" :key="key" :value="key">{{ chart.text }}</option>
       </select>
-      <button type="button" class="btn btn-sm silver-reflect-button" @click="exportPng"><i class="bi bi-download"></i> 匯出圖片</button>
-      <button type="button" class="btn btn-sm silver-reflect-button" @click="exportCsv"><i class="bi bi-filetype-csv"></i> 匯出數據（CSV）</button>
+      <button type="button" class="btn btn-sm btn-outline-primary" @click="exportPng"><i class="bi bi-download"></i> 匯出圖片</button>
+      <button type="button" class="btn btn-sm btn-outline-primary" @click="exportCsv"><i class="bi bi-filetype-csv"></i> 匯出數據（CSV）</button>
     </div>
     <p class="small text-muted">「無資料」代表沒有這項檢驗數據，和 0 不同，圖上不畫，也不列入平均。{{ COMPARISON_CHARTS[type].note }}</p>
 
