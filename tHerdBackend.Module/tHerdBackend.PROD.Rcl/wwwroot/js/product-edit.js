@@ -350,7 +350,7 @@
             var stamp = new Date().toISOString().replace(/\D/g, '').slice(2, 14);
             var today = new Date().toLocaleDateString('sv-SE');
             var values = {
-                ProductName: '測試商品 ' + stamp, Weight: 0.5, VolumeCubicMeter: 100,
+                ProductName: '測試商品 ' + stamp, Weight: 500, VolumeCubicMeter: 100,
                 ShortDesc: '測試用的商品簡述', FullDesc: '測試用的商品說明'
             };
             Object.keys(values).forEach(function (name) { document.getElementById(name).value = values[name]; });

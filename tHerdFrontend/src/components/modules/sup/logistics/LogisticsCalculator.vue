@@ -54,9 +54,10 @@ function calcFee() {
     error.value = '請輸入正確有效的重量'
     return
   }
-  const rate = rates.value.find(
-    (r) => w >= r.weightMin && (r.weightMax == null || w <= r.weightMax),
-  )
+  // 級距之間有空隙（例如 5～5.1 公斤），和結帳一樣取裝得下的最小一級
+  const rate = rates.value
+    .filter((r) => r.weightMax == null || w <= r.weightMax)
+    .sort((a, b) => (a.weightMax ?? Infinity) - (b.weightMax ?? Infinity))[0]
   if (rate) fee.value = rate.shippingFee
   else error.value = '重量超出運費分級範圍'
 }

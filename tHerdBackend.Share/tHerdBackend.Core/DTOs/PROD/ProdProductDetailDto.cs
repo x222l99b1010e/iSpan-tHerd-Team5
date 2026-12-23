@@ -115,9 +115,9 @@ public partial class ProdProductDetailDto : ProdProductDto
     public override bool IsPublished { get; set; }
 
 	/// <summary>
-	/// 重量（公斤）
+	/// 重量（公克）
 	/// </summary>
-	[Display(Name = "重量（公斤）")]
+	[Display(Name = "重量（公克）")]
 	[Required(ErrorMessage = "{0}為必填")]
 	public decimal? Weight { get; set; }
 
@@ -230,11 +230,6 @@ public partial class ProdProductDetailDto : ProdProductDto
     /// UPC 代碼
     /// </summary>
     public string UpcCode => $"BC{ProductId.ToString().PadLeft(6, '0')}";
-
-    /// <summary>
-    /// 產品尺寸
-    /// </summary>
-    public string Dimensions => $"11.3 x 6.2 x 6.2 cm";
 
     /// <summary>
     /// 包裝規格

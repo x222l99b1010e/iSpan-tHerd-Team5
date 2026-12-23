@@ -39,7 +39,7 @@ namespace tHerdBackend.Core.DTOs.PROD
 		[Display(Name = "上架")]
 		public bool IsPublished { get; set; }
 
-		[Display(Name = "重量（公斤）")]
+		[Display(Name = "重量（公克）")]
 		[Required(ErrorMessage = "請填寫{0}")]
 		[Range(0, MaxMeasure, ErrorMessage = "{0}需介於 {1} 到 {2}")]
 		public decimal? Weight { get; set; }

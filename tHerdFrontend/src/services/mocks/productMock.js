@@ -260,7 +260,6 @@ const mockProductDetailData = {
   firstListedDate: '2018-09-13',
   upcCode: '898220012664',
   packageQuantity: '90 顆',
-  dimensions: '11.3 x 6.2 x 6.2 cm',
   images: [
     {
       imageId: 1004,

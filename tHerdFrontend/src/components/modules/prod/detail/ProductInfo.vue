@@ -127,9 +127,7 @@
       <ul class="list-unstyled small">
         <!--li><strong>包裝規格：</strong>{{ selectedSpec?.optionName || product.PackageType }}</li-->
         <!--li><strong>效期：</strong>{{ formatDate(product.expiryDate) }}</li-->
-        <li v-if="product.dimensions">
-          <strong>約尺寸：</strong>{{ product.weight / 10 }}公克，{{ product.dimensions }}
-        </li>
+        <li v-if="product.weight"><strong>包裝重量：</strong>約 {{ product.weight }} 公克</li>
         <li><strong>商品編號：</strong>{{ product.productId }}</li>
         <li><strong>產品代碼：</strong>{{ product.productCode }}</li>
         <li><strong>UPC 代碼：</strong>{{ product.upcCode }}</li>
