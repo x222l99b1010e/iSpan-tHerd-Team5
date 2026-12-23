@@ -128,6 +128,9 @@ namespace tHerdBackend.SharedApi.Controllers.Module.PROD
                 if (dto == null)
                     return BadRequest(ApiResponse<string>.Fail("參數錯誤：Body 為空"));
 
+                if (HasInvalidToken())
+                    return Unauthorized(ApiResponse<string>.Fail("登入已過期，請重新登入"));
+
                 // 會員編號只取登入資訊；單價由後端從 SKU 取（Repository 不採用 dto.UnitPrice）
                 dto.UserNumberId = await TryGetCurrentUserNumberIdAsync();
 
@@ -158,6 +161,9 @@ namespace tHerdBackend.SharedApi.Controllers.Module.PROD
         {
             try
             {
+                if (HasInvalidToken())
+                    return Unauthorized(ApiResponse<string>.Fail("登入已過期，請重新登入"));
+
                 // 會員看自己的購物車（取自登入資訊）；訪客只能用自己的訪客編號
                 // 前端仍會帶 userNumberId 參數，這裡不採用
                 var userNumberId = await TryGetCurrentUserNumberIdAsync();
@@ -293,6 +299,12 @@ namespace tHerdBackend.SharedApi.Controllers.Module.PROD
 				return StatusCode(500, ApiResponse<string>.Fail("按讚時發生錯誤，請稍後再試"));
 			}
 		}
+
+		/// <summary>
+		/// 請求帶了登入憑證但驗證沒過（多半是過期）。這時要回 401 讓前台續期後重送，不能當成訪客處理
+		/// </summary>
+		private bool HasInvalidToken()
+			=> User.Identity?.IsAuthenticated != true && Request.Headers.Authorization.Count > 0;
 
 		/// <summary>
 		/// 取得登入會員的編號；沒有登入（或 token 無效）時回 null
