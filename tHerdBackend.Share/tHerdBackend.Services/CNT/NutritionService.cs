@@ -1,227 +1,159 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
-using tHerdBackend.Core.Dtos;
-using tHerdBackend.Core.DTOs.Nutrition;
-using tHerdBackend.Core.Interfaces.Nutrition;
+using Microsoft.EntityFrameworkCore;
+using tHerdBackend.Core.DTOs.CNT;
+using tHerdBackend.Core.DTOs.Common;
+using tHerdBackend.Core.Exceptions;
+using tHerdBackend.Infra.Models;
 
 namespace tHerdBackend.Services.CNT
 {
-	/// <summary>
-	/// 營養模組 Service
-	/// 處理 Repository 回傳資料 → DTO 映射
-	/// 使用 ContentDesc 作為 Description，單筆用 GetSampleByIdAsync 查
-	/// </summary>
-	public class NutritionService : INutritionService
+	/// <summary>前台的食材營養資料</summary>
+	public class NutritionService
 	{
-		/// <summary>營養素比較一次最多選幾個營養素</summary>
-		private const int MaxCompareAnalytes = 50;
+		public const int MinCompareFoods = 2;
+		public const int MaxCompareFoods = 6;
+		public const int MaxCompareAnalytes = 20;
+		private const int MaxPageSize = 100;
+		private const int MaxKeywordLength = 100;
 
-		private readonly INutritionRepository _repo;
+		private static readonly HashSet<string> CommonAnalytes =
+		[
+			"熱量", "總碳水化合物", "水分", "粗蛋白", "膳食纖維", "粗脂肪", "飽和脂肪",
+			"鉀", "磷", "鎂", "鈣", "鈉", "鐵", "鋅", "維生素B1", "維生素C", "α-維生素E當量(α-TE)", "維生素E總量"
+		];
 
-		public NutritionService(INutritionRepository repo)
+		private readonly tHerdDBContext _db;
+
+		public NutritionService(tHerdDBContext db) => _db = db;
+
+		public Task<List<FoodCategoryDto>> GetCategoriesAsync(CancellationToken ct = default)
+			=> _db.CntFoodCategories.AsNoTracking().OrderBy(c => c.CategoryId)
+				.Select(c => new FoodCategoryDto { Id = c.CategoryId, Name = c.CategoryName }).ToListAsync(ct);
+
+		/// <summary>營養素清單，不含任何食材都沒有數值的</summary>
+		public async Task<List<AnalyteDto>> GetAnalytesAsync(CancellationToken ct = default)
 		{
-			_repo = repo ?? throw new ArgumentNullException(nameof(repo));
-		}
-
-		// =========================================================================
-		// 取得食材列表（支援搜尋 / 分類 / 排序 / 分頁）
-		// =========================================================================
-		public async Task<(IReadOnlyList<NutritionListDto> Items, int TotalCount)> GetSampleListAsync(
-			string? keyword,
-			int? categoryId,
-			string? sort,
-			int page,
-			int pageSize,
-			CancellationToken ct = default)
-		{
-			var (rows, total) = await _repo.GetSamplesAsync(keyword, categoryId, sort, page, pageSize, ct);
-
-			var items = rows.Select(r => new NutritionListDto
+			var analytes = await _db.CntAnalytes.AsNoTracking()
+				.Where(a => a.CntMeasurements.Any(m => m.ValuePer100g != null))
+				.OrderBy(a => a.AnalyteCategoryId).ThenBy(a => a.AnalyteName)
+				.Select(a => new AnalyteDto { AnalyteId = a.AnalyteId, Name = a.AnalyteName, Category = a.AnalyteCategory.CategoryName, Unit = a.DefaultUnit })
+				.ToListAsync(ct);
+			foreach (var analyte in analytes)
 			{
-				SampleId = r.SampleId,
-				SampleName = SafeString(r.DisplayName),
-				AliasName = SafeString(r.AliasName),
-				CategoryName = SafeString(r.CategoryName)
-			}).ToList();
-
-			return (items, total);
-		}
-
-		// =========================================================================
-		// 取得單一食材詳細（Sample + Nutrients）
-		// =========================================================================
-		public async Task<NutritionDetailDto?> GetSampleDetailAsync(
-			int sampleId,
-			CancellationToken ct = default)
-		{
-			// 查 Sample 基本資料
-			var sampleRow = await _repo.GetSampleByIdAsync(sampleId, ct);
-			if (sampleRow == null)
-			{
-				// 若 DB 中無此 Sample，代表真正不存在
-				return null;
+				analyte.Unit = ShownUnit(analyte.Unit);
+				analyte.IsCommon = CommonAnalytes.Contains(analyte.Name);
 			}
+			return analytes;
+		}
 
-			// 查 Nutrients
-			var nutrientsRaw = await _repo.GetNutrientsBySampleIdAsync(sampleId, ct);
+		public async Task<PagedResult<FoodListItemDto>> SearchAsync(FoodQuery query, CancellationToken ct = default)
+		{
+			var pageSize = Math.Clamp(query.PageSize, 1, MaxPageSize);
+			var keyword = query.Keyword?.Trim() ?? "";
+			if (keyword.Length > MaxKeywordLength) keyword = keyword[..MaxKeywordLength];
 
-			// 映射 DTO（Description 使用 ContentDesc）
-			var dto = new NutritionDetailDto
+			var foods = _db.CntSamples.AsNoTracking();
+			if (keyword != "") foods = foods.Where(s => s.SampleName.Contains(keyword) || s.SampleNameEn.Contains(keyword) || s.AliasName.Contains(keyword));
+			if (query.CategoryId is { } category) foods = foods.Where(s => s.CategoryId == category);
+
+			var total = await foods.CountAsync(ct);
+			var page = Paging.Clamp(query.Page, total, pageSize);
+			var analyteId = query.AnalyteId;
+			var sorted = query.Sort switch
 			{
-				SampleId = sampleRow.SampleId,
-				SampleName = SafeString(CombineName(sampleRow.SampleName, sampleRow.SampleNameEn)),
-				CategoryName = SafeString(sampleRow.CategoryName),
-				Description = SafeString(sampleRow.ContentDesc), // 使用 ContentDesc
-				Nutrients = nutrientsRaw.Select(n => new NutrientDto
-				{
-					Category = SafeString(n.Category),
-					Name = SafeString(n.Name),
-					Unit = SafeString(n.Unit),
-					ValuePer100g = (decimal?)n.ValuePer100g
-				}).ToList()
+				_ when analyteId != null => foods.OrderByDescending(s => s.CntMeasurements.Where(m => m.AnalyteId == analyteId).Max(m => m.ValuePer100g)).ThenBy(s => s.SampleName),
+				"newest" => foods.OrderByDescending(s => s.CreatedDate),
+				"category" => foods.OrderBy(s => s.CategoryId).ThenBy(s => s.SampleName),
+				"match" when keyword != "" => foods.OrderByDescending(s => s.SampleName == keyword).ThenByDescending(s => s.SampleName.StartsWith(keyword)).ThenBy(s => s.SampleName),
+				_ => foods.OrderBy(s => s.SampleName)
 			};
-
-			return dto;
-		}
-
-		// =========================================================================
-		// Helper：名稱格式化（SampleName + SampleNameEn）
-		// =========================================================================
-		private static string CombineName(object? nameCh, object? nameEn)
-		{
-			string ch = nameCh?.ToString()?.Trim() ?? "";
-			string en = nameEn?.ToString()?.Trim() ?? "";
-			if (!string.IsNullOrEmpty(en))
-				return $"{ch} ({en})";
-			return ch;
-		}
-
-		// =========================================================================
-		// Helper：Null → "-" / Trim 字串
-		// =========================================================================
-		private static string SafeString(object? value)
-		{
-			var s = value?.ToString()?.Trim();
-			return string.IsNullOrEmpty(s) ? "-" : s;
-		}
-
-		public Task<IReadOnlyList<FoodCategoryDto>> GetFoodCategoriesAsync(CancellationToken ct = default)
-			=> _repo.GetFoodCategoriesAsync(ct);
-
-		public async Task<object> CompareAsync(string sampleIds, string analyteIds, CancellationToken ct = default)
-		{
-			// -------------------------------
-			// 1️⃣ 解析輸入參數
-			// -------------------------------
-			if (string.IsNullOrWhiteSpace(sampleIds) || string.IsNullOrWhiteSpace(analyteIds))
-				throw new ArgumentException("必須提供 sampleIds 與 analyteIds");
-
-			// 去掉重複與非正數的編號（同一個食材選兩次不算兩個）
-			var sIds = sampleIds.Split(',', StringSplitOptions.RemoveEmptyEntries)
-								.Select(id => int.TryParse(id, out var i) ? i : 0)
-								.Where(i => i > 0)
-								.Distinct()
-								.ToList();
-
-			var aIds = analyteIds.Split(',', StringSplitOptions.RemoveEmptyEntries)
-								 .Select(id => int.TryParse(id, out var i) ? i : 0)
-								 .Where(i => i > 0)
-								 .Distinct()
-								 .ToList();
-
-			if (aIds.Count == 0)
-				throw new ArgumentException("請至少選擇一個營養素。");
-			if (aIds.Count > MaxCompareAnalytes)
-				throw new ArgumentException($"營養素最多選 {MaxCompareAnalytes} 個。");
-
-			// -------------------------------
-			// 2️⃣ 食材數量限制檢查
-			// -------------------------------
-			if (sIds.Count < 2 || sIds.Count > 6)
-				throw new ArgumentException("食材數量必須介於 2 至 6 之間。");
-
-			// -------------------------------
-			// 3️⃣ 呼叫資料庫查詢
-			// -------------------------------
-			var data = await _repo.CompareNutritionAsync(sIds, aIds, ct);
-
-			// -------------------------------
-			// 4️⃣ 單位分組（沒有數值的維持 null，不補 0）
-			// -------------------------------
-			var groupedByUnit = data
-				.GroupBy(x => (string)(x.Unit ?? "未知單位"))
-				.Select(unitGroup => new
+			var items = await sorted.ThenBy(s => s.SampleId)
+				.Skip((page - 1) * pageSize).Take(pageSize)
+				.Select(s => new FoodListItemDto
 				{
-					unit = unitGroup.Key,
-					analytes = unitGroup
-						.GroupBy(x => (int)x.AnalyteId)
-						.Select(analyteGroup => new
-						{
-							analyteId = analyteGroup.Key,
-							analyteName = analyteGroup.First().AnalyteName,
-							unit = analyteGroup.First().Unit ?? "",
-							values = sIds.Select(sampleId =>
-							{
-								var row = analyteGroup.FirstOrDefault(r => (int)r.SampleId == sampleId);
-								var value = row == null ? (decimal?)null : (decimal?)row.ValuePer100g;
-								return new
-								{
-									sampleId,
-									sampleName = row?.SampleName ?? $"Sample {sampleId}",
-									value,
-									hasData = value != null
-								};
-							}).ToList()
-						})
-						.ToList()
-				})
-				.ToList();
-
-			// -------------------------------
-			// 5️⃣ 結果結構
-			// -------------------------------
-			return new
+					SampleId = s.SampleId,
+					Name = s.SampleName,
+					NameEn = s.SampleNameEn,
+					AliasName = s.AliasName,
+					CategoryName = s.Category.CategoryName,
+					NutrientValue = analyteId == null ? null : s.CntMeasurements.Where(m => m.AnalyteId == analyteId).Max(m => m.ValuePer100g)
+				}).ToListAsync(ct);
+			foreach (var item in items)
 			{
-				sampleCount = sIds.Count,
-				analyteCount = aIds.Count,
-				groups = groupedByUnit
+				item.NameEn = NullIfBlank(item.NameEn);
+				item.AliasName = NullIfBlank(item.AliasName);
+			}
+			return new(items, total, page, pageSize);
+		}
+
+		public async Task<FoodDetailDto?> FindAsync(int sampleId, CancellationToken ct = default)
+		{
+			var food = await _db.CntSamples.AsNoTracking().Where(s => s.SampleId == sampleId).Select(s => new FoodDetailDto
+			{
+				SampleId = s.SampleId,
+				Name = s.SampleName,
+				NameEn = s.SampleNameEn,
+				AliasName = s.AliasName,
+				CategoryName = s.Category.CategoryName,
+				Description = s.ContentDesc,
+				Nutrients = s.CntMeasurements
+					.OrderBy(m => m.Analyte.AnalyteCategoryId).ThenBy(m => m.Analyte.AnalyteName)
+					.Select(m => new FoodNutrientDto
+					{
+						AnalyteId = m.AnalyteId,
+						Name = m.Analyte.AnalyteName,
+						Category = m.Analyte.AnalyteCategory.CategoryName,
+						Unit = m.Unit == null || m.Unit.Trim() == "" ? m.Analyte.DefaultUnit : m.Unit,
+						Value = m.ValuePer100g
+					}).ToList()
+			}).FirstOrDefaultAsync(ct);
+			if (food == null) return null;
+
+			food.NameEn = NullIfBlank(food.NameEn);
+			food.AliasName = NullIfBlank(food.AliasName);
+			food.Description = NullIfBlank(food.Description);
+			foreach (var nutrient in food.Nutrients) nutrient.Unit = ShownUnit(nutrient.Unit);
+			return food;
+		}
+
+		/// <summary>比較幾種食材，順序照傳進來的編號；不存在的編號會略過</summary>
+		public async Task<FoodComparisonDto> CompareAsync(IEnumerable<int> sampleIds, IEnumerable<int> analyteIds, CancellationToken ct = default)
+		{
+			var foodIds = sampleIds.Distinct().ToList();
+			var nutrientIds = analyteIds.Distinct().ToList();
+			if (foodIds.Count is < MinCompareFoods or > MaxCompareFoods) throw new UserFacingException($"請選 {MinCompareFoods} 到 {MaxCompareFoods} 種食材");
+			if (nutrientIds.Count is < 1 or > MaxCompareAnalytes) throw new UserFacingException($"請選 1 到 {MaxCompareAnalytes} 種營養素");
+
+			var names = await _db.CntSamples.AsNoTracking().Where(s => foodIds.Contains(s.SampleId))
+				.ToDictionaryAsync(s => s.SampleId, s => s.SampleName, ct);
+			var foods = foodIds.Where(names.ContainsKey).ToList();
+			if (foods.Count < MinCompareFoods) throw new UserFacingException("選的食材已經不在資料庫裡，請重新選擇");
+
+			var analytes = await _db.CntAnalytes.AsNoTracking().Where(a => nutrientIds.Contains(a.AnalyteId))
+				.OrderBy(a => a.AnalyteCategoryId).ThenBy(a => a.AnalyteName)
+				.Select(a => new ComparedAnalyteDto { AnalyteId = a.AnalyteId, Name = a.AnalyteName, Category = a.AnalyteCategory.CategoryName, Unit = a.DefaultUnit })
+				.ToListAsync(ct);
+			var measurements = await _db.CntMeasurements.AsNoTracking()
+				.Where(m => foods.Contains(m.SampleId) && nutrientIds.Contains(m.AnalyteId) && m.ValuePer100g != null)
+				.Select(m => new { m.SampleId, m.AnalyteId, m.ValuePer100g })
+				.ToListAsync(ct);
+			var values = measurements.GroupBy(m => (m.SampleId, m.AnalyteId)).ToDictionary(g => g.Key, g => g.Max(m => m.ValuePer100g));
+
+			foreach (var analyte in analytes)
+			{
+				analyte.Unit = ShownUnit(analyte.Unit);
+				analyte.IsCommon = CommonAnalytes.Contains(analyte.Name);
+				analyte.Values = foods.Select(id => values.GetValueOrDefault((id, analyte.AnalyteId))).ToList();
+			}
+			return new()
+			{
+				Foods = foods.Select(id => new ComparedFoodDto { SampleId = id, Name = names[id] }).ToList(),
+				Analytes = analytes
 			};
 		}
 
-		public async Task<List<NutritionListDto>> GetAllSamplesAsync(
-			string? keyword,
-			int? categoryId,
-			string? sort,
-			CancellationToken ct = default)
-		{
-			var rows = await _repo.GetAllSamplesAsync(keyword, categoryId, sort, ct);  // ⬅️ 呼叫新的 Repo 方法
-			return rows.Select(r => new NutritionListDto
-			{
-				SampleId = r.SampleId,
-				SampleName = (r.DisplayName ?? "-").ToString(),
-				AliasName = r.AliasName,
-				CategoryName = r.CategoryName
-			}).ToList();
-		}
+		private static string? NullIfBlank(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
-
-		public async Task<IReadOnlyList<object>> GetAnalyteListAsync(bool isPopular, CancellationToken ct = default)
-		{
-			var rows = await _repo.GetAnalytesAsync(isPopular, ct);
-			var result = rows.Select(r => new
-			{
-				analyteId = (int)r.AnalyteId,
-				analyteName = r.AnalyteName.ToString(),
-				unit = r.Unit?.ToString() ?? "",
-				category = r.Category?.ToString() ?? ""
-			}).ToList();
-
-			return result;
-		}
-
-
+		// 資料庫存的是 ug，畫面用正式的寫法
+		private static string? ShownUnit(string? unit) => NullIfBlank(unit) is { } shown ? shown == "ug" ? "µg" : shown == "I.U." ? "IU" : shown : null;
 	}
 }

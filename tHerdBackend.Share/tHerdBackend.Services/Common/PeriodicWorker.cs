@@ -5,7 +5,7 @@ using Microsoft.Extensions.Logging;
 namespace tHerdBackend.Services.Common
 {
 	/// <summary>
-	/// 每隔一段時間做一次的背景工作，啟動時先做一次。只在後台註冊，前台 API 不會重複執行。
+	/// 每隔一段時間做一次的背景工作，啟動時先做一次。只在一個網站註冊（後台或前台 API），才不會重複執行。
 	/// 每次用新的 scope；出錯只記錄，下一輪再試
 	/// </summary>
 	public abstract class PeriodicWorker : BackgroundService

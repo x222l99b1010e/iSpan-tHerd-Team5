@@ -1,0 +1,275 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using tHerdBackend.Core.DTOs.CNT;
+using tHerdBackend.Core.DTOs.Common;
+using tHerdBackend.Core.Exceptions;
+using tHerdBackend.Core.Utilities;
+using tHerdBackend.Infra.DBSetting;
+using tHerdBackend.Infra.Models;
+using tHerdBackend.Services.CNT.Payments;
+
+namespace tHerdBackend.Services.CNT
+{
+	/// <summary>
+	/// 會員用 LINE Pay 買付費文章。
+	/// 同一位會員、同一篇文章只留一筆還沒付款的紀錄，重新付款時換成新的交易，舊的付款頁就不會再扣款。
+	/// 有沒有付款只看 LINE Pay 的回答；查不到結果時先不下結論，由 <see cref="ArticlePaymentWorker"/> 稍後再確認
+	/// </summary>
+	public class ArticlePurchaseService
+	{
+		private const string LinePay = "LINEPAY";
+		private const int MaxPageSize = 48;
+
+		// 太新的可能會員還在付款，太舊的 LINE Pay 已經作廢
+		private static readonly TimeSpan SettleAfter = TimeSpan.FromMinutes(2);
+		private static readonly TimeSpan SettleUntil = TimeSpan.FromDays(1);
+		private const int SettleBatch = 50;
+
+		private readonly tHerdDBContext _db;
+		private readonly LinePayClient _linePay;
+		private readonly ILogger<ArticlePurchaseService> _logger;
+
+		public ArticlePurchaseService(tHerdDBContext db, LinePayClient linePay, ILogger<ArticlePurchaseService> logger)
+		{
+			_db = db;
+			_linePay = linePay;
+			_logger = logger;
+		}
+
+		/// <summary>開始購買，回傳 LINE Pay 的付款網址；上次的付款其實已經成功時，直接當成買過了</summary>
+		public async Task<StartPurchaseResult> StartAsync(int pageId, int userNumberId, CancellationToken ct = default)
+		{
+			var article = await _db.CntPages.AsNoTracking()
+				.Where(p => p.PageId == pageId && !p.IsDeleted && p.Status == ArticleCodes.Published)
+				.Select(p => new { p.Title, p.IsPaidContent, p.Price })
+				.FirstOrDefaultAsync(ct) ?? throw new UserFacingException("找不到這篇文章，可能已經下架");
+			if (!article.IsPaidContent) throw new UserFacingException("這篇文章是免費的，不用購買");
+			if (article.Price is not > 0 || article.Price != decimal.Truncate(article.Price.Value))
+				throw new UserFacingException("這篇文章還沒有設定售價，暫時不能購買");
+
+			if (await HasBoughtAsync(userNumberId, pageId, 0, ct)) return new() { IsPaid = true };
+
+			var pending = await FindOrAddPendingAsync(pageId, userNumberId, article.Price.Value, ct);
+			try
+			{
+				if (pending.GatewayTransactionId != null && pending.PaymentStatus == PurchaseStatus.Pending && LastChanged(pending) > TaiwanTime.Now - SettleUntil)
+				{
+					var last = await SettleAsync(pending, approved: false, CancellationToken.None);
+					if (last == PurchaseOutcome.Paid) return new() { IsPaid = true };
+					// 上一次可能已經扣款，這時再開新的付款會重複扣
+					if (last == PurchaseOutcome.Pending) throw new UserFacingException("上一次的付款還在確認，請過幾分鐘再試");
+				}
+
+				var payment = await _linePay.RequestAsync(pending.PurchaseId, article.Title, article.Price.Value, ct);
+				var saved = await _db.CntPurchases.Where(p => p.PurchaseId == pending.PurchaseId && !p.IsPaid)
+					.ExecuteUpdateAsync(set => set
+						.SetProperty(p => p.UnitPrice, article.Price.Value)
+						.SetProperty(p => p.PaymentStatus, PurchaseStatus.Pending)
+						.SetProperty(p => p.GatewayTransactionId, payment.TransactionId)
+						.SetProperty(p => p.RevisedDate, TaiwanTime.Now), ct);
+				return saved == 0 ? new() { IsPaid = true } : new() { PaymentUrl = payment.PaymentUrl };
+			}
+			catch (LinePayException ex)
+			{
+				_logger.LogError(ex, "建立文章付款失敗：PurchaseId={PurchaseId}", pending.PurchaseId);
+				throw new UserFacingException("LINE Pay 暫時無法使用，沒有扣款，請稍後再試");
+			}
+		}
+
+		/// <summary>
+		/// 會員在 LINE Pay 同意付款後回到網站。這個網址誰都能打開，所以交易編號要和紀錄的一樣，
+		/// 金額用紀錄裡的，並且由 LINE Pay 回答成功才算付款
+		/// </summary>
+		public async Task<(PurchaseOutcome Outcome, int? PageId)> ConfirmAsync(int purchaseId, string? transactionId, CancellationToken ct = default)
+		{
+			var purchase = await _db.CntPurchases.AsNoTracking().FirstOrDefaultAsync(p => p.PurchaseId == purchaseId, ct);
+			if (purchase == null) return (PurchaseOutcome.Failed, null);
+			if (purchase.IsPaid) return (PurchaseOutcome.Paid, purchase.PageId);
+			if (string.IsNullOrEmpty(purchase.GatewayTransactionId) || purchase.GatewayTransactionId != transactionId?.Trim()
+				|| purchase.PaymentStatus != PurchaseStatus.Pending)
+			{
+				_logger.LogWarning("LINE Pay 導回來的交易和紀錄不符，沒有確認付款：PurchaseId={PurchaseId}", purchaseId);
+				return (PurchaseOutcome.Failed, purchase.PageId);
+			}
+			// 會員關掉分頁也要把付款做完，不能停在扣款之後、記錄之前
+			return (await SettleAsync(purchase, approved: true, CancellationToken.None), purchase.PageId);
+		}
+
+		/// <summary>這筆購買是哪一篇文章；找不到是 null</summary>
+		public Task<int?> FindPageIdAsync(int purchaseId, CancellationToken ct = default)
+			=> _db.CntPurchases.Where(p => p.PurchaseId == purchaseId).Select(p => (int?)p.PageId).FirstOrDefaultAsync(ct);
+
+		public async Task<PagedResult<PurchasedArticleDto>> GetPurchasedAsync(int userNumberId, int page, int pageSize, CancellationToken ct = default)
+		{
+			pageSize = Math.Clamp(pageSize, 1, MaxPageSize);
+			var purchases = _db.CntPurchases.AsNoTracking().Where(p => p.UserNumberId == userNumberId && p.IsPaid);
+			var total = await purchases.CountAsync(ct);
+			page = Paging.Clamp(page, total, pageSize);
+			var items = await purchases
+				.OrderByDescending(p => p.CreatedDate).ThenByDescending(p => p.PurchaseId)
+				.Skip((page - 1) * pageSize).Take(pageSize)
+				.Select(p => new PurchasedArticleDto
+				{
+					PurchaseId = p.PurchaseId,
+					PageId = p.PageId,
+					Title = p.Page.Title,
+					CategoryName = p.Page.PageType.TypeName,
+					UnitPrice = p.UnitPrice,
+					PurchasedDate = p.CreatedDate,
+					IsAvailable = !p.Page.IsDeleted && p.Page.Status == ArticleCodes.Published
+				}).ToListAsync(ct);
+			return new(items, total, page, pageSize);
+		}
+
+		/// <summary>把還沒有結果的付款、還沒退成功的退款再處理一次，回傳有結果的筆數</summary>
+		public async Task<int> SettlePendingAsync(CancellationToken ct = default)
+		{
+			if (!_linePay.IsConfigured) return 0;
+
+			var now = TaiwanTime.Now;
+			var (from, to) = (now - SettleUntil, now - SettleAfter);
+			var purchases = await _db.CntPurchases.AsNoTracking()
+				.Where(p => !p.IsPaid && p.PaymentMethod == LinePay && p.GatewayTransactionId != null)
+				.Where(p => p.PaymentStatus == PurchaseStatus.RefundPending
+					|| (p.PaymentStatus == PurchaseStatus.Pending && (p.RevisedDate ?? p.CreatedDate) > from && (p.RevisedDate ?? p.CreatedDate) < to))
+				.OrderBy(p => p.PurchaseId).Take(SettleBatch)
+				.ToListAsync(ct);
+
+			var settled = 0;
+			foreach (var purchase in purchases)
+			{
+				ct.ThrowIfCancellationRequested();
+				if (purchase.PaymentStatus == PurchaseStatus.RefundPending) settled += await RefundAsync(purchase) ? 1 : 0;
+				else if (await SettleAsync(purchase, approved: false, CancellationToken.None) is not (PurchaseOutcome.Pending or PurchaseOutcome.Waiting)) settled++;
+			}
+			return settled;
+		}
+
+		// 同時按兩次購買時，鎖住文章那一列讓第二個請求排隊，就不會多出一筆
+		private Task<CntPurchase> FindOrAddPendingAsync(int pageId, int userNumberId, decimal price, CancellationToken ct)
+			=> _db.InTransactionAsync(async () =>
+			{
+				await _db.Database.ExecuteSqlAsync($"SELECT 1 FROM CNT_Page WITH (UPDLOCK) WHERE PageId = {pageId}", ct);
+				var purchase = await _db.CntPurchases.AsNoTracking()
+					.Where(p => p.UserNumberId == userNumberId && p.PageId == pageId && !p.IsPaid && p.PaymentMethod == LinePay
+						&& p.PaymentStatus != PurchaseStatus.RefundPending && p.PaymentStatus != PurchaseStatus.Refunded)
+					.OrderByDescending(p => p.PurchaseId)
+					.FirstOrDefaultAsync(ct);
+				if (purchase != null) return purchase;
+
+				purchase = new CntPurchase
+				{
+					UserNumberId = userNumberId,
+					PageId = pageId,
+					UnitPrice = price,
+					PaymentMethod = LinePay,
+					PaymentStatus = PurchaseStatus.Pending,
+					Currency = "TWD",
+					CreatedDate = TaiwanTime.Now
+				};
+				_db.CntPurchases.Add(purchase);
+				await _db.SaveChangesAsync(ct);
+				_db.Entry(purchase).State = EntityState.Detached;
+				return purchase;
+			}, ct);
+
+		private static DateTime LastChanged(CntPurchase purchase) => purchase.RevisedDate ?? purchase.CreatedDate;
+
+		private Task<bool> HasBoughtAsync(int userNumberId, int pageId, int exceptPurchaseId, CancellationToken ct)
+			=> _db.CntPurchases.AnyAsync(p => p.UserNumberId == userNumberId && p.PageId == pageId && p.IsPaid && p.PurchaseId != exceptPurchaseId, ct);
+
+		/// <summary>問清楚一筆還沒有結果的付款並記下來</summary>
+		/// <param name="approved">會員剛從 LINE Pay 同意付款回來，不用先查狀態</param>
+		private async Task<PurchaseOutcome> SettleAsync(CntPurchase purchase, bool approved, CancellationToken ct)
+		{
+			var transactionId = purchase.GatewayTransactionId!;
+			try
+			{
+				var state = approved ? LinePayState.Approved : await _linePay.CheckAsync(transactionId, ct);
+				var bought = await HasBoughtAsync(purchase.UserNumberId, purchase.PageId, purchase.PurchaseId, ct);
+				if (state == LinePayState.Approved && !bought) state = await ChargeAsync(purchase, transactionId, ct);
+
+				switch (state)
+				{
+					case LinePayState.Paid:
+						return await RecordPaidAsync(purchase, transactionId);
+					case LinePayState.Approved when bought:
+						// 不確認就不會扣款
+						await SetStatusAsync(purchase.PurchaseId, transactionId, PurchaseStatus.Cancelled);
+						return PurchaseOutcome.Paid;
+					case LinePayState.Cancelled:
+						await SetStatusAsync(purchase.PurchaseId, transactionId, PurchaseStatus.Cancelled);
+						return PurchaseOutcome.Cancelled;
+					case LinePayState.Failed:
+						await SetStatusAsync(purchase.PurchaseId, transactionId, PurchaseStatus.Failed);
+						return PurchaseOutcome.Failed;
+					case LinePayState.Waiting:
+						return PurchaseOutcome.Waiting;
+					default:
+						return PurchaseOutcome.Pending;
+				}
+			}
+			catch (LinePayException ex)
+			{
+				_logger.LogWarning(ex, "還不知道文章付款的結果，稍後再確認：PurchaseId={PurchaseId}", purchase.PurchaseId);
+				return PurchaseOutcome.Pending;
+			}
+		}
+
+		// 確認付款沒有得到成功的回答時，錢可能已經扣了（逾時、重複送出），所以再查一次狀態才下結論
+		private async Task<LinePayState> ChargeAsync(CntPurchase purchase, string transactionId, CancellationToken ct)
+		{
+			try
+			{
+				await _linePay.ConfirmAsync(transactionId, purchase.UnitPrice, ct);
+				return LinePayState.Paid;
+			}
+			catch (LinePayException ex)
+			{
+				_logger.LogWarning(ex, "確認文章付款沒有成功，改查付款狀態：PurchaseId={PurchaseId}", purchase.PurchaseId);
+				return await _linePay.CheckAsync(transactionId, ct);
+			}
+		}
+
+		// 錢已經扣了，記錄一定要寫完，所以不看請求有沒有中斷
+		private async Task<PurchaseOutcome> RecordPaidAsync(CntPurchase purchase, string transactionId)
+		{
+			try
+			{
+				await _db.CntPurchases.Where(p => p.PurchaseId == purchase.PurchaseId && !p.IsPaid)
+					.ExecuteUpdateAsync(set => set
+						.SetProperty(p => p.IsPaid, true)
+						.SetProperty(p => p.PaymentStatus, PurchaseStatus.Paid)
+						.SetProperty(p => p.GatewayTransactionId, transactionId)
+						.SetProperty(p => p.RevisedDate, TaiwanTime.Now), CancellationToken.None);
+			}
+			catch (Exception ex) when (SqlErrors.IsDuplicate(ex))
+			{
+				_logger.LogError("會員重複付款買同一篇文章，進行退款：PurchaseId={PurchaseId}", purchase.PurchaseId);
+				await SetStatusAsync(purchase.PurchaseId, transactionId, PurchaseStatus.RefundPending);
+				await RefundAsync(purchase);
+			}
+			return PurchaseOutcome.Paid;
+		}
+
+		private async Task<bool> RefundAsync(CntPurchase purchase)
+		{
+			try
+			{
+				await _linePay.RefundAsync(purchase.GatewayTransactionId!, CancellationToken.None);
+				await SetStatusAsync(purchase.PurchaseId, purchase.GatewayTransactionId!, PurchaseStatus.Refunded);
+				return true;
+			}
+			catch (LinePayException ex)
+			{
+				_logger.LogError(ex, "重複付款的退款還沒成功，稍後再試：PurchaseId={PurchaseId}", purchase.PurchaseId);
+				return false;
+			}
+		}
+
+		// 會員可能已經重新開始付款，換成別的交易，這時不能改到新的那一筆
+		private Task SetStatusAsync(int purchaseId, string transactionId, string status)
+			=> _db.CntPurchases.Where(p => p.PurchaseId == purchaseId && p.GatewayTransactionId == transactionId && !p.IsPaid)
+				.ExecuteUpdateAsync(set => set.SetProperty(p => p.PaymentStatus, status).SetProperty(p => p.RevisedDate, TaiwanTime.Now), CancellationToken.None);
+	}
+}
