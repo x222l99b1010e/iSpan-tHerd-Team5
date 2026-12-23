@@ -89,8 +89,8 @@ namespace tHerdBackend.Services.USER
 
 			user.Email = UserProfileRules.DeletedEmail(user.UserNumberId);
 			user.UserName = user.Email;
-			user.LastName = "已刪除";
-			user.FirstName = "會員";
+			user.LastName = UserProfileRules.DeletedLastName;
+			user.FirstName = UserProfileRules.DeletedFirstName;
 			user.PhoneNumber = null;
 			user.Address = null;
 			user.BirthDate = null;

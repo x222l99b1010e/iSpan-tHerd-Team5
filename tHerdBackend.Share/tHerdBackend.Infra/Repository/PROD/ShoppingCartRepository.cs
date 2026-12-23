@@ -46,20 +46,14 @@ namespace tHerdBackend.Infra.Repository.PROD
             return !string.IsNullOrEmpty(s) && SessionIdPattern.IsMatch(s) ? s : null;
         }
 
-        /// <summary>
-        /// 加入購物車（以 Sku 為主）
-        /// 呼叫端要先把 dto.UserNumberId 設成登入者（取自 JWT），訪客為 null、只用 SessionId；
-        /// 單價一律從 SKU 取，不採用 dto.UnitPrice。
-        /// 不合法的情況丟 UserFacingException，訊息可以直接給使用者看。
-        /// </summary>
-        public async Task<int> AddShoppingCartAsync(AddToCartDto dto, CancellationToken ct = default)
+        /// <summary>單價從規格取。不合法的情況丟 UserFacingException，訊息可以直接給客人看</summary>
+        public async Task AddAsync(AddToCartDto dto, int? userNumberId, CancellationToken ct = default)
         {
-            if (dto == null || dto.SkuId <= 0)
+            if (dto.SkuId <= 0)
                 throw new UserFacingException("請選擇商品規格");
             if (dto.Qty < 1 || dto.Qty > SkuSale.MaxQtyPerItem)
                 throw new UserFacingException($"數量需介於 1～{SkuSale.MaxQtyPerItem}");
 
-            int? userNumberId = dto.UserNumberId > 0 ? dto.UserNumberId : null;
             var sessionId = userNumberId == null ? NormalizeSessionId(dto.SessionId) : null;
             if (userNumberId == null && sessionId == null)
                 throw new UserFacingException("無法識別購物車，請重新整理頁面後再試");
@@ -149,7 +143,6 @@ namespace tHerdBackend.Infra.Repository.PROD
                     new { cart.CartId, Now = now }, tran);
 
                 if (ownTran) tran.Commit();
-                return cart.CartId;
             }
             catch
             {
@@ -190,40 +183,17 @@ UPDATE ORD_ShoppingCart SET RevisedDate = {TaiwanTime.Now} WHERE CartId = @membe
                 return true;
             }, ct);
 
-        /// <summary>
-        /// 取得購物車摘要（商品數量 / 總數量 / 小計）
-        /// 會員用 userNumberId（呼叫端取自 JWT），訪客只用 sessionId，且只看訪客自己的購物車。
-        /// </summary>
-        public async Task<dynamic?> GetCartSummaryAsync(int? userNumberId, string? sessionId, CancellationToken ct = default)
+        /// <summary>會員看自己的購物車；訪客只看訪客編號對到的那一台，不能是會員的</summary>
+        public async Task<int> CountAsync(int? userNumberId, string? sessionId, CancellationToken ct = default)
         {
-            int? user = userNumberId > 0 ? userNumberId : null;
-            var session = user == null ? NormalizeSessionId(sessionId) : null;
+            var session = userNumberId == null ? NormalizeSessionId(sessionId) : null;
+            if (userNumberId == null && session == null) return 0;
 
-            // 白名單：只會是下列三種固定條件之一
-            var where = user != null
-                ? "sc.UserNumberId = @UserNumberId"
-                : session != null
-                    ? "sc.SessionId = @SessionId AND sc.UserNumberId IS NULL"
-                    : "1 = 0";
-
-            var (conn, tran, needDispose) = await DbConnectionHelper.GetConnectionAsync(_db, _factory, ct);
-            try
-            {
-                return await conn.QueryFirstOrDefaultAsync(
-                    $@"SELECT 
-                          COUNT(DISTINCT sci.CartItemId) AS ItemCount,
-                          ISNULL(SUM(sci.Qty), 0) AS TotalQty,
-                          ISNULL(SUM(sci.Qty * sci.UnitPrice), 0) AS Subtotal
-                      FROM ORD_ShoppingCart sc
-                      JOIN ORD_ShoppingCartItem sci ON sc.CartId = sci.CartId
-                      WHERE {where};",
-                    new { UserNumberId = user, SessionId = session }, tran);
-            }
-            finally
-            {
-                if (needDispose)
-                    conn.Dispose();
-            }
+            return await _db.OrdShoppingCartItems
+                .Where(i => userNumberId != null
+                    ? i.Cart.UserNumberId == userNumberId
+                    : i.Cart.SessionId == session && i.Cart.UserNumberId == null)
+                .SumAsync(i => i.Qty, ct);
         }
     }
 }

@@ -13,7 +13,6 @@ namespace tHerdBackend.Core.DTOs.PROD
 
 		public virtual int ProductId { get; set; } = 0;
 
-		public virtual List<string> ProductTypeDesc { get; set; } = new List<string>();
 
 		public virtual string ProductCode { get; set; } = string.Empty;
 
@@ -25,7 +24,7 @@ namespace tHerdBackend.Core.DTOs.PROD
 
         public virtual int Creator { get; set; }
 
-		public virtual string CreatorNm { get; set; } = string.Empty;
+		public virtual string? CreatorNm { get; set; } = string.Empty;
 
 		public virtual DateTime CreatedDate { get; set; } = DateTime.MinValue;
 
@@ -33,7 +32,7 @@ namespace tHerdBackend.Core.DTOs.PROD
 
 		public virtual int? Reviser { get; set; }
 
-		public virtual string ReviserNm { get; set; } = string.Empty;
+		public virtual string? ReviserNm { get; set; } = string.Empty;
 
 		/// <summary>
 		/// 商品標籤

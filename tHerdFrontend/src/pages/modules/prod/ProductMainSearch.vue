@@ -1,302 +1,186 @@
-<!--
-  ProducMainSearch.vue - 產品列表查詢
-  功能：展示產品列表，包含標題、查看全部按鈕和產品卡片網格
-  特色：響應式網格布局、事件傳遞、可配置標題
-  用途：用於首頁、產品頁面等需要展示多個產品的區域
--->
+<!-- 商品搜尋、分類與標籤（特價、新品、試用）共用這一頁。條件都在網址上 -->
 <template>
-  <div class="py-5 product-page-wrapper">
-    <!-- ✅ 外層 row -->
-    <div class="product-page-layout">
-      
-      <!-- 🧭 側邊欄 -->
-      <ProductSidebar
-        :reset-key="sidebarResetKey"
-      @filter-change="onFilterChange"
-      />
+  <div class="container-fluid search-page py-3">
+    <div class="row g-4">
+      <div class="col-lg-3">
+        <ProductSidebar :filters="filters" @apply="applyFilters" />
+      </div>
 
-      <!-- 🛒 商品內容區 -->
-      <main class="main-content">
-        <!-- 🖼️ Banner -->
-        <div v-if="bannerInfo" class="mb-4 text-center">
-          <img
-            :src="bannerInfo.image"
-            :alt="bannerInfo.title"
-            class="img-fluid rounded-3 shadow-sm w-100"
-            style="max-height: 220px; object-fit: cover;"
-          />
+      <div class="col-lg-9">
+        <div v-if="banner" class="banner rounded-3 shadow-sm mb-4" :class="banner.color">
+          <i class="bi" :class="banner.icon"></i>
+          <h1 class="h2 fw-bold mb-0">{{ banner.title }}</h1>
         </div>
+        <h1 v-else class="h2 fw-bold mb-4">{{ title }}</h1>
 
-        <!-- 🏷 頁面標題 -->
-        <h2 class="fw-bold mb-4">
-          {{ keyword?.length > 0 ? keyword : pageTitle }}
-        </h2>
-
-        <!-- 結果統計列 -->
-        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap">
-          <div class="text-muted small">
-            共 {{ totalCount }} 項結果中的第 {{ startIndex }}–{{ endIndex }} 項
-          </div>
-          <div class="d-flex align-items-center mt-2 mt-md-0">
-            <label class="me-2 text-muted small">排序方式</label>
-            <SortingSelect
-              v-model:sortBy="sortBy"
-              v-model:sortDesc="sortDesc"
-              @change="reloadProducts"
-            />
+        <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap">
+          <button type="button" class="btn btn-outline-success btn-sm d-lg-none" data-bs-toggle="offcanvas" data-bs-target="#product-filter">
+            <i class="bi bi-funnel me-1"></i>篩選<span v-if="filterCount">（{{ filterCount }}）</span>
+          </button>
+          <div class="text-muted small">{{ rangeText }}</div>
+          <div class="d-flex align-items-center">
+            <label for="product-sort" class="me-2 text-muted small text-nowrap">排序方式</label>
+            <select id="product-sort" class="form-select form-select-sm" :value="sort.value" @change="navigate({ sort: $event.target.value })">
+              <option v-for="option in SORTS" :key="option.value" :value="option.value">{{ option.label }}</option>
+            </select>
           </div>
         </div>
 
-        <!-- 🧩 商品列表 -->
         <ProductList
-          :key="pageIndex + '_' + (keyword || productTypeId || 'all')"
-          :title="'搜尋結果'"
-          :products="products"
-          :total-count="totalCount"
-          :page-size="pageSize"
-          :page-index="pageIndex"
-          @page-change="page => searchProducts(page)"
+          :products="result.items"
+          :total="result.total"
+          :page="result.page"
+          :page-size="PAGE_SIZE"
+          :loading="loading"
+          :error-text="failText"
+          @page-change="(target) => navigate({ page: target })"
+          @retry="load"
         />
-      </main>
+      </div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch, nextTick } from "vue"
-import { useRoute, useRouter } from "vue-router"
-import { useLoading } from "@/composables/useLoading"
-import ProductsApi from "@/api/modules/prod/ProductsApi"
-import ProductList from "@/components/modules/prod/list/ProductList.vue"
-import SortingSelect from "@/components/modules/prod/tool/SortingSelect.vue"
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { errorText } from '@/api/http'
+import { getCategory, searchProducts } from '@/api/modules/prod/products'
+import ProductList from '@/components/modules/prod/list/ProductList.vue'
 import ProductSidebar from '@/components/modules/prod/productFilters/ProductSidebar.vue'
+import { usePageTitle } from '@/composables/usePageTitle'
+import { countFilters, readFilters, toQuery } from '@/utils/productFilters'
+
+const PAGE_SIZE = 40
+const ROUTES = ['product-main-search', 'product-type-search']
+const SORTS = [
+  { value: 'newest', label: '最新上架', sortBy: 'newest', sortDesc: true },
+  { value: 'price-asc', label: '價格：低 → 高', sortBy: 'price', sortDesc: false },
+  { value: 'price-desc', label: '價格：高 → 低', sortBy: 'price', sortDesc: true },
+  { value: 'rating', label: '評分：高 → 低', sortBy: 'rating', sortDesc: true },
+  { value: 'name-asc', label: '商品名稱 A→Z', sortBy: 'name', sortDesc: false },
+  { value: 'name-desc', label: '商品名稱 Z→A', sortBy: 'name', sortDesc: true },
+  { value: 'brand-asc', label: '品牌名稱 A→Z', sortBy: 'brand', sortDesc: false },
+  { value: 'brand-desc', label: '品牌名稱 Z→A', sortBy: 'brand', sortDesc: true },
+]
+/** 商品標籤代碼與後台相同 */
+const BANNERS = {
+  discount: { title: '特價商品', icon: 'bi-tags-fill', color: 'red' },
+  try: { title: '試用商品', icon: 'bi-gift-fill', color: 'coral' },
+  new: { title: '新產品', icon: 'bi-stars', color: 'blue' },
+}
 
 const route = useRoute()
 const router = useRouter()
-const { showLoading, hideLoading } = useLoading()
 
-// ===== 狀態 =====
-const keyword = ref("")
-const productTypeId = ref(null)
-const productTypeCode = ref("")
-const productTypeName = ref("")
-const products = ref([])
-const totalCount = ref(0)
-const pageIndex = ref(1)
-const pageSize = ref(40)
-const sortBy = ref("relevance")
-const sortDesc = ref(true)
-const isLoading = ref(false)
-const errorMessage = ref("")
-const sidebarResetKey = ref(0)
+const keyword = computed(() => String(route.query.q ?? '').trim())
+const productTypeId = computed(() => Number(/(\d+)$/.exec(route.params.slug ?? '')?.[1]) || null)
+const page = computed(() => Math.max(1, Number.parseInt(route.query.page, 10) || 1))
+const sort = computed(() => SORTS.find((option) => option.value === route.query.sort) ?? SORTS[0])
+const filters = computed(() => readFilters(route.query))
+const filterCount = computed(() => countFilters(filters.value))
+const banner = computed(() => BANNERS[route.query.badge])
 
-// === 篩選條件 ===
-const filters = ref({
-  brandIds: [],
-  priceRange: { min: null, max: null },
-  rating: null,
-  attributeFilters: []
+const categoryName = ref('')
+const title = computed(() => {
+  if (route.name === 'product-type-search') return categoryName.value || '商品分類'
+  return keyword.value ? `搜尋「${keyword.value}」` : '所有商品'
 })
 
-// 子元件傳上來時更新 filters
-function onFilterChange(newFilters) {
-  filters.value = newFilters
-  searchProducts(1)
-}
+// 離開這一頁時路由先換掉，不要把下一頁的標題蓋回來
+usePageTitle(() => ROUTES.includes(route.name) && (banner.value?.title ?? title.value))
 
-// ===== 顯示範圍 =====
-const startIndex = computed(() =>
-  totalCount.value === 0 ? 0 : (pageIndex.value - 1) * pageSize.value + 1
-)
-const endIndex = computed(() =>
-  Math.min(pageIndex.value * pageSize.value, totalCount.value)
-)
+/** 換條件時回到第一頁 */
+const navigate = (changes) => router.push({ query: { ...route.query, page: undefined, ...changes } })
+const applyFilters = (changed) => navigate(toQuery(changed))
 
-// 動態標題：依據 route 與 query 判斷
-const pageTitle = computed(() => {
-  if (route.name === "product-main-search") {
-    const badge = route.query.badge
-    const other = route.query.other
-    const keywordQuery = (route.query.q ?? "").trim()
-
-    const badgeMap = {
-      discount: "特價商品",
-      try: "試用商品",
-      new: "新產品",
-    }
-
-    if (badge && badgeMap[badge]) return badgeMap[badge]
-    if (other === "Hot") return "暢銷排名"
-    if (keywordQuery) return `搜尋「${keywordQuery}」`
-    return "關鍵字搜尋"
-  }
-
-  if (route.name === "product-type-search") {
-    // 🔹 優先顯示從路由 query 帶過來的分類名稱
-    return route.query.title || productTypeName.value || "商品分類"
-  }
-
-  return "商品列表"
+// 頁碼用後端回的：網址上的頁碼超過最後一頁時，後端給的是最後一頁
+const EMPTY = { items: [], total: 0, page: 1 }
+const result = ref(EMPTY)
+const loading = ref(false)
+const failText = ref('')
+const rangeText = computed(() => {
+  const { items, total, page: shown } = result.value
+  if (!items.length) return ''
+  const start = (shown - 1) * PAGE_SIZE + 1
+  return `共 ${total} 項結果中的第 ${start}–${start + items.length - 1} 項`
 })
 
-// ===== 對應外部 Banner URL =====
-const bannerInfo = computed(() => {
-  const badge = route.query.badge
-  const other = route.query.other
-
-  const bannerMap = {
-    discount: {
-      title: "特價商品",
-      image: "https://cloudinary.images-iherb.com/image/upload/c_fill,w_1376/f_auto,q_auto:eco/images/cms/banners/pspecialbanner1001_006zh-tw.jpg",
-    },
-    try: {
-      title: "試用商品",
-      image: "https://cloudinary.images-iherb.com/image/upload/f_auto,q_auto:eco/images/cms/banners/pTrial_LandingPage_003zh-tw.jpg",
-    },
-    new: {
-      title: "新產品",
-      image: "https://cloudinary.images-iherb.com/image/upload/c_fill,w_1376/f_auto,q_auto:eco/images/cms/banners/pnew-products1022_004zh-tw.jpg",
-    },
-  }
-
-  if (badge && bannerMap[badge]) return bannerMap[badge]
-  if (other === "Hot") return bannerMap.Hot
-  return null
-})
-
-// ===== 解析 slug =====
-function parseSlug() {
-  const slug = route.params.slug || ""
-  const parts = slug.split("-")
-  productTypeId.value = Number(parts.pop()) || null
-  productTypeCode.value = parts.join("-") || ""
-}
-
-// ===== 查詢商品 =====
-async function searchProducts(page = 1) {
+let latest = 0
+async function load() {
+  const current = ++latest
+  loading.value = true
+  failText.value = ''
+  const { brandIds, minPrice, maxPrice, rating, attributes } = filters.value
   try {
-    isLoading.value = true
-    errorMessage.value = ""
-    showLoading("載入商品中...")
-
-    // 如果查詢參數是 other=Hot，就直接導向暢銷頁
-    if (route.query.other === "Hot") {
-      router.replace({ name: "product-hot-rank" })
-      return
-    }
-
-    parseSlug()
-    keyword.value = (route.query.q ?? "").toString().trim()
-
-    // 清空舊資料，避免殘影
-    products.value = []
-    totalCount.value = 0
-
-    const query = {
-      pageIndex: 1,
-      pageSize: 40,
+    const found = await searchProducts({
+      pageIndex: page.value,
+      pageSize: PAGE_SIZE,
       keyword: keyword.value,
       productTypeId: productTypeId.value,
-      brandIds: filters.value.brandIds,          // ⬅ 多品牌
-      minPrice: filters.value.priceRange.min,
-      maxPrice: filters.value.priceRange.max,
-      sortBy: sortBy.value,
-      sortDesc: sortDesc.value,
-      isPublished: true,
-      isFrontEnd: true,
-      badge: route.query.badge ?? "",
-      other: route.query.other ?? "",
-      rating: filters.value.rating,
-      attributeFilters: filters.value.attributeFilters // ⬅ 多屬性
-    }
-
-    if (keyword.value) query.keyword = keyword.value
-    if (productTypeId.value) query.productTypeId = productTypeId.value
-
-    const res = await ProductsApi.getProductList(query)
-    const data = res.data || {}
-    products.value = Array.isArray(data.items) ? data.items : []
-    totalCount.value = data.totalCount || 0
-    pageIndex.value = data.pageIndex || 1
-    productTypeName.value =
-      route.query.title ||                   // 優先使用 URL query 帶進來的 title
-      data.productTypeName ||                // 其次用後端回傳的分類名稱
-      productTypeCode.value?.toUpperCase() || ""
-
-
-    // UX：滾動到頂部
-    window.scrollTo({ top: 0, behavior: "smooth" })
+      badge: route.query.badge,
+      brandIds,
+      minPrice,
+      maxPrice,
+      rating,
+      attributeFilters: attributes,
+      sortBy: sort.value.sortBy,
+      sortDesc: sort.value.sortDesc,
+    })
+    if (current === latest) result.value = found
   } catch (err) {
-    console.error("❌ 搜尋商品錯誤：", err)
-    errorMessage.value = "無法載入商品資料，請稍後再試。"
+    if (current !== latest) return
+    result.value = EMPTY
+    failText.value = errorText(err, '讀不到商品，請稍後再試')
   } finally {
-    isLoading.value = false
-    hideLoading()
+    if (current === latest) loading.value = false
   }
 }
 
-// ===== 排序變更 =====
-function reloadProducts() {
-  searchProducts(pageIndex.value)
-}
-
-// ===== 監聽路由變化 =====
 watch(
-  () => route.query,
-  async () => {
-    // 🟢 只在分類切換時重設 Sidebar
-    sidebarResetKey.value++
-
-    await nextTick() // 等 Sidebar reset 完
-    await searchProducts(1) // 再查新分類
+  () => route.fullPath,
+  () => {
+    if (ROUTES.includes(route.name)) load()
   },
-  { deep: true, immediate: true }
+  { immediate: true },
+)
+
+watch(
+  productTypeId,
+  async (id) => {
+    categoryName.value = ''
+    if (!id) return
+    try {
+      const { name } = await getCategory(id)
+      if (id === productTypeId.value) categoryName.value = name
+    } catch {
+      // 只影響標題，商品清單照樣顯示
+    }
+  },
+  { immediate: true },
 )
 </script>
 
-<style>
-/* === 頁面布局 === */
-.product-page-wrapper {
-  display: block; /* ✅ 不用 flex，因 sidebar 已 fixed */
-  position: relative;
-  background: #fafafa;
+<style scoped>
+.search-page {
+  max-width: 1500px;
 }
-
-/* === 固定 sidebar === */
-.sidebar-fixed {
-  position: fixed;
-  top: 250px;
-  left: 0;
-  width: 280px;
-  height: calc(100vh - 100px);
-  background: #fff;
-  border-right: 1px solid #dee2e6;
-  box-shadow: 2px 0 8px rgba(0, 0, 0, 0.05);
-  z-index: 1000;
-  overflow: hidden;
-}
-
-.main-content {
-  margin-left: 300px;          /* 預留 sidebar 寬度 */
-  padding: 40px 20px;
-  min-height: 100vh;           /* ✅ 至少撐滿整個視窗 */
-  display: flex;               /* 🔹 讓內容能置中對齊 */
-  flex-direction: column;
-  justify-content: flex-start; /* 讓標題在上方 */
-  box-sizing: border-box;
-  background: #fafafa;
-}
-
-/* 🔹 查無商品時的區塊可視化（可選） */
-.no-product {
-  flex: 1;                     /* ✅ 撐開中間空間 */
+.banner {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #666;
-  font-size: 1.1rem;
-  background: #f9f9f9;
-  border-radius: 6px;
-  padding: 40px;
+  gap: 1rem;
+  min-height: 140px;
+  color: #fff;
+  font-size: 2.5rem;
+}
+.banner.red {
+  background: linear-gradient(120deg, #a61e2d, #dc3545);
+}
+.banner.coral {
+  background: linear-gradient(120deg, #a5341b, #d9572f);
+}
+.banner.blue {
+  background: linear-gradient(120deg, #1d4f97, #3b7ddb);
 }
 </style>

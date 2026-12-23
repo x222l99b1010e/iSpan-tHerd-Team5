@@ -4,7 +4,6 @@ using tHerdBackend.Core.Interfaces.SYS;
 using tHerdBackend.Infra.Repository.PROD;
 using tHerdBackend.Infra.Repository.SYS;
 using Microsoft.Extensions.DependencyInjection;
-using tHerdBackend.Services.PROD.API;
 
 namespace tHerdBackend.Services.PROD
 {
@@ -14,7 +13,9 @@ namespace tHerdBackend.Services.PROD
         {
             // 註冊 Service
             services.AddScoped<IProductService, ProductService>();
-			services.AddScoped<IProductsForApiService, ProductsForApiService>();
+			services.AddScoped<ProductCatalogService>();
+			services.AddScoped<ProductReactionService>();
+			services.AddScoped<ProductReviewService>();
 
 			// 註冊 Repository (實作在 Infra)
 			services.AddScoped<IProdProductRepository, ProdProductRepository>();
@@ -22,7 +23,7 @@ namespace tHerdBackend.Services.PROD
             services.AddScoped<ISysCodeRepository, SysCodeRepository>();
 
 			services.AddScoped<IShoppingCartRepository, ShoppingCartRepository>();
-            services.AddScoped<IProdProductFilterRepository, ProdProductFilterRepository>();
+			services.AddScoped<IProductCatalogRepository, ProductCatalogRepository>();
 
             return services;
         }

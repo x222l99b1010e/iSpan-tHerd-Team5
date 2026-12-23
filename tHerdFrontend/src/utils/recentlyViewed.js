@@ -8,29 +8,22 @@ export const RECENTLY_VIEWED_CHANGED = 'recently-viewed-updated'
 export function readRecentlyViewed() {
   try {
     const list = JSON.parse(localStorage.getItem(KEY))
-    return Array.isArray(list) ? list : []
+    return Array.isArray(list) ? list.filter((item) => item?.productId) : []
   } catch {
     return []
   }
 }
 
-function save(list) {
-  localStorage.setItem(KEY, JSON.stringify(list.slice(0, MAX_ITEMS)))
-  window.dispatchEvent(new CustomEvent(RECENTLY_VIEWED_CHANGED))
-}
-
 /** 放到最前面；看過的先移掉，不會重複 */
 export function addRecentlyViewed(item) {
-  save([item, ...readRecentlyViewed().filter((x) => x.productId !== item.productId)])
-}
-
-/** 更新清單裡某個商品的部分欄位（例如收藏數）；不在清單裡就不做 */
-export function updateRecentlyViewed(productId, changes) {
-  const list = readRecentlyViewed()
-  const item = list.find((x) => x.productId === productId)
-  if (!item) return
-  Object.assign(item, changes)
-  save(list)
+  const list = [item, ...readRecentlyViewed().filter((x) => x.productId !== item.productId)]
+  try {
+    localStorage.setItem(KEY, JSON.stringify(list.slice(0, MAX_ITEMS)))
+  } catch {
+    // 瀏覽器空間滿了就不記這一筆，不影響看商品
+    return
+  }
+  window.dispatchEvent(new CustomEvent(RECENTLY_VIEWED_CHANGED))
 }
 
 export function clearRecentlyViewed() {

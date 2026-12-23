@@ -2,7 +2,7 @@
   <div class="container my-5">
     <div class="d-flex align-items-center mb-4">
       <i class="bi bi-cart3 me-3" style="font-size: 2rem"></i>
-      <h2 class="fw-bold text-teal mb-0">購物車</h2>
+      <h1 class="h2 fw-bold text-teal mb-0">購物車</h1>
     </div>
 
     <div v-if="state === 'loading'" class="text-center py-5">
@@ -13,19 +13,19 @@
 
     <div v-else-if="state === 'guest'" class="text-center py-5">
       <i class="bi bi-person-circle big-icon"></i>
-      <h4 class="mt-3 text-muted">登入後才能查看購物車與結帳</h4>
+      <p class="h4 mt-3 text-muted">登入後才能查看購物車與結帳</p>
       <button type="button" class="btn teal-reflect-button mt-3" @click="goLogin">登入</button>
     </div>
 
     <div v-else-if="state === 'error'" class="text-center py-5">
       <i class="bi bi-exclamation-triangle big-icon"></i>
-      <h4 class="mt-3 text-muted">購物車讀取失敗，商品還在，請再試一次</h4>
+      <p class="h4 mt-3 text-muted">購物車讀取失敗，商品還在，請再試一次</p>
       <button type="button" class="btn teal-reflect-button mt-3" @click="load()">重新載入</button>
     </div>
 
     <div v-else-if="items.length === 0" class="text-center py-5">
       <i class="bi bi-cart-x big-icon"></i>
-      <h4 class="mt-3 text-muted">購物車是空的</h4>
+      <p class="h4 mt-3 text-muted">購物車是空的</p>
       <button type="button" class="btn teal-reflect-button mt-3" @click="continueShopping">
         <i class="bi bi-arrow-left"></i> 繼續購物
       </button>
@@ -41,9 +41,9 @@
           :class="{ 'disabled-item': !item.isValid }"
         >
           <div class="flex-grow-1 item-info">
-            <h5 class="fw-bold mb-1" :class="{ 'text-muted': !item.isValid }">
+            <h2 class="h5 fw-bold mb-1" :class="{ 'text-muted': !item.isValid }">
               {{ item.productName }}
-            </h5>
+            </h2>
             <p v-if="item.skuName" class="text-muted mb-1">
               <i class="bi bi-tag"></i> 規格：{{ item.skuName }}
             </p>
@@ -103,7 +103,7 @@
       <!-- 右側：訂單摘要 -->
       <div class="col-lg-4">
         <div class="card shadow-sm border-0 p-4 summary-card">
-          <h5 class="fw-bold mb-4 text-teal"><i class="bi bi-receipt"></i> 訂單摘要</h5>
+          <h2 class="h5 fw-bold mb-4 text-teal"><i class="bi bi-receipt"></i> 訂單摘要</h2>
 
           <div v-if="invalidCount > 0" class="alert alert-warning mb-3">
             <i class="bi bi-exclamation-triangle"></i>
@@ -219,8 +219,8 @@
             <hr />
 
             <div class="summary-row align-items-center">
-              <h5 class="fw-bold mb-0">應付金額</h5>
-              <h3 class="text-danger fw-bold mb-0">{{ formatPrice(amount.total) }}</h3>
+              <span class="h5 fw-bold mb-0">應付金額</span>
+              <span class="h3 text-danger fw-bold mb-0">{{ formatPrice(amount.total) }}</span>
             </div>
 
             <form class="mt-4" @submit.prevent="checkout">
@@ -319,12 +319,12 @@ import ProgressBar from '@/components/modules/ord/ProgressBar.vue'
 import { useCartStore } from '@/composables/modules/prod/cartStore'
 import { useAuthStore } from '@/stores/auth'
 import { submitEcpayForm } from '@/utils/ecpay'
-import { formatPrice } from '@/utils/productUtils'
+import { foldText, formatPrice } from '@/utils/productUtils'
+import { MAX_QTY_PER_ITEM as MAX_QTY } from '@/constants/cart'
 import { confirm, error as showError, warning } from '@/utils/sweetalert'
 
 defineOptions({ name: 'CartPage' })
 
-const MAX_QTY = 99
 const isDev = import.meta.env.DEV
 
 const route = useRoute()
@@ -350,9 +350,6 @@ const couponHint = computed(() => amount.value.betterCoupon ?? amount.value.next
 
 const maxQty = (item) => Math.min(MAX_QTY, item.stockQty)
 const messageOf = (err, fallback) => err.response?.data?.message || fallback
-
-/** 0.8 是 8 折，0.85 是 85 折 */
-const foldText = (rate) => `${String(Math.round(rate * 100)).replace(/0$/, '')} 折`
 
 // 金額一律用後端算好的，和結帳是同一支計算。只有真的折到的券會留著，結帳時才帶出去
 async function load({ code = amount.value.coupon?.couponCode ?? '', logistics = cart.value?.logisticsId } = {}) {
@@ -606,7 +603,7 @@ onBeforeUnmount(() => window.removeEventListener('pageshow', onPageShow))
 @media (min-width: 992px) {
   .summary-card {
     position: sticky;
-    top: 20px;
+    top: calc(var(--header-height) + 24px);
   }
 }
 @media (max-width: 576px) {

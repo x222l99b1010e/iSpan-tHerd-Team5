@@ -23,6 +23,10 @@ namespace tHerdBackend.Core.Utilities
 
 		private const string DeletedEmailDomain = "@deleted.invalid";
 
+		/// <summary>已刪除帳戶的姓與名</summary>
+		public const string DeletedLastName = "已刪除";
+		public const string DeletedFirstName = "會員";
+
 		private static readonly Regex PhonePattern = new(@"^[0-9+\-\s()#]{1,20}$", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
 
 		public static string? CheckLastName(string? value) => CheckName("姓", value);
@@ -48,6 +52,19 @@ namespace tHerdBackend.Core.Utilities
 		public static string DeletedEmail(int userNumberId) => $"deleted-{userNumberId}{DeletedEmailDomain}";
 
 		public static bool IsDeletedEmail(string? email) => email?.EndsWith(DeletedEmailDomain, StringComparison.OrdinalIgnoreCase) == true;
+
+		/// <summary>公開顯示的姓名：王○明、王○、J***；帳號已經刪除或沒有姓名時是「會員」</summary>
+		public static string MaskName(string? lastName, string? firstName)
+		{
+			var name = $"{lastName}{firstName}".Trim();
+			if (name.Length == 0 || lastName == DeletedLastName) return "會員";
+
+			var letters = name.EnumerateRunes().Select(r => r.ToString()).ToList();
+			if (letters[0].Length == 1 && char.IsAsciiLetter(letters[0][0])) return letters[0] + "***";
+			return letters.Count <= 2
+				? letters[0] + "○"
+				: letters[0] + new string('○', letters.Count - 2) + letters[^1];
+		}
 
 		public static string? CheckPhone(string? phone)
 		{

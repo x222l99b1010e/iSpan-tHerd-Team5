@@ -1,30 +1,17 @@
-// composables/modules/prod/cartStore.js
 import { defineStore } from 'pinia'
-import ProductsApi from '@/api/modules/prod/ProductsApi'
+import { getCartCount } from '@/api/modules/prod/products'
 import { useAuthStore } from '@/stores/auth'
 
+/** 頁首購物車上的件數 */
 export const useCartStore = defineStore('cart', {
-  state: () => ({
-    totalCount: 0,
-  }),
+  state: () => ({ totalCount: 0 }),
 
   actions: {
     async refreshCartCount() {
       try {
-        const auth = useAuthStore()
-        const sessionId = await auth.ensureGuest()
-        const userNumberId = auth.user?.userNumberId || null
-        const summary = await ProductsApi.getCartSummary(userNumberId, sessionId)
-        this.totalCount = summary?.TotalQty || 0
-      } catch (err) {
-        console.error('🚨 載入購物車摘要失敗:', err)
-      }
-    },
-
-    async addItem(data) {
-      const result = await ProductsApi.addToCart(data)
-      if (result?.success) {
-        await this.refreshCartCount()
+        this.totalCount = await getCartCount(await useAuthStore().ensureGuest())
+      } catch {
+        // 件數只是提示，讀不到就保留原本的數字
       }
     },
   },

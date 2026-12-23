@@ -15,6 +15,9 @@ namespace tHerdBackend.Infra.Helpers
 
 		public decimal UnitPrice { get; set; }
 
+		/// <summary>商品頁上劃掉的價格</summary>
+		public decimal ListPrice { get; set; }
+
 		/// <summary>成交單價：優惠價大於 0 用優惠價，否則用單價；兩者都沒有是 0。還沒算品牌折扣</summary>
 		public decimal Price { get; set; }
 
@@ -61,12 +64,13 @@ namespace tHerdBackend.Infra.Helpers
 					&& (x.Sku.EndDate == null || x.Sku.EndDate >= today)
 					&& (x.Sku.SalePrice > 0 || x.Sku.UnitPrice > 0),
 				UnitPrice = x.Sku.UnitPrice ?? 0,
+				ListPrice = x.Sku.ListPrice ?? 0,
 				Price = x.Sku.SalePrice > 0 ? x.Sku.SalePrice.Value : x.Sku.UnitPrice > 0 ? x.Sku.UnitPrice.Value : 0,
 				SellableQty = x.InBatches < x.Sku.StockQty ? x.InBatches : x.Sku.StockQty,
 				WeightGrams = x.Product.Weight ?? 0,
 				BrandId = x.Brand.BrandId,
 				BrandName = x.Brand.BrandName,
-				// 和 BrandRepository.DiscountRunning 同一條規則
+				// 和 BrandDiscount.RunningRate 同一條規則
 				BrandRate = x.Brand.DiscountRate > 0 && x.Brand.DiscountRate < 1 && x.Brand.StartDate <= day && x.Brand.EndDate >= day
 					? x.Brand.DiscountRate : null
 			});
