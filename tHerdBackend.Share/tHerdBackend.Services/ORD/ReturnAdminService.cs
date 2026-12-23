@@ -109,7 +109,7 @@ namespace tHerdBackend.Services.ORD
 						i.RmaItemId,
 						i.OrderItem.Product.ProductName,
 						i.OrderItem.Sku.SpecCode,
-						i.OrderItem.UnitPrice,
+						i.OrderItemId,
 						OrderedQty = i.OrderItem.Qty,
 						i.Qty,
 						i.ApprovedQty,
@@ -124,6 +124,7 @@ namespace tHerdBackend.Services.ORD
 			var row = request.Row;
 			var codes = await CodesAsync(ct);
 			var order = (await _orders.GetDetailsAsync([row.OrderId], ct))[0];
+			var refundUnits = await RefundUnitsAsync(row.OrderId, ct);
 			// 代碼表沒有的原因代碼（前台送出的舊值）只顯示會員寫的文字
 			var reason = codes.Find(ReturnCodes.ReasonCodeId, row.ReasonCode)?.Text;
 			var reasonParts = new[] { reason, row.ReasonText?.Trim() }.Where(part => !string.IsNullOrEmpty(part)).Distinct();
@@ -155,7 +156,7 @@ namespace tHerdBackend.Services.ORD
 					OrderedQty = i.OrderedQty,
 					Qty = i.Qty,
 					ApprovedQty = i.ApprovedQty,
-					RefundUnitAmount = i.RefundUnitAmount ?? RefundUnitAmount(i.UnitPrice, order.Subtotal, order.DiscountTotal)
+					RefundUnitAmount = i.RefundUnitAmount ?? refundUnits[i.OrderItemId]
 				}),
 				Restock = await RestockRowsAsync(row, ct)
 			};
@@ -188,11 +189,26 @@ namespace tHerdBackend.Services.ORD
 				.ToList();
 		}
 
-		/// <summary>退一件該退多少：訂單有折扣時按比例扣掉，四捨五入到元</summary>
-		private static decimal RefundUnitAmount(decimal unitPrice, decimal subtotal, decimal discount)
+		/// <summary>
+		/// 訂單的每項商品退一件該退多少，四捨五入到元。
+		/// 品牌折扣只扣有打折的品牌，和結帳同一個算法；優惠券折在整張訂單上，按比例扣
+		/// </summary>
+		private async Task<Dictionary<int, decimal>> RefundUnitsAsync(int orderId, CancellationToken ct)
 		{
-			var paidRate = subtotal > 0 ? 1 - Math.Clamp(discount / subtotal, 0, 1) : 1;
-			return Math.Round(unitPrice * paidRate, 0, MidpointRounding.AwayFromZero);
+			var order = await _db.OrdOrders.AsNoTracking().Where(o => o.OrderId == orderId)
+				.Select(o => new
+				{
+					o.Subtotal,
+					o.DiscountTotal,
+					Brands = o.OrdOrderAdjustments.Where(a => a.BrandId != null && a.DiscountRate != null).Select(a => new { a.BrandId, a.DiscountRate }).ToList(),
+					Items = o.OrdOrderItems.Select(i => new { i.OrderItemId, i.UnitPrice, i.Product.BrandId }).ToList()
+				})
+				.FirstAsync(ct);
+			var rates = order.Brands.ToDictionary(b => b.BrandId!.Value, b => b.DiscountRate!.Value);
+			var paidRate = order.Subtotal > 0 ? 1 - Math.Clamp(order.DiscountTotal / order.Subtotal, 0, 1) : 1;
+			return order.Items.ToDictionary(i => i.OrderItemId, i => rates.Count > 0
+				? BrandPricing.UnitPrice(i.UnitPrice, rates.GetValueOrDefault(i.BrandId, 1))
+				: Math.Round(i.UnitPrice * paidRate, 0, MidpointRounding.AwayFromZero));
 		}
 
 		#endregion
@@ -252,13 +268,14 @@ namespace tHerdBackend.Services.ORD
 				errors.AddRange(await CheckItemsAsync(items, form, ct));
 				if (errors.Count > 0) return ("", errors);
 
+				var refundUnits = await RefundUnitsAsync(order.OrderId, ct);
 				decimal amount = 0;
 				foreach (var item in items)
 				{
 					item.ApprovedQty = form.Items.First(i => i.RmaItemId == item.RmaItemId).ApprovedQty!.Value;
 					item.RefundQty = isRefund ? item.ApprovedQty : 0;
 					item.ReshipQty = isRefund ? 0 : item.ApprovedQty;
-					item.RefundUnitAmount = isRefund ? RefundUnitAmount(item.OrderItem.UnitPrice, order.Subtotal, order.DiscountTotal) : null;
+					item.RefundUnitAmount = isRefund ? refundUnits[item.OrderItemId] : null;
 					item.RevisedDate = now;
 					amount += item.RefundQty * (item.RefundUnitAmount ?? 0);
 				}
