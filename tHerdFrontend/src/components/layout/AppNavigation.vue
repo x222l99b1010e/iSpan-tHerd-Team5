@@ -1,7 +1,7 @@
 <!-- 桌機的主選單。手機與平板用 MobileMenu -->
 <template>
   <nav class="main-navigation bg-white border-bottom d-none d-lg-block" aria-label="主選單" @keydown.esc="open = null" @mouseleave="closeSoon" @mouseenter="keepOpen">
-    <ul class="nav nav-pills justify-content-center align-items-center flex-wrap py-2">
+    <ul class="nav nav-pills justify-content-center align-items-center flex-nowrap py-2">
       <li v-for="item in CATEGORIES" :key="item.productTypeId" class="nav-item">
         <button
           type="button"
@@ -147,17 +147,20 @@ function isActive({ to }) {
   position: relative;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 }
+/* 全部排在同一行：字、圖示與間距跟著視窗寬度縮放，不換行 */
 .nav-link {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: clamp(0.25rem, 0.5vw, 0.5rem);
   min-height: 52px;
-  padding: 0.5rem 0.9rem;
+  padding: 0.5rem clamp(0.25rem, 1vw - 0.5rem, 0.9rem);
   color: rgb(0, 112, 131);
-  font-size: 1.15rem;
+  font-size: clamp(0.9375rem, 0.5rem + 0.6vw, 1.15rem);
   font-weight: 500;
   white-space: nowrap;
-  transition: all 0.3s ease;
+  transition:
+    color 0.3s ease,
+    background-color 0.3s ease;
 }
 .nav-link:hover {
   background-color: #e8f5e8;
@@ -171,36 +174,29 @@ function isActive({ to }) {
   font-weight: 700;
 }
 .nav-icon {
-  width: 40px;
-  height: 40px;
+  width: clamp(28px, 2.4vw - 1px, 40px);
+  height: clamp(28px, 2.4vw - 1px, 40px);
   object-fit: contain;
 }
 .nav-divider {
   width: 1px;
   height: 24px;
-  margin: 0 0.75rem;
+  margin: 0 clamp(0.25rem, 0.5vw, 0.75rem);
   background-color: #dee2e6;
 }
-/* 一行放不下時，商品分類一行、其他連結一行 */
-@media (max-width: 1799px) {
-  .nav-divider {
-    flex-basis: 100%;
-    height: 0;
-    margin: 0;
-  }
-  .nav-link {
-    min-height: 44px;
-  }
+/* 只有字的連結矮一點，選到時的底色才不會變成圓形 */
+.nav-divider ~ .nav-item .nav-link {
+  min-height: 0;
+  padding-top: 0.25rem;
+  padding-bottom: 0.25rem;
 }
-@media (max-width: 1299px) {
+/* 再窄就把圖示放到字的上面，才放得下 */
+@media (max-width: 1199px) {
   .nav-link {
-    gap: 0.3rem;
-    padding: 0.4rem 0.5rem;
-    font-size: 1rem;
-  }
-  .nav-icon {
-    width: 30px;
-    height: 30px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.1rem;
+    padding: 0.35rem 0.4rem;
   }
 }
 
