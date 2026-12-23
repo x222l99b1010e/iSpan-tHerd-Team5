@@ -96,6 +96,9 @@ namespace tHerdBackend.Core.DTOs.CNT
 		public string? ImageAlt { get; set; }
 		public string? LinkText { get; set; }
 		public string? LinkUrl { get; set; }
+
+		/// <summary>按鈕按下去要開的網址：站內路徑會接上前台的網址。沒有設定前台網址時是 null，不能點</summary>
+		public string? LinkHref { get; set; }
 	}
 
 	/// <summary>預覽視窗：標題與全部內容</summary>

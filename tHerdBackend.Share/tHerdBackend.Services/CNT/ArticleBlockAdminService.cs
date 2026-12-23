@@ -1,5 +1,7 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
 using tHerdBackend.Core.DTOs.CNT;
 using tHerdBackend.Core.DTOs.Common;
 using tHerdBackend.Core.Exceptions;
@@ -17,8 +19,13 @@ namespace tHerdBackend.Services.CNT
 		private const string BlockNotFound = "找不到這個內容區塊，可能已經被刪除，請重新整理";
 
 		private readonly tHerdDBContext _db;
+		private readonly string? _frontUrl;
 
-		public ArticleBlockAdminService(tHerdDBContext db) => _db = db;
+		public ArticleBlockAdminService(tHerdDBContext db, IConfiguration config, IHostEnvironment env)
+		{
+			_db = db;
+			_frontUrl = FrontSite.BaseUrl(config, env);
+		}
 
 		#region 查詢
 
@@ -36,7 +43,12 @@ namespace tHerdBackend.Services.CNT
 				var block = new ArticleBlockDto { PageBlockId = b.PageBlockId, BlockType = type };
 				if (type == BlockCodes.RichText) block.Html = content;
 				if (type == BlockCodes.Image) (block.ImageUrl, block.ImageAlt) = (content, b.AltText);
-				if (type == BlockCodes.Link) (block.LinkText, block.LinkUrl) = ReadLink(content);
+				if (type == BlockCodes.Link)
+				{
+					(block.LinkText, block.LinkUrl) = ReadLink(content);
+					// 站內路徑在後台直接點會連到後台自己的網址
+					block.LinkHref = block.LinkUrl?.StartsWith('/') != true ? block.LinkUrl : _frontUrl == null ? null : _frontUrl + block.LinkUrl;
+				}
 				return block;
 			}).ToList();
 		}

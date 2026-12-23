@@ -13,7 +13,7 @@
             <span class="text-danger">還沒有選圖片，前台不會顯示這個區塊</span>
             break;
         case BlockCodes.Link when !string.IsNullOrEmpty(Model.LinkUrl):
-            <a href="@Model.LinkUrl" class="btn btn-outline-primary" target="_blank" rel="noopener noreferrer">@Model.LinkText</a>
+            <a href="@Model.LinkHref" class="btn btn-outline-primary @(Model.LinkHref == null ? "disabled" : "")" target="_blank" rel="noopener noreferrer">@Model.LinkText</a>
             <div class="small text-muted mt-1">@Model.LinkUrl</div>
             break;
         case BlockCodes.Link:
