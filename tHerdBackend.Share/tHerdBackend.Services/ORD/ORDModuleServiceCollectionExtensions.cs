@@ -16,6 +16,7 @@ namespace tHerdBackend.Services.ORD
 			services.Configure<OrderSettings>(configuration.GetSection("Orders"));
 			services.AddScoped<IOrderAdminService, OrderAdminService>();
 			services.AddScoped<IReturnAdminService, ReturnAdminService>();
+			services.AddScoped<IMemberOrderService, MemberOrderService>();
 			services.AddScoped<IOrderCalculationService, OrderCalculationService>();
 			services.AddScoped<OrderPlacer>();
 			services.AddScoped<ITestOrderService, TestOrderService>();

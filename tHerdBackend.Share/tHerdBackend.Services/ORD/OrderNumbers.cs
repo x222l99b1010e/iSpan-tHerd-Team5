@@ -6,20 +6,26 @@ using tHerdBackend.Infra.Models;
 
 namespace tHerdBackend.Services.ORD
 {
-	/// <summary>訂單編號，以及送給綠界的交易編號</summary>
+	/// <summary>訂單編號、退換貨申請單號，以及送給綠界的交易編號</summary>
 	public static class OrderNumbers
 	{
 		// 綠界不收用過的交易編號，再次付款時在訂單編號後面加上這個字母與隨機數字
 		public const string RetryMark = "R";
 
+		public static Task<string> NextAsync(tHerdDBContext db, CancellationToken ct)
+			=> NextAsync("", number => db.OrdOrders.AnyAsync(o => o.OrderNo == number, ct));
+
+		public static Task<string> NextReturnAsync(tHerdDBContext db, CancellationToken ct)
+			=> NextAsync("RMA", number => db.OrdReturnRequests.AnyAsync(r => r.RmaId == number, ct));
+
 		/// <summary>日期加 7 位隨機數字，不能從一個編號猜出別人的</summary>
-		public static async Task<string> NextAsync(tHerdDBContext db, CancellationToken ct)
+		private static async Task<string> NextAsync(string prefix, Func<string, Task<bool>> isUsed)
 		{
 			var date = TaiwanTime.Now.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
 			while (true)
 			{
-				var number = date + Digits(7);
-				if (!await db.OrdOrders.AnyAsync(o => o.OrderNo == number, ct)) return number;
+				var number = prefix + date + Digits(7);
+				if (!await isUsed(number)) return number;
 			}
 		}
 

@@ -172,6 +172,14 @@
   overflow: hidden;
 }
 
+/* Bootstrap 的 .btn 會把文字改回深色 */
+.btn.teal-reflect-button {
+  --bs-btn-color: #fff;
+  --bs-btn-hover-color: #fff;
+  --bs-btn-active-color: #fff;
+  --bs-btn-disabled-color: #fff;
+}
+
 /* ✨ 滑過時增加亮度與反光移動 */
 .teal-reflect-button:hover {
   background-position: 100% 0;

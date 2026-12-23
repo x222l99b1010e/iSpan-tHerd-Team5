@@ -60,6 +60,9 @@ namespace tHerdBackend.Core.DTOs.ORD
 		public const string Rejected = "rejected";
 
 		public static readonly string[] All = [Pending, Review, Refunding, Reshipping, Done, Rejected];
+
+		/// <summary>還在處理，同一張訂單不能再申請</summary>
+		public static readonly string[] InProcess = [Pending, Review, Refunding, Reshipping];
 	}
 
 	/// <summary>退換貨申請的類型（SYS_Code ORD/08）、範圍（10）與原因（09）</summary>
@@ -72,7 +75,14 @@ namespace tHerdBackend.Core.DTOs.ORD
 		public const string ReasonCodeId = "09";
 
 		public const string ScopeCodeId = "10";
+		public const string ScopeOrder = "order";
 		public const string ScopeItems = "items";
+
+		// 舊資料的 full、partial 就是現在的 order、items
+		private const string LegacyPartial = "partial";
+
+		public static bool IsWholeOrder(string scope)
+			=> !scope.Equals(ScopeItems, StringComparison.OrdinalIgnoreCase) && !scope.Equals(LegacyPartial, StringComparison.OrdinalIgnoreCase);
 	}
 
 	/// <summary>訂單的三種狀態欄位</summary>
