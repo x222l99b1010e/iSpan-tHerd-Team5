@@ -1,7 +1,7 @@
 <!-- 翻牌記憶遊戲。牌面與分數都在後端，畫面只拿得到翻開的牌 -->
 <template>
   <div class="memory-game">
-    <h2 class="game-title">翻牌記憶遊戲</h2>
+    <h1 class="game-title">翻牌記憶遊戲</h1>
 
     <div v-if="phase === 'loading'" class="py-5">
       <div class="spinner-border main-color-green-text" role="status"><span class="visually-hidden">載入中</span></div>

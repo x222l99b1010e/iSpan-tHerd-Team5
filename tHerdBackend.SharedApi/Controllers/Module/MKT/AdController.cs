@@ -1,83 +1,46 @@
-﻿using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using tHerdBackend.Infra.DBSetting;
-using tHerdBackend.Infra.Helpers;
-using tHerdBackend.Infra.Models;
+using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using tHerdBackend.Core.DTOs.MKT;
+using tHerdBackend.Core.ValueObjects;
+using tHerdBackend.Services.MKT;
+using tHerdBackend.SharedApi.Infrastructure;
 
 namespace tHerdBackend.SharedApi.Controllers.Module.MKT
 {
-    [Route("api/mkt/[controller]")]
-    [ApiController]
-    public class AdController : ControllerBase
-    {
-        private readonly tHerdDBContext _db;
+	/// <summary>前台的廣告：首頁輪播、彈出視窗、跑馬燈，以及把最新優惠寄到信箱</summary>
+	[ApiController]
+	[Route("api/mkt/ads")]
+	public class AdController : ControllerBase
+	{
+		private readonly LiveAdService _ads;
+		private readonly OfferMailer _mailer;
 
-        public AdController(tHerdDBContext db)
-        {
-            _db = db;
-        }
+		public AdController(LiveAdService ads, OfferMailer mailer)
+		{
+			_ads = ads;
+			_mailer = mailer;
+		}
 
-        /// <summary>
-        /// 取得前台輪播圖廣告清單（AdType=Carousel, 狀態為上架且在有效日期內）
-        /// </summary>
-        [HttpGet("CarouselList")]
-        public async Task<IActionResult> GetCarouselList()
-        {
-            var ads = await _db.MktAds
-                .Include(a => a.Img)
-                .WhereLive(DateTime.Now)
-                .Where(a => a.AdType == "Carousel")
-                .Select(a => new
-                {
-                    id = a.AdId,
-                    title = a.Title,
-                    description = a.Content,
-                    buttonText = a.ButtonText,
-                    image = a.Img != null ? a.Img.FileUrl : null,
-                    link = a.ButtonLink
-                })
-                .OrderBy(a => a.id)
-                .ToListAsync();
+		/// <param name="type">Carousel、Popup 或 Marquee</param>
+		[HttpGet]
+		public async Task<ApiResponse<List<LiveAdDto>>> List([FromQuery] string? type, CancellationToken ct)
+			=> ApiResponse<List<LiveAdDto>>.Ok(await _ads.ListAsync(type, ct));
 
-            return Ok(ads);
-        }
+		[HttpPost("mail-latest")]
+		[EnableRateLimiting(RateLimits.Mail)]
+		public async Task<ApiResponse<object>> MailLatest([FromBody] MailLatestDto form, CancellationToken ct)
+		{
+			await _mailer.SendAsync(form.Email, ct);
+			return ApiResponse<object>.Ok(null!, "已寄出最新優惠，請查看信箱");
+		}
 
-        [HttpGet("PopupList")]
-        public async Task<IActionResult> GetPopupList()
-        {
-            var ads = await _db.MktAds
-                .Include(a => a.Img)
-                .WhereLive(DateTime.Now)
-                .Where(a => a.AdType == "Popup")
-                .Select(a => new
-                {
-                    id = a.AdId,
-                    imageUrl = a.Img != null ? a.Img.FileUrl : null,
-                    link = a.ButtonLink
-                })
-                .OrderBy(a => a.id)
-                .ToListAsync();
-
-            return Ok(ads);
-        }
-
-        [HttpGet("MarqueeList")]
-        public async Task<IActionResult> GetMarqueeList()
-        {
-            var ads = await _db.MktAds
-                .WhereLive(DateTime.Now)
-                .Where(a => a.AdType == "Marquee")
-                .Select(a => new
-                {
-                    id = a.AdId,
-                    title = a.Title ?? "(未命名公告)",
-                    description = a.Content ?? ""
-                })
-                .OrderBy(a => a.id)
-                .ToListAsync();
-
-            return Ok(ads);
-        }
-
-    }
+		public class MailLatestDto
+		{
+			[Required(ErrorMessage = "請填信箱")]
+			[EmailAddress(ErrorMessage = "信箱格式不正確")]
+			[StringLength(254, ErrorMessage = "信箱最多 254 個字")]
+			public string Email { get; set; } = "";
+		}
+	}
 }

@@ -7,7 +7,7 @@ namespace tHerdBackend.Services.MKT
     {
         public static IServiceCollection AddMKTModule(this IServiceCollection services)
         {
-            services.AddScoped<ICampaignService, CampaignService>();
+            services.AddScoped<LiveAdService>();
 
             services.AddScoped<ICampaignAdminService, CampaignAdminService>();
             services.AddScoped<ICouponAdminService, CouponAdminService>();

@@ -1,3 +1,4 @@
+using tHerdBackend.Services.MKT;
 using Microsoft.Extensions.DependencyInjection;
 using tHerdBackend.Services.Common;
 
@@ -11,6 +12,7 @@ namespace tHerdBackend.Services.USER
 			services.AddSingleton<FrontSite>();
 			services.AddSingleton<OneTimeTickets>();
 			services.AddScoped<AccountMailer>();
+			services.AddScoped<OfferMailer>();
 			services.AddScoped<LockoutGuard>();
 			services.AddScoped<TwoFactorService>();
 			services.AddScoped<MemberAccountService>();

@@ -2,7 +2,7 @@
 <template>
   <div class="ticket-coupon" :class="{ received: dimmed }">
     <div class="ticket-info">
-      <h5 class="fw-bold mb-1">{{ coupon.couponName }}</h5>
+      <h3 class="h5 fw-bold mb-1">{{ coupon.couponName }}</h3>
       <p class="mb-1 text-muted">{{ coupon.couponCode }}</p>
       <small class="text-secondary">
         <span class="d-block">{{ coupon.threshold > 0 ? `滿 ${formatPrice(coupon.threshold)} 可以使用` : '沒有消費門檻' }}</span>
