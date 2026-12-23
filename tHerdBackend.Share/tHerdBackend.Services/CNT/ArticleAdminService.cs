@@ -109,7 +109,7 @@ namespace tHerdBackend.Services.CNT
 					RevisedDate = page.RevisedDate
 				};
 			}
-			form.Types = (await GetTypesAsync(ct)).Where(t => t.PageTypeId != ArticleCodes.HomeTypeId).ToList();
+			form.Types = await GetTypesAsync(ct);
 			form.Tags = (await GetTagsAsync(ct)).Where(t => t.IsActive || form.TagIds.Contains(t.TagId)).ToList();
 			return form;
 		}
@@ -142,7 +142,7 @@ namespace tHerdBackend.Services.CNT
 			var errors = new List<FieldError>();
 			var tagIds = form.TagIds.Distinct().ToList();
 			await CheckTypeAsync(form, errors, ct);
-			await CheckTagsAsync(tagIds, tagIds, false, errors, ct);
+			await CheckTagsAsync(tagIds, tagIds, errors, ct);
 			if (errors.Count > 0) return (0, errors);
 
 			var now = TaiwanTime.Now;
@@ -167,13 +167,11 @@ namespace tHerdBackend.Services.CNT
 				if (VersionOf(page, oldTags.Select(t => t.TagId)) != form.Version) throw new UserFacingException(UserFacingException.ChangedByOthers);
 
 				var errors = new List<FieldError>();
-				var isHome = page.PageTypeId == ArticleCodes.HomeTypeId;
-				if (isHome) form.PageTypeId = page.PageTypeId;
-				else await CheckTypeAsync(form, errors, ct);
+				await CheckTypeAsync(form, errors, ct);
 
 				var tagIds = form.TagIds.Distinct().ToList();
 				var added = tagIds.Except(oldTags.Select(t => t.TagId)).ToList();
-				await CheckTagsAsync(tagIds, added, isHome, errors, ct);
+				await CheckTagsAsync(tagIds, added, errors, ct);
 
 				if (ArticleCodes.EditableStatuses.All(s => s.Value != form.Status))
 					errors.Add(new FieldError(nameof(form.Status), "請選擇狀態"));
@@ -199,14 +197,14 @@ namespace tHerdBackend.Services.CNT
 
 		private async Task CheckTypeAsync(ArticleEditDto form, List<FieldError> errors, CancellationToken ct)
 		{
-			if (form.PageTypeId == ArticleCodes.HomeTypeId || !await _db.CntPageTypes.AnyAsync(t => t.PageTypeId == form.PageTypeId, ct))
+			if (!await _db.CntPageTypes.AnyAsync(t => t.PageTypeId == form.PageTypeId, ct))
 				errors.Add(new FieldError(nameof(form.PageTypeId), "請選擇分類"));
 		}
 
 		/// <param name="added">這次新加的標籤要是啟用中的；原本就選的，停用了也可以留著</param>
-		private async Task CheckTagsAsync(List<int> tagIds, List<int> added, bool isHome, List<FieldError> errors, CancellationToken ct)
+		private async Task CheckTagsAsync(List<int> tagIds, List<int> added, List<FieldError> errors, CancellationToken ct)
 		{
-			if (tagIds.Count == 0 && !isHome) errors.Add(new FieldError(nameof(ArticleEditDto.TagIds), "請至少選一個標籤"));
+			if (tagIds.Count == 0) errors.Add(new FieldError(nameof(ArticleEditDto.TagIds), "請至少選一個標籤"));
 			else if (tagIds.Count > ArticleEditDto.MaxTags) errors.Add(new FieldError(nameof(ArticleEditDto.TagIds), $"標籤最多 {ArticleEditDto.MaxTags} 個"));
 			else if (await _db.CntTags.CountAsync(t => added.Contains(t.TagId) && t.IsActive, ct) != added.Count)
 				errors.Add(new FieldError(nameof(ArticleEditDto.TagIds), "選到的標籤剛被停用或刪除，請重新整理後再選"));
@@ -220,10 +218,6 @@ namespace tHerdBackend.Services.CNT
 			=> _db.InTransactionAsync(async () =>
 			{
 				var page = await _db.LockArticleAsync(id, ct);
-				if (page.PageTypeId == ArticleCodes.HomeTypeId
-					&& !await _db.Articles().AnyAsync(p => p.PageId != id && p.PageTypeId == ArticleCodes.HomeTypeId && p.Status != ArticleCodes.Trashed, ct))
-					throw new UserFacingException("「首頁」分類至少要留一篇文章");
-
 				page.SetStatus(ArticleCodes.Trashed, TaiwanTime.Now);
 				await _db.SaveChangesAsync(ct);
 				var cancelled = await _db.CntSchedules.Where(s => s.PageId == id && s.Status == ScheduleCodes.Pending).ExecuteDeleteAsync(ct);

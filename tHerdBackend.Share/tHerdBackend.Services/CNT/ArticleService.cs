@@ -27,7 +27,6 @@ namespace tHerdBackend.Services.CNT
 		/// <summary>有文章的分類與篇數</summary>
 		public Task<List<ArticleCategoryDto>> GetCategoriesAsync(CancellationToken ct = default)
 			=> _db.CntPageTypes.AsNoTracking()
-				.Where(t => t.PageTypeId != ArticleCodes.HomeTypeId)
 				.OrderBy(t => t.PageTypeId)
 				.Select(t => new ArticleCategoryDto
 				{
@@ -42,7 +41,7 @@ namespace tHerdBackend.Services.CNT
 		public async Task<PagedResult<ArticleCardDto>> SearchAsync(int? categoryId, string? keyword, int page, int pageSize, CancellationToken ct = default)
 		{
 			pageSize = Math.Clamp(pageSize, 1, MaxPageSize);
-			var articles = Published.Where(p => p.PageTypeId != ArticleCodes.HomeTypeId);
+			var articles = Published;
 			if (categoryId is { } type) articles = articles.Where(p => p.PageTypeId == type);
 
 			keyword = keyword?.Trim();
@@ -107,7 +106,7 @@ namespace tHerdBackend.Services.CNT
 		private async Task<List<ArticleCardDto>> RecommendAsync(int pageId, int typeId, List<int> tagIds, CancellationToken ct)
 		{
 			var rows = await Published
-				.Where(p => p.PageId != pageId && p.PageTypeId != ArticleCodes.HomeTypeId)
+				.Where(p => p.PageId != pageId)
 				.OrderByDescending(p => p.CntPageTags.Count(t => tagIds.Contains(t.TagId)))
 				.ThenByDescending(p => p.PageTypeId == typeId)
 				.ThenByDescending(p => p.PublishedDate).ThenByDescending(p => p.PageId)

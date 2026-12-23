@@ -74,7 +74,6 @@ namespace tHerdBackend.Core.DTOs.CNT
 	/// <summary>新增視窗與編輯頁共用：基本資料、選項，加上只供查看的資訊</summary>
 	public class ArticleFormDto : ArticleEditDto
 	{
-		/// <summary>可以選的分類，不含「首頁」</summary>
 		public List<ArticleTypeDto> Types { get; set; } = new();
 
 		/// <summary>啟用中的標籤，加上這篇文章已經選用的（可能已停用）</summary>
@@ -85,8 +84,6 @@ namespace tHerdBackend.Core.DTOs.CNT
 		public DateTime? PublishedDate { get; set; }
 		public DateTime CreatedDate { get; set; }
 		public DateTime? RevisedDate { get; set; }
-
-		public bool IsHome => PageTypeId == ArticleCodes.HomeTypeId;
 	}
 
 	/// <summary>一篇文章的內容區塊，網址與 HTML 都已經過濾，可以直接顯示</summary>
