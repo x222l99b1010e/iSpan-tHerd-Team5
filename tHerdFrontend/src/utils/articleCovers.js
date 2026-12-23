@@ -7,7 +7,7 @@ const COVERS = [
   { file: 'cover04.jpg', position: '48%' },
   { file: 'cover05.jpg', position: '47%' },
   { file: 'cover06.jpg', position: '42%' },
-  ...['07', '08', '09', '10', '11', '12', '13'].map((number) => ({ file: `cover${number}.svg`, position: '50%' })),
+  ...Array.from({ length: 14 }, (_, i) => ({ file: `cover${String(i + 7).padStart(2, '0')}.png`, position: '50%' })),
 ].map(({ file, position }) => ({ src: `/images/CntFolder/${file}`, position }))
 
 /** 隨機挑幾張不重複的封面圖：[{ src, position }] */
