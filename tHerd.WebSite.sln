@@ -39,6 +39,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "tHerdBackend.SharedApi", "t
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "tHerdBackend.SYS.Rcl", "tHerdBackend.Module\tHerdBackend.SYS.Rcl\tHerdBackend.SYS.Rcl.csproj", "{CCFDBB96-1B55-432F-BAE6-5E9B44D9796D}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "tHerdBackend.Tests", "tHerdBackend.Tests\tHerdBackend.Tests.csproj", "{6B0C6C53-0B5B-4C0E-9E0B-6B5B1B7C2F41}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -105,6 +107,10 @@ Global
 		{CCFDBB96-1B55-432F-BAE6-5E9B44D9796D}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{CCFDBB96-1B55-432F-BAE6-5E9B44D9796D}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{CCFDBB96-1B55-432F-BAE6-5E9B44D9796D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6B0C6C53-0B5B-4C0E-9E0B-6B5B1B7C2F41}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6B0C6C53-0B5B-4C0E-9E0B-6B5B1B7C2F41}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6B0C6C53-0B5B-4C0E-9E0B-6B5B1B7C2F41}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6B0C6C53-0B5B-4C0E-9E0B-6B5B1B7C2F41}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

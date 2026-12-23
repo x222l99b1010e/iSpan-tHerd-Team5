@@ -1,0 +1,246 @@
+using tHerdBackend.Core.DTOs.MKT;
+using tHerdBackend.Core.Exceptions;
+using tHerdBackend.Core.Interfaces.MKT;
+using tHerdBackend.Core.Utilities;
+using tHerdBackend.Infra.Models;
+using tHerdBackend.Tests.Support;
+
+namespace tHerdBackend.Tests.MKT
+{
+	/// <summary>領券的資格與數量，以及結帳時算出來的折扣</summary>
+	[Collection(DatabaseCollection.Name)]
+	public class CouponTests(TestDatabase database)
+	{
+		private readonly TestData _data = new(database);
+
+		#region 領券
+
+		[Fact]
+		public async Task 領到一張剩餘數量就少一張()
+		{
+			var member = await _data.MemberAsync();
+			var coupon = await _data.CouponAsync();
+
+			await ClaimAsync(member, coupon);
+
+			Assert.Equal(9, await _data.LeftQtyAsync(coupon.CouponId));
+			Assert.Equal(member, Assert.Single(await _data.WalletAsync(coupon.CouponId)).UserNumberId);
+		}
+
+		[Fact]
+		public async Task 超過每人限領張數不能再領()
+		{
+			var member = await _data.MemberAsync();
+			var coupon = await _data.CouponAsync(change: c => c.UserLimit = 2);
+			await ClaimAsync(member, coupon);
+			await ClaimAsync(member, coupon);
+
+			await AssertCannotClaimAsync(member, coupon, "已經領過");
+
+			Assert.Equal(8, await _data.LeftQtyAsync(coupon.CouponId));
+		}
+
+		[Fact]
+		public async Task 沒有開放的優惠券不能領()
+		{
+			var member = await _data.MemberAsync();
+			var now = TaiwanTime.Now;
+
+			await AssertCannotClaimAsync(member, await _data.CouponAsync(change: c => c.IsActive = false), "停用");
+			await AssertCannotClaimAsync(member, await _data.CouponAsync(change: c => c.StartDate = now.AddMinutes(5)), "還沒開放");
+			await AssertCannotClaimAsync(member, await _data.CouponAsync(change: c => c.EndDate = now.AddMinutes(-5)), "過期");
+			await AssertCannotClaimAsync(member, await _data.CouponAsync(change: c => c.LeftQty = 0), "領完");
+		}
+
+		[Theory]
+		[InlineData("(白銀)會員分級優惠券", "MR001", false)]
+		[InlineData("(白銀)會員分級優惠券", "MR002", true)]
+		[InlineData("（白銀）會員分級優惠券", "MR003", false)]
+		[InlineData("(白銀)會員分級優惠券", "MR004", true)]
+		[InlineData("(黃金)會員分級優惠券", "MR002", false)]
+		[InlineData("（黃金）會員分級優惠券", "MR003", true)]
+		[InlineData("(黃金)會員分級優惠券", "MR004", true)]
+		public async Task 分級優惠券只給符合等級的會員(string name, string rank, bool canClaim)
+		{
+			var member = await _data.MemberAsync(m => m.MemberRankId = rank);
+			var coupon = await _data.CouponAsync(change: c => c.CouponName = name + c.CouponCode);
+
+			await AssertClaimableAsync(member, coupon, canClaim);
+		}
+
+		[Fact]
+		public async Task 生日券只限生日當月領取()
+		{
+			var today = TaiwanTime.Today;
+			var coupon = await _data.CouponAsync(change: c => c.CouponName = "會員生日禮優惠");
+
+			await AssertClaimableAsync(await _data.MemberAsync(m => m.BirthDate = new DateTime(1990, today.Month, 1)), coupon, true);
+			await AssertClaimableAsync(await _data.MemberAsync(m => m.BirthDate = new DateTime(1990, today.AddMonths(1).Month, 1)), coupon, false);
+			await AssertClaimableAsync(await _data.MemberAsync(), coupon, false);
+		}
+
+		[Fact]
+		public async Task 推薦碼的優惠券只給填過有效推薦碼的會員()
+		{
+			var coupon = await _data.CouponAsync(change: c => c.CouponCode = "INV800");
+			await _data.MemberAsync(m => m.ReferralCode = "FRIEND");
+
+			await AssertClaimableAsync(await _data.MemberAsync(m => m.UsedReferralCode = "FRIEND"), coupon, true);
+			await AssertClaimableAsync(await _data.MemberAsync(m => m.UsedReferralCode = "NOBODY"), coupon, false);
+			await AssertClaimableAsync(await _data.MemberAsync(m => m.UsedReferralCode = m.ReferralCode = "MYSELF"), coupon, false);
+			await AssertClaimableAsync(await _data.MemberAsync(), coupon, false);
+		}
+
+		[Fact]
+		public async Task 遊戲優惠券只給今天玩到那個分數的會員()
+		{
+			const int score = 60;
+			var coupon = await _data.CouponAsync(change: c => (c.CouponName, c.CouponCode) = ($"翻牌遊戲獎勵({score}分)", $"GAME{score}"));
+
+			await AssertClaimableAsync(await PlayedAsync(score, daysAgo: 0), coupon, true);
+			await AssertClaimableAsync(await PlayedAsync(score + 10, daysAgo: 0), coupon, false);
+			await AssertClaimableAsync(await PlayedAsync(score, daysAgo: 1), coupon, false);
+		}
+
+		[Fact]
+		public async Task 最後一張同時被領時只有一個人領到()
+		{
+			const int count = 6;
+			var coupon = await _data.CouponAsync(change: c => c.LeftQty = 1);
+			var members = new int[count];
+			for (var i = 0; i < count; i++) members[i] = await _data.MemberAsync();
+
+			var succeeded = await Concurrently.RunAsync(database, count, (scope, i) => scope.Get<IMktCouponService>().ClaimAsync(members[i], coupon.CouponId));
+
+			Assert.Equal(1, succeeded);
+			Assert.Equal(0, await _data.LeftQtyAsync(coupon.CouponId));
+			Assert.Single(await _data.WalletAsync(coupon.CouponId));
+		}
+
+		[Fact]
+		public async Task 同一位會員連按好幾下只領到一張()
+		{
+			var member = await _data.MemberAsync();
+			var coupon = await _data.CouponAsync();
+
+			var succeeded = await Concurrently.RunAsync(database, 5, (scope, _) => scope.Get<IMktCouponService>().ClaimAsync(member, coupon.CouponId));
+
+			Assert.Equal(1, succeeded);
+			Assert.Equal(9, await _data.LeftQtyAsync(coupon.CouponId));
+		}
+
+		#endregion
+
+		#region 折扣
+
+		[Theory]
+		[InlineData(100, null, 1000, 100)]
+		[InlineData(null, 10, 1005, 101)]
+		[InlineData(null, 10, 1004, 100)]
+		[InlineData(500, null, 300, 300)]
+		public async Task 折扣金額(int? amount, int? percent, int subtotal, int expected)
+		{
+			var member = await _data.MemberAsync();
+			await _data.OwnedCouponAsync(member, change: c => (c.DiscountAmount, c.DiscountPercent) = (amount, percent));
+
+			Assert.Equal(expected, Assert.Single(await OffersAsync(member, subtotal)).DiscountAmount);
+		}
+
+		[Theory]
+		[InlineData(799, 1)]
+		[InlineData(800, 0)]
+		public async Task 還差多少才到門檻(int subtotal, int gap)
+		{
+			var member = await _data.MemberAsync();
+			await _data.OwnedCouponAsync(member, threshold: "800");
+
+			Assert.Equal(gap, Assert.Single(await OffersAsync(member, subtotal)).Gap);
+		}
+
+		[Fact]
+		public async Task 門檻設定錯誤的優惠券不會變成沒有門檻()
+		{
+			var member = await _data.MemberAsync();
+			await _data.OwnedCouponAsync(member, threshold: "滿八百");
+
+			Assert.Empty(await OffersAsync(member, 1000));
+		}
+
+		[Fact]
+		public async Task 停用或過期的優惠券領到了也不能用()
+		{
+			var member = await _data.MemberAsync();
+			await _data.OwnedCouponAsync(member, change: c => c.EndDate = TaiwanTime.Now.AddMinutes(1));
+			Assert.Single(await OffersAsync(member, 1000));
+
+			await using (var scope = database.NewScope())
+			{
+				var id = scope.Db.UserCouponWallets.Single(w => w.UserNumberId == member).CouponId;
+				scope.Db.MktCoupons.Single(c => c.CouponId == id).EndDate = TaiwanTime.Now.AddMinutes(-1);
+				await scope.Db.SaveChangesAsync();
+			}
+
+			Assert.Empty(await OffersAsync(member, 1000));
+		}
+
+		[Fact]
+		public async Task 超過領取後的使用時數就不能用()
+		{
+			var member = await _data.MemberAsync();
+			await _data.OwnedCouponAsync(member, change: c => c.ValidHours = 2);
+			Assert.Single(await OffersAsync(member, 1000));
+
+			await using (var scope = database.NewScope())
+			{
+				scope.Db.UserCouponWallets.Single(w => w.UserNumberId == member).ClaimedDate = TaiwanTime.Now.AddHours(-3);
+				await scope.Db.SaveChangesAsync();
+			}
+
+			Assert.Empty(await OffersAsync(member, 1000));
+		}
+
+		#endregion
+
+		private async Task<string> ClaimAsync(int member, MktCoupon coupon)
+		{
+			await using var scope = database.NewScope();
+			return await scope.Get<IMktCouponService>().ClaimAsync(member, coupon.CouponId);
+		}
+
+		private async Task AssertCannotClaimAsync(int member, MktCoupon coupon, string reason)
+			=> Assert.Contains(reason, (await Assert.ThrowsAsync<UserFacingException>(() => ClaimAsync(member, coupon))).Message);
+
+		/// <summary>可以領的清單和實際領取的結果要一致</summary>
+		private async Task AssertClaimableAsync(int member, MktCoupon coupon, bool canClaim)
+		{
+			await using (var scope = database.NewScope())
+			{
+				var listed = await scope.Get<IMktCouponService>().GetClaimableAsync(member);
+				Assert.Equal(canClaim, listed.Exists(c => c.CouponId == coupon.CouponId));
+			}
+			if (canClaim) await ClaimAsync(member, coupon);
+			else await Assert.ThrowsAsync<UserFacingException>(() => ClaimAsync(member, coupon));
+		}
+
+		private async Task<int> PlayedAsync(int score, int daysAgo)
+		{
+			var member = await _data.MemberAsync();
+			await using var scope = database.NewScope();
+			scope.Db.MktGameRecords.Add(new MktGameRecord
+			{
+				UserNumberId = member,
+				Score = score,
+				PlayedDate = DateOnly.FromDateTime(TaiwanTime.Today.AddDays(-daysAgo)),
+				CreatedDate = TaiwanTime.Now
+			});
+			await scope.Db.SaveChangesAsync();
+			return member;
+		}
+
+		private async Task<List<CouponOfferDto>> OffersAsync(int member, decimal subtotal)
+		{
+			await using var scope = database.NewScope();
+			return await scope.Get<IMktPromotionService>().GetOffersAsync(member, subtotal);
+		}
+	}
+}

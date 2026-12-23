@@ -56,6 +56,7 @@ tHerd 是一個以「健康資訊 × 營養分析 × 電商導購」為核心的
 | `tHerdBackend.Module` | 後台各模組的頁面：商品 PROD、品牌與庫存 SUP、訂單 ORD、行銷 MKT、內容 CNT、客服 CS、會員 USER、系統 SYS |
 | `tHerdBackend.StyleMain` | 後台共用的版面、樣式與元件 |
 | `tHerdBackend.Share` | 前台 API 與後台共用：`Core`（資料格式、介面、工具）、`Infra`（資料庫）、`Services`（商業邏輯）、`Composition`（服務登記） |
+| `tHerdBackend.Tests` | 自動化測試：訂單狀態、庫存、優惠券、權限 |
 
 ## 在本機執行
 
@@ -92,6 +93,15 @@ tHerd 是一個以「健康資訊 × 營養分析 × 電商導購」為核心的
    npm install
    npm run dev
    ```
+
+## 執行測試
+
+```powershell
+dotnet test tHerdBackend.Tests
+```
+
+- 需要 LocalDB。測試會在上面建立 `therd_test` 資料庫，跑完就刪掉，不會用到開發的資料庫。要換別的 SQL Server，把不含資料庫名稱的連線字串放在環境變數 `THERD_TEST_SQL`。
+- 網站正在執行時，程式檔被佔用會建置失敗；先停掉網站，或加上 `-c Release`。
 
 ## 設定
 
