@@ -5,7 +5,7 @@
 
     <div v-if="errorMessage" class="text-center py-5">
       <p class="fs-5">{{ errorMessage }}</p>
-      <button v-if="canRetry" type="button" class="btn main-color-green" @click="load">重新載入</button>
+      <button v-if="canRetry" type="button" class="btn btn-primary" @click="load">重新載入</button>
     </div>
     <p v-else-if="!food" class="text-center text-muted py-5">載入中…</p>
 
@@ -78,10 +78,11 @@ import { errorText } from '@/api/http'
 import { getFood } from '@/api/modules/cnt/nutrition'
 import EChart from '@/components/ui/EChart.vue'
 import { usePageTitle } from '@/composables/usePageTitle'
-import { downloadUrl } from '@/utils/download'
-import { chartToPng } from '@/utils/echarts'
+import { chartsToPng } from '@/utils/chartImage'
+import { downloadBlob } from '@/utils/download'
 import { formatAmount, groupBy, toGrams } from '@/utils/nutrition'
 import { topNutrientsOption } from '@/utils/nutritionCharts'
+import { error as showError } from '@/utils/sweetalert'
 
 const SORTS = { desc: '含量由高到低', asc: '含量由低到高', none: '依名稱' }
 /** 不是營養素，幾乎每種食材都是最多的，放進圖裡會看不到其他的 */
@@ -123,7 +124,19 @@ const topNutrients = computed(() =>
 )
 const chartOption = computed(() => (topNutrients.value.length ? topNutrientsOption(chartType.value, topNutrients.value) : null))
 const chartTitle = computed(() => `${food.value.name}：每 100 公克含量最多的 ${topNutrients.value.length} 項營養素`)
-const exportPng = () => downloadUrl(chartToPng(chartOption.value, chartTitle.value, food.value.nameEn ?? ''), `${food.value.name}_營養成分.png`)
+async function exportPng() {
+  const { name, nameEn } = food.value
+  try {
+    const image = await chartsToPng({
+      title: name,
+      notes: [nameEn, `每 100 公克含量最多的 ${topNutrients.value.length} 項營養素，不同單位換算成公克比較。資料來源：tHerd 營養資料庫`].filter(Boolean),
+      panels: [{ option: chartOption.value, height: chartType.value === 'radar' ? 480 : topNutrients.value.length * 36 + 60 }],
+    })
+    downloadBlob(image, `${name}_營養成分.png`)
+  } catch {
+    showError('圖片匯出失敗，請再試一次')
+  }
+}
 
 // ---- 分類清單 ----
 const keyword = ref('')

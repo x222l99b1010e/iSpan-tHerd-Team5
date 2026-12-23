@@ -14,11 +14,15 @@ function csvCell(value) {
   return `"${text.replace(/"/g, '""')}"`
 }
 
+export function downloadBlob(blob, fileName) {
+  const url = URL.createObjectURL(blob)
+  downloadUrl(url, fileName)
+  URL.revokeObjectURL(url)
+}
+
 /** @param {(string | number | null)[][]} rows 第一列是標題 */
 export function downloadCsv(rows, fileName) {
   const csv = rows.map((row) => row.map(csvCell).join(',')).join('\r\n')
   // 開頭的 BOM 讓 Excel 用 UTF-8 打開，中文才不會變成亂碼
-  const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }))
-  downloadUrl(url, fileName)
-  URL.revokeObjectURL(url)
+  downloadBlob(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }), fileName)
 }
