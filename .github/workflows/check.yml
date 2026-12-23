@@ -1,0 +1,42 @@
+name: 自動檢查
+
+on: push
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: 後端建置與測試
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: 建置
+        run: dotnet build tHerd.WebSite.sln -c Release
+      - name: 啟動 LocalDB
+        run: sqllocaldb start MSSQLLocalDB
+      - name: 測試
+        run: dotnet test tHerdBackend.Tests -c Release --no-build
+
+  frontend:
+    name: 前端檢查與建置
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: tHerdFrontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tHerdFrontend/package-lock.json
+      - run: npm ci
+      - name: 語法檢查
+        run: |
+          npx oxlint . -D correctness --ignore-path .gitignore
+          npx eslint .
+      - name: 建置
+        run: npm run build

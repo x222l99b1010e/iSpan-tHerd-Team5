@@ -102,6 +102,7 @@ dotnet test tHerdBackend.Tests
 
 - 需要 LocalDB。測試會在上面建立 `therd_test` 資料庫，跑完就刪掉，不會用到開發的資料庫。要換別的 SQL Server，把不含資料庫名稱的連線字串放在環境變數 `THERD_TEST_SQL`。
 - 網站正在執行時，程式檔被佔用會建置失敗；先停掉網站，或加上 `-c Release`。
+- 推送到 GitHub 後會自動建置、執行測試與前端語法檢查，設定在 `.github/workflows/check.yml`。
 
 ## 設定
 
