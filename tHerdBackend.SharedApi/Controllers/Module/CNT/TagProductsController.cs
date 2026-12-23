@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using System.Threading.Tasks;
-using tHerdBackend.Core.Interfaces.CNT;   // ITagProductQueryService, PagedResult<T>
+using tHerdBackend.Core.DTOs.Common;
+using tHerdBackend.Core.Interfaces.CNT;
 using tHerdBackend.Core.DTOs.PROD;       // ProdProductDto
 
 namespace tHerdBackend.SharedApi.Controllers.Module.CNT
@@ -34,6 +35,10 @@ namespace tHerdBackend.SharedApi.Controllers.Module.CNT
 			{
 				return BadRequest("tagId 必須是正整數");
 			}
+
+			// 頁碼、每頁筆數收斂（每頁最多 60 筆，和商品列表一致）
+			page = Math.Clamp(page, 1, 10_000);
+			pageSize = pageSize is < 1 or > 60 ? 24 : pageSize;
 
 			// 呼叫 service，而不是直接碰 DbContext
 			var result = await _tagProductQueryService

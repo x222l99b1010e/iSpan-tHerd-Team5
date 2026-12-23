@@ -1,0 +1,21 @@
+@model SupplierDetailsDto
+<div class="modal-body">
+    <dl class="info-list">
+        <dt>名稱</dt>
+        <dd>@Model.SupplierName</dd>
+        <dt>狀態</dt>
+        <dd><span class="badge @(Model.IsActive ? "bg-success" : "bg-secondary")">@(Model.IsActive ? "啟用" : "停用")</span></dd>
+        <dt>聯絡人</dt>
+        <dd>@Model.ContactName</dd>
+        <dt>聯絡電話</dt>
+        <dd>@Model.Phone</dd>
+        <dt>Email</dt>
+        <dd>@Model.Email</dd>
+        <dt>名下品牌</dt>
+        <dd>@(Model.BrandNames.Count == 0 ? "還沒有品牌" : string.Join("、", Model.BrandNames))</dd>
+        <partial name="_AuditInfo" model="Model.Audit" />
+    </dl>
+</div>
+<div class="modal-footer">
+    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">關閉</button>
+</div>

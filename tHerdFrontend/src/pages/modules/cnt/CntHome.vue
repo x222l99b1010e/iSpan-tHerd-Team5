@@ -111,6 +111,7 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 import { getArticleList } from './api/cntService'
+import { API_ORIGIN } from '@/utils/apiOrigin'
 
 const loading = ref(false)
 const articles = ref([])
@@ -180,7 +181,7 @@ function displayDate(v) {
 function absoluteImageUrl(path) {
   if (!path) return null
   if (/^https?:\/\//i.test(path)) return path
-  if (path.startsWith('/uploads/')) return `https://localhost:7103${path}`
+  if (path.startsWith('/uploads/')) return `${API_ORIGIN}${path}`
   return path
 }
 

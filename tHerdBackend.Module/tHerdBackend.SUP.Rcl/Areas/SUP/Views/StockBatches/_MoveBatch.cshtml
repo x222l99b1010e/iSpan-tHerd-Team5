@@ -1,0 +1,67 @@
+@model StockBatchMoveDto
+@{
+    var batch = (StockBatchInfoDto)ViewData["Batch"]!;
+}
+<form asp-action="MoveBatch" method="post" novalidate>
+    <div class="modal-body">
+        <dl class="info-list mb-3">
+            <dt>商品</dt>
+            <dd>@batch.ProductName</dd>
+            <dt>SKU</dt>
+            <dd>@batch.SkuCode</dd>
+            <dt>批號</dt>
+            <dd>@batch.BatchNumber</dd>
+            <dt>到期日</dt>
+            <dd>
+                @(batch.ExpireDate?.ToString("yyyy/MM/dd") ?? "未設定")
+                @if (batch.IsExpired)
+                {
+                    <span class="badge bg-danger">已過期</span>
+                }
+            </dd>
+            <dt>批號庫存</dt>
+            <dd>@batch.Qty</dd>
+            <dt>SKU 總庫存</dt>
+            <dd>@batch.TotalStock（@(batch.Room == null ? "沒有設定最大庫存量" : $"還能增加 {batch.Room}")）</dd>
+            @if (!string.IsNullOrWhiteSpace(batch.LastRemark))
+            {
+                <dt>上次備註</dt>
+                <dd>@batch.LastRemark</dd>
+            }
+        </dl>
+        <input type="hidden" asp-for="StockBatchId" />
+        <fieldset class="mb-3">
+            <legend class="form-label required">操作</legend>
+            <div class="form-check form-check-inline">
+                <input type="radio" asp-for="Operation" class="form-check-input" id="moveIncrease" value="@StockActions.Increase" />
+                <label class="form-check-label" for="moveIncrease">增加</label>
+            </div>
+            <div class="form-check form-check-inline">
+                <input type="radio" asp-for="Operation" class="form-check-input" id="moveDecrease" value="@StockActions.Decrease" />
+                <label class="form-check-label" for="moveDecrease">減少</label>
+            </div>
+            @if (batch.IsExpired)
+            {
+                <div class="form-check form-check-inline">
+                    <input type="radio" asp-for="Operation" class="form-check-input" id="moveExpire" value="@StockActions.Expire" />
+                    <label class="form-check-label" for="moveExpire">到期報廢</label>
+                </div>
+            }
+            <span asp-validation-for="Operation" class="d-block"></span>
+        </fieldset>
+        <div class="mb-3">
+            <label asp-for="Qty" class="form-label required"></label>
+            <input asp-for="Qty" class="form-control" type="number" min="1" step="1" />
+            <span asp-validation-for="Qty"></span>
+        </div>
+        <div>
+            <label asp-for="Remark" class="form-label"></label>
+            <textarea asp-for="Remark" class="form-control" rows="2" maxlength="@StockChangeFormDto.MaxRemarkLength"></textarea>
+            <span asp-validation-for="Remark"></span>
+        </div>
+    </div>
+    <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+        <button type="submit" class="btn btn-primary">儲存</button>
+    </div>
+</form>

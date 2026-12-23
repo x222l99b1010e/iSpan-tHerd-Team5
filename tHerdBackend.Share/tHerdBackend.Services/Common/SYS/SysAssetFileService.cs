@@ -1,133 +1,386 @@
-﻿using tHerdBackend.Core.DTOs;
+using Microsoft.EntityFrameworkCore;
+using tHerdBackend.Core.DTOs;
 using tHerdBackend.Core.DTOs.Common;
 using tHerdBackend.Core.DTOs.SYS;
+using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Interfaces.SYS;
+using tHerdBackend.Core.Utilities;
+using tHerdBackend.Core.Web_Datatables;
+using tHerdBackend.Infra.DBSetting;
+using tHerdBackend.Infra.Models;
 
 namespace tHerdBackend.Services.Common.SYS
 {
-    public class SysAssetFileService : ISysAssetFileService
-    {
-        private readonly ISysAssetFileRepository _frepo;
+	public class SysAssetFileService : ISysAssetFileService
+	{
+		private const string FileNotFound = "找不到這個檔案，可能已經被刪除，請重新整理";
+		private const string FolderNotFound = "找不到這個資料夾，可能已經被刪除，請重新整理";
 
-        public SysAssetFileService(ISysAssetFileRepository frepo)
-        {
-            _frepo = frepo;
-        }
+		private readonly tHerdDBContext _db;
+		private readonly ISysAssetFileRepository _uploads;
 
-        // ============================================================
-        //  檔案 / 圖片：查詢、上傳、刪除、更新
-        // ============================================================
+		public SysAssetFileService(tHerdDBContext db, ISysAssetFileRepository uploads)
+		{
+			_db = db;
+			_uploads = uploads;
+		}
 
-        public Task<PagedResult<SysAssetFileDto>> GetPagedFilesAsync(ImageFilterQueryDto query, CancellationToken ct = default)
-            => _frepo.GetPagedFilesAsync(query, ct);
+		private IQueryable<SysAssetFile> Files => _db.SysAssetFiles.Where(f => !f.IsDeleted);
 
-        public Task<List<SysAssetFileDto>> GetFilesByProg(string moduleId, string progId, CancellationToken ct = default)
-            => _frepo.GetFilesByProg(moduleId, progId, ct);
+		// ---------- 檔案 ----------
 
-        public Task<SysAssetFileDto?> GetFileById(int id, CancellationToken ct = default)
-            => _frepo.GetFileById(id, ct);
+		public async Task<(int Total, int Filtered, List<AssetRowDto> Rows, Dictionary<string, int> Counts)> GetListAsync(AssetFilter filter, ListQuery list, CancellationToken ct = default)
+		{
+			var folders = await GetFoldersAsync(ct);
+			var files = Files.AsNoTracking();
+			var total = await files.CountAsync(ct);
 
-        public async Task AddLocalFileAsync(AssetFileUploadDto uploadDto, AssetFileDetailsDto meta, string fileUrl, CancellationToken ct = default)
-            => await _frepo.AddLocalFileAsync(uploadDto, meta, fileUrl, ct);
+			if (filter.FolderId != null)
+			{
+				var within = WithDescendants(folders, filter.FolderId.Value).Select(f => f.FolderId).ToList();
+				files = files.Where(f => f.FolderId != null && within.Contains(f.FolderId.Value));
+			}
+			files = Search(files, filter.Keyword);
 
-        public Task<object> AddFilesAsync(AssetFileUploadDto uploadDto, CancellationToken ct = default)
-            => _frepo.AddFilesAsync(uploadDto, ct);
+			var all = await files.CountAsync(ct);
+			var active = await files.CountAsync(f => f.IsActive, ct);
+			var counts = new Dictionary<string, int> { [AssetFilter.All] = all, [AssetFilter.Active] = active, [AssetFilter.Inactive] = all - active };
+			var current = counts.ContainsKey(filter.Tab ?? "") ? filter.Tab! : AssetFilter.All;
+			if (current != AssetFilter.All) files = files.Where(f => f.IsActive == (current == AssetFilter.Active));
 
-        public Task<object> UpdateImageMeta(SysAssetFileDto dto, CancellationToken ct = default)
-        {
-            if (dto == null)
-                return Task.FromResult<object>(new { success = false, message = "空的輸入資料" });
-            return _frepo.UpdateImageMeta(dto, ct);
-        }
+			var sorted = list.SortBy switch
+			{
+				"name" => files.Sort(f => f.AltText, list.Descending),
+				"createdDate" => files.Sort(f => f.CreatedDate, list.Descending),
+				_ => files.Sort(f => f.FileId, true)
+			};
+			var page = await ReadPageAsync(sorted.ThenByDescending(f => f.FileId), list.Start, list.Length, ct);
+			var usages = await GetUsagesAsync(page, folders, ct);
+			var paths = folders.ToDictionary(f => f.FolderId, f => f.Path);
+			var rows = page.Select(f => new AssetRowDto
+			{
+				FileId = f.FileId,
+				Name = NameOf(f),
+				FileUrl = f.FileUrl,
+				MimeType = f.MimeType,
+				Caption = f.Caption,
+				Size = SizeText(f.FileSizeBytes),
+				Folder = paths.GetValueOrDefault(f.FolderId ?? 0, ""),
+				CreatedDate = f.CreatedDate,
+				IsActive = f.IsActive,
+				Usages = usages[f.FileId].Texts
+			}).ToList();
+			return (total, counts[current], rows, counts);
+		}
 
-        public async Task<bool> UpdateFileMetaField(FileMetaUpdateDto model)
-            => await _frepo.UpdateFileMetaField(model);
+		private static IQueryable<SysAssetFile> Search(IQueryable<SysAssetFile> files, string? keyword)
+		{
+			keyword = keyword?.Trim();
+			return string.IsNullOrEmpty(keyword)
+				? files
+				: files.Where(f => f.AltText.Contains(keyword) || f.Caption.Contains(keyword) || f.FileKey.Contains(keyword));
+		}
 
-        public Task<object> DeleteImage(int fileId, CancellationToken ct = default)
-            => _frepo.DeleteImage(fileId, ct);
+		// 先排序取出這一頁的編號再讀內容：文字欄位宣告得很寬，帶著整列排序會先等一大塊記憶體（實測 6,889 筆要 25 秒）
+		private async Task<List<SysAssetFile>> ReadPageAsync(IQueryable<SysAssetFile> sorted, int skip, int take, CancellationToken ct)
+		{
+			var ids = await sorted.Select(f => f.FileId).Skip(skip).Take(take).ToListAsync(ct);
+			var files = await _db.SysAssetFiles.AsNoTracking().Where(f => ids.Contains(f.FileId)).ToDictionaryAsync(f => f.FileId, ct);
+			return ids.Where(files.ContainsKey).Select(id => files[id]).ToList();
+		}
 
-        public Task<object> DeleteImages(List<int> ids, CancellationToken ct = default)
-        {
-            if (ids == null || ids.Count == 0)
-                return Task.FromResult<object>(new { success = false, message = "未選取任何項目" });
-            return _frepo.DeleteImages(ids, ct);
-        }
+		private static string NameOf(SysAssetFile file) => string.IsNullOrWhiteSpace(file.AltText) ? Path.GetFileName(file.FileKey) : file.AltText;
 
-        public Task<object> BatchDelete(List<int> ids, CancellationToken ct = default)
-        {
-            if (ids == null || ids.Count == 0)
-                return Task.FromResult<object>(new { success = false, message = "未選取任何項目" });
-            return _frepo.BatchDelete(ids, ct);
-        }
+		private static string SizeText(long? bytes) => bytes switch
+		{
+			null or 0 => "",
+			>= 1024 * 1024 => $"{bytes / 1024m / 1024m:0.0} MB",
+			_ => $"{Math.Max(1, Math.Round(bytes.Value / 1024m, MidpointRounding.AwayFromZero)):0} KB"
+		};
 
-        public Task<object> BatchSetActive(BatchActiveRequest req)
-            => _frepo.BatchSetActive(req);
+		public async Task<PagedResult<SysAssetFileDto>> GetPickPageAsync(AssetPickQuery query, CancellationToken ct = default)
+		{
+			var files = Search(Files.AsNoTracking().Where(f => f.IsActive && f.MimeType.StartsWith("image/")
+				&& _db.SysFolders.Any(p => p.FolderId == f.FolderId && p.FolderName == query.ProgId && p.Parent.FolderName == query.ModuleId && p.Parent.ParentId == null)), query.Keyword);
 
-        public Task<object> CleanOrphanCloudinaryFiles(CancellationToken ct = default)
-            => _frepo.CleanOrphanCloudinaryFiles(ct);
+			var page = Math.Max(1, query.Page);
+			var rows = await ReadPageAsync(files.OrderByDescending(f => f.FileId), (page - 1) * AssetPickQuery.PageSize, AssetPickQuery.PageSize, ct);
+			return new PagedResult<SysAssetFileDto>(rows.Select(ToDto), await files.CountAsync(ct), page, AssetPickQuery.PageSize);
+		}
 
-        // ============================================================
-        //  資料夾：CRUD、移動、結構
-        // ============================================================
+		public async Task<SysAssetFileDto?> GetFileById(int id, CancellationToken ct = default)
+			=> await Files.AsNoTracking().FirstOrDefaultAsync(f => f.FileId == id, ct) is { } file ? ToDto(file) : null;
 
-        public Task<object> CreateFolderAsync(string folderName, int? parentId)
-        {
-            if (string.IsNullOrWhiteSpace(folderName))
-                return Task.FromResult<object>(new { success = false, message = "請輸入資料夾名稱" });
-            return _frepo.CreateFolderAsync(folderName, parentId);
-        }
+		private static SysAssetFileDto ToDto(SysAssetFile file) => new() { FileId = file.FileId, FileUrl = file.FileUrl, MimeType = file.MimeType, AltText = file.AltText };
 
-        public Task<object> RenameFolder(SysFolderDto dto)
-        {
-            if (dto == null || dto.FolderId <= 0)
-                return Task.FromResult<object>(new { success = false, message = "資料夾編號無效" });
-            if (string.IsNullOrWhiteSpace(dto.FolderName))
-                return Task.FromResult<object>(new { success = false, message = "請輸入資料夾名稱" });
+		public async Task<AssetFormDto?> GetFormAsync(int id, CancellationToken ct = default)
+		{
+			var file = await Files.AsNoTracking().FirstOrDefaultAsync(f => f.FileId == id, ct);
+			if (file == null) return null;
 
-            return _frepo.RenameFolder(dto);
-        }
+			var folders = await GetFoldersAsync(ct);
+			var usage = (await GetUsagesAsync([file], folders, ct))[id];
+			return new AssetFormDto
+			{
+				FileId = file.FileId,
+				Version = VersionOf(file),
+				AltText = file.AltText,
+				Caption = file.Caption,
+				IsActive = file.IsActive,
+				FileUrl = file.FileUrl,
+				FileKey = file.FileKey,
+				MimeType = file.MimeType,
+				Width = file.Width,
+				Height = file.Height,
+				Size = SizeText(file.FileSizeBytes),
+				IsExternal = file.IsExternal,
+				Folder = folders.FirstOrDefault(f => f.FolderId == file.FolderId)?.Path ?? "",
+				CreatedDate = file.CreatedDate,
+				RevisedDate = file.RevisedDate,
+				Usages = usage.Texts,
+				BrandName = usage.BrandName
+			};
+		}
 
-        public Task<object> DeleteFolder(int folderId)
-            => _frepo.DeleteFolder(folderId);
+		private static string VersionOf(SysAssetFile file) => ContentVersion.Of(file.AltText, file.Caption, file.IsActive);
 
-        public Task<List<SysFolderDto>> GetSubFoldersAsync(int? parentId)
-            => _frepo.GetSubFoldersAsync(parentId);
+		public async Task<string> SaveAsync(AssetEditDto form, CancellationToken ct = default)
+		{
+			var file = await Files.FirstOrDefaultAsync(f => f.FileId == form.FileId, ct) ?? throw new UserFacingException(FileNotFound);
+			if (VersionOf(file) != form.Version) throw new UserFacingException(UserFacingException.ChangedByOthers);
 
-        public Task<object> GetTreeData()
-            => _frepo.GetTreeData();
+			file.AltText = form.AltText?.Trim();
+			file.Caption = form.Caption?.Trim();
+			file.IsActive = form.IsActive;
+			file.RevisedDate = TaiwanTime.Now;
+			await _db.SaveChangesAsync(ct);
+			return "圖片資訊已儲存";
+		}
 
-        public Task<object> GetAllFolders()
-            => _frepo.GetAllFolders();
+		public async Task<AssetUploadResult> UploadAsync(AssetFileUploadDto upload, CancellationToken ct = default)
+		{
+			var path = $"{upload.ModuleId}/{upload.ProgId}";
+			if (!AssetFolders.IsInUse(path) && (await GetFoldersAsync(ct)).All(f => f.ProgId == null || f.Path != path))
+				throw new UserFacingException("沒有這個資料夾，不能上傳");
 
-        public Task<object> MoveToFolder(MoveRequestDto dto)
-        {
-            if (dto == null || dto.Ids == null || dto.Ids.Count == 0)
-                return Task.FromResult<object>(new { success = false, message = "沒有選取項目" });
+			// 整批都沒問題才開始存
+			if (AssetUploadRules.CheckBatch(upload.Meta.Select(m => m.File).ToList()) is { } batchError) throw new UserFacingException(batchError);
+			foreach (var item in upload.Meta)
+			{
+				if (await AssetUploadRules.CheckFileAsync(item.File, ct) is { } error) throw new UserFacingException(error);
+				item.AltText = item.AltText?.Trim();
+				if (string.IsNullOrEmpty(item.AltText)) item.AltText = Path.GetFileNameWithoutExtension(item.File.FileName);
+				if (item.AltText.Length > AssetUploadRules.MaxAltTextLength) item.AltText = item.AltText[..AssetUploadRules.MaxAltTextLength];
+				item.Caption = item.Caption?.Trim();
+				if (item.Caption?.Length > AssetUploadRules.MaxCaptionLength) throw new UserFacingException($"說明最多 {AssetUploadRules.MaxCaptionLength} 字");
+			}
 
-            if (dto.FolderId == 0)
-                dto.FolderId = null;
+			var result = await _uploads.AddFilesAsync(upload, ct);
+			return result.Files.Count > 0 ? result : throw new UserFacingException("上傳失敗，檔案沒有存進去，請稍後再試");
+		}
 
-            return _frepo.MoveToFolder(dto);
-        }
+		public async Task<string> SetActiveAsync(IReadOnlyCollection<int> ids, bool isActive, CancellationToken ct = default)
+		{
+			var now = TaiwanTime.Now;
+			var count = await Files.Where(f => ids.Contains(f.FileId))
+				.ExecuteUpdateAsync(set => set.SetProperty(f => f.IsActive, isActive).SetProperty(f => f.RevisedDate, now), ct);
+			if (count == 0) throw new UserFacingException(FileNotFound);
+			return $"已{(isActive ? "啟用" : "停用")} {count} 個檔案";
+		}
 
-        // ============================================================
-        //  檔案總管用查詢 (資料夾 + 檔案 + 麵包屑)
-        // ============================================================
+		public async Task<string> MoveAsync(IReadOnlyCollection<int> ids, int folderId, CancellationToken ct = default)
+		{
+			var folders = await GetFoldersAsync(ct);
+			var target = folders.FirstOrDefault(f => f.FolderId == folderId) ?? throw new UserFacingException(FolderNotFound);
+			var (files, usages) = await ReadWithUsagesAsync(ids, folders, ct);
 
-        public Task<object> GetPagedFolderItems(
-            int? parentId = null,
-            string? keyword = "",
-            int? start = null,
-            int? length = null,
-            int draw = 1,
-            string? orderColumn = "Name",
-            string? orderDir = "asc")
-        {
-            if (parentId == 0) parentId = null;
-            return _frepo.GetPagedFolderItems(parentId, keyword, start, length, draw, orderColumn, orderDir);
-        }
+			var kept = files.Where(f => f.FolderId != folderId && usages[f.FileId].BrandName != null).Select(f => $"「{NameOf(f)}」").ToList();
+			var movable = files.Where(f => f.FolderId != folderId && usages[f.FileId].BrandName == null).Select(f => f.FileId).ToList();
+			var reason = kept.Count == 0 ? "" : $"{string.Concat(kept)}是品牌圖片，前台只在原本的資料夾找，不能搬走";
+			if (movable.Count == 0) throw new UserFacingException(reason.Length > 0 ? reason : $"勾選的檔案已經在「{target.Path}」");
 
-        public Task<object> GetBreadcrumbPath(int folderId)
-            => _frepo.GetBreadcrumbPath(folderId);
-    }
+			var now = TaiwanTime.Now;
+			var count = await Files.Where(f => movable.Contains(f.FileId))
+				.ExecuteUpdateAsync(set => set.SetProperty(f => f.FolderId, folderId).SetProperty(f => f.RevisedDate, now), ct);
+			return $"已把 {count} 個檔案移到「{target.Path}」" + (reason.Length == 0 ? "" : "\n" + reason);
+		}
+
+		public async Task<string> DeleteAsync(IReadOnlyCollection<int> ids, CancellationToken ct = default)
+		{
+			var (files, usages) = await ReadWithUsagesAsync(ids, await GetFoldersAsync(ct), ct);
+
+			var kept = files.Where(f => usages[f.FileId].Texts.Count > 0).Select(f => $"「{NameOf(f)}」用在：{string.Join('、', usages[f.FileId].Texts)}").ToList();
+			var reason = kept.Count == 0 ? "" : $"{string.Join('\n', kept)}\n正在使用的不能刪除，請先到使用的地方換掉圖片";
+			var removable = files.Where(f => usages[f.FileId].Texts.Count == 0).Select(f => f.FileId).ToList();
+			if (removable.Count == 0) throw new UserFacingException(reason);
+
+			var now = TaiwanTime.Now;
+			var count = await Files.Where(f => removable.Contains(f.FileId))
+				.ExecuteUpdateAsync(set => set.SetProperty(f => f.IsDeleted, true).SetProperty(f => f.IsActive, false).SetProperty(f => f.RevisedDate, now), ct);
+			return $"已刪除 {count} 個檔案" + (reason.Length == 0 ? "" : "\n" + reason);
+		}
+
+		private async Task<(List<SysAssetFile> Files, Dictionary<int, Usage> Usages)> ReadWithUsagesAsync(IReadOnlyCollection<int> ids, List<AssetFolderDto> folders, CancellationToken ct)
+		{
+			var files = await Files.AsNoTracking().Where(f => ids.Contains(f.FileId)).OrderBy(f => f.FileId).ToListAsync(ct);
+			if (files.Count == 0) throw new UserFacingException(FileNotFound);
+			return (files, await GetUsagesAsync(files, folders, ct));
+		}
+
+		/// <summary>檔案用在哪裡；BrandName 是前台靠替代文字對應到的品牌</summary>
+		private sealed record Usage(List<string> Texts, string? BrandName);
+
+		private async Task<Dictionary<int, Usage>> GetUsagesAsync(List<SysAssetFile> files, List<AssetFolderDto> folders, CancellationToken ct)
+		{
+			var ids = files.Select(f => f.FileId).ToList();
+			var links = await _db.SysAssetFiles.AsNoTracking().Where(f => ids.Contains(f.FileId))
+				.Select(f => new
+				{
+					f.FileId,
+					Products = f.ProdProductImages.Count,
+					Reviews = f.ProdProductReviewImages.Count,
+					Banners = f.SupBrands.Count,
+					BrandContents = f.SupBrandArticles.Count + f.SupBrandAccordionContents.Count,
+					Ads = f.MktAds.Count,
+					Campaigns = f.MktCampaigns.Count,
+					Articles = f.CntPageBlocks.Count + f.CntMedia.Count,
+					Tickets = f.CsTickets.Count,
+					Returns = f.OrdReturnRequests.Count,
+					Seo = f.SysSeoMetaAssets.Count,
+					Avatars = _db.AspNetUsers.Count(u => u.ImgId == f.FileId)
+				})
+				.ToDictionaryAsync(f => f.FileId, ct);
+
+			var brandFolders = folders.Where(f => AssetFolders.IsBrandImages(f.Path)).Select(f => (int?)f.FolderId).ToList();
+			var names = files.Where(f => brandFolders.Contains(f.FolderId)).ToDictionary(f => f.FileId, f => f.AltText?.Trim() ?? "");
+			var brands = await _db.SupBrands.Where(b => names.Values.Contains(b.BrandName)).Select(b => b.BrandName).ToListAsync(ct);
+
+			return files.ToDictionary(f => f.FileId, f =>
+			{
+				var link = links[f.FileId];
+				var brand = names.TryGetValue(f.FileId, out var name) ? brands.FirstOrDefault(b => b.Equals(name, StringComparison.OrdinalIgnoreCase)) : null;
+				var texts = new List<(string Text, int Count)>
+				{
+					("商品", link.Products), ("商品評價", link.Reviews), ("品牌橫幅", link.Banners), ("品牌內容", link.BrandContents), ("廣告", link.Ads),
+					("活動", link.Campaigns), ("文章", link.Articles), ("客服工單", link.Tickets), ("退貨申請", link.Returns), ("SEO", link.Seo), ("會員頭像", link.Avatars)
+				}.Where(u => u.Count > 0).Select(u => $"{u.Text} {u.Count}").ToList();
+				if (brand != null) texts.Insert(0, $"品牌圖片：{brand}");
+				return new Usage(texts, brand);
+			});
+		}
+
+		// ---------- 資料夾 ----------
+
+		public async Task<List<AssetFolderDto>> GetFoldersAsync(CancellationToken ct = default)
+		{
+			var folders = await _db.SysFolders.AsNoTracking().OrderBy(f => f.FolderName).ToListAsync(ct);
+			var counts = await Files.Where(f => f.FolderId != null).GroupBy(f => f.FolderId!.Value)
+				.Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(g => g.Key, g => g.Count, ct);
+			var children = folders.ToLookup(f => f.ParentId);
+			var tree = new List<AssetFolderDto>();
+
+			AssetFolderDto Add(SysFolder folder, AssetFolderDto? parent)
+			{
+				var path = parent == null ? folder.FolderName : $"{parent.Path}/{folder.FolderName}";
+				var canUpload = parent is { Depth: 0 } && AssetUploadRules.IsValidSegment(parent.FolderName) && AssetUploadRules.IsValidSegment(folder.FolderName);
+				var node = new AssetFolderDto
+				{
+					FolderId = folder.FolderId,
+					ParentId = folder.ParentId,
+					FolderName = folder.FolderName,
+					Path = path,
+					Depth = parent == null ? 0 : parent.Depth + 1,
+					IsLocked = AssetFolders.IsInUse(path),
+					ModuleId = canUpload ? parent!.FolderName : null,
+					ProgId = canUpload ? folder.FolderName : null
+				};
+				tree.Add(node);
+				node.Files = counts.GetValueOrDefault(folder.FolderId) + children[folder.FolderId].Sum(child => Add(child, node).Files);
+				return node;
+			}
+
+			foreach (var root in children[null]) Add(root, null);
+			return tree;
+		}
+
+		private static IEnumerable<AssetFolderDto> WithDescendants(List<AssetFolderDto> folders, int id)
+		{
+			var folder = folders.FirstOrDefault(f => f.FolderId == id);
+			return folder == null ? [] : folders.Where(f => f == folder || f.Path.StartsWith(folder.Path + "/"));
+		}
+
+		public async Task<FolderFormDto?> GetFolderFormAsync(int? id, int? parentId, CancellationToken ct = default)
+		{
+			var folders = await GetFoldersAsync(ct);
+			if (id == null) return new FolderFormDto { ParentId = parentId, Parents = folders };
+
+			var folder = folders.FirstOrDefault(f => f.FolderId == id);
+			return folder == null ? null : new FolderFormDto
+			{
+				FolderId = folder.FolderId,
+				FolderName = folder.FolderName,
+				ParentId = folder.ParentId,
+				Parents = folders.Except(WithDescendants(folders, folder.FolderId)).ToList()
+			};
+		}
+
+		public async Task<(string Message, List<FieldError> Errors)> SaveFolderAsync(FolderEditDto form, CancellationToken ct = default)
+		{
+			var folders = await GetFoldersAsync(ct);
+			var name = form.FolderName.Trim();
+			if (form.ParentId != null && folders.All(f => f.FolderId != form.ParentId)) throw new UserFacingException(FolderNotFound);
+
+			SysFolder? folder = null;
+			if (form.FolderId != 0)
+			{
+				folder = await _db.SysFolders.FirstOrDefaultAsync(f => f.FolderId == form.FolderId, ct) ?? throw new UserFacingException(FolderNotFound);
+				CheckNotLocked(folders, form.FolderId);
+				if (WithDescendants(folders, form.FolderId).Any(f => f.FolderId == form.ParentId))
+					return ("", [new(nameof(form.ParentId), "不能放到自己底下")]);
+			}
+
+			var duplicate = new List<FieldError> { new(nameof(form.FolderName), "同一個地方已經有同名的資料夾") };
+			if (await _db.SysFolders.AnyAsync(f => f.ParentId == form.ParentId && f.FolderName == name && f.FolderId != form.FolderId, ct)) return ("", duplicate);
+
+			if (folder == null)
+			{
+				folder = new SysFolder { IsActive = true };
+				_db.SysFolders.Add(folder);
+			}
+			folder.FolderName = name;
+			folder.ParentId = form.ParentId;
+			try
+			{
+				await _db.SaveChangesAsync(ct);
+			}
+			catch (Exception ex) when (SqlErrors.IsDuplicate(ex))
+			{
+				return ("", duplicate);
+			}
+			return ($"資料夾「{name}」已儲存", []);
+		}
+
+		private static void CheckNotLocked(List<AssetFolderDto> folders, int id)
+		{
+			if (folders.Any(f => f.FolderId == id && f.IsLocked))
+				throw new UserFacingException("這個資料夾是其他頁面選圖固定使用的，不能改名、搬移或刪除");
+		}
+
+		public async Task<string> DeleteFolderAsync(int id, CancellationToken ct = default)
+		{
+			var folders = await GetFoldersAsync(ct);
+			var folder = folders.FirstOrDefault(f => f.FolderId == id) ?? throw new UserFacingException(FolderNotFound);
+			CheckNotLocked(folders, id);
+			if (folder.Files > 0 || WithDescendants(folders, id).Count() > 1)
+				throw new UserFacingException($"「{folder.FolderName}」裡面還有檔案或資料夾，請先移走或刪除");
+
+			return await _db.InTransactionAsync(async () =>
+			{
+				// 已刪除的檔案還留著紀錄，資料夾沒了就不再屬於任何資料夾
+				await _db.SysAssetFiles.Where(f => f.FolderId == id && f.IsDeleted).ExecuteUpdateAsync(set => set.SetProperty(f => f.FolderId, (int?)null), ct);
+				await _db.SysFolders.Where(f => f.FolderId == id).ExecuteDeleteAsync(ct);
+				return $"已刪除資料夾「{folder.FolderName}」";
+			}, ct);
+		}
+	}
 }

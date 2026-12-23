@@ -34,13 +34,6 @@ namespace tHerdBackend.Core.Web_Datatables
 		[JsonPropertyName("columns")] public List<DtColumn>? Columns { get; set; }
 	}
 
-	// -- 回傳給 DataTables 的標準格式（泛型） ------------------------
-	public sealed class DataTableResponse<T>
-	{
-		[JsonPropertyName("draw")] public int Draw { get; set; }
-		[JsonPropertyName("recordsTotal")] public int RecordsTotal { get; set; }
-		[JsonPropertyName("recordsFiltered")] public int RecordsFiltered { get; set; }
-		[JsonPropertyName("data")] public IEnumerable<T> Data { get; set; } = Enumerable.Empty<T>();
-		[JsonPropertyName("error")] public string? Error { get; set; }
-	}
+	/// <summary>回傳給 DataTables 的標準格式。Counts 是狀態分頁鈕上的筆數，沒有分頁鈕的清單不用給</summary>
+	public sealed record DataTableResponse<T>(int Draw, int RecordsTotal, int RecordsFiltered, IEnumerable<T> Data, IReadOnlyDictionary<string, int>? Counts = null);
 }

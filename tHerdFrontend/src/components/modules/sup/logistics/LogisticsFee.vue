@@ -1,9 +1,10 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import axios from 'axios'
+import { API_ORIGIN } from '@/utils/apiOrigin'
 import LogisticsCalculator from './LogisticsCalculator.vue'
 
-const baseAddress = 'https://localhost:7103'
+const baseAddress = API_ORIGIN
 const logisticsList = ref([])
 const ratesMap = ref({})
 const openIds = ref([])

@@ -7,23 +7,10 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Remove="Dapper\**" />
-    <Compile Remove="EF\**" />
-    <Compile Remove="Repositories\**" />
-    <EmbeddedResource Remove="Dapper\**" />
-    <EmbeddedResource Remove="EF\**" />
-    <EmbeddedResource Remove="Repositories\**" />
-    <None Remove="Dapper\**" />
-    <None Remove="EF\**" />
-    <None Remove="Repositories\**" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <PackageReference Include="AWSSDK.S3" Version="4.0.7.14" />
     <PackageReference Include="CloudinaryDotNet" Version="1.27.7" />
     <PackageReference Include="Dapper" Version="2.1.66" />
-    <PackageReference Include="Mapster" Version="7.4.0" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="8.0.20" />
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="8.0.19" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" Version="9.0.10" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="9.0.10" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="9.0.10">
@@ -34,19 +21,11 @@
     <PackageReference Include="Microsoft.Extensions.Configuration.FileExtensions" Version="8.0.0" />
     <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="8.0.0" />
     <PackageReference Include="Microsoft.Extensions.Configuration.UserSecrets" Version="8.0.0" />
-	  <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="9.0.10" PrivateAssets="all" />
-    <PackageReference Include="SixLabors.ImageSharp" Version="3.1.12" />
-    <PackageReference Include="Syncfusion.EJ2.AspNet.Core" Version="31.2.3" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="9.0.10" PrivateAssets="all" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\tHerdBackend.Core\tHerdBackend.Core.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Folder Include="Repository\CS\" />
-    <Folder Include="Repository\ORD\" />
-    <Folder Include="Repository\USER\" />
   </ItemGroup>
 
 </Project>

@@ -1,10 +1,22 @@
 ﻿@page
 @model AccessDeniedModel
 @{
-    ViewData["Title"] = "Access denied";
+    ViewData["Title"] = "沒有權限";
 }
 
-<header>
-    <h1 class="text-danger">@ViewData["Title"]</h1>
-    <p class="text-danger">You do not have access to this resource.</p>
-</header>
+<h1 class="h4 mb-3">@ViewData["Title"]</h1>
+@if (User.Identity?.IsAuthenticated ?? false)
+{
+    <p class="mb-4">這個帳號沒有使用此功能的權限。需要使用時，請超級管理員在「系統權限管理」替您的角色勾選模組。</p>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="~/" class="btn btn-outline-secondary">回首頁</a>
+        <a asp-area="USER" asp-controller="Me" asp-action="Index" class="btn btn-outline-secondary">個人資料</a>
+        <form asp-area="Identity" asp-page="/Account/Logout" method="post">
+            <button type="submit" class="btn btn-primary">登出</button>
+        </form>
+    </div>
+}
+else
+{
+    <a asp-page="./AdminLogin" class="btn btn-primary">登入</a>
+}

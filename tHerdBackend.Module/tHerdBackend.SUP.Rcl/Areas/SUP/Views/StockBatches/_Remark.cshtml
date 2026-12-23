@@ -1,0 +1,23 @@
+@model StockHistoryRowDto
+<form asp-action="SaveRemark" method="post" novalidate>
+    <div class="modal-body">
+        <dl class="info-list mb-3">
+            <dt>SKU</dt>
+            <dd>@Model.SkuCode</dd>
+            <dt>批號</dt>
+            <dd>@Model.BatchNumber</dd>
+            <dt>異動</dt>
+            <dd>@Model.TypeText @Model.Change.ToString("+0;-0")（@Model.BeforeQty → @Model.AfterQty）</dd>
+            <dt>時間與人員</dt>
+            <dd>@Model.RevisedDate.ToString("yyyy/MM/dd HH:mm") @Model.Reviser</dd>
+        </dl>
+        <input type="hidden" asp-for="StockHistoryId" />
+        <label asp-for="Remark" class="form-label">備註</label>
+        <textarea asp-for="Remark" class="form-control" rows="3" maxlength="@StockChangeFormDto.MaxRemarkLength"></textarea>
+        <span asp-validation-for="Remark"></span>
+    </div>
+    <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+        <button type="submit" class="btn btn-primary">儲存</button>
+    </div>
+</form>

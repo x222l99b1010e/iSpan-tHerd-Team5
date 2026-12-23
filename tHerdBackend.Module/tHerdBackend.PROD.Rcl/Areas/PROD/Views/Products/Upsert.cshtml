@@ -1,1388 +1,220 @@
-﻿@using tHerdBackend.Core.DTOs
-@using tHerdBackend.Core.DTOs.PROD
 @using System.Text.Json
-@using tHerdBackend.Core.Models
-@model tHerdBackend.Core.DTOs.PROD.ProdProductDetailDto
-
+@using System.Text.RegularExpressions
+@using tHerdBackend.Core.DTOs.PROD
+@model ProductEditDto
 @{
-    var isEdit = Model != null && Model.ProductId > 0;   // 這行用來判斷模式
+    var isEdit = Model.ProductId > 0;
     ViewData["Title"] = isEdit ? "修改商品" : "新增商品";
-    var brands = ViewBag.BrandDtos as IEnumerable<LoadBrandOptionDto>
-             ?? Enumerable.Empty<LoadBrandOptionDto>();
-    var Types = ViewBag.TypeDtos as IEnumerable<ProdProductTypeConfigDto>
-        ?? Enumerable.Empty<ProdProductTypeConfigDto>();
-    var index = 0;
+
+    // 欄位檢查用瀏覽器內建的；SKU 會動態增減，不用 jQuery 驗證
+    ViewContext.ClientValidationEnabled = false;
+    ViewContext.CheckBoxHiddenInputRenderMode = CheckBoxHiddenInputRenderMode.None;
+
+    var options = (ProductOptionsDto)ViewData["Options"]!;
+    var units = (List<SelectListItem>)ViewData["Units"]!;
+    var web = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+
+    // SKU 與規格分類的錯誤要說明是第幾個
+    string Position(string key)
+    {
+        var match = Regex.Match(key, @"^(Skus|SpecGroups)\[(\d+)\]");
+        if (!match.Success) return "";
+        var name = match.Groups[1].Value == "Skus" ? " SKU" : "規格分類";
+        return $"第 {int.Parse(match.Groups[2].Value) + 1} 個{name}：";
+    }
+    var errors = ViewData.ModelState
+        .SelectMany(field => field.Value!.Errors.Select(error => Position(field.Key) + error.ErrorMessage))
+        .ToList();
 }
 
 @section Styles {
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" />
-    <style>
-        /* === 全站一致：紫色主題 === */
-        .card-header {
-            background-color: #652D77;
-            color: #fff;
-        }
-
-            .card-header .btn {
-                color: #fff;
-                border-color: rgba(255,255,255,.35);
-            }
-
-                .card-header .btn:hover {
-                    background: rgba(255,255,255,.1);
-                    color: #fff;
-                }
-
-        .text-purple2 {
-            color: #652D77 !important;
-        }
-
-        /* 表單聚焦同色系 */
-        .form-control:focus, .form-select:focus {
-            border-color: #652D77;
-            box-shadow: 0 0 0 .2rem rgba(101,45,119,.15);
-        }
-
-        label.form-label.fw-bold {
-            color: #4d4d4d;
-        }
-
-        /* 滑動開關：開啟綠、關閉灰，與清單一致 */
-        .form-check-input.publish-toggle:checked {
-            background-color: #28a745 !important;
-            border-color: #28a745 !important;
-        }
-
-        .form-check-input.publish-toggle:focus {
-            box-shadow: 0 0 0 .2rem rgba(40,167,69,.25);
-        }
-
-        /* 必填星號（可選） */
-        .required:after {
-            content: " *";
-            color: #dc3545;
-            font-weight: 700;
-        }
-
-        /* 卡片內距與欄距微調，與清單頁同樣緊湊 */
-        .card-body .mb-3 {
-            margin-bottom: .85rem !important;
-        }
-
-        .btn-sm {
-            padding: .25rem .5rem;
-            font-size: .85rem;
-        }
-
-        /* 平滑旋轉動畫 */
-        .chevron {
-            transition: transform .2s ease;
-        }
-
-        /* 當按鈕是關閉狀態（aria-expanded="false"）就把箭頭轉 180 度 = 朝下 */
-        [data-bs-toggle="collapse"][aria-expanded="false"] .chevron {
-            transform: rotate(180deg);
-        }
-
-        .cb {
-            max-width: 1200px !important;
-        }
-
-        .p-6 {
-            max-width: 1200px !important;
-            padding: 15px 1rem !important;
-        }
-        /* 自訂你想要的值 */
-        @@media (min-width: 1200px) {
-            .p-md-6 {
-                padding: 3rem !important;
-            }
-        }
-
-        /* 讓這顆 select2 一定吃滿寬 */
-        #BrandId + .select2-container {
-            width: 100% !important;
-        }
-
-        /* 下拉面板白底（保持清楚對比） */
-        .select2-container--default .select2-dropdown {
-            background: #fff;
-            border-color: #ced4da;
-        }
-
-        /* 清單項目：一般狀態字色 */
-        .select2-container--default .select2-results__option {
-            color: #212529;
-        }
-
-        /* 滑鼠/鍵盤「反白」中的項目（hover/arrow 移動到的項目） */
-        .select2-container--default
-        .select2-results__option--highlighted[aria-selected] {
-            background: #7a3e8f !important; /* 亮一點的紫 */
-            color: #fff !important;
-        }
-
-        /* 已經「被選取」的項目（Select2 會把它變灰，這裡改成紫底白字） */
-        .select2-container--default
-        .select2-results__option[aria-selected="true"] {
-            background: #652D77 !important; /* 主紫 */
-            color: #fff !important;
-            font-weight: 600;
-        }
-
-        /* 下拉中的搜尋框樣式（字色/邊框別太淡） */
-        .select2-container--default .select2-search--dropdown .select2-search__field {
-            color: #212529;
-            border-color: #ced4da;
-        }
-
-        /* 上方選擇框中的字色/placeholder（避免看起來太淺） */
-        #BrandId + .select2-container .select2-selection__rendered {
-            color: #212529;
-        }
-
-        #BrandId + .select2-container .select2-selection__placeholder {
-            color: #6c757d;
-        }
-
-        .group-box {
-            border: 2px solid #652D77;
-            border-radius: 0.5rem;
-            padding: 1.5rem 1rem 1rem 1rem;
-            margin-top: 2rem;
-            position: relative;
-        }
-
-            .group-box legend {
-                font-weight: bold;
-                color: #652D77;
-                font-size: 1rem;
-                padding: 0 8px;
-                position: absolute;
-                top: -0.7em; /* 把文字拉到邊框上 */
-                left: 1rem; /* 從左邊縮一點 */
-                background: #fff; /* 白底，讓字浮在線上 */
-                width: 100px;
-
-                text-align: center;
-            }
-
-        /* 標籤 badge 樣式 */
-        #specConfigTags .badge {
-            background-color: #F5E2AD !important; /* 淺紫底 */
-            color: #5a2d82; /* 深紫字 */
-            font-size: 1.5rem;
-            padding: 0.5rem 0.75rem;
-            border-radius: 50rem; /* pill 圓角 */
-            display: flex;
-            align-items: center;
-        }
-
-            /* 刪除按鈕微調 */
-            #specConfigTags .badge .btn-close {
-                margin-left: 0.5rem;
-                font-size: 0.6rem;
-                filter: invert(20%) sepia(20%) saturate(400%) hue-rotate(250deg);
-                opacity: 0.7;
-            }
-
-                #specConfigTags .badge .btn-close:hover {
-                    opacity: 1;
-                }
-
-        /* 新增按鈕 hover 效果 */
-        button[data-bs-target="#tagModal"]:hover {
-            background-color: #f0ebf8; /* 淺背景 */
-            border-color: #5a2d82;
-            color: #5a2d82;
-        }
-
-        .spec-label {
-            font-weight: 600;
-            font-size: 1rem;
-            color: #5a2d82; /* 深紫字 */
-            position: relative;
-            padding-left: 0.75rem;
-            margin-bottom: 0.75rem;
-            display: inline-block;
-        }
-
-            /* 左側裝飾條 */
-            .spec-label::before {
-                content: "";
-                position: absolute;
-                left: 0;
-                top: 0.2rem;
-                bottom: 0.2rem;
-                width: 4px;
-                border-radius: 2px;
-                background: linear-gradient(180deg, #7b2cbf, #9d4edd);
-            }
-
-        /*分類清單樣式*/
-        .select2-selection__choice.main-category {
-            background-color: #652D77 !important;
-            color: #fff !important;
-            border: 1px solid #652D77 !important;
-        }
-
-        .btn-no-frame:hover {
-            color: #a00;
-            transform: scale(1.1);
-        }
-
-        .btn-icon {
-            background-color: transparent;
-            border: none;
-            padding: 0.25rem;
-            transition: transform 0.2s ease, color 0.2s ease;
-        }
-
-            .btn-icon:hover {
-                transform: scale(1.3);
-                color: #4b176c; /* 或你想要的深一點紫色，加強 hover 效果 */
-            }
-
-        .table-warning {
-            background-color: #fff3cd !important;
-        }
-        /* 讓左側分類和右邊主表單齊頭 */
-        .row {
-          align-items: flex-start;
-        }
-
-        /* 左側卡片固定撐滿畫面高度（視需求可加） */
-        .col-md-2 .card {
-          height: 100%;
-        }
-
-        #contextMenu {
-            position: fixed !important; /* 強制以視窗為基準 */
-            z-index: 2000;              /* 確保蓋在最上層 */
-        }
-
-        .carousel-thumbnails {
-            display: flex;
-            overflow-x: auto;
-            justify-content: flex-start;
-            gap: 8px; /* 每張縮圖間隔 */
-            padding: 0 10px; /* 左右各留一點空間，避免被切掉 */
-        }
-
-        .carousel-thumbnails img {
-            width: 60px;
-            height: 60px;
-            object-fit: cover;
-            border: 2px solid transparent;
-            border-radius: 4px;
-            cursor: pointer;
-            opacity: 0.6;
-            transition: all 0.3s ease;
-            flex-shrink: 0; /* 避免縮圖被壓縮 */
-        }
-
-        .carousel-thumbnails img.active {
-            border-color: #652D77; /* 主題紫 */
-            opacity: 1;
-        }
-
-        .carousel-thumbnails img:first-child {
-            margin-left: 10px; /* 讓第一張不會緊貼左邊 */
-        }
-
-        .carousel-indicators {
-            z-index: 20;              /* 提升層級，確保不會被圖片蓋住 */
-            position: relative;       /* 或 absolute，但要確認定位正確 */
-        }
-
-        .carousel-indicators [data-bs-target] {
-            width: 20px;              /* 放大點擊範圍 */
-            height: 20px;
-            border-radius: 50%;
-            background-color: #652D77;
-            margin: 0 6px;
-            cursor: pointer;
-            z-index: 21;              /* 確保每個點也浮上去 */
-        }
-
-        .carousel-indicators .active {
-            background-color: #9d4edd;
-            transform: scale(1.2);
-        }
-
-        .carousel-caption {
-            bottom: 0 !important;              /* 貼緊底部 */
-            left: 0;
-            right: 0;
-            background: rgba(0, 0, 0, 0.6);    /* 整條黑底 */
-            padding: 0.75rem;
-            text-align: center;
-        }
-        .carousel-caption p {
-            color: #fff;
-            margin: 0;
-        }
-
-        .img-item.selected {
-            outline: 3px solid #007bff;
-            border-radius: 6px;
-        }
-
-        .select-file:checked + img,
-        .select-file:checked + video {
-            outline: 3px solid #0d6efd;
-        }
-    </style>
+    <link rel="stylesheet" href="~/_content/tHerdBackend.PROD.Rcl/css/product-edit.css" asp-append-version="true" />
 }
 
-<div class="container-fluid">
-  <form asp-area="PROD" asp-controller="Products" asp-action="Upsert" method="post" id="productCreateForm">
-    <div class="row">
-                <!-- 左側分類 -->
-            <div class="col-md-2">
-                <div class="card shadow-sm h-100">
-                    <div class="card-header bg-light d-flex justify-content-between align-items-center">
-                        <h6 class="fw-bold text-purple2 mb-0">分類設定</h6>
+<form asp-area="PROD" asp-controller="Products" asp-action="Upsert" asp-route-id="@(isEdit ? Model.ProductId : null)" method="post" id="productForm">
+    <input type="hidden" asp-for="ProductId" />
+    <input type="hidden" asp-for="Version" />
+    <input type="hidden" asp-for="ReturnUrl" />
 
-                        <!-- 新增 icon 按鈕靠右 -->
-                        <button type="button" 
-                                class="btn btn-icon text-purple2" 
-                                data-bs-toggle="modal" 
-                                data-bs-target="#addCategoryModal" 
-                                title="新增分類">
-                            <i class="fas fa-plus"></i>
-                        </button>
-                    </div>
-                    <div class="table-responsive">
-                        <table class="table table-sm table-hover mb-2" id="categoryTable">
-                            <tbody>
-                                @if (Model.Types != null)
-                                {
-                                    for (var i = 0; i < Model.Types.Count; i++)
-                                    {
-                                        var typeId = Model.Types[i].ProductTypeId;
-                                        var typeName = (ViewBag.TypeDtos as IEnumerable<ProdProductTypeConfigDto>)
-                                                        ?.FirstOrDefault(t => t.ProductTypeId == typeId)?.ProductTypeName ?? "";
-
-                                        <tr data-index="@i" class="@(Model.Types[i].IsPrimary ? "table-warning" : "")">
-                                            <td>@typeName</td>
-                                        </tr>
-                                    }
-                                }
-                            </tbody>
-                        </table>
-
-                        <!-- 隱藏容器，放所有 input -->
-                        <div id="categoryInputs"></div>
-
-                        <!-- 自訂右鍵選單 -->
-                        <ul id="contextMenu" class="dropdown-menu" style="display:none; position:absolute;width: 60px">
-                            <li><a class="dropdown-item" href="#" id="setMainCategory">設為主分類</a></li>
-                            <li><a class="dropdown-item text-danger" href="#" id="deleteCategory">刪除</a></li>
-                        </ul>
-                    </div>
-                </div>
-            </div>
-
-            <div class="col-md-8">
-                    <div class="card shadow mb-4 cb mx-auto w-100">
-                        <div class="card-header py-3 d-flex justify-content-between align-items-center">
-                            <h6 class="m-0 fw-bold">
-                                <i class="fas @(isEdit ? "fa-pen-to-square" : "fa-plus") me-2"></i>
-                                @(isEdit ? "修改商品基本資料" : "新增商品基本資料")
-                            </h6>
-
-                            <!-- 頂部工具列：返回、儲存（與清單上的工具列視覺一致） -->
-                            <div class="d-flex gap-2">
-                                <a asp-area="PROD" asp-controller="Products" asp-action="Index"
-                                   class="btn btn-sm btn-outline-light">
-                                    <i class="fas fa-arrow-left me-1"></i> 返回清單
-                                </a>
-                            </div>
-                        </div>
-                        
-                            <div class="card-body">
-
-                                @Html.AntiForgeryToken()
-
-                                @* 編輯模式下帶 Id *@
-                                @if (isEdit)
-                                {
-                                    <input type="hidden" asp-for="ProductId" />
-                                }
-
-                                <div asp-validation-summary="ModelOnly" class="alert alert-danger d-none" id="valSummary"></div>
-
-                                <div class="row">
-                                    <div class="d-flex justify-content-end">
-                                          <!-- 測試用自動帶入 -->
-                                        <button type="button" class="btn btn-warning btn-sm me-5" id="btnAutoFill">
-                                            <i class="fas fa-vial me-1"></i> 測試帶入
-                                        </button>
-                                        <button type="submit" class="btn btn-success btn-sm me-2">
-                                            <i class="fas fa-save me-1"></i> @(isEdit ? "更新" : "儲存")
-                                        </button>
-                                        <a asp-area="PROD" asp-controller="Products" asp-action="Index"
-                                           class="btn btn-outline-secondary btn-sm">取消</a>
-                                    </div>
-                                    <div class="row pl-3 pr-3 m-0">
-                                        <div class="col-md-6 mb-3">
-                                            <label class="form-label fw-bold required" asp-for="BrandId">品牌</label>
-                                            <select asp-for="BrandId" class="form-select" id="BrandId">
-                                                <option value="">請選擇品牌</option>
-                                                @foreach (var b in brands)
-                                                {
-                                                    <option value="@b.BrandId"
-                                                            data-supplier="@b.SupplierName"
-                                                            data-brandcode="@b.BrandCode"
-                                                            selected="@(b.BrandId == Model.BrandId ? "selected" : null)">
-                                                        @b.BrandId - @b.BrandName
-                                                    </option>
-                                                }
-                                            </select>
-                                        </div>
-
-                                        <div class="col-md-6 mb-3">
-                                            <label class="form-label fw-bold">供應商</label>
-                                            <input asp-for="SupplierName" id="SupplierName" class="form-control" disabled />
-                                        </div>
-
-                                        <input type="hidden" asp-for="BrandCode" id="BrandCode" />
-
-                                        <div class="col-12 mb-3">
-                                            <label class="form-label fw-bold required">商品名稱</label>
-                                            <input asp-for="ProductName" class="form-control" />
-                                            <span asp-validation-for="ProductName" class="text-danger small"></span>
-                                        </div>
-
-                                        <div class="col-md-3 mb-3">
-                                            <label class="form-label fw-bold required">重量(KG)</label>
-                                            <input asp-for="Weight" class="form-control" />
-                                            <span asp-validation-for="Weight" class="text-danger small"></span>
-                                        </div>
-
-                                        <div class="col-md-3 mb-3">
-                                            <label class="form-label fw-bold required">體積</label>
-                                            <input asp-for="VolumeCubicMeter" class="form-control" />
-                                            <span asp-validation-for="VolumeCubicMeter" class="text-danger small"></span>
-                                        </div>
-
-                                        <div class="col-md-3 mb-3">
-                                            <label asp-for="VolumeUnit" class="form-label fw-bold"></label>
-                                            <select asp-for="VolumeUnit" class="form-select"
-                                                    asp-items="ViewBag.Units">
-                                                <option value="">請選擇單位</option>
-                                            </select>
-                                            <span asp-validation-for="VolumeUnit" class="text-danger small"></span>
-                                        </div>
-
-                                        <div class="col-md-3 mb-3 d-flex justify-content-center align-items-center">
-                                            <div class="form-check form-switch">
-                                                <input asp-for="IsPublished" class="form-check-input publish-toggle" />
-                                                <label class="form-check-label fw-bold ms-2">上架</label>
-                                            </div>
-                                        </div>
-
-                                        <div class="col-12 mb-3">
-                                            <label class="form-label fw-bold required">商品簡述</label>
-                                            <textarea asp-for="ShortDesc" class="form-control" rows="2"></textarea>
-                                            <span asp-validation-for="ShortDesc" class="text-danger small"></span>
-                                        </div>
-
-                                        <div class="col-12 mb-3">
-                                            <label class="form-label fw-bold required">商品說明</label>
-                                            <textarea asp-for="FullDesc" class="form-control" rows="4"></textarea>
-                                            <span asp-validation-for="FullDesc" class="text-danger small"></span>
-                                        </div>
-
-                                        <div class="col-md-4 mb-3">
-                                            <label class="form-label fw-bold">商品簡碼</label>
-                                            <!-- 只顯示，不參與驗證 -->
-                                            <input type="text" class="form-control" value="@Model.ProductCode" readonly />
-
-                                            <!-- 帶回去避免 null -->
-                                            <input type="hidden" asp-for="ProductCode" />
-                                        </div>
-
-                                        <div class="col-md-4 mb-3">
-                                            <label class="form-label fw-bold">建檔人員</label>
-                                            <input asp-for="CreatorNm" class="form-control" disabled />
-                                        </div>
-
-                                        <div class="col-md-4 mb-3">
-                                            <label class="form-label fw-bold">建檔時間</label>
-                                            <input asp-for="FormateCreatedDate" class="form-control" type="form-local" disabled />
-                                        </div>
-
-                                        <div class="col-md-4 mb-3">
-                                            <label class="form-label fw-bold text-danger">商品編號</label>
-                                            <input asp-for="ProductId" class="form-control" disabled />
-                                        </div>
-
-                                        <div class="col-md-4 mb-3">
-                                            <label class="form-label fw-bold">異動人員</label>
-                                            <input asp-for="ReviserNm" class="form-control" disabled />
-                                        </div>
-
-                                        <div class="col-md-4 mb-3">
-                                            <label class="form-label fw-bold">異動時間</label>
-                                            <input asp-for="FormateRevisedDate" class="form-control" type="form-local" disabled />
-                                        </div>
-
-                                        <!-- Modal -->
-                                        <div class="modal fade" id="tagModal" tabindex="-1" aria-labelledby="tagModalLabel" aria-hidden="true">
-                                            <div class="modal-dialog">
-                                                <div class="modal-content">
-                                                    <div class="modal-header">
-                                                        <h5 class="modal-title fw-bold" id="tagModalLabel">新增分類</h5>
-                                                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="關閉"></button>
-                                                    </div>
-                                                    <div class="modal-body">
-                                                        <input type="text" id="tagNameInput" class="form-control" placeholder="請輸入分類名稱">
-                                                    </div>
-                                                    <div class="modal-footer">
-                                                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
-                                                        <button type="button" class="btn btn-primary" onclick="addTagFromModal()">新增</button>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                            <!-- SKU -->
-                            <div id="cardContainer" class="p-6 p-md-6">
-                                <div class="card shadow mb-3">
-                                    <div class="card-header d-flex justify-content-between align-items-center" style="background:#9873B9">
-                                        <h6 class="m-0 fw-bold">SKU 設定</h6>
-                                        <button class="btn btn-sm btn-outline-light" type="button"
-                                                data-bs-toggle="collapse" data-bs-target="#collapseSku"
-                                                aria-expanded="false" aria-controls="collapseSku">
-                                            <i class="fas fa-chevron-up chevron"></i>
-                                        </button>
-                                    </div>
-
-                                    <div id="collapseSku" class="collapse"> @* show*@
-                                            <div class="card-body" style="background-color: #E5DEEA;">
-                                                <!-- 規格分類 -->
-                                                <div class="mb-3">
-                                                    <div class="d-flex justify-content-between">
-                                                      <label class="form-label spec-label">規格分類</label>
-                                                      <span>可透過新增或刪除規格分類，設定 SKU 規格選項。</span>
-                                                    </div>
-                                                    <div class="d-flex flex-wrap gap-3 p-3 rounded shadow-sm bg-light align-items-start">
-                                                        <!-- 新增按鈕 -->
-                                                        <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3 d-flex align-items-center"
-                                                                style="border-style: dashed;"
-                                                                data-bs-toggle="modal" data-bs-target="#tagModal">
-                                                            <i class="fas fa-plus me-1"></i> 新增分類
-                                                        </button>
-
-                                                        <!-- 分類標籤區 -->
-                                                        <div id="specConfigTags" class="d-flex flex-wrap gap-2 flex-grow-1">
-                                                            <!-- 動態新增的分類會放這裡 -->
-                                                        </div>
-                                                    </div>
-                                                </div>
-
-                                            <div class="row p-3">
-                                                  <div id="specCards">
-                                                    @for (var i = 0; i < Model?.Skus.Count; i++)
-                                                    {
-                                                        @Html.Partial("_SkuCard",
-                                                            Model.Skus[i],
-                                                            new ViewDataDictionary(ViewData) {
-                                                                { "Index", i },
-                                                                { "SpecConfigs", Model.SpecConfigs }  // 多傳這個
-                                                            })
-                                                    }
-                                                </div>
-                                                <!-- 左邊跨 3 欄 & 4 列 -->
-                                                <div class="col-md-12 mb-3 d-flex flex-column">
-                                                    <button type="button" class="btn btn-sm btn-success mt-3" onclick="addCard()">
-                                                        <i class="fas fa-plus"></i> 新增規格
-                                                    </button>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <!-- SEO 設定：暫時隱藏 -->
-                                    <div class="card shadow mb-3 d-none">
-                                    <div class="card-header d-flex justify-content-between align-items-center" style="background:#69779B">
-                                        <h6 class="m-0 fw-bold">SEO 設定</h6>
-                                        <button class="btn btn-sm btn-outline-light" type="button"
-                                                data-bs-toggle="collapse" data-bs-target="#collapseSEO"
-                                                aria-expanded="false" aria-controls="collapseSEO">
-                                            <i class="fas fa-chevron-up chevron"></i>
-                                        </button>
-                                    </div>
-                                    <div id="collapseSEO" class="collapse">
-                                        <div class="card-body">
-                                            <p>這裡放 SEO 相關欄位...</p>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <!-- 圖片 設定：初始收起 -->
-                                <div class="card shadow mb-3">
-                                    <div class="card-header d-flex justify-content-between align-items-center" style="background:#69779B">
-                                        <h6 class="m-0 fw-bold">圖片 設定</h6>
-                                        <button class="btn btn-sm btn-outline-light" type="button"
-                                                data-bs-toggle="collapse" data-bs-target="#collapseImg"
-                                                aria-expanded="false" aria-controls="collapseImg">
-                                            <i class="fas fa-chevron-up chevron"></i>
-                                        </button>
-                                    </div>
-                                    <div id="collapseImg" class="collapse show">
-                                        <div class="card-body">
-                                            <div class="row g-3 align-items-start">
-                                                <div>
-                                                    @* 圖片模組 *@
-                                                    @Html.Partial("_ProductImageUpload", Model.Images)
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <!-- 屬性設定：初始收起 -->
-                                    <div class="card shadow mb-3 d-none">
-                                    <div class="card-header d-flex justify-content-between align-items-center" style="background:#9692AF">
-                                        <h6 class="m-0 fw-bold">屬性 設定</h6>
-                                        <button class="btn btn-sm btn-outline-light" type="button"
-                                                data-bs-toggle="collapse" data-bs-target="#collapseAttribute"
-                                                aria-expanded="false" aria-controls="collapseAttribute">
-                                            <i class="fas fa-chevron-up chevron"></i>
-                                        </button>
-                                    </div>
-                                    <div id="collapseAttribute" class="collapse">
-                                        <div class="card-body">
-                                            <p>這裡放其他進階欄位...</p>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <!-- 分類設定：初始收起 -->
-                                <div class="card shadow mb-3 d-none">
-                                    <div class="card-header d-flex justify-content-between align-items-center" style="background:#9692AF">
-                                        <h6 class="m-0 fw-bold">分類 設定</h6>
-                                        <button class="btn btn-sm btn-outline-light" type="button"
-                                                data-bs-toggle="collapse" data-bs-target="#collapseType"
-                                                aria-expanded="false" aria-controls="collapseType">
-                                            <i class="fas fa-chevron-up chevron"></i>
-                                        </button>
-                                    </div>
-                                    <div id="collapseType" class="collapse">
-                                        <div class="card-body">
-                                            <p>這裡放其他進階欄位...</p>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <!-- 成分設定：初始收起 -->
-                                <div class="card shadow mb-3 d-none">
-                                    <div class="card-header d-flex justify-content-between align-items-center" style="background:#9692AF">
-                                        <h6 class="m-0 fw-bold">成分 設定</h6>
-                                        <button class="btn btn-sm btn-outline-light" type="button"
-                                                data-bs-toggle="collapse" data-bs-target="#collapseIngredient"
-                                                aria-expanded="false" aria-controls="collapseIngredient">
-                                            <i class="fas fa-chevron-up chevron"></i>
-                                        </button>
-                                    </div>
-                                    <div id="collapseIngredient" class="collapse">
-                                        <div class="card-body">
-                                            <p>這裡放其他進階欄位...</p>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                            <!-- 底部操作區：與清單的按鈕尺寸/距離一致 -->
-                            <div class="d-flex justify-content-end m-3">
-                                <button type="submit" class="btn btn-success btn-sm me-2">
-                                    <i class="fas fa-save me-1"></i> @(isEdit ? "更新" : "儲存")
-                                </button>
-                                <a asp-area="PROD" asp-controller="Products" asp-action="Index"
-                                   class="btn btn-outline-secondary btn-sm">取消</a>
-                            </div>
-                        
-                    </div>
-                </div>
-            </div>
-        </form>
+    <div class="page-actions sticky-top">
+        <a href="@Model.ReturnUrl" class="btn btn-outline-secondary"><i class="fa-solid fa-arrow-left me-1"></i>返回清單</a>
+        <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk me-1"></i>儲存</button>
+        <environment include="Development">
+            <button type="button" class="btn btn-outline-secondary ms-auto" id="fillSample">測試帶入</button>
+        </environment>
     </div>
 
-@*增加分類畫面*@
-<div class="modal fade" id="addCategoryModal" tabindex="-1" aria-labelledby="addCategoryModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-sm">
-         <div class="modal-content">
-              <div class="modal-header">
-                  <h5 class="modal-title" id="addCategoryModalLabel">新增分類</h5>
-                  <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="關閉"></button>
-              </div>
-              <div class="modal-body">
-                  <select class="form-select" id="modalCategorySelect">
-                      <option value="">請選擇分類</option>
-                      @if (ViewBag.TypeDtos != null)
-                      {
-                         foreach (var type in ViewBag.TypeDtos)
-                         {
-                             <option value="@type.ProductTypeId">@type.ProductTypeName</option>
-                         }
-                      }
-                   </select>
-              </div>
-
-              <div class="modal-footer">
-                  <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">取消</button>
-                  <button type="button" class="btn btn-primary btn-sm" id="btnModalAdd">新增</button>
-              </div>
-         </div>
-    </div>
-</div>
-
-@section Scripts {
-    @{
-        await Html.RenderPartialAsync("_ValidationScriptsPartial");
+    @if (errors.Count > 0)
+    {
+        <div class="alert alert-danger" role="alert">
+            <strong>還沒有存檔，請先修正下列 @errors.Count 個地方：</strong>
+            <ul class="mb-0 mt-1">
+                @foreach (var error in errors)
+                {
+                    <li>@error</li>
+                }
+            </ul>
+        </div>
     }
 
-    <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
-
-    <script>
-         // 刪除圖片（改為用 hidden input）
-         function removeExistingImage(btn) {
-             const imgId = btn.dataset.imgId;
-             const input = document.createElement("input");
-             input.type = "hidden";
-             input.name = "DeletedImageIds";
-             input.value = imgId;
-             document.forms[0].appendChild(input);
-             btn.parentElement.remove();
-         }
-
-        // 從 Razor 序列化後端 Model 成前端可用的 JS 物件
-        let Model = {
-            ProductId: @Model.ProductId,
-            Types: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Types ?? new List<ProdProductTypeDto>()))
-        };
-
-        if (!Model.Types) {
-            Model.Types = [];
-        }
-
-        // ===== 綁定右鍵選單到每一列 =====
-        function bindContextMenu() {
-            document.querySelectorAll("#categoryTable tbody tr").forEach(row => {
-                row.addEventListener("contextmenu", function (e) {
-                    e.preventDefault();
-                    selectedRow = this;
-
-                    const menu = document.getElementById("contextMenu");
-
-                     // 減小偏移量，讓它更貼近滑鼠
-                    const offsetX = 2;
-                    const offsetY = 2;
-
-                    menu.style.display = "block";
-                    menu.style.left = (e.clientX + offsetX) + "px";
-                    menu.style.top = (e.clientY + offsetY) + "px";
-                });
-            });
-        }
-
-        // ===== 設為主分類 =====
-        document.getElementById("setMainCategory").addEventListener("click", function (e) {
-            e.preventDefault();
-            if (!selectedRow) return;
-
-            const index = parseInt(selectedRow.getAttribute("data-index"));
-            if (isNaN(index)) return;
-
-            // 1. 全部重置成 false（同步 hidden input）
-            Model.Types.forEach(t => t.IsPrimary = false);
-            document.querySelectorAll("input[name*='Types'][name$='.IsPrimary']")
-                .forEach(inp => inp.value = "false");
-
-            // 2. 設定這一筆為 true
-            Model.Types[index].IsPrimary = true;
-            const hidden = document.querySelector(`input[name="Types[${index}].IsPrimary"]`);
-            if (hidden) hidden.value = "true";
-
-            // 3. UI 標黃
-            document.querySelectorAll("#categoryTable tbody tr").forEach(row => {
-                row.classList.remove("table-warning");
-            });
-            selectedRow.classList.add("table-warning");
-
-            // 關閉選單
-            document.getElementById("contextMenu").style.display = "none";
-        });
-
-        // ===== 刪除分類 =====
-        document.getElementById("deleteCategory").addEventListener("click", function (e) {
-            e.preventDefault();
-            if (!selectedRow) return;
-
-            const index = parseInt(selectedRow.getAttribute("data-index"));
-            if (isNaN(index)) return;
-
-            // 1. 從 Model.Types 移除
-            Model.Types.splice(index, 1);
-
-            // 2. 移除該列
-            selectedRow.remove();
-            selectedRow = null;
-
-            // 3. 移除對應的 hidden inputs
-            document.querySelectorAll(`#categoryInputs input[name^="Types[${index}]"]`)
-                .forEach(inp => inp.remove());
-
-            // 4. 重新整理剩下的 hidden input 的 index
-            document.querySelectorAll("#categoryInputs input").forEach((inp, i) => {
-                if (inp.name.startsWith("Types[")) {
-                    inp.name = inp.name.replace(/Types\[\d+\]/, `Types[${i}]`);
-                }
-            });
-
-            // 5. 重設 table 的 data-index
-            document.querySelectorAll("#categoryTable tbody tr").forEach((row, i) => {
-                row.setAttribute("data-index", i);
-            });
-
-            document.getElementById("contextMenu").style.display = "none";
-
-            syncHiddenInputs();
-        });
-
-        function syncHiddenInputs() {
-            const inputContainer = document.getElementById("categoryInputs");
-            inputContainer.innerHTML = ""; // 先清空
-
-            Model.Types.forEach((t, i) => {
-                inputContainer.insertAdjacentHTML("beforeend", `
-                    <input type="hidden" name="Types[${i}].ProductTypeId" value="${t.ProductTypeId}" />
-                    <input type="hidden" name="Types[${i}].TypeName" value="${t.TypeName}" />
-                    <input type="hidden" name="Types[${i}].IsPrimary" value="${t.IsPrimary}" />
-                `);
-            });
-        }
-
-        // 每次新增/刪除後呼叫
-        syncHiddenInputs();
-
-        // ===== 點其他地方關閉右鍵選單 =====
-        document.addEventListener("click", function () {
-            document.getElementById("contextMenu").style.display = "none";
-        });
-
-       let categoryIndex = 0;
-
-        function addCategory(name) {
-            // 動態新增顯示列
-            const tbody = document.querySelector("#categoryTable tbody");
-            const row = document.createElement("tr");
-            row.innerHTML = `<td>${name}</td>`;
-            tbody.appendChild(row);
-
-            // 動態新增隱藏 input
-            const inputContainer = document.getElementById("categoryInputs");
-            const hidden = document.createElement("input");
-            hidden.type = "hidden";
-            hidden.name = `Types[${categoryIndex}].TypeName`;
-            hidden.value = name;
-            inputContainer.appendChild(hidden);
-
-            categoryIndex++;
-        }
-
-
-        // ===== 新增分類 =====
-        document.getElementById("btnModalAdd").addEventListener("click", function () {
-            const select = document.getElementById("modalCategorySelect");
-            const selectedId = select.value;
-            const selectedName = select.options[select.selectedIndex]?.text ?? "";
-
-            if (selectedId === "") {
-                Swal.fire({ icon: 'warning', title: '提示', text: '請選擇一個分類！' });
-                return;
-            }
-
-            const id = parseInt(selectedId);
-
-            // 檢查是否已存在
-            const exists = Model.Types.some(t => t.ProductTypeId === id);
-            if (exists) {
-                Swal.fire({ icon: 'error', title: '操作失敗', text: '此分類已經存在！' });
-                return;
-            }
-
-            const isPrimary = Model.Types.length === 0; // 第一筆直接設主分類
-            Model.Types.push({
-                ProductId: Model.ProductId || 0,
-                ProductTypeId: id,
-                TypeName: selectedName,
-                IsPrimary: isPrimary
-            });
-
-            const index = Model.Types.length - 1;
-
-            // 顯示在 table
-            const row = document.createElement("tr");
-            row.setAttribute("data-index", index);
-            row.classList.toggle("table-warning", isPrimary);
-            row.innerHTML = `<td>${selectedName}</td>`;
-            document.querySelector("#categoryTable tbody").appendChild(row);
-
-            // 同步 hidden input
-            const inputContainer = document.getElementById("categoryInputs");
-            inputContainer.insertAdjacentHTML("beforeend", `
-                <input type="hidden" name="Types[${index}].ProductTypeId" value="${id}" />
-                <input type="hidden" name="Types[${index}].TypeName" value="${selectedName}" />
-                <input type="hidden" name="Types[${index}].IsPrimary" value="${isPrimary}" />
-            `);
-
-            bootstrap.Modal.getInstance(document.getElementById('addCategoryModal')).hide();
-            select.value = "";
-            bindContextMenu();
-            syncHiddenInputs();
-        });
-
-
-        // 初始化右鍵事件
-        bindContextMenu();
-
-
-        //  商品假資料
-        document.getElementById("btnAutoFill")?.addEventListener("click", function () {
-            // 商品主檔
-            document.querySelector("[name='BrandId']").value = "1040";
-            document.querySelector("[name='ProductName']").value = "Ancient Nutrition, 複合膠原蛋白，1 磅（454.5 克）";
-            document.querySelector("[name='Weight']").value = "0.56";
-            document.querySelector("[name='VolumeCubicMeter']").value = "0.0026";
-            document.querySelector("[name='ShortDesc']").value = "Ancient Nutrition 有一個目標 - 用歷史上功能特強大的 SuperFood 改變地球上每個人的健康狀態。 我們的多種膠原蛋白由 10 種類型食物來源的膠原蛋白獨特配制而成，經科學證明，可促進健康頭髮、皮膚、關節和消化。";
-            document.querySelector("[name='FullDesc']").value = "科學研究成分,經科學證明有助於健康的皮膚、頭髮、關節和消化,10 種膠原蛋白,維生素 C + 益生菌,每 2 勺 20 克膠原蛋白,草飼，牧場放養,全食膳食補劑,皮膚,腸道,指甲,頭髮,關節,R.A.N.C.H.® 項目,經 Igen™ Non-GMO 測試,含牛源成分,4 周後淡化魚尾紋,7 天內減輕關節不適";
-            document.querySelector("[name='VolumeUnit']").value = "cm";
-
-            
-            // 找第一張 SKU 卡來塞值
-            const firstCard = document.querySelector("#specCards .spec-card");
-            if (firstCard) {
-                firstCard.querySelector("[name*='SpecCode']").value = "L";
-                firstCard.querySelector("[name*='Barcode']").value = "";
-                firstCard.querySelector("[name*='CostPrice']").value = "100";
-                firstCard.querySelector("[name*='ListPrice']").value = "200";
-                firstCard.querySelector("[name*='UnitPrice']").value = "150";
-                firstCard.querySelector("[name*='SalePrice']").value = "120";
-                firstCard.querySelector("[name*='SafetyStockQty']").value = "50";
-                firstCard.querySelector("[name*='ReorderPoint']").value = "60";
-                firstCard.querySelector("[name*='MaxStockQty']").value = "200";
-                firstCard.querySelector("[name*='ShelfLifeDays']").value = "365";
-                    // 格式化成 yyyy-MM-dd
-                const today = new Date().toISOString().split('T')[0];
-                firstCard.querySelector("[name*='StartDate']").value = today;
-            }
-
-            Swal.fire({
-                icon: "success",
-                title: "測試資料已填入！",
-                text: "你可以直接按儲存進行測試。",
-                confirmButtonColor: "#28a745"
-            });
-        });
-
-        // 商品分類
-        // 1) 產生穩定的負數臨時 Id
-        let _tempIdSeed = -1;
-        function genTempId() { return _tempIdSeed--; }
-
-        // 2) 取得此 config 的穩定 Id（已有正式 Id 用正式，否則配一個負數暫時 Id）
-        function getStableConfigId(cfg) {
-          if (Number.isInteger(cfg.specificationConfigId) && cfg.specificationConfigId !== 0) return cfg.specificationConfigId;
-          if (Number.isInteger(cfg._tempId)) return cfg._tempId;
-          cfg._tempId = genTempId();
-          return cfg._tempId;
-        }
-
-        // 3) 新增分類（Modal 確認）
-        function addTagFromModal() {
-          const name = document.getElementById("tagNameInput").value.trim();
-          if (!name) return;
-
-          // 重名檢查：注意大小寫一致
-          if (specConfigs.some(c => c.GroupName === name)) {
-            alert("已有相同名稱的分類，請勿重複新增！");
-            return;
-          }
-
-          // 建立前端分類物件（注意大寫 G）
-          const cfg = { SpecificationConfigId: 0, GroupName: name, OrderSeq: specConfigs.length, ProductId: 0 };
-          cfg._tempId = genTempId();
-          specConfigs.push(cfg);
-
-          const container = document.getElementById("specConfigTags");
-          const i = container.querySelectorAll(".draggable-tag").length;
-
-          const span = document.createElement("span");
-          span.className = "badge bg-purple2 draggable-tag";
-            span.innerHTML = `
-              ${cfg.GroupName}
-              <button type="button" class="btn-close btn-close-white ms-1" onclick="removeTag(this)"></button>
-              <input type="hidden" name="SpecConfigs[${i}].GroupName" value="${cfg.GroupName}" />
-              <input type="hidden" name="SpecConfigs[${i}].OrderSeq" value="${i}" />
-              <input type="hidden" name="SpecConfigs[${i}].SpecificationConfigId" value="${cfg.SpecificationConfigId || cfg._tempId}" />
-            `;
-          container.appendChild(span);
-
-          document.getElementById("tagNameInput").value = "";
-          bootstrap.Modal.getInstance(document.getElementById('tagModal')).hide();
-
-          refreshIndexes();
-          refreshSpecOptions();
-        }
-
-        // === 預設載入 SpecConfigs 到標籤區 ===
-        function renderTagsFromModel() {
-          const container = document.getElementById("specConfigTags");
-          container.innerHTML = ""; // 先清空，避免重複
-
-          specConfigs.forEach((cfg, i) => {
-            const span = document.createElement("span");
-            span.className = "badge bg-purple2 draggable-tag";
-            span.innerHTML = `
-              ${cfg.GroupName}
-              <button type="button" class="btn-close btn-close-white ms-1" onclick="removeTag(this)"></button>
-              <input type="hidden" name="SpecConfigs[${i}].GroupName" value="${cfg.GroupName}" />
-              <input type="hidden" name="SpecConfigs[${i}].OrderSeq" value="${i}" />
-              <input type="hidden" name="SpecConfigs[${i}].SpecificationConfigId" value="${cfg.SpecificationConfigId || cfg._tempId}" />
-            `;
-            container.appendChild(span);
-          });
-
-          refreshIndexes();
-          refreshSpecOptions(); // 重繪每張 SKU 卡的規格值區塊
-        }
-
-        // 頁面載入時自動跑一次
-        document.addEventListener("DOMContentLoaded", renderTagsFromModel);
-
-        function removeTag(btn) {
-          const tag = btn.parentElement;
-          const name = tag.querySelector("input[name*='GroupName']").value;
-
-          // 從全域 specConfigs 移除（注意這裡要比對 GroupName）
-          specConfigs = specConfigs.filter(c => c.GroupName !== name);
-
-          // 移除畫面上的 badge
-          tag.remove();
-
-          // 重新整理索引
-          refreshIndexes();
-
-          // 重繪 SKU 規格值欄位
-          refreshSpecOptions();
-        }
-
-        // function refreshIndexes() {
-        //     document.querySelectorAll("#specConfigTags .draggable-tag").forEach((tag, i) => {
-        //         const hidden = tag.querySelector("input[type=hidden]");
-        //         hidden.name = `SpecConfigs[${i}].GroupName`;
-        //     });
-        // }
-
-        function refreshIndexes() {
-          document.querySelectorAll("#specConfigTags .draggable-tag").forEach((tag, i) => {
-            tag.querySelector("input[name*='GroupName']").name = `SpecConfigs[${i}].GroupName`;
-            tag.querySelector("input[name*='OrderSeq']").name = `SpecConfigs[${i}].OrderSeq`;
-            tag.querySelector("input[name*='SpecificationConfigId']").name = `SpecConfigs[${i}].SpecificationConfigId`;
-          });
-        }
-
-        // 讓標籤可以拖曳排序
-        const specTagsEl = document.getElementById("specConfigTags");
-        if (specTagsEl) {
-            new Sortable(specTagsEl, {
-                animation: 150,
-                onEnd: refreshIndexes
-            });
-        }
-
-        // -- 以上是規格分類 -- 
-
-        // 初始值從 Model 帶進來
-        var specConfigs = @Html.Raw(JsonSerializer.Serialize(Model.SpecConfigs ?? new List<ProdSpecificationConfigDto>()));
-
-        // 生成規格值區塊
-        // 4) 規格值卡片（對應每個 SKU）
-        function buildSpecOptions(skuIndex, values = {}) {
-            if (!Array.isArray(specConfigs)) return "";
-
-              const skuIdInput = document.querySelector(
-                `#specCards .spec-card:nth-child(${skuIndex + 1}) input[name*='SkuId']`
-              );
-              const skuId = skuIdInput ? skuIdInput.value : 0;
-
-              return specConfigs
-                .map((cfg, j) => {
-                  const stableId = getStableConfigId(cfg);
-                  const val = values[stableId] || {};
-
-                  // 找到舊的 OptionName 值（避免洗掉 Razor Render 的值）
-                  const existingInput = document.querySelector(
-                    `#specCards .spec-card:nth-child(${skuIndex + 1}) input[name="SpecConfigs[${j}].SpecOptions[${skuIndex}].OptionName"]`
-                  );
-                  const existingVal = existingInput ? existingInput.value : "";
-
-                  return `
-                    <div class="card p-2 flex-fill bg-warning bg-opacity-25 spec-values" 
-                         style="min-width:120px; max-width:200px;">
-                      <label class="form-label fw-bold small mb-1">${cfg.GroupName}</label>
-
-                      <input type="hidden"
-                             name="SpecConfigs[${j}].SpecOptions[${skuIndex}].SpecificationConfigId"
-                             value="${stableId}" />
-
-                      <input type="hidden"
-                             name="SpecConfigs[${j}].SpecOptions[${skuIndex}].SpecificationOptionId"
-                             value="${val.SpecificationOptionId || 0}" />
-
-                      <input type="hidden"
-                             name="SpecConfigs[${j}].SpecOptions[${skuIndex}].SkuId"
-                             value="${skuId}" />
-
-                      <input type="text" class="form-control form-control-sm"
-                             name="SpecConfigs[${j}].SpecOptions[${skuIndex}].OptionName"
-                             value="${val.OptionName || existingVal}" />
+    <div class="row g-4">
+        <div class="col-xl-9">
+            <section class="card mb-4">
+                <div class="card-header list-head"><h6 class="m-0">基本資料</h6></div>
+                <div class="card-body row g-3">
+                    <div class="col-12">
+                        <label asp-for="ProductName" class="form-label required"></label>
+                        <input asp-for="ProductName" class="form-control" required />
+                        <span asp-validation-for="ProductName"></span>
                     </div>
-                  `;
-                })
-                .join("");
-        }
+                    <div class="col-md-6">
+                        <label asp-for="BrandId" class="form-label required"></label>
+                        <select asp-for="BrandId" class="form-select" required>
+                            <option value="">請選擇品牌</option>
+                            @foreach (var brand in options.Brands)
+                            {
+                                <option value="@brand.BrandId" data-supplier="@brand.SupplierName">@brand.BrandName</option>
+                            }
+                        </select>
+                        <div class="form-text" id="supplierName"></div>
+                        <span asp-validation-for="BrandId"></span>
+                    </div>
+                    <div class="col-md-2 col-4">
+                        <label asp-for="Weight" class="form-label required"></label>
+                        <input asp-for="Weight" type="number" class="form-control" required min="0" step="0.01" />
+                        <span asp-validation-for="Weight"></span>
+                    </div>
+                    <div class="col-md-2 col-4">
+                        <label asp-for="VolumeCubicMeter" class="form-label required"></label>
+                        <input asp-for="VolumeCubicMeter" type="number" class="form-control" required min="0" step="0.01" />
+                        <span asp-validation-for="VolumeCubicMeter"></span>
+                    </div>
+                    <div class="col-md-2 col-4">
+                        <label asp-for="VolumeUnit" class="form-label required"></label>
+                        <select asp-for="VolumeUnit" asp-items="units" class="form-select" required></select>
+                        <span asp-validation-for="VolumeUnit"></span>
+                    </div>
+                    <div class="col-12">
+                        <label asp-for="ShortDesc" class="form-label required" data-help="顯示在商品頁的商品名稱下方，用一兩句話說明。"></label>
+                        <textarea asp-for="ShortDesc" class="form-control" rows="2" required></textarea>
+                        <span asp-validation-for="ShortDesc"></span>
+                    </div>
+                    <div class="col-12">
+                        <label asp-for="FullDesc" class="form-label required"></label>
+                        <textarea asp-for="FullDesc" class="form-control" rows="6" required></textarea>
+                        <span asp-validation-for="FullDesc"></span>
+                    </div>
+                </div>
+            </section>
 
+            <section class="card mb-4">
+                <div class="card-header list-head">
+                    <h6 class="m-0" data-help="第一張是主圖，會出現在清單與搜尋結果；其他的照順序顯示在商品頁。">圖片</h6>
+                    <div class="list-actions">
+                        <button type="button" class="btn btn-outline-primary" id="addImages"><i class="fa-solid fa-image me-1"></i>加入圖片</button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div id="productImages" class="image-grid" data-images="@JsonSerializer.Serialize(Model.Images.Select(i => new { FileId = i.ImgId, i.FileUrl, i.MimeType, i.AltText }), web)"></div>
+                    <span asp-validation-for="ImageIds"></span>
+                </div>
+            </section>
 
-        // 更新所有 SKU 卡片的規格值區塊
-       function refreshSpecOptions() {
-          document.querySelectorAll('#specCards .spec-card').forEach((card, skuIndex) => {
-            const skuId = card.querySelector("input[name*='SkuId']").value;
-            const currentValues = {};
+            <section class="card mb-4">
+                <div class="card-header list-head">
+                    <h6 class="m-0">規格與 SKU</h6>
+                    <div class="list-actions">
+                        <button type="button" class="btn btn-outline-secondary" id="toggleSkus">全部展開</button>
+                        <button type="button" class="btn btn-outline-primary" data-add-sku><i class="fa-solid fa-plus me-1"></i>新增 SKU</button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="spec-groups">
+                        <div class="form-label mb-2" data-help="顧客在商品頁挑選的項目，例如「口味」「數量」。每個 SKU 在每個分類各填一個值；只有一種規格的商品可以不設。">規格分類</div>
+                        <div id="specGroups">
+                            @for (var i = 0; i < Model.SpecGroups.Count; i++)
+                            {
+                                <partial name="_SpecGroup" for="SpecGroups[i]" />
+                            }
+                        </div>
+                        <button type="button" class="btn btn-outline-primary" id="addSpecGroup"><i class="fa-solid fa-plus me-1"></i>新增規格分類</button>
+                        <span asp-validation-for="SpecGroups"></span>
+                    </div>
 
-            card.querySelectorAll(".spec-values").forEach(block => {
-              const cfgId = block.querySelector("input[name*='SpecificationConfigId']").value;
-              const optionInput = block.querySelector("input[name*='OptionName']");
-              const optionIdInput = block.querySelector("input[name*='SpecificationOptionId']");
-
-              currentValues[cfgId] = {
-                OptionName: optionInput ? optionInput.value : "",
-                SpecificationOptionId: optionIdInput ? optionIdInput.value : 0,
-                SkuId: skuId
-              };
-            });
-
-            const container = card.querySelector(".spec-values-container");
-            if (container) {
-              container.innerHTML = buildSpecOptions(skuIndex, currentValues);
-            }
-          });
-        }
-        
-        // 讓卡片可拖曳
-        new Sortable(document.getElementById("specCards"), {
-            animation: 150,
-            handle: ".card-header",
-            onEnd: function () {
-                refreshIndexes();
-            }
-        });
-
-        // 以上是分類選項
-
-        // 新增 SKU 卡片（永遠加在最後）
-        function addCard(values = {}) {
-            const container = document.getElementById("specCards");
-            const index = document.querySelectorAll("#specCards .spec-card").length; // 保證取現有數量
-
-            $.get('/PROD/Products/AddSkuCard', { index: index }, function (html) {
-                        // 插入新卡片
-                container.insertAdjacentHTML("beforeend", html);
-
-                // 插入新卡片後
-                renderTagsFromModel();   // 重新把 specConfigs → DOM
-                refreshSpecOptions();    // 重新繪製所有 SKU 卡的規格欄位
-            });
-        }
-
-        // 複製 SKU 卡片（插入在原卡片後）
-        function copyCard(button) {
-            const card = button.closest(".spec-card");
-            const index = document.querySelectorAll("#specCards .spec-card").length;
-
-            // 收集舊卡片的規格值
-            const oldSpecValues = {};
-            card.querySelectorAll(".spec-values").forEach(block => {
-                const cfgId = block.querySelector("input[name*='SpecificationConfigId']").value;
-                const optionInput = block.querySelector("input[name*='OptionName']");
-                const optionIdInput = block.querySelector("input[name*='SpecificationOptionId']");
-                
-                if (!oldSpecValues[cfgId]) oldSpecValues[cfgId] = [];
-                oldSpecValues[cfgId].push({
-                    OptionName: optionInput ? optionInput.value : "",
-                    SpecificationOptionId: optionIdInput ? optionIdInput.value : 0
-                });
-            });
-
-                // === 2. 收集舊卡片的價格/庫存欄位 ===
-            const oldSkuData = {};
-            card.querySelectorAll("input[name^='Skus']").forEach(input => {
-                const name = input.name.split('.').pop(); // 例如 "CostPrice"
-
-                // 跳過不需要複製的欄位
-                if (["SpecCode", "Barcode", "IsActive", "StockQty", "SkuId", "SkuCode", "IsDeleted"].includes(name)) return;
-
-                oldSkuData[name] = input.type === "checkbox" 
-                    ? input.checked 
-                    : input.value;
-            });
-
-            // 呼叫後端產生新的 partial
-            $.get('/PROD/Products/AddSkuCard', { index: index }, function (html) {
-                card.insertAdjacentHTML("afterend", html);
-
-                const newCard = card.nextElementSibling;
-
-                // === 3a. 填回規格值 ===
-                const container = newCard.querySelector(".spec-values-container");
-                if (container) {
-                    container.innerHTML = buildSpecOptions(index, oldSpecValues);
-                }
-
-                // === 3b. 填回價格/庫存欄位（排除規格碼、條碼、啟用） ===
-                for (const key in oldSkuData) {
-                    const input = newCard.querySelector(`[name='Skus[${index}].${key}']`);
-                    if (input) {
-                        if (input.type === "checkbox") {
-                            input.checked = oldSkuData[key];
-                        } else {
-                            input.value = oldSkuData[key];
+                    <div id="skuList">
+                        @for (var i = 0; i < Model.Skus.Count; i++)
+                        {
+                            <partial name="_SkuCard" for="Skus[i]" view-data='new ViewDataDictionary(ViewData) { ["SpecGroups"] = Model.SpecGroups }' />
                         }
-                    }
-                }
-                // 插入新卡片後
-                renderTagsFromModel();   // 重新把 specConfigs → DOM
-                refreshSpecOptions();    // 重新繪製所有 SKU 卡的規格欄位
-            });
-        }
+                    </div>
+                    <span asp-validation-for="Skus"></span>
+                    <button type="button" class="btn btn-outline-primary" data-add-sku><i class="fa-solid fa-plus me-1"></i>新增 SKU</button>
+                </div>
+            </section>
+        </div>
 
-        function markDeleted(button) {
-            const card = button.closest(".spec-card");
-            card.remove();  // 從 DOM 完全刪除
-        }
+        <div class="col-xl-3">
+            <section class="card mb-4">
+                <div class="card-header list-head"><h6 class="m-0">上架狀態</h6></div>
+                <div class="card-body">
+                    <div class="form-check form-switch">
+                        <input asp-for="IsPublished" class="form-check-input" role="switch" />
+                        <label asp-for="IsPublished" class="form-check-label">在商店顯示這個商品</label>
+                    </div>
+                </div>
+            </section>
 
-        // 品牌下拉選項
-        $(document).ready(function () {
-            function updateSupplierAndBrand() {
-                var selected = $("#BrandId option:selected");
-                var supplier = selected.data("supplier") || "";
-                var brandCode = selected.data("brandcode") || "";
+            <section class="card mb-4">
+                <div class="card-header list-head">
+                    <h6 class="m-0" data-help="主分類用來產生 SKU 代碼；顧客瀏覽任何一個分類都找得到這個商品。">分類</h6>
+                </div>
+                <div class="card-body">
+                    <div id="productTypes" data-types="@JsonSerializer.Serialize(Model.Types, web)"></div>
+                    <select id="typePicker" class="form-select" aria-label="加入分類">
+                        <option value=""></option>
+                        @foreach (var type in options.Types)
+                        {
+                            <option value="@type.ProductTypeId">@type.Label</option>
+                        }
+                    </select>
+                    <span asp-validation-for="Types"></span>
+                </div>
+            </section>
 
-                $("#SupplierName").val(supplier);
-                $("#BrandCode").val(brandCode);
+            @if (isEdit)
+            {
+                <section class="card mb-4">
+                    <div class="card-header list-head"><h6 class="m-0">建檔資訊</h6></div>
+                    <div class="card-body">
+                        <dl class="product-facts">
+                            <dt>商品編號</dt><dd>@Model.ProductId</dd>
+                            <dt>商品簡碼</dt><dd>@Model.ProductCode</dd>
+                            <dt>建檔人員</dt><dd>@Model.CreatorName</dd>
+                            <dt>建檔時間</dt><dd>@Model.CreatedDate.ToString("yyyy/MM/dd HH:mm")</dd>
+                            <dt>異動人員</dt><dd>@(string.IsNullOrEmpty(Model.ReviserName) ? "－" : Model.ReviserName)</dd>
+                            <dt>異動時間</dt><dd>@(Model.RevisedDate?.ToString("yyyy/MM/dd HH:mm") ?? "－")</dd>
+                        </dl>
+                    </div>
+                </section>
             }
+        </div>
+    </div>
+</form>
 
-            // 下拉變更時更新
-            $("#BrandId").change(updateSupplierAndBrand);
+<template id="specGroupTemplate">
+    @await Html.PartialAsync("_SpecGroup", new ProductEditSpecGroupDto(),
+        new ViewDataDictionary(ViewData) { TemplateInfo = { HtmlFieldPrefix = "SpecGroups[new]" } })
+</template>
+<template id="specValueTemplate">
+    <partial name="_SpecValue" model='("", "", (string?)null, (string?)null)' />
+</template>
+<template id="skuTemplate">
+    @await Html.PartialAsync("_SkuCard", new ProductEditSkuDto { IsActive = true },
+        new ViewDataDictionary(ViewData) { TemplateInfo = { HtmlFieldPrefix = "Skus[new]" } })
+</template>
 
-            // 頁面初始載入時執行一次
-            updateSupplierAndBrand();
-        });
-
-
-        $(function(){
-          const $sel = $('#BrandId');
-
-          // 初始化
-          $sel.select2({
-            placeholder: '輸入品牌名稱或代碼…',
-            allowClear: true,
-            width: '100%',
-            minimumInputLength: 0     // 一展開就能看到清單，同時可打字
-            // 若放在 Bootstrap Modal 裡，請加：dropdownParent: $('#yourModalId')
-          })
-          // 聚焦自動展開 + 聚焦搜尋框（就能直接打）
-          .on('focus', function(){ $(this).select2('open'); })
-          .on('select2:open', function(){
-            const $search = $('.select2-container--open .select2-search__field');
-            if ($search.length) { $search[0].focus(); }
-          })
-          // 變更時觸發驗證（若有用 jQuery Validate）
-          .on('change', function(){ $(this).valid && $(this).valid(); });
-
-          // 偵錯：console 確認 Select2 是否掛上
-          console.debug('select2 ready?', typeof $.fn.select2 === 'function');
-        });
-
-                $(function () {
-          $('#BrandId').select2({
-            placeholder: '輸入品牌名稱或代碼…',
-            allowClear: true,
-            width: '100%',
-            minimumInputLength: 0 // 一點就能看清單，同時可打字搜尋
-            // 若在 modal 裡面，解除遮擋請加：dropdownParent: $('#yourModalId')
-          })
-          .on('change', function(){ $(this).valid && $(this).valid(); });
-        });
-
-        // 頂部工具列「儲存」直接提交表單（與清單工具列互動一致）
-        document.getElementById('btnHeaderSubmit')
-            ?.addEventListener('click', function () {
-                document.getElementById('productCreateForm').submit();
-            });
-
-        // 顯示 MVC 驗證摘要（若有錯）
-        (function () {
-            const summary = document.getElementById('valSummary');
-            if (summary && summary.innerText.trim().length > 0) {
-                summary.classList.remove('d-none');
-            }
-        })();
-
-        // 讓容器內的卡片可以拖曳排序
-        new Sortable(document.getElementById('cardContainer'), {
-            animation: 150,          // 拖曳動畫毫秒數
-            handle: '.card-header',  // 只能抓 header 拖動
-            ghostClass: 'dragging',  // 拖曳時的 CSS class
-            onEnd: function (evt) {
-                console.log(`從 ${evt.oldIndex} 拖到 ${evt.newIndex}`);
-                // 這裡你可以用 AJAX 把新排序傳回後端
-            }
-        });
-
-        document.addEventListener('DOMContentLoaded', function () {
-          // 展開完成後自動捲到卡片
-          document.querySelectorAll('.collapse').forEach(function (target) {
-            target.addEventListener('shown.bs.collapse', function () {
-              target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            });
-          });
-
-          // 讓 aria-expanded 跟著狀態更新（Bootstrap 會自動處理）
-          // 若動態改 show/hidden，也可在這裡手動同步按鈕屬性：
-          document.querySelectorAll('[data-bs-toggle="collapse"]').forEach(function(btn){
-            const sel = btn.getAttribute('data-bs-target');
-            const tgt = document.querySelector(sel);
-            if (!tgt) return;
-            // 初始強制同步一次（避免第一次點要按兩次）
-            btn.setAttribute('aria-expanded', tgt.classList.contains('show') ? 'true' : 'false');
-          });
-
-            // 🔒 防止 Enter 鍵觸發送出（僅在非 textarea 內）
-            document.getElementById("productCreateForm").addEventListener("keydown", function (e) {
-              if (e.key === "Enter" && e.target.tagName !== "TEXTAREA") {
-                e.preventDefault();
-                return false;
-              }
-            });
-        });
-    </script>
+@section Scripts {
+    <partial name="_ImageTools" />
+    <partial name="_SearchSelect" />
+    <script src="~/_content/tHerdBackend.PROD.Rcl/js/product-edit.js" asp-append-version="true"></script>
 }

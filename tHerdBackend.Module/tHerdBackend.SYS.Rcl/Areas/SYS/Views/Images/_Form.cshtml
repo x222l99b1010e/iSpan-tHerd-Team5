@@ -1,0 +1,71 @@
+@model AssetFormDto
+@{
+    var isImage = Model.MimeType?.StartsWith("image/") == true;
+    var isVideo = Model.MimeType?.StartsWith("video/") == true;
+}
+<form asp-action="Save" method="post" novalidate>
+    <div class="modal-body">
+        <input type="hidden" asp-for="FileId" />
+        <input type="hidden" asp-for="Version" />
+        <div class="row g-4">
+            <div class="col-md-5">
+                <div class="image-preview mb-2">
+                    @if (isVideo)
+                    {
+                        <video src="@Model.FileUrl" controls preload="metadata"></video>
+                    }
+                    else if (isImage)
+                    {
+                        <img src="@Model.FileUrl" alt="@Model.AltText" />
+                    }
+                    else
+                    {
+                        <i class="fa-regular fa-file" aria-hidden="true"></i>
+                    }
+                </div>
+                <a href="@Model.FileUrl" target="_blank" rel="noopener">開新分頁看原始大小</a>
+            </div>
+            <div class="col-md-7">
+                <div class="mb-3">
+                    <label asp-for="AltText" class="form-label" data-help="圖片無法顯示時代替圖片的文字，也會唸給使用螢幕報讀的顧客聽，搜尋引擎同樣看這裡。"></label>
+                    <input asp-for="AltText" class="form-control" maxlength="@AssetUploadRules.MaxAltTextLength" />
+                    <span asp-validation-for="AltText"></span>
+                    @if (Model.BrandName != null)
+                    {
+                        <div class="form-text">前台用這段文字找「@Model.BrandName」的品牌圖片，要和品牌名稱一樣，改掉就不會顯示。</div>
+                    }
+                </div>
+                <div class="mb-3">
+                    <label asp-for="Caption" class="form-label"></label>
+                    <textarea asp-for="Caption" class="form-control" rows="3" maxlength="@AssetUploadRules.MaxCaptionLength"></textarea>
+                    <span asp-validation-for="Caption"></span>
+                </div>
+                <div class="form-check form-switch">
+                    <input asp-for="IsActive" class="form-check-input" role="switch" />
+                    <label asp-for="IsActive" class="form-check-label" data-help="停用後不能再被選用。已經用在商品、廣告、文章的照樣顯示；品牌的橫幅、標誌與說明圖片，前台會不再顯示。"></label>
+                </div>
+            </div>
+        </div>
+        <h6 class="dialog-section">檔案資訊</h6>
+        <dl class="info-list">
+            <dt>用在</dt>
+            <dd>@(Model.Usages.Count == 0 ? "沒有地方使用" : string.Join("、", Model.Usages))</dd>
+            <dt>編號</dt>
+            <dd>@Model.FileId</dd>
+            <dt>檔名</dt>
+            <dd>@Model.FileKey?.Split('/')[^1]</dd>
+            <dt>類型</dt>
+            <dd>@Model.MimeType @Model.Size @(Model.Width > 0 && Model.Height > 0 ? $"{Model.Width} × {Model.Height}" : "")</dd>
+            <dt>存放</dt>
+            <dd>@(Model.IsExternal ? "雲端" : "這台主機")@(Model.Folder == "" ? "" : $"，{Model.Folder}")</dd>
+            <dt>上傳</dt>
+            <dd>@Model.CreatedDate.ToString("yyyy/MM/dd HH:mm")</dd>
+            <dt>最近修改</dt>
+            <dd>@(Model.RevisedDate?.ToString("yyyy/MM/dd HH:mm") ?? "－")</dd>
+        </dl>
+    </div>
+    <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+        <button type="submit" class="btn btn-primary">儲存</button>
+    </div>
+</form>

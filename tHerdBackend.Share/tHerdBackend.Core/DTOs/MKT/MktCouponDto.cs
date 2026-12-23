@@ -96,6 +96,6 @@ namespace tHerdBackend.Core.DTOs.MKT
         /// <summary>
         /// 使用者是否已領取（非資料表欄位）
         /// </summary>
-        public bool IsReceived { get; set; }  // 🆕 新增
+        public bool IsReceived { get; set; }  // 新增
     }
 }

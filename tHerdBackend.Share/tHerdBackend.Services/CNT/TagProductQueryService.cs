@@ -1,6 +1,4 @@
-﻿using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
+﻿using tHerdBackend.Core.DTOs.Common;
 using tHerdBackend.Core.DTOs.PROD;
 using tHerdBackend.Core.Interfaces.CNT;
 
@@ -74,9 +72,9 @@ namespace tHerdBackend.Services.CNT
 					MainSkuId = r.MainSkuIdRaw ?? 0,
 					ProductCode = r.ProductCode ?? string.Empty,
 
-					Creator = r.Creator,
+					Creator = 0,                // 建立者、修改者是員工編號，不給匿名使用者看
 					CreatedDate = r.CreatedDate,
-					Reviser = r.Reviser,
+					Reviser = null,
 
 					SalePrice = skuInfo.SalePrice,
 					ListPrice = skuInfo.ListPrice,
@@ -94,7 +92,7 @@ namespace tHerdBackend.Services.CNT
 				};
 			}).ToList();
 
-			// ⭐ 這裡做排序：目前是「這一頁裡」的排序
+			// 這裡做排序：目前是「這一頁裡」的排序（不是全部商品的價格排序；要全部排序得改成資料庫排序，見審查報告待決事項）
 			sort = (sort ?? "default").ToLowerInvariant();
 
 			if (sort == "price-asc")
@@ -111,11 +109,7 @@ namespace tHerdBackend.Services.CNT
 			}
 			// default：什麼都不做，維持 Repo 原本的排序（IsPrimary, DisplayOrder, RevisedDate）
 
-			return new PagedResult<ProdProductDto>
-			{
-				Total = total,
-				Items = dtoItems
-			};
+			return new PagedResult<ProdProductDto>(dtoItems, total, page, pageSize);
 		}
 	}
 }

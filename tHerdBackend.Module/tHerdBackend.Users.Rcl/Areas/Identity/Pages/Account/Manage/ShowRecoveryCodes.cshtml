@@ -1,25 +1,19 @@
 ﻿@page
+@using tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account.Manage
 @model ShowRecoveryCodesModel
 @{
-    ViewData["Title"] = "Recovery codes";
-    ViewData["ActivePage"] = "TwoFactorAuthentication";
+    ViewData["Title"] = "復原碼";
+    ViewData["PageTitle"] = "復原碼";
 }
 
 <partial name="_StatusMessage" for="StatusMessage" />
-<h3>@ViewData["Title"]</h3>
 <div class="alert alert-warning" role="alert">
-    <p>
-        <strong>Put these codes in a safe place.</strong>
-    </p>
-    <p>
-        If you lose your device and don't have the recovery codes you will lose access to your account.
-    </p>
+    <p><strong>請把復原碼收在安全的地方。</strong></p>
+    <p class="mb-0">手機遺失又沒有復原碼，就無法登入這個帳號。</p>
 </div>
-<div class="row">
-    <div class="col-md-12">
-        @for (var row = 0; row < Model.RecoveryCodes.Length; row += 2)
-        {
-            <code class="recovery-code">@Model.RecoveryCodes[row]</code><text>&nbsp;</text><code class="recovery-code">@Model.RecoveryCodes[row + 1]</code><br />
-        }
-    </div>
+<div class="d-flex flex-wrap gap-2">
+    @foreach (var code in Model.RecoveryCodes ?? Array.Empty<string>())
+    {
+        <code class="fs-6 border rounded px-2 py-1">@code</code>
+    }
 </div>

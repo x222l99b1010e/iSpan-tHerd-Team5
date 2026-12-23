@@ -1,13 +1,10 @@
-﻿using System.Collections.Generic;
-using System.Threading.Tasks;
 using tHerdBackend.Core.DTOs.MKT;
 
 namespace tHerdBackend.Core.Interfaces.MKT
 {
-    public interface ICampaignService
-    {
-        Task<IEnumerable<MKTCampaignDto>> GetAllAsync();
-        Task<IEnumerable<MKTCampaignDto>> GetActiveAsync();
-        Task<MKTCampaignDto?> GetByIdAsync(int id);
-    }
+	public interface ICampaignService
+	{
+		/// <summary>前台現在要顯示的活動</summary>
+		Task<List<MKTCampaignDto>> GetActiveAsync();
+	}
 }

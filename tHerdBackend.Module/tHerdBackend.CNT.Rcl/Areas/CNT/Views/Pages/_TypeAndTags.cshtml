@@ -1,0 +1,32 @@
+@model ArticleFormDto
+@* 新增視窗與編輯頁共用的分類、標籤欄位，放在 .row 裡 *@
+<div class="col-md-3">
+    <label asp-for="PageTypeId" class="form-label required" data-help="前台的文章列表用分類篩選。"></label>
+    @if (Model.IsHome)
+    {
+        <input type="hidden" asp-for="PageTypeId" />
+        <div>首頁</div>
+        <div class="form-text">前台目前沒有使用「首頁」這種文章；發布的話會出現在一般的文章列表裡。</div>
+    }
+    else
+    {
+        <select asp-for="PageTypeId" class="form-select">
+            <option value="">請選擇</option>
+            @foreach (var type in Model.Types)
+            {
+                <option value="@type.PageTypeId">@type.TypeName</option>
+            }
+        </select>
+    }
+    <span asp-validation-for="PageTypeId"></span>
+</div>
+<div class="col-md-9">
+    <label for="TagIds" class="form-label @(Model.IsHome ? "" : "required")" data-help="文章頁會顯示標籤，並用它找出相關的商品。最多 @ArticleEditDto.MaxTags 個。">標籤</label>
+    <select name="TagIds" id="TagIds" class="form-select" multiple>
+        @foreach (var tag in Model.Tags)
+        {
+            <option value="@tag.TagId" selected="@Model.TagIds.Contains(tag.TagId)">@tag.Label</option>
+        }
+    </select>
+    <span asp-validation-for="TagIds"></span>
+</div>

@@ -1,0 +1,116 @@
+/* 行銷月曆（優惠券、活動、廣告三頁共用）。主題色沿用 admin-common.css 的變數 */
+
+#calendar .fc-toolbar-title {
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: #1f2937;
+}
+
+/* 月曆上方是切換用的按鈕，用白底細框；只有目前選取的檢視帶主題色。
+   三頁都用 FullCalendar 的 bootstrap5 主題，按鈕類別是 .btn，不是 .fc-button */
+#calendar .fc-toolbar .btn {
+    background: #fff !important;
+    border: 1px solid var(--admin-neutral-border) !important;
+    color: var(--admin-neutral-text) !important;
+    box-shadow: none !important;
+    font-weight: 500;
+    padding: .375rem .85rem;
+}
+
+#calendar .fc-toolbar .btn:hover {
+    background: var(--admin-neutral-soft) !important;
+}
+
+#calendar .fc-toolbar .btn.active {
+    background: var(--admin-primary-soft) !important;
+    border-color: var(--admin-primary) !important;
+    color: var(--admin-primary) !important;
+}
+
+#calendar .fc-toolbar .btn:focus-visible {
+    box-shadow: 0 0 0 .2rem rgba(var(--admin-primary-rgb), .25) !important;
+}
+
+#calendar .fc-toolbar .btn:disabled {
+    opacity: .5;
+}
+
+#calendar .fc-day-sat,
+#calendar .fc-day-sun {
+    background-color: #fbfbfd;
+}
+
+#calendar .fc-day-today {
+    background-color: var(--admin-primary-soft) !important;
+}
+
+#calendar .fc-event {
+    padding: 2px 6px;
+    font-size: .85rem;
+    font-weight: 500;
+    cursor: pointer;
+    border: 0;
+    border-radius: 6px;
+}
+
+/* 顏色跟著狀態走，和清單的狀態徽章同一個意思；圖例用同一組顏色 */
+.calendar-legend > .is-active::before,
+#calendar .fc-event.is-active {
+    background-color: var(--admin-primary);
+}
+
+.calendar-legend > .is-upcoming::before,
+#calendar .fc-event.is-upcoming {
+    --fc-event-text-color: #3d2b00;
+    background-color: #f6c95c;
+}
+
+.calendar-legend > .is-ended::before,
+#calendar .fc-event.is-ended {
+    background-color: #6b7b80;
+}
+
+.calendar-legend > .is-disabled::before,
+#calendar .fc-event.is-disabled {
+    --fc-event-text-color: #4c5a5f;
+    background-color: #dbe2e4;
+}
+
+.calendar-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem 1.5rem;
+    margin-bottom: 1rem;
+}
+
+.calendar-tools > .input-group {
+    width: auto;
+}
+
+.calendar-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem 1rem;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+}
+
+.calendar-legend > li {
+    display: flex;
+    align-items: center;
+    gap: .375rem;
+}
+
+.calendar-legend > li::before {
+    width: .875rem;
+    height: .875rem;
+    border-radius: 3px;
+    content: "";
+}
+
+#calendar .fc-event:hover {
+    filter: brightness(1.08);
+}

@@ -1,0 +1,37 @@
+@model SupplierEditDto
+<form asp-action="Save" method="post" novalidate>
+    <div class="modal-body">
+        <input type="hidden" asp-for="SupplierId" />
+        <input type="hidden" asp-for="Version" />
+        <div class="mb-3">
+            <label asp-for="SupplierName" class="form-label required"></label>
+            <input asp-for="SupplierName" class="form-control" />
+            <span asp-validation-for="SupplierName"></span>
+        </div>
+        <div class="row g-3 mb-3">
+            <div class="col-sm-6">
+                <label asp-for="ContactName" class="form-label required"></label>
+                <input asp-for="ContactName" class="form-control" />
+                <span asp-validation-for="ContactName"></span>
+            </div>
+            <div class="col-sm-6">
+                <label asp-for="Phone" class="form-label required"></label>
+                <input asp-for="Phone" class="form-control" type="tel" maxlength="10" placeholder="例如 0912345678" />
+                <span asp-validation-for="Phone"></span>
+            </div>
+        </div>
+        <div class="mb-3">
+            <label asp-for="Email" class="form-label required"></label>
+            <input asp-for="Email" class="form-control" />
+            <span asp-validation-for="Email"></span>
+        </div>
+        <div class="form-check form-switch">
+            <input asp-for="IsActive" class="form-check-input" role="switch" />
+            <label asp-for="IsActive" class="form-check-label" data-help="停用後，這個供應商名下的品牌不能再採購入庫；已經有的庫存和前台銷售不受影響。"></label>
+        </div>
+    </div>
+    <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+        <button type="submit" class="btn btn-primary">儲存</button>
+    </div>
+</form>

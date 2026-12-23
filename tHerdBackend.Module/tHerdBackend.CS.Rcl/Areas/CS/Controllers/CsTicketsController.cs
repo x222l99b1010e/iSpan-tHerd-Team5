@@ -1,85 +1,65 @@
-﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using tHerdBackend.Core.Abstractions;
+using tHerdBackend.Core.DTOs.CS;
 using tHerdBackend.Core.Interfaces.CS;
+using tHerdBackend.Core.Web_Datatables;
+using tHerdBackend.UIKit.Rcl.Infrastructure;
 
 namespace tHerdBackend.CS.Rcl.Areas.CS.Controllers
 {
+	/// <summary>客服工單的查詢、回覆與結案</summary>
 	[Area("CS")]
-	[Authorize] 
 	public class CsTicketsController : Controller
 	{
-		private readonly ICsTicketService _service;
+		private readonly ICsTicketAdminService _tickets;
+		private readonly ICurrentUser _me;
 
-		public CsTicketsController(ICsTicketService service)
+		public CsTicketsController(ICsTicketAdminService tickets, ICurrentUser me)
 		{
-			_service = service;
+			_tickets = tickets;
+			_me = me;
 		}
 
-		// =====================================================
-		// 🟩 1️⃣ 工單清單頁
-		// =====================================================
-		public async Task<IActionResult> Index()
+		[HttpGet]
+		public async Task<IActionResult> Index(CancellationToken ct) => View(await _tickets.GetCategoriesAsync(ct));
+
+		[HttpGet]
+		public async Task<IActionResult> List([FromQuery] DataTableRequest? request, [FromQuery] TicketFilter filter, CancellationToken ct)
 		{
-			var tickets = await _service.GetAllAsync();
-			return View(tickets);
+			var list = ListQuery.From(request);
+			var (total, filtered, rows, counts) = await _tickets.GetListAsync(filter, list, ct);
+			return this.ListPage(list, total, filtered, rows, counts);
 		}
 
-		// =====================================================
-		// 🟩 2️⃣ 單筆詳情頁（含Email、UserId、留言）
-		// =====================================================
-		public async Task<IActionResult> Details(int id)
-		{
-			var ticket = await _service.GetTicketByIdAsync(id);
+		[HttpGet]
+		public async Task<IActionResult> Details(int id, CancellationToken ct)
+			=> await _tickets.GetDetailsAsync(id, ct) is { } details ? PartialView("_Details", details) : NotFound();
 
-			if (ticket == null)
-				return NotFound("找不到該工單");
-
-			return View(ticket);
-		}
-
-		// =====================================================
-		// 🟩 3️⃣ 回覆信件（表單版）
-		// =====================================================
 		[HttpPost]
 		[ValidateAntiForgeryToken]
-		public async Task<IActionResult> Reply(int ticketId, string replyText)
+		public async Task<IActionResult> Reply(TicketReplyDto form, CancellationToken ct)
+			=> ModelState.IsValid ? this.Saved(await _tickets.ReplyAsync(form, _me.UserNumberId, ct)) : this.InvalidForm();
+
+		/// <summary>把最後一則回覆再寄一次</summary>
+		[HttpPost]
+		[ValidateAntiForgeryToken]
+		public async Task<IActionResult> Resend(int ticketId, CancellationToken ct)
+			=> this.Saved(await _tickets.ResendAsync(ticketId, _me.UserNumberId, ct));
+
+		[HttpPost]
+		[ValidateAntiForgeryToken]
+		public async Task<IActionResult> Close(int ticketId, CancellationToken ct)
 		{
-			if (string.IsNullOrWhiteSpace(replyText))
-			{
-				TempData["Error"] = "回覆內容不可為空白";
-				return RedirectToAction("Details", new { id = ticketId });
-			}
-
-			await _service.AddReplyAsync(ticketId, replyText);
-			TempData["Success"] = "回覆已寄出！";
-
-			return RedirectToAction("Details", new { id = ticketId });
+			await _tickets.CloseAsync(ticketId, _me.UserNumberId, ct);
+			return this.Saved("工單已結案");
 		}
 
-		// =====================================================
-		// 🟩 4️⃣ 回覆信件（Ajax 版，前端 fetch 使用）
-		// =====================================================
 		[HttpPost]
-		public async Task<IActionResult> ReplyAjax(int ticketId, string replyText)
+		[ValidateAntiForgeryToken]
+		public async Task<IActionResult> Reopen(int ticketId, CancellationToken ct)
 		{
-			try
-			{
-				if (string.IsNullOrWhiteSpace(replyText))
-					return Json(new { ok = false, message = "回覆內容不可為空白" });
-
-				await _service.AddReplyAsync(ticketId, replyText);
-
-				return Json(new
-				{
-					ok = true,
-					message = "回覆信件已寄出！",
-					redirectUrl = Url.Action("Index", "CsTickets", new { area = "CS" })
-				});
-			}
-			catch (Exception ex)
-			{
-				return Json(new { ok = false, message = "寄信失敗：" + ex.Message });
-			}
+			await _tickets.ReopenAsync(ticketId, _me.UserNumberId, ct);
+			return this.Saved("工單已重新開啟，回到待處理");
 		}
 	}
 }

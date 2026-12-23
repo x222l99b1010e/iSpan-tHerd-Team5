@@ -26,8 +26,9 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import axios from 'axios'
+import { API_ORIGIN } from '@/utils/apiOrigin'
 
-const baseAddress = 'https://localhost:7103'
+const baseAddress = API_ORIGIN
 
 const logisticsList = ref([])
 const loading = ref(false)

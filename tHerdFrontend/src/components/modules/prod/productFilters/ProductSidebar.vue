@@ -4,7 +4,7 @@
     <div class="sidebar-scroll">
       <h5 class="fw-bold mb-3">篩選條件</h5>
 
-      <BrandFilter v-model="filters.brandIds" />
+      <BrandFilter ref="brandFilterRef" v-model="filters.brandIds" />
       <PriceFilter v-model="filters.priceRange" />
       <RatingFilter v-model="filters.rating" />
 
@@ -16,9 +16,9 @@
       />
     </div>
 
-    <!-- 🔹 固定底部：重設／套用按鈕 -->
+    <!-- 🔹 固定底部：清除篩選／套用按鈕 -->
     <div class="sidebar-footer d-flex justify-content-between p-2 border-top bg-white">
-      <button class="btn btn-outline-secondary btn-sm" @click="resetFilters">重設</button>
+      <button class="btn btn-outline-secondary btn-sm" @click="resetFilters">清除篩選</button>
       <button class="btn btn-success btn-sm" @click="applyFilters">套用</button>
     </div>
   </aside>
@@ -26,6 +26,7 @@
 
 <script setup>
 import { ref, onMounted, onUnmounted, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import BrandFilter from './sub/BrandFilter.vue'
 import PriceFilter from './sub/PriceFilter.vue'
 import RatingFilter from './sub/RatingFilter.vue'
@@ -37,6 +38,9 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['filter-change'])
+const route = useRoute()
+const router = useRouter()
+const brandFilterRef = ref(null)
 
 const filters = ref({
   brandIds: [],
@@ -45,23 +49,30 @@ const filters = ref({
   attributeFilters: []
 })
 
+function clearState() {
+  filters.value.brandIds = []
+  filters.value.priceRange = { min: null, max: null }
+  filters.value.rating = []
+  filters.value.attributeFilters = []
+  brandFilterRef.value?.reset()
+}
+
 watch(() => props.resetKey, (newVal, oldVal) => {
   if (newVal === undefined || newVal === oldVal) return
-    filters.value.brandIds = []
-    filters.value.priceRange = { min: null, max: null }
-    filters.value.rating = []
-    filters.value.attributeFilters = []
+  clearState()
 
   // 🔥 重設後立即通知父層重新查詢
   emit('filter-change', { ...filters.value })
 })
 
-// 🔁 重設篩選條件
+// 🔁 清除篩選：側欄條件加上網址上的搜尋關鍵字
 function resetFilters() {
-  filters.value.brandIds = []
-  filters.value.priceRange = { min: null, max: null }
-  filters.value.rating = []
-  filters.value.attributeFilters = []
+  clearState()
+  if (route.query.q) {
+    // 網址一變，父層會重新查詢
+    router.replace({ query: { ...route.query, q: undefined } })
+    return
+  }
   emit('filter-change', { ...filters.value })
 }
 

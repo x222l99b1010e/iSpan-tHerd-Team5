@@ -12,9 +12,10 @@ namespace tHerdBackend.Infra.Repository.Common
         public UserNameResolver(ISqlConnectionFactory factory, tHerdDBContext db)
             => _repo = new AspnetusersNameRepository(factory, db);
 
-        public async Task LoadAsync(CancellationToken ct = default)
+        /// <summary>只載入這些使用者編號的名稱</summary>
+        public async Task LoadAsync(IEnumerable<int> userNumberIds, CancellationToken ct = default)
         {
-            var users = await _repo.GetAllUserNameAsync(ct);
+            var users = await _repo.GetUserNamesAsync(userNumberIds, ct);
             _cache = users.ToDictionary(u => u.UserNumberId, u => u.FullName);
         }
 

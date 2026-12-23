@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
@@ -28,7 +29,8 @@ namespace tHerdBackend.Services.Payments
 	);
 
 	/// <summary>
-	/// 專門跟 LINE Pay 溝通的 HttpClient 包裝
+	/// 專門跟 LINE Pay 溝通的 HttpClient 包裝。
+	/// 逾時由註冊 HttpClient 時設定（見 CNTModuleServiceCollectionExtensions）。
 	/// </summary>
 	public class LinePayClient
 	{
@@ -58,21 +60,28 @@ namespace tHerdBackend.Services.Payments
 		{
 			const string uri = "/v3/payments/request";
 
+			// LINE Pay 的金額是整數（新台幣）；有小數或不是正數就不送出，避免被截斷成別的金額
+			if (amount <= 0 || amount != decimal.Truncate(amount))
+				throw new InvalidOperationException("付款金額必須是大於 0 的整數");
+
+			var intAmount = (int)amount;
+
 			var bodyObj = new
 			{
-				amount = (int)amount,
+				amount = intAmount,
 				currency = "TWD",
-				orderId = $"ARTICLE-{pageId}-PUR-{purchaseId}",
+				// 同一筆購買重新付款時 orderId 不能重複，所以加上請求時間
+				orderId = $"ARTICLE-{pageId}-PUR-{purchaseId}-{DateTime.Now:yyMMddHHmmss}",
 				packages = new[]
 				{
 					new
 					{
 						id = "1",
-						amount = (int)amount,
+						amount = intAmount,
 						name = title,
 						products = new[]
 						{
-							new { name = title, quantity = 1, price = (int)amount }
+							new { name = title, quantity = 1, price = intAmount }
 						}
 					}
 				},
@@ -93,7 +102,7 @@ namespace tHerdBackend.Services.Payments
 			msg.Headers.Add("X-LINE-Authorization", signature);
 			msg.Content = new StringContent(bodyJson, Encoding.UTF8, "application/json");
 
-			var resp = await _http.SendAsync(msg, ct);
+			using var resp = await _http.SendAsync(msg, ct);
 			resp.EnsureSuccessStatusCode();
 
 			var json = await resp.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: ct);
@@ -113,13 +122,21 @@ namespace tHerdBackend.Services.Payments
 		}
 
 		/// <summary>
-		/// 付款完成後用來確認交易；這部分你之後在 Confirm Endpoint 再來用
+		/// 付款完成後向 LINE Pay 確認交易（Confirm API），回傳 returnCode（"0000" 才是成功）。
+		/// 金額要用建立付款時記下的金額，不是網址上的值。
 		/// </summary>
 		public async Task<string> ConfirmAsync(
 			string transactionId,
 			decimal amount,
 			CancellationToken ct = default)
 		{
+			// 交易編號只會是數字，先檢查再放進網址路徑
+			if (string.IsNullOrEmpty(transactionId) || transactionId.Length > 50 || !transactionId.All(char.IsAsciiDigit))
+				throw new InvalidOperationException("交易編號格式不正確");
+
+			if (amount <= 0 || amount != decimal.Truncate(amount))
+				throw new InvalidOperationException("付款金額必須是大於 0 的整數");
+
 			var uri = $"/v3/payments/{transactionId}/confirm";
 
 			var bodyObj = new
@@ -138,7 +155,7 @@ namespace tHerdBackend.Services.Payments
 			msg.Headers.Add("X-LINE-Authorization", signature);
 			msg.Content = new StringContent(bodyJson, Encoding.UTF8, "application/json");
 
-			var resp = await _http.SendAsync(msg, ct);
+			using var resp = await _http.SendAsync(msg, ct);
 			resp.EnsureSuccessStatusCode();
 
 			var json = await resp.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: ct);

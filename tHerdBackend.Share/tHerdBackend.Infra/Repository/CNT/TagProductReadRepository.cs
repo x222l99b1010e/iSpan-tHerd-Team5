@@ -21,7 +21,8 @@ namespace tHerdBackend.Infra.Repository.CNT
 			GetTagProductsPageAsync(int tagId, int page, int pageSize)
 		{
 			if (page < 1) page = 1;
-			if (pageSize < 1) pageSize = 24;
+			if (page > 10_000) page = 10_000;
+			if (pageSize < 1 || pageSize > 60) pageSize = 24;
 
 			var baseQuery =
 				from pt in _db.CntProductTags
@@ -48,14 +49,13 @@ namespace tHerdBackend.Infra.Repository.CNT
 					Reviser = pt.Product.Reviser,
 					RevisedDate = pt.Product.RevisedDate,
 
-					// ✅ 品牌名稱：我們先猜 SupBrand 裡的屬性叫 BrandName
-					// 如果編譯說 SupBrand 沒有 BrandName，請改成實際欄位 (ex: BrandTitle)
+					// 品牌名稱：我們先猜 SupBrand 裡的屬性叫 BrandName
 					BrandName = pt.Product.Brand != null
 									 ? pt.Product.Brand.BrandName
 									 : string.Empty,
 
 					// 分類名稱：需要看 ProdProductTypeConfig 才能確定叫什麼
-					// 暫時留空，之後你貼 ProdProductTypeConfig 再補
+					// 分類名稱目前留空
 					ProductTypeName = string.Empty
 				};
 
@@ -82,7 +82,7 @@ namespace tHerdBackend.Infra.Repository.CNT
 				return new Dictionary<int, (decimal?, decimal?, decimal?)>();
 			}
 
-			// 直接從 ProdProductSku (你貼的 model) 查價格
+			// 從 ProdProductSku 查價格
 			var data = await _db.ProdProductSkus
 				.Where(s => idList.Contains(s.SkuId))
 				.Select(s => new
@@ -124,7 +124,7 @@ namespace tHerdBackend.Infra.Repository.CNT
 			var data = await _db.ProdProductImages
 					.Where(img => pidList.Contains(img.ProductId))
 					.OrderByDescending(img => img.IsMain)  // 先排 IsMain=1
-					.ThenBy(img => img.OrderSeq)           // 再排你的圖片順序
+					.ThenBy(img => img.OrderSeq)           // 再依圖片順序
 					.Select(img => new {
 						img.ProductId,
 						ImageUrl = img.Img.FileUrl
@@ -145,7 +145,7 @@ namespace tHerdBackend.Infra.Repository.CNT
 		}
 
 		// 4. 取評價：平均星等、評論數
-		//    👉 直接從 PROD_Product 的 AvgRating / ReviewCount 讀出來
+		//    直接從 PROD_Product 的 AvgRating / ReviewCount 讀出來
 		public async Task<Dictionary<int, (decimal? Avg, int? Count)>>
 			GetReviewMapAsync(IEnumerable<int> productIds)
 		{

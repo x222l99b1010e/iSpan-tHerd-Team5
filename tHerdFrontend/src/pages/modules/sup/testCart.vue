@@ -416,7 +416,7 @@ async function chooseStore(logisticsSubType) {
   isLoadingMap.value = true
   try {
     // 呼叫後端取得地圖表單 HTML (請確認後端位址)
-    const res = await http.post('https://localhost:7103/api/sup/logistics/map', {
+    const res = await http.post('/sup/logistics/map', {
       LogisticsSubType: logisticsSubType,
       IsCollection: false,
       Device: 0,
@@ -442,7 +442,7 @@ async function checkout() {
 
   if (!authStore.accessToken) {
     alert('請先登入會員')
-    router.push({ name: 'login', query: { redirect: router.currentRoute.value.fullPath } })
+    router.push({ name: 'userlogin', query: { redirect: router.currentRoute.value.fullPath } })
     return
   }
 
@@ -488,7 +488,7 @@ async function checkout() {
     console.log('📦 結帳 Payload:', payload)
 
     // 3. 發送請求 (請確認訂單後端 Port)
-    const res = await http.post('http://localhost:7200/api/ord/cart/checkout', payload)
+    const res = await http.post('/ord/cart/checkout', payload)
 
     if (res.data?.success && res.data?.ecpayFormHtml) {
       const div = document.createElement('div')

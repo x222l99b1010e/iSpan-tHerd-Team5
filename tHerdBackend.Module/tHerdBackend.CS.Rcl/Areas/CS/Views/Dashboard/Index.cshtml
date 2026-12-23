@@ -1,0 +1,195 @@
+@{
+    ViewData["Title"] = "儀表板";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/_content/tHerdBackend.CS.Rcl/css/cs-dashboard.css" asp-append-version="true" />
+}
+
+<div id="dashboard" data-api="@Url.Content("~/api/cs/dashboard")">
+
+    @* 工具列：左邊是條件，右邊是動作 *@
+    <div class="card mb-3">
+        <div class="card-body dash-toolbar">
+            <select id="days" class="form-select" aria-label="統計區間">
+                <option value="7">最近 7 天</option>
+                <option value="30" selected>最近 30 天</option>
+                <option value="90">最近 90 天</option>
+                <option value="365">最近一年</option>
+            </select>
+
+            <div class="dash-group">
+                <div class="form-check form-switch m-0">
+                    <input type="checkbox" class="form-check-input" id="compareOn">
+                    <label class="form-check-label" for="compareOn">同期比較</label>
+                </div>
+                <select id="compareWith" class="form-select" aria-label="比較對象" disabled>
+                    <option value="last">對上期</option>
+                    <option value="yoy">對去年同期</option>
+                </select>
+            </div>
+
+            <div class="dash-group">
+                <div class="form-check form-switch m-0">
+                    <input type="checkbox" class="form-check-input" id="autoOn">
+                    <label class="form-check-label" for="autoOn">自動刷新</label>
+                </div>
+                <select id="autoSeconds" class="form-select" aria-label="刷新間隔" disabled>
+                    <option value="30">每 30 秒</option>
+                    <option value="60" selected>每 60 秒</option>
+                    <option value="300">每 5 分鐘</option>
+                </select>
+            </div>
+
+            <div class="dash-group ms-auto">
+                <button type="button" id="btnIssues" class="btn btn-outline-secondary">
+                    <i class="fa-solid fa-triangle-exclamation me-1"></i>異常<span id="issueCount"></span>
+                </button>
+                <div class="dropdown">
+                    <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown">匯出</button>
+                    <div class="dropdown-menu dropdown-menu-end">
+                        <h6 class="dropdown-header">KPI 總表</h6>
+                        <button type="button" class="dropdown-item" data-export-kpi="csv">CSV</button>
+                        <button type="button" class="dropdown-item" data-export-kpi="xlsx">Excel</button>
+                        <button type="button" class="dropdown-item" id="printPage">列印整頁／PDF</button>
+                        <div class="dropdown-divider"></div>
+                        <h6 class="dropdown-header">異常清單</h6>
+                        <button type="button" class="dropdown-item" id="issuesCsv">CSV</button>
+                        <button type="button" class="dropdown-item" id="issuesPrint">列印／PDF</button>
+                    </div>
+                </div>
+                <button type="button" id="btnClear" class="btn btn-outline-secondary"><i class="fa-solid fa-xmark me-1"></i>清除篩選</button>
+                <button type="button" id="btnRefresh" class="btn btn-primary"><i class="fa-solid fa-rotate me-1"></i>重新整理</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="stat-grid">
+        <div class="stat-card">
+            <div class="stat-label" data-help="已付款訂單的小計減折扣加運費，依下單日計算。這一頁的營收都用這個算法，已退款的訂單不算。">區間營收</div>
+            <div class="stat-value" data-kpi="revenue">--</div>
+            <div class="stat-note" data-kpi-note="revenue"></div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">訂單數</div>
+            <div class="stat-value" data-kpi="orders">--</div>
+            <div class="stat-note" data-kpi-note="orders"></div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">售出數量</div>
+            <div class="stat-value" data-kpi="units">--</div>
+            <div class="stat-note" data-kpi-note="units"></div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">平均客單價</div>
+            <div class="stat-value" data-kpi="averageOrder">--</div>
+            <div class="stat-note" data-kpi-note="averageOrder"></div>
+        </div>
+    </div>
+    <p class="dash-updated" id="updated" aria-live="polite">讀取中…</p>
+
+    <div class="card mb-4">
+        <div class="card-header dash-head">
+            <h6 class="m-0">營收與訂單走勢</h6>
+            <div class="btn-group btn-group-sm segmented" id="dimension" role="group" aria-label="統計單位">
+                <button type="button" class="btn btn-outline-secondary active" data-value="day">日</button>
+                <button type="button" class="btn btn-outline-secondary" data-value="week">週</button>
+                <button type="button" class="btn btn-outline-secondary" data-value="month">月</button>
+            </div>
+            <button type="button" class="btn btn-sm btn-outline-secondary js-zoom" aria-label="放大圖表"><i class="fa-solid fa-expand"></i></button>
+        </div>
+        <div class="card-body dash-charts">
+            <div class="chart-title">營收</div>
+            <div class="chart-wrap chart-main"><canvas id="revenueChart" role="img" aria-label="營收走勢圖"></canvas></div>
+            <div class="chart-title">訂單數</div>
+            <div class="chart-wrap chart-sub"><canvas id="ordersChart" role="img" aria-label="訂單數走勢圖"></canvas></div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-xl-7">
+            <div class="card mb-4">
+                <div class="card-header dash-head">
+                    <h6 class="m-0" data-help="金額是單價乘數量，不含整筆訂單的折扣與運費；占比是占目前所選品類的比例。">熱銷商品 Top 10</h6>
+                    <select id="category" class="form-select form-select-sm" aria-label="品類">
+                        <option value="">全部品類</option>
+                    </select>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead>
+                            <tr class="text-nowrap">
+                                <th class="text-center">排名</th>
+                                <th>商品</th>
+                                <th class="text-end">銷量</th>
+                                <th class="text-end">金額</th>
+                                <th class="text-end">占比</th>
+                            </tr>
+                        </thead>
+                        <tbody id="topProducts"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-5">
+            <div class="card mb-4 dash-fill">
+                <div class="card-header dash-head">
+                    <h6 class="m-0" data-help="商品掛多個品類時，算在主要品類。金額是單價乘數量，不含整筆訂單的折扣與運費。">品類銷售排行</h6>
+                    <button type="button" class="btn btn-sm btn-outline-secondary js-zoom" aria-label="放大圖表"><i class="fa-solid fa-expand"></i></button>
+                </div>
+                <div class="card-body dash-charts">
+                    <div class="chart-wrap"><canvas id="categoryChart" role="img" aria-label="品類銷售排行圖"></canvas></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-xl-7">
+            <div class="card mb-4">
+                <div class="card-header dash-head">
+                    <h6 class="m-0" data-help="消費總額最高的 10 位會員，左邊是會員編號。滑到長條上可以看訂單數與平均消費。">會員消費排行 Top 10</h6>
+                    <button type="button" class="btn btn-sm btn-outline-secondary js-zoom" aria-label="放大圖表"><i class="fa-solid fa-expand"></i></button>
+                </div>
+                <div class="card-body dash-charts">
+                    <div class="chart-wrap"><canvas id="memberChart" role="img" aria-label="會員消費排行圖"></canvas></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-5">
+            <div class="card mb-4">
+                <div class="card-header dash-head">
+                    <h6 class="m-0">物流方式</h6>
+                    <div class="btn-group btn-group-sm segmented" id="logisticsMetric" role="group" aria-label="物流指標">
+                        <button type="button" class="btn btn-outline-secondary active" data-value="orders">次數</button>
+                        <button type="button" class="btn btn-outline-secondary" data-value="averageShippingFee">平均運費</button>
+                        <button type="button" class="btn btn-outline-secondary" data-value="revenue">營收</button>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-secondary js-zoom" aria-label="放大圖表"><i class="fa-solid fa-expand"></i></button>
+                </div>
+                <div class="card-body dash-charts">
+                    <div class="chart-wrap"><canvas id="logisticsChart" role="img" aria-label="物流方式統計圖"></canvas></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="issueModal" tabindex="-1" aria-labelledby="issueTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="issueTitle">異常清單</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="關閉"></button>
+            </div>
+            <div class="modal-body">
+                <ul id="issueList" class="mb-0"></ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.js" integrity="sha384-TX/f1lZ1ZdNiOfK82U+1WdqZ2ROz/gZ1YoyFc8Dpf0ufPTgbFQHjAG1Ef1U5hGGo" crossorigin="anonymous"></script>
+    <script src="~/_content/tHerdBackend.CS.Rcl/js/cs-dashboard.js" asp-append-version="true"></script>
+}

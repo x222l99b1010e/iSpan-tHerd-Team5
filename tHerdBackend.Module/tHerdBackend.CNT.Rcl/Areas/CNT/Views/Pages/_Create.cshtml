@@ -1,0 +1,18 @@
+@model ArticleFormDto
+<form asp-action="Create" method="post" novalidate>
+    <div class="modal-body">
+        <p class="text-muted">先建立草稿，下一步再加入文字、圖片等內容，完成後才發布。</p>
+        <div class="row g-3">
+            <div class="col-12">
+                <label asp-for="Title" class="form-label required"></label>
+                <input asp-for="Title" class="form-control" />
+                <span asp-validation-for="Title"></span>
+            </div>
+            <partial name="_TypeAndTags" />
+        </div>
+    </div>
+    <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+        <button type="submit" class="btn btn-primary">建立草稿</button>
+    </div>
+</form>

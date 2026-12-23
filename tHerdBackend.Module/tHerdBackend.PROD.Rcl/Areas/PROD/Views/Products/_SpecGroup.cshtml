@@ -1,0 +1,12 @@
+@using tHerdBackend.Core.DTOs.PROD
+@model ProductEditSpecGroupDto
+
+<div class="spec-group" data-spec-group>
+    <input type="hidden" asp-for="SpecificationConfigId" />
+    <div>
+        <input asp-for="GroupName" class="form-control" required placeholder="例如：口味" aria-label="規格分類名稱" />
+        <span asp-validation-for="GroupName"></span>
+    </div>
+    <button type="button" class="btn btn-outline-secondary" data-move title="往前移" aria-label="往前移"><i class="fa-solid fa-arrow-up"></i></button>
+    <button type="button" class="btn btn-outline-danger" data-remove title="移除" aria-label="移除"><i class="fa-solid fa-trash"></i></button>
+</div>

@@ -9,6 +9,7 @@ using tHerdBackend.Core.DTOs.PROD.ord;
 using tHerdBackend.Core.DTOs.PROD.sup;
 using tHerdBackend.Core.DTOs.PROD.user;
 using tHerdBackend.Core.DTOs.USER;
+using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Interfaces.PROD;
 using tHerdBackend.Core.ValueObjects;
 using tHerdBackend.Infra.Models;
@@ -24,15 +25,18 @@ namespace tHerdBackend.SharedApi.Controllers.Module.PROD
 		private readonly IProductsForApiService _service;  // 服務注入
 		private readonly UserManager<ApplicationUser> _userMgr;
 		private readonly ApplicationDbContext _appDb;  // Identity 專用
+		private readonly ILogger<ProductsController> _logger;
 
 		// 建構子注入 Service
 		public ProductsController(IProductsForApiService service,
 			UserManager<ApplicationUser> userMgr,
-			ApplicationDbContext appDb)
+			ApplicationDbContext appDb,
+			ILogger<ProductsController> logger)
 		{
 			_userMgr = userMgr;
 			_appDb = appDb;
 			_service = service;
+			_logger = logger;
 		}
 
         /// <summary>
@@ -53,10 +57,14 @@ namespace tHerdBackend.SharedApi.Controllers.Module.PROD
 
                 return Ok(ApiResponse<PagedResult<ProdProductSearchDto>>.Ok(result));
             }
+            catch (UserFacingException ex)
+            {
+                return BadRequest(ApiResponse<string>.Fail(ex.Message));
+            }
             catch (Exception ex)
             {
-                // 捕捉異常（例如 SQL 錯誤、參數錯誤）
-                return StatusCode(500, ApiResponse<string>.Fail($"伺服器錯誤：{ex.Message}"));
+                _logger.LogError(ex, "查詢商品清單失敗");
+                return StatusCode(500, ApiResponse<string>.Fail("查詢商品時發生錯誤，請稍後再試"));
             }
         }
 
@@ -82,8 +90,8 @@ namespace tHerdBackend.SharedApi.Controllers.Module.PROD
             }
             catch (Exception ex)
             {
-                // 捕捉異常（例如 SQL 錯誤、參數錯誤）
-                return StatusCode(500, ApiResponse<string>.Fail($"伺服器錯誤：{ex.Message}"));
+                _logger.LogError(ex, "查詢商品明細失敗 ProductId={ProductId}", productId);
+                return StatusCode(500, ApiResponse<string>.Fail("查詢商品時發生錯誤，請稍後再試"));
             }
         }
 
@@ -103,7 +111,8 @@ namespace tHerdBackend.SharedApi.Controllers.Module.PROD
             }
             catch (Exception ex)
             {
-                return BadRequest(ApiResponse<string>.Fail("查詢商品分類時發生錯誤：" + ex.Message));
+                _logger.LogError(ex, "查詢商品分類失敗 Id={Id}", id);
+                return StatusCode(500, ApiResponse<string>.Fail("查詢商品分類時發生錯誤，請稍後再試"));
             }
         }
 
@@ -119,6 +128,12 @@ namespace tHerdBackend.SharedApi.Controllers.Module.PROD
                 if (dto == null)
                     return BadRequest(ApiResponse<string>.Fail("參數錯誤：Body 為空"));
 
+                if (HasInvalidToken())
+                    return Unauthorized(ApiResponse<string>.Fail("登入已過期，請重新登入"));
+
+                // 會員編號只取登入資訊；單價由後端從 SKU 取（Repository 不採用 dto.UnitPrice）
+                dto.UserNumberId = await TryGetCurrentUserNumberIdAsync();
+
                 var cartId = await _service.AddShoppingCartAsync(dto, ct);
 
                 if (cartId <= 0)
@@ -126,9 +141,14 @@ namespace tHerdBackend.SharedApi.Controllers.Module.PROD
 
                 return Ok(ApiResponse<int>.Ok(cartId, "商品已成功加入購物車"));
             }
+            catch (UserFacingException ex)
+            {
+                return BadRequest(ApiResponse<string>.Fail(ex.Message));
+            }
             catch (Exception ex)
             {
-                return StatusCode(500, ApiResponse<string>.Fail($"伺服器錯誤：{ex.Message}"));
+                _logger.LogError(ex, "加入購物車失敗 SkuId={SkuId}", dto?.SkuId);
+                return StatusCode(500, ApiResponse<string>.Fail("加入購物車時發生錯誤，請稍後再試"));
             }
         }
 
@@ -137,17 +157,24 @@ namespace tHerdBackend.SharedApi.Controllers.Module.PROD
         /// </summary>
         [AllowAnonymous]
         [HttpGet("get-summary-cart")]
-        public async Task<IActionResult> GetCartSummaryAsync([FromQuery] int? userNumberId, [FromQuery] string? sessionId, CancellationToken ct = default)
+        public async Task<IActionResult> GetCartSummaryAsync([FromQuery] string? sessionId, CancellationToken ct = default)
         {
             try
             {
+                if (HasInvalidToken())
+                    return Unauthorized(ApiResponse<string>.Fail("登入已過期，請重新登入"));
+
+                // 會員看自己的購物車（取自登入資訊）；訪客只能用自己的訪客編號
+                // 前端仍會帶 userNumberId 參數，這裡不採用
+                var userNumberId = await TryGetCurrentUserNumberIdAsync();
                 var result = await _service.GetCartSummaryAsync(userNumberId, sessionId, ct);
 
                 return Ok(ApiResponse<dynamic>.Ok(result));
             }
             catch (Exception ex)
             {
-                return StatusCode(500, ApiResponse<string>.Fail($"伺服器錯誤：{ex.Message}"));
+                _logger.LogError(ex, "查詢購物車摘要失敗");
+                return StatusCode(500, ApiResponse<string>.Fail("查詢購物車時發生錯誤，請稍後再試"));
             }
         }
 
@@ -165,7 +192,8 @@ namespace tHerdBackend.SharedApi.Controllers.Module.PROD
             }
             catch (Exception ex)
             {
-                return StatusCode(500, ApiResponse<string>.Fail($"伺服器錯誤：{ex.Message}"));
+                _logger.LogError(ex, "查詢品牌清單失敗");
+                return StatusCode(500, ApiResponse<string>.Fail("查詢品牌時發生錯誤，請稍後再試"));
             }
         }
 
@@ -180,13 +208,16 @@ namespace tHerdBackend.SharedApi.Controllers.Module.PROD
             {
                 if (string.IsNullOrWhiteSpace(keyword))
                     return BadRequest(ApiResponse<string>.Fail("搜尋關鍵字不可為空"));
+                if (keyword.Trim().Length > 100)
+                    return BadRequest(ApiResponse<string>.Fail("搜尋關鍵字最多 100 字"));
 
-                var result = await _service.SearchBrands(keyword);
+                var result = await _service.SearchBrands(keyword.Trim());
                 return Ok(ApiResponse<List<SupBrandsDto>>.Ok(result));
             }
             catch (Exception ex)
             {
-                return StatusCode(500, ApiResponse<string>.Fail($"伺服器錯誤：{ex.Message}"));
+                _logger.LogError(ex, "搜尋品牌失敗");
+                return StatusCode(500, ApiResponse<string>.Fail("搜尋品牌時發生錯誤，請稍後再試"));
             }
         }
 
@@ -204,7 +235,8 @@ namespace tHerdBackend.SharedApi.Controllers.Module.PROD
             }
             catch (Exception ex)
             {
-                return StatusCode(500, ApiResponse<string>.Fail($"伺服器錯誤：{ex.Message}"));
+                _logger.LogError(ex, "查詢篩選屬性失敗");
+                return StatusCode(500, ApiResponse<string>.Fail("查詢篩選條件時發生錯誤，請稍後再試"));
             }
         }
 
@@ -231,7 +263,8 @@ namespace tHerdBackend.SharedApi.Controllers.Module.PROD
 			}
 			catch (Exception ex)
 			{
-				return StatusCode(500, ApiResponse<string>.Fail($"檢查按讚狀態時發生錯誤：{ex.Message}"));
+				_logger.LogError(ex, "檢查按讚狀態失敗 ProductId={ProductId}", productId);
+				return StatusCode(500, ApiResponse<string>.Fail("檢查按讚狀態時發生錯誤，請稍後再試"));
 			}
 		}
 
@@ -262,8 +295,32 @@ namespace tHerdBackend.SharedApi.Controllers.Module.PROD
 			}
 			catch (Exception ex)
 			{
-				return StatusCode(500, ApiResponse<string>.Fail($"按讚操作發生錯誤：{ex.Message}"));
+				_logger.LogError(ex, "按讚失敗 ProductId={ProductId}", dto.ProductId);
+				return StatusCode(500, ApiResponse<string>.Fail("按讚時發生錯誤，請稍後再試"));
 			}
+		}
+
+		/// <summary>
+		/// 請求帶了登入憑證但驗證沒過（多半是過期）。這時要回 401 讓前台續期後重送，不能當成訪客處理
+		/// </summary>
+		private bool HasInvalidToken()
+			=> User.Identity?.IsAuthenticated != true && Request.Headers.Authorization.Count > 0;
+
+		/// <summary>
+		/// 取得登入會員的編號；沒有登入（或 token 無效）時回 null
+		/// </summary>
+		private async Task<int?> TryGetCurrentUserNumberIdAsync()
+		{
+			var userId = _userMgr.GetUserId(User);
+			if (string.IsNullOrEmpty(userId))
+				return null;
+
+			var numberId = await _appDb.Users.AsNoTracking()
+				.Where(u => u.Id == userId)
+				.Select(u => u.UserNumberId)
+				.FirstOrDefaultAsync();
+
+			return numberId > 0 ? numberId : null;
 		}
 
 		/// <summary>
@@ -294,12 +351,25 @@ namespace tHerdBackend.SharedApi.Controllers.Module.PROD
         /// </summary>
         /// <param name="productId"></param>
         /// <returns></returns>
-		[HttpPost("stats/{productId}")]
+		// 查詢用 GET；前台目前送 POST，保留相容
+		[HttpGet("stats/{productId:int}")]
+		[HttpPost("stats/{productId:int}")]
         public async Task<IActionResult> GetProductStats(int productId)
         {
-            var stats = await _service.GetProductStats(productId);
+            if (productId <= 0)
+                return BadRequest(ApiResponse<string>.Fail("商品 ID 錯誤"));
 
-            return Ok(ApiResponse<ProductStatsDto>.Ok(stats));
+            try
+            {
+                var stats = await _service.GetProductStats(productId);
+
+                return Ok(ApiResponse<ProductStatsDto>.Ok(stats));
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "查詢商品統計失敗 ProductId={ProductId}", productId);
+                return StatusCode(500, ApiResponse<string>.Fail("查詢商品統計時發生錯誤，請稍後再試"));
+            }
         }
 
         /// <summary>
@@ -336,7 +406,8 @@ namespace tHerdBackend.SharedApi.Controllers.Module.PROD
             }
             catch (Exception ex)
             {
-                return StatusCode(500, ApiResponse<string>.Fail($"檢查評價資格時發生錯誤：{ex.Message}"));
+                _logger.LogError(ex, "檢查評價資格失敗 ProductId={ProductId}", productId);
+                return StatusCode(500, ApiResponse<string>.Fail("檢查評價資格時發生錯誤，請稍後再試"));
             }
         }
 
@@ -368,7 +439,8 @@ namespace tHerdBackend.SharedApi.Controllers.Module.PROD
             }
             catch (Exception ex)
             {
-                return StatusCode(500, ApiResponse<string>.Fail($"提交評價時發生錯誤：{ex.Message}"));
+                _logger.LogError(ex, "提交評價失敗 ProductId={ProductId}", dto.ProductId);
+                return StatusCode(500, ApiResponse<string>.Fail("提交評價時發生錯誤，請稍後再試"));
             }
         }
     }

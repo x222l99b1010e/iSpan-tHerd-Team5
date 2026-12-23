@@ -1,0 +1,41 @@
+/* 品牌版面編輯頁 */
+
+.layout-name {
+    max-width: 24rem;
+}
+
+/* 前台的橫幅是整排寬的長條圖 */
+.layout-banner > .image-thumb {
+    max-width: 48rem;
+    aspect-ratio: 3 / 1;
+    border-radius: .5rem;
+}
+
+.layout-block {
+    padding: .875rem 1rem;
+    margin-bottom: .75rem;
+    border: 1px solid var(--grid-card-border);
+    border-radius: .5rem;
+}
+
+.layout-block-head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem .75rem;
+    align-items: center;
+}
+
+.layout-block-head > strong {
+    min-width: 0;
+    word-break: break-word;
+}
+
+.layout-block-head > .table-actions {
+    margin-left: auto;
+}
+
+.layout-block-text {
+    margin: .5rem 0 0;
+    color: var(--admin-neutral);
+    word-break: break-word;
+}

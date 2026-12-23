@@ -86,6 +86,13 @@
             <i class="bi bi-hand-thumbs-up me-1"></i>
             {{ tag }}
           </button>
+          <button type="button" class="btn btn-sm btn-outline-secondary mb-2" @click="selectedTags = []">
+            清除篩選
+          </button>
+        </div>
+
+        <div v-if="selectedTags.length" class="text-muted small mb-2">
+          符合任一所選標籤的評價：{{ filteredReviews.length }} 則
         </div>
 
         <!-- 排序選項 -->
@@ -292,6 +299,18 @@ const newReview = ref({
   content: '',
 })
 
+// 標籤與它的關鍵詞：產生標籤和篩選評論用同一份
+const TAG_WORDS = {
+  效果顯著: ['有效', '有感', '改善', '幫助', '明顯'],
+  物超所值: ['便宜', '划算', '超值', 'cp值', '實惠'],
+  味道不錯: ['好吃', '味道', '香', '口感', '不苦'],
+  使用方便: ['方便', '容易吞', '好吸收', '包裝'],
+  健康改善: ['健康', '心臟', '炎症', '免疫', '保健'],
+  品質優良: ['品質', '純度', '成分', '穩定', '信任'],
+}
+
+const reviewText = (review) => `${review.content || ''} ${review.title || ''}`.toLowerCase()
+
 // 篩選標籤
 //const filterTags = ['有幫助', '真實感', '物超所值', '含純度', '心血管健康', '減少炎症']
 // 客戶評論亮點
@@ -328,18 +347,8 @@ const filterTags = computed(() => {
   const text = reviews.value.map(r => (r.content || '') + ' ' + (r.title || '')).join(' ')
   const lower = text.toLowerCase()
 
-  // 定義候選關鍵詞與主題分類
-  const tagMap = {
-    效果顯著: ['有效', '有感', '改善', '幫助', '明顯'],
-    物超所值: ['便宜', '划算', '超值', 'cp值', '實惠'],
-    味道不錯: ['好吃', '味道', '香', '口感', '不苦'],
-    使用方便: ['方便', '容易吞', '好吸收', '好吃', '包裝'],
-    健康改善: ['健康', '心臟', '炎症', '免疫', '保健'],
-    品質優良: ['品質', '純度', '成分', '穩定', '信任']
-  }
-
   // 統計命中次數
-  const counts = Object.entries(tagMap).map(([tag, words]) => {
+  const counts = Object.entries(TAG_WORDS).map(([tag, words]) => {
     const count = words.reduce((sum, w) => sum + (lower.includes(w) ? 1 : 0), 0)
     return { tag, count }
   })
@@ -406,7 +415,13 @@ const getRatingCount = (star) => {
 
 // 篩選後的評價
 const filteredReviews = computed(() => {
-  let result = [...reviews.value]
+  const words = selectedTags.value.flatMap((tag) => TAG_WORDS[tag] || [])
+  let result = words.length
+    ? reviews.value.filter((r) => {
+        const text = reviewText(r)
+        return words.some((word) => text.includes(word))
+      })
+    : [...reviews.value]
 
   // 排序
   switch (sortBy.value) {
@@ -477,6 +492,16 @@ watch(
   { immediate: true }
 )
 
+watch(selectedTags, () => (displayCount.value = 10), { deep: true })
+
+watch(
+  () => props.productId,
+  () => {
+    selectedTags.value = []
+    displayCount.value = 10
+  },
+)
+
 /**
  * 提交評價
  */
@@ -505,7 +530,8 @@ const handleSubmitReview = async () => {
       // ✅ 重新查詢商品詳細（更新評價列表與星等）
       emit('refresh')
 
-      // 即時新增到畫面頂部（不必重整）
+      // 即時新增到畫面頂部（不必重整）；清掉標籤，剛送出的評價才一定看得到
+      selectedTags.value = []
       reviews.value.unshift({
         reviewId: Date.now(),
         userName: '您',

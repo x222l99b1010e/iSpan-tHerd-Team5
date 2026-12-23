@@ -1,0 +1,46 @@
+@model FaqCategoryFormDto
+<form asp-action="Save" method="post" novalidate>
+    <div class="modal-body">
+        <input type="hidden" asp-for="CategoryId" />
+        <input type="hidden" asp-for="Version" />
+        <div class="mb-3">
+            <label asp-for="CategoryName" class="form-label required"></label>
+            <input asp-for="CategoryName" class="form-control" />
+            <span asp-validation-for="CategoryName"></span>
+        </div>
+        <div class="mb-3">
+            <label asp-for="ParentCategoryId" class="form-label" data-help="後台整理用。前台的常見問題只有一層，每個分類各自列出，不會收在上層底下。"></label>
+            <select asp-for="ParentCategoryId" class="form-select">
+                <option value="">沒有上層</option>
+                @foreach (var parent in Model.Parents)
+                {
+                    <option value="@parent.CategoryId">@parent.Label</option>
+                }
+            </select>
+            <span asp-validation-for="ParentCategoryId"></span>
+        </div>
+        <div class="mb-3">
+            <label asp-for="OrderSeq" class="form-label required" data-help="數字小的排前面。"></label>
+            <input asp-for="OrderSeq" class="form-control" type="number" min="0" max="999999" step="1" />
+            <span asp-validation-for="OrderSeq"></span>
+        </div>
+        <div class="form-check form-switch">
+            <input asp-for="IsActive" class="form-check-input" role="switch" />
+            <label asp-for="IsActive" class="form-check-label" data-help="停用後，前台不顯示這個分類的 FAQ，客戶填寫客服表單時也選不到。"></label>
+        </div>
+        @if (Model.CategoryId != 0)
+        {
+            <h6 class="dialog-section">紀錄</h6>
+            <dl class="info-list">
+                <dt>建立</dt>
+                <dd>@Model.CreatedDate?.ToString("yyyy/MM/dd HH:mm")</dd>
+                <dt>最近異動</dt>
+                <dd>@(Model.RevisedDate?.ToString("yyyy/MM/dd HH:mm") ?? "還沒有異動過")</dd>
+            </dl>
+        }
+    </div>
+    <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+        <button type="submit" class="btn btn-primary">儲存</button>
+    </div>
+</form>

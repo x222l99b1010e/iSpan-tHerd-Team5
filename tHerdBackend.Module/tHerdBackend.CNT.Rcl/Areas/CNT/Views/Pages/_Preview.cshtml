@@ -1,0 +1,21 @@
+@model ArticlePreviewDto
+<div class="modal-body">
+    <div class="tag-list text-muted mb-3">
+        <span class="me-2">@ArticleCodes.StatusText(Model.Status)　@Model.TypeName</span>
+        @foreach (var tag in Model.Tags)
+        {
+            <span class="tag-chip" title="@tag">@tag</span>
+        }
+    </div>
+    @if (Model.Blocks.Count == 0)
+    {
+        <p class="text-muted mb-0">這篇文章還沒有內容。</p>
+    }
+    @foreach (var block in Model.Blocks)
+    {
+        <partial name="~/Areas/CNT/Views/PageBlocks/_Block.cshtml" model="block" />
+    }
+</div>
+<div class="modal-footer">
+    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">關閉</button>
+</div>

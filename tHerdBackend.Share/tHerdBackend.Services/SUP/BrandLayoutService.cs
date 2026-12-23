@@ -1,361 +1,480 @@
-﻿using Microsoft.AspNetCore.Http.HttpResults;
 using System.Text.Json;
-using tHerdBackend.Core.DTOs.SUP.Brand;
+using System.Text.Json.Serialization;
+using Microsoft.EntityFrameworkCore;
+using tHerdBackend.Core.DTOs.Common;
 using tHerdBackend.Core.DTOs.SUP.BrandLayout;
+using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Interfaces.SUP;
-using tHerdBackend.Core.Services.SUP;
+using tHerdBackend.Core.Utilities;
 using tHerdBackend.Infra.Models;
+using tHerdBackend.Services.Common;
 
 namespace tHerdBackend.Services.SUP
 {
+	/// <summary>
+	/// LayoutJson 只記錄區塊的順序、種類與內容編號，文字放在 SUP_BrandAccordionContent、SUP_BrandArticle。
+	/// 橫幅的 contentId 是圖片檔案編號；前台的橫幅圖讀的是 SUP_Brand.ImgId，所以啟用版本時一起更新。
+	/// </summary>
 	public class BrandLayoutService : IBrandLayoutService
 	{
-		private readonly IBrandLayoutRepository _repo;
-		private readonly JsonSerializerOptions _jsonOptions = new()
+		private const int MaxBlocks = 50;
+		private const int MaxTitleLength = 100;
+		private const int MaxLinkLength = 500;
+		private const string NotFound = "找不到這個版本，可能已經被刪除，請重新整理";
+		private const string Changed = "這個版本剛被別人修改過。請先複製您改的內容，重新打開再修改";
+
+		private static readonly JsonSerializerOptions JsonOptions = new()
 		{
-			// 啟用 CamelCase (Props -> props)
 			PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-			WriteIndented = false // 儲存時不用排版，節省空間
+			DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
 		};
-		private readonly tHerdDBContext _context; // 【新增】用於資料庫交易
-		private readonly IContentService _contentService; // 【使用的通用服務】
 
-		public BrandLayoutService(
-			IBrandLayoutRepository repo,
-			tHerdDBContext context,
-			IContentService contentService)
+		private readonly tHerdDBContext _db;
+
+		public BrandLayoutService(tHerdDBContext db) => _db = db;
+
+		/// <summary>LayoutJson 陣列裡的一項</summary>
+		private record LayoutItem(string Type, int ContentId, string? LinkUrl = null)
 		{
-			_repo = repo;
-			_context = context;
-			_contentService = contentService;
+			public bool Is(string type) => string.Equals(Type, type, StringComparison.OrdinalIgnoreCase);
 		}
 
-		// 品牌版面
+		private static List<LayoutItem> Parse(string? json)
+			=> string.IsNullOrWhiteSpace(json) ? new() : JsonSerializer.Deserialize<List<LayoutItem>>(json, JsonOptions) ?? new();
 
-		#region 品牌版面 - 查詢與CRUD (呼叫 Repository)
+		private static List<int> IdsOf(IEnumerable<LayoutItem> items, string type)
+			=> items.Where(i => i.Is(type)).Select(i => i.ContentId).Distinct().ToList();
 
-		// 查詢
-		public Task<IEnumerable<BrandLayoutDto>> GetLayoutsByBrandIdAsync(int brandId)
-			=> _repo.GetLayoutsByBrandIdAsync(brandId);
+		#region 查詢
 
-		public async Task<BrandLayoutDto?> GetLayoutByLayoutIdAsync(int layoutId)
-			=> await _repo.GetLayoutByLayoutIdAsync(layoutId);
-
-		public Task<BrandLayoutDto?> GetActiveLayoutAsync(int brandId)
-			=> _repo.GetActiveLayoutAsync(brandId);
-
-		public async Task<int?> GetActiveLayoutIdAsync(int brandId)
-			=> await _repo.GetActiveLayoutIdAsync(brandId);
-
-		// 新增
-		public Task<int> CreateLayoutAsync(int brandId, BrandLayoutCreateDto dto)
-			=> _repo.AddLayoutAsync(brandId, dto); // 呼叫 Repository 的 AddLayoutAsync
-
-		// 更新
-		public Task<bool> UpdateLayoutAsync(int layoutId, BrandLayoutUpdateDto dto)
-			=> _repo.UpdateLayoutAsync(layoutId, dto);
-
-		#endregion
-
-		#region 品牌版面 - 狀態管理 (業務邏輯實作) 啟用、軟刪除
-
-		// **業務邏輯：啟用指定 Layout**
-		public async Task<bool> ActivateLayoutAsync(int layoutId, int reviserId)
+		public async Task<BrandLayoutDto?> GetActiveLayoutAsync(int brandId, CancellationToken ct = default)
 		{
-			// 1. 業務判斷：檢查目標 Layout 資訊 (使用 Repository 提供的 DTO 查詢)
-			var targetInfo = await _repo.GetActivationInfoByIdAsync(layoutId);
-
-			if (targetInfo == null)
-			{
-				return false; // 找不到指定 Layout
-			}
-
-			var brandId = targetInfo.BrandId;
-			var now = DateTime.Now;
-
-			// 2. 業務規則：先停用同一品牌下所有舊版
-			if (targetInfo.IsActive == false)
-			{
-				// 使用 Repository 底層的高效批量停用操作
-				await _repo.BulkDeactivateAllActiveByBrandIdAsync(brandId, reviserId, now);
-			}
-
-			// 3. 業務規則：啟用指定的 Layout
-			// 使用 Repository 底層的高效啟用操作
-			var updatedRows = await _repo.BulkActivateLayoutAsync(layoutId, reviserId, now);
-
-			return updatedRows > 0;
-		}
-
-		// **業務邏輯：軟刪除 Layout**
-		public Task<bool> SoftDeleteLayoutAsync(int layoutId, int reviserId)
-		{
-			// 直接呼叫 Repository 的高效軟刪除操作
-			var now = DateTime.Now;
-			return _repo.SoftDeleteLayoutAsync(layoutId, reviserId, now);
-		}
-
-
-		#endregion
-
-		#region 品牌版面 - 驗證 (Validation)
-
-		/// <summary>
-		/// 檢查指定品牌的版面版本號是否已存在。
-		/// </summary>
-		public async Task<bool> VersionExistsAsync(int brandId, string version, int? currentLayoutId)
-		{
-			// 直接將呼叫轉發給 Repository 層處理
-			return await _repo.VersionExistsAsync(brandId, version, currentLayoutId);
-		}
-
-		#endregion
-
-		#region  品牌版面 - JSON 處理
-
-		public List<BaseLayoutBlockDto> DeserializeLayout(string layoutJson)
-		{
-			if (string.IsNullOrWhiteSpace(layoutJson))
-				return new List<BaseLayoutBlockDto>();
-
-			// 【核心修正】檢查並移除多餘的跳脫字元
-			// 這是因為資料庫/EF Core 傳輸時將標準 JSON 字符串中的 " 轉換成了 \"
-			// 這裡我們需要將其反轉，讓 JsonSerializer 能夠正確解析。
-			string cleanJson = layoutJson.Replace("\\\"", "\"");
-
-			try
-			{					
-				// 重新使用 JsonSerializer 進行反序列化
-				var blocks = JsonSerializer.Deserialize<List<BaseLayoutBlockDto>>(cleanJson, _jsonOptions)
-					?? new List<BaseLayoutBlockDto>();
-
-				// 遍歷所有反序列化後的區塊，並強制賦予一個新的、唯一的 ID。
-				foreach (var block in blocks)
+			var layout = await _db.SupBrandLayoutConfigs.AsNoTracking()
+				.Where(l => l.BrandId == brandId && l.IsActive)
+				.Select(l => new BrandLayoutDto
 				{
-					// 使用 Guid 或其他唯一字串生成器確保 ID 的唯一性
-					block.Id = Guid.NewGuid().ToString("N").Substring(0, 12);
-				}
+					LayoutId = l.LayoutId,
+					BrandId = l.BrandId,
+					LayoutJson = l.LayoutJson,
+					LayoutVersion = l.LayoutVersion,
+					IsActive = l.IsActive,
+					Creator = l.Creator,
+					CreatedDate = l.CreatedDate,
+					Reviser = l.Reviser,
+					RevisedDate = l.RevisedDate
+				})
+				.FirstOrDefaultAsync(ct);
+			if (layout == null) return null;
 
-				// 【核心修正點】過濾掉所有反序列化失敗或為 null 的元素，確保陣列乾淨
-				return blocks.Where(b => b != null).ToList();
-			}
-			catch (JsonException ex)
-			{
-				// 拋出一個更清晰的異常，以便追蹤
-				throw new Exception($"版面設定 JSON 格式錯誤，無法解析。原始錯誤: {ex.Message}。處理後的 JSON 開頭: {layoutJson.Substring(0, Math.Min(layoutJson.Length, 50))}", ex);
-			}
+			// 前台逐一讀每個區塊的內容，有一個讀不到整個版面就不顯示，所以先去掉關閉的區塊
+			var items = Parse(layout.LayoutJson);
+			var accordionIds = IdsOf(items, BrandBlockTypes.Accordion);
+			var articleIds = IdsOf(items, BrandBlockTypes.Article);
+			var accordions = await _db.SupBrandAccordionContents
+				.Where(c => c.BrandId == brandId && c.IsActive && accordionIds.Contains(c.ContentId)).Select(c => c.ContentId).ToListAsync(ct);
+			var articles = await _db.SupBrandArticles
+				.Where(c => c.BrandId == brandId && c.IsActive && articleIds.Contains(c.ContentId)).Select(c => c.ContentId).ToListAsync(ct);
+
+			layout.LayoutJson = JsonSerializer.Serialize(items.Where(i =>
+				i.Is(BrandBlockTypes.Accordion) ? accordions.Contains(i.ContentId)
+				: !i.Is(BrandBlockTypes.Article) || articles.Contains(i.ContentId)), JsonOptions);
+			return layout;
 		}
 
-
-		public string SerializeLayout(List<BaseLayoutBlockDto> blocks)
+		public async Task<BrandLayoutListDto?> GetListAsync(int brandId, CancellationToken ct = default)
 		{
-			if (blocks == null || !blocks.Any())
-				return "[]";
+			var list = await _db.SupBrands.AsNoTracking()
+				.Where(b => b.BrandId == brandId)
+				.Select(b => new BrandLayoutListDto { BrandId = b.BrandId, BrandName = b.BrandName, BannerUrl = b.Img.FileUrl })
+				.FirstOrDefaultAsync(ct);
+			if (list == null) return null;
 
-			// 將 List<BaseLayoutBlockDto> 序列化成 JSON 字串
-			string json = JsonSerializer.Serialize(blocks, _jsonOptions);
-			
-			return json;
-		}
-
-		#endregion
-
-		#region 舊資料讀取 (Legacy Data Loading)
-
-		/// <summary>
-		/// 處理一個品牌首次進入新版面系統的「初始狀態」。
-		/// 【新增實作】獲取舊的 Accordion 內容並轉換為 BaseLayoutBlockDto 列表。
-		/// 此方法會在找不到新的 LayoutJson 時被 Controller 呼叫。
-		/// </summary>
-		public async Task<List<BaseLayoutBlockDto>> GetLegacyAccordionBlocksAsync(int brandId)
-		{
-			// 1. 呼叫 Repository 獲取已排序的舊資料 DTO 列表
-			var legacyContentDtos = await _repo.GetLegacyAccordionContentAsync(brandId);
-
-			if (legacyContentDtos == null || !legacyContentDtos.Any())
-			{
-				return new List<BaseLayoutBlockDto>();
-			}
-
-			// 2. 將舊資料結構 (BrandAccordionContentDto) 手動映射到新的區塊 DTO 結構 (BaseLayoutBlockDto)
-			var blocks = legacyContentDtos.Select(dto => new BaseLayoutBlockDto
-			{
-				// 為舊資料生成一個唯一的 ID，供前端 Vue 使用
-				Id = $"legacy-accordion-{dto.ContentId}",
-				Type = "Accordion", // 類型固定為 Accordion
-
-				// 將完整的 DTO 作為 Props，前端 Vue可以直接使用
-				Props = new AccordionPropsDto
+			list.Layouts = await _db.SupBrandLayoutConfigs.AsNoTracking()
+				.Where(l => l.BrandId == brandId)
+				.OrderByDescending(l => l.IsActive).ThenByDescending(l => l.LayoutId)
+				.Select(l => new BrandLayoutRowDto
 				{
-					ContentId = dto.ContentId, // 傳遞 ContentId，雖然在純 JSON 模式下可能不會直接使用
-					ContentTitle = dto.ContentTitle,
-					Content = dto.Content,
-					ImgId = dto.ImgId
-				}
-			}).ToList();
+					LayoutId = l.LayoutId,
+					LayoutVersion = l.LayoutVersion,
+					IsActive = l.IsActive,
+					Audit = new AuditInfoDto
+					{
+						CreatorId = l.Creator,
+						CreatorName = _db.AspNetUsers.Where(u => u.UserNumberId == l.Creator).Select(u => u.LastName + u.FirstName).FirstOrDefault(),
+						CreatedDate = l.CreatedDate,
+						ReviserId = l.Reviser,
+						ReviserName = _db.AspNetUsers.Where(u => u.UserNumberId == l.Reviser).Select(u => u.LastName + u.FirstName).FirstOrDefault(),
+						RevisedDate = l.RevisedDate
+					}
+				})
+				.ToListAsync(ct);
+			list.LegacyCount = (await LegacyAccordionsAsync(brandId, ct)).Count;
+			return list;
+		}
 
+		public async Task<BrandLayoutEditDto?> GetForEditAsync(int brandId, int layoutId, CancellationToken ct = default)
+		{
+			var layout = await _db.SupBrandLayoutConfigs.AsNoTracking()
+				.Where(l => l.LayoutId == layoutId && l.BrandId == brandId)
+				.Select(l => new { Layout = l, l.Brand.BrandName, l.Brand.ImgId, l.Brand.Img.FileUrl })
+				.FirstOrDefaultAsync(ct);
+			if (layout == null) return null;
+
+			var blocks = await ReadBlocksAsync(brandId, Parse(layout.Layout.LayoutJson), ct);
+			// 舊的啟用版本可能沒有記錄橫幅，或記錄的不是前台現在顯示的那一張；以前台的為準，存檔時才不會把橫幅換掉
+			if (layout.Layout.IsActive && layout.ImgId is { } bannerId)
+			{
+				var link = blocks.FirstOrDefault(b => b.Type == BrandBlockTypes.Banner)?.LinkUrl;
+				blocks.RemoveAll(b => b.Type == BrandBlockTypes.Banner);
+				blocks.Insert(0, BannerOf(bannerId, layout.FileUrl, link));
+			}
+
+			return new BrandLayoutEditDto
+			{
+				BrandId = brandId,
+				BrandName = layout.BrandName,
+				LayoutId = layoutId,
+				LayoutVersion = layout.Layout.LayoutVersion ?? "",
+				Version = VersionOf(layout.Layout),
+				IsActive = layout.Layout.IsActive,
+				Blocks = blocks
+			};
+		}
+
+		public async Task<BrandLayoutEditDto?> PrepareNewAsync(int brandId, BrandLayoutSource source, int? copyFrom, CancellationToken ct = default)
+		{
+			BrandLayoutEditDto? form;
+			if (source == BrandLayoutSource.Copy)
+			{
+				form = copyFrom == null ? null : await GetForEditAsync(brandId, copyFrom.Value, ct);
+				if (form == null) return null;
+			}
+			else
+			{
+				var brand = await _db.SupBrands.AsNoTracking()
+					.Where(b => b.BrandId == brandId)
+					.Select(b => new { b.BrandName, b.ImgId, b.Img.FileUrl })
+					.FirstOrDefaultAsync(ct);
+				if (brand == null) return null;
+
+				form = new BrandLayoutEditDto { BrandId = brandId, BrandName = brand.BrandName };
+				if (source == BrandLayoutSource.Current)
+				{
+					if (brand.ImgId != null) form.Blocks.Add(BannerOf(brand.ImgId.Value, brand.FileUrl));
+					form.Blocks.AddRange((await LegacyAccordionsAsync(brandId, ct)).Select(BlockOf));
+				}
+			}
+
+			form.LayoutId = 0;
+			form.Version = 0;
+			form.IsActive = false;
+			form.Blocks.ForEach(b => b.ContentId = 0);
+			form.LayoutVersion = NextVersion(await _db.SupBrandLayoutConfigs
+				.Where(l => l.BrandId == brandId).Select(l => l.LayoutVersion).ToListAsync(ct));
+			return form;
+		}
+
+		// 現有版本裡最大的 v主.次，次版號加一：v1.9 之後是 v1.10
+		private static string NextVersion(IEnumerable<string?> names)
+		{
+			var latest = names
+				.Select(n => System.Version.TryParse(n?.TrimStart('v', 'V'), out var v) ? v : null)
+				.Max();
+			return latest == null ? "v1.0" : $"v{latest.Major}.{latest.Minor + 1}";
+		}
+
+		// 沒有放進任何版本的重點說明，也就是版面功能上線前留下的內容
+		private async Task<List<SupBrandAccordionContent>> LegacyAccordionsAsync(int brandId, CancellationToken ct)
+		{
+			var used = (await _db.SupBrandLayoutConfigs.Where(l => l.BrandId == brandId).Select(l => l.LayoutJson).ToListAsync(ct))
+				.SelectMany(json => IdsOf(Parse(json), BrandBlockTypes.Accordion))
+				.ToList();
+			return await _db.SupBrandAccordionContents.AsNoTracking()
+				.Where(c => c.BrandId == brandId && c.IsActive && !used.Contains(c.ContentId))
+				.OrderBy(c => c.OrderSeq).ThenBy(c => c.ContentId)
+				.ToListAsync(ct);
+		}
+
+		private async Task<List<BrandLayoutBlockDto>> ReadBlocksAsync(int brandId, List<LayoutItem> items, CancellationToken ct)
+		{
+			var accordionIds = IdsOf(items, BrandBlockTypes.Accordion);
+			var articleIds = IdsOf(items, BrandBlockTypes.Article);
+			var fileIds = IdsOf(items, BrandBlockTypes.Banner);
+			var accordions = await _db.SupBrandAccordionContents.AsNoTracking()
+				.Where(c => c.BrandId == brandId && accordionIds.Contains(c.ContentId)).ToDictionaryAsync(c => c.ContentId, ct);
+			var articles = await _db.SupBrandArticles.AsNoTracking()
+				.Where(c => c.BrandId == brandId && articleIds.Contains(c.ContentId)).ToDictionaryAsync(c => c.ContentId, ct);
+			var files = await _db.SysAssetFiles.AsNoTracking()
+				.Where(f => fileIds.Contains(f.FileId)).ToDictionaryAsync(f => f.FileId, f => f.FileUrl, ct);
+
+			// 內容已經不存在的區塊略過；前台只有一個橫幅位置，只取第一個
+			var blocks = new List<BrandLayoutBlockDto>();
+			foreach (var item in items)
+			{
+				if (item.Is(BrandBlockTypes.Accordion) && accordions.TryGetValue(item.ContentId, out var accordion))
+					blocks.Add(BlockOf(accordion));
+				else if (item.Is(BrandBlockTypes.Article) && articles.TryGetValue(item.ContentId, out var article))
+					blocks.Add(new BrandLayoutBlockDto
+					{
+						Type = BrandBlockTypes.Article,
+						ContentId = article.ContentId,
+						Title = article.ContentTitle,
+						Content = HtmlWhitelist.SanitizeRichForDisplay(article.Content),
+						IsActive = article.IsActive
+					});
+				else if (item.Is(BrandBlockTypes.Banner) && files.TryGetValue(item.ContentId, out var url) && blocks.All(b => b.Type != BrandBlockTypes.Banner))
+					blocks.Insert(0, BannerOf(item.ContentId, url, item.LinkUrl));
+			}
 			return blocks;
 		}
 
+		private static BrandLayoutBlockDto BannerOf(int fileId, string? url, string? link = null)
+			=> new() { Type = BrandBlockTypes.Banner, FileId = fileId, FileUrl = url, LinkUrl = link };
+
+		private static BrandLayoutBlockDto BlockOf(SupBrandAccordionContent content) => new()
+		{
+			Type = BrandBlockTypes.Accordion,
+			ContentId = content.ContentId,
+			Title = content.ContentTitle,
+			Content = HtmlWhitelist.SanitizeRichForDisplay(content.Content),
+			IsActive = content.IsActive
+		};
+
 		#endregion
 
-		#region 處理所有儲存邏輯
+		#region 存檔
 
-		/// <summary>
-		/// 【混合模式】儲存完整的版面配置。
-		/// 此方法會啟動一個資料庫交易，將每個區塊的內容儲存到各自的資料表中，
-		/// 然後將版面的結構（骨架）儲存到 SUP_BrandLayoutConfig 的 LayoutJson 欄位。
-		/// </summary>
-		/// <param name="dto">包含完整內容 JSON 的輸入 DTO。</param>
-		/// <param name="reviserId">執行操作的使用者 ID。</param>
-		/// <returns>最終儲存或更新的 Layout ID。</returns>
-		public async Task<int> SaveHybridLayoutAsync(BrandLayoutSaveInputDto dto, int reviserId)
+		public async Task<(int LayoutId, List<FieldError> Errors)> SaveAsync(BrandLayoutEditDto form, int userId, CancellationToken ct = default)
 		{
-			// 1. 啟動資料庫交易，確保所有操作的原子性
-			await using var transaction = await _context.Database.BeginTransactionAsync();
-			try
+			var name = form.LayoutVersion.Trim();
+			var errors = await CheckAsync(form, name, ct);
+			if (errors.Count > 0) return (0, errors);
+
+			var now = TaiwanTime.Now;
+			await using var transaction = await _db.Database.BeginTransactionAsync(ct);
+
+			SupBrandLayoutConfig layout;
+			var oldItems = new List<LayoutItem>();
+			if (form.LayoutId == 0)
 			{
-				// 2. 反序列化前端傳來的、包含完整內容的 JSON
-				// 【核心修正點】直接使用 DTO 傳來的列表，不再需要 DeserializeLayout
-				var fullBlocks = dto.FullLayoutJson;
-				var cleanLayoutItems = new List<object>(); // 用於儲存乾淨的 JSON 骨架
-
-				// 3. 使用 for 迴圈代替 foreach，以獲取索引作為 OrderSeq
-				for (int i = 0; i < fullBlocks.Count; i++)
+				layout = new SupBrandLayoutConfig { BrandId = form.BrandId, LayoutJson = "[]", LayoutVersion = name, Creator = userId, CreatedDate = now };
+				_db.SupBrandLayoutConfigs.Add(layout);
+				await _db.SaveChangesAsync(ct);
+			}
+			else
+			{
+				// 先用打開時的異動時間佔住這一列，兩個人同時存檔時後面的會等到前面做完再判斷
+				var opened = new DateTime(form.Version);
+				var locked = await _db.SupBrandLayoutConfigs
+					.Where(l => l.LayoutId == form.LayoutId && l.BrandId == form.BrandId && (l.RevisedDate ?? l.CreatedDate) == opened)
+					.ExecuteUpdateAsync(set => set
+						.SetProperty(l => l.LayoutVersion, name)
+						.SetProperty(l => l.Reviser, userId)
+						.SetProperty(l => l.RevisedDate, now), ct);
+				if (locked == 0)
 				{
-					var block = fullBlocks[i];
-					var propsJson = JsonSerializer.Serialize(block.Props);
-					int orderSeq = i; // 陣列的索引就是我們的 OrderSeq
-
-					try
-					{
-						switch (block.Type.ToLower())
-						{
-							case "accordion":
-								var accordionDto = JsonSerializer.Deserialize<BrandAccordionContentDto>(propsJson, _jsonOptions);
-
-								// 【修正】新增 null 檢查
-								if (accordionDto == null)
-								{
-									// 雖然已經有 JSON 錯誤捕獲，但我們還是保留此檢查
-									Console.Error.WriteLine($"[JSON ERROR] Accordion DTO is null for block ID: {block.Id}");
-									break; // 跳出 switch，不執行 Upsert
-								}
-
-								// 【核心修正點 A】在呼叫 Service 前，確保 DTO 包含 FK, Creator/Reviser 和 OrderSeq
-								accordionDto.BrandId = dto.BrandId; // 賦予 BrandId
-								accordionDto.OrderSeq = orderSeq;   // 賦予 OrderSeq
-								accordionDto.Creator = reviserId;   // 賦予 Creator/Reviser ID
-
-								// 呼叫 Service
-								var contentId = await _contentService.UpsertContentAsync(accordionDto, dto.BrandId, reviserId, orderSeq);
-								cleanLayoutItems.Add(new { type = "Accordion", contentId });
-								break;
-
-							case "banner":
-								var bannerDto = JsonSerializer.Deserialize<BannerDto>(propsJson, _jsonOptions);
-
-								// 【修正】新增 null 檢查
-								if (bannerDto == null)
-								{
-									// 雖然已經有 JSON 錯誤捕獲，但我們還是保留此檢查
-									Console.Error.WriteLine($"[JSON ERROR] Banner DTO is null for block ID: {block.Id}");
-									break; // 跳出 switch，不執行 Upsert
-								}
-
-								// 1. 【處理業務規則】Banner 必須有 FileUrl 才能儲存
-								if (string.IsNullOrWhiteSpace(bannerDto.FileUrl))
-								{
-									Console.Error.WriteLine($"[Banner Validation Error] BrandId {dto.BrandId}: Banner 區塊缺少 FileUrl，跳過儲存。");
-									break; // 跳出 switch，不執行 Upsert
-								}
-
-								// 2. 賦予追蹤欄位 (Creator/Reviser)
-								bannerDto.Creator = reviserId;
-								bannerDto.Reviser = reviserId;
-
-								// 3. 呼叫 Service
-								// 由於 Banner 不使用 BrandId/OrderSeq，我們傳遞 0 作為佔位符
-								var fileId = await _contentService.UpsertContentAsync(bannerDto, 0, reviserId, 0);
-
-								// 4. 只有 FileId > 0 (成功儲存) 才將其加入骨架
-								if (fileId > 0)
-								{
-									// 【核心修正點】在 cleanLayoutItems 中，同時儲存 contentId 和 linkUrl
-									cleanLayoutItems.Add(new
-									{
-										type = "Banner",
-										contentId = fileId,
-										linkUrl = bannerDto.LinkUrl // 將 linkUrl 寫入 JSON 骨架
-									});
-								}
-								break;
-
-							case "article":
-								var articleDto = JsonSerializer.Deserialize<BrandArticleDto>(propsJson, _jsonOptions);
-
-								// 【修正】新增 null 檢查
-								if (articleDto == null)
-								{
-									// 雖然已經有 JSON 錯誤捕獲，但我們還是保留此檢查
-									Console.Error.WriteLine($"[JSON ERROR] Article DTO is null for block ID: {block.Id}");
-									break; // 跳出 switch，不執行 Upsert
-								}
-
-								// 【核心修正點】為 Article DTO 賦值：BrandId, OrderSeq, Creator/Reviser
-								articleDto.BrandId = dto.BrandId; // 賦予 BrandId
-								articleDto.OrderSeq = orderSeq;   // 賦予 OrderSeq
-								articleDto.Creator = reviserId;   // 賦予 Creator/Reviser ID (Update 時 Service 層會處理 Reviser)
-
-								// 呼叫 Service
-								var articleId = await _contentService.UpsertContentAsync(articleDto, dto.BrandId, reviserId, orderSeq);
-								cleanLayoutItems.Add(new { type = "Article", contentId = articleId });
-								break;
-						}
-					}
-					catch (JsonException ex)
-					{
-						// 捕獲 JSON 轉換錯誤，記錄到 Console，並跳過此區塊
-						Console.Error.WriteLine($"[JSON CONFLICT] 無法解析區塊 {block.Type} (ID: {block.Id}) 的內容。錯誤: {ex.Message}");
-						continue; // 跳過此區塊，繼續下一個迴圈
-					}
-					catch (Exception ex)
-					{
-						// 捕獲任何其他非預期錯誤，例如 Upsert 邏輯中的 DB 錯誤
-						Console.Error.WriteLine($"[CONTENT SAVE ERROR] 儲存區塊 {block.Type} 失敗。錯誤: {ex.Message}");
-						continue; // 跳過此區塊
-					}
+					throw new UserFacingException(
+						await _db.SupBrandLayoutConfigs.AnyAsync(l => l.LayoutId == form.LayoutId && l.BrandId == form.BrandId, ct) ? Changed : NotFound);
 				}
+				layout = await _db.SupBrandLayoutConfigs.FirstAsync(l => l.LayoutId == form.LayoutId, ct);
+				oldItems = Parse(layout.LayoutJson);
+			}
 
-				// 4. 序列化乾淨的、只含 ID 的 JSON 骨架
-				string cleanLayoutJson = JsonSerializer.Serialize(cleanLayoutItems);
-				int finalLayoutId;
+			var own = await OwnItemsAsync(form.BrandId, layout.LayoutId, oldItems, ct);
+			var items = await SaveBlocksAsync(form, own, userId, now, ct);
+			await DeleteContentsAsync(own.Except(items), ct);
 
-				// 5. 將 JSON 骨架儲存到 SUP_BrandLayoutConfig
-				if (dto.LayoutId.HasValue && dto.LayoutId.Value > 0)
+			layout.LayoutJson = JsonSerializer.Serialize(items, JsonOptions);
+			await _db.SaveChangesAsync(ct);
+			if (layout.IsActive) await SyncBannerAsync(form.BrandId, items, ct);
+			await transaction.CommitAsync(ct);
+			return (layout.LayoutId, errors);
+		}
+
+		private async Task<List<FieldError>> CheckAsync(BrandLayoutEditDto form, string name, CancellationToken ct)
+		{
+			if (!await _db.SupBrands.AnyAsync(b => b.BrandId == form.BrandId, ct))
+				throw new UserFacingException("找不到這個品牌，可能已經被刪除");
+			if (form.Blocks.Count > MaxBlocks)
+				throw new UserFacingException($"一個版面最多 {MaxBlocks} 個區塊");
+			if (form.Blocks.Count(b => b.Type == BrandBlockTypes.Banner) > 1)
+				throw new UserFacingException("品牌頁只有一個橫幅位置，請刪掉多的橫幅");
+
+			var errors = new List<FieldError>();
+			if (await _db.SupBrandLayoutConfigs.AnyAsync(l => l.BrandId == form.BrandId && l.LayoutVersion == name && l.LayoutId != form.LayoutId, ct))
+				errors.Add(new FieldError(nameof(form.LayoutVersion), $"已經有「{name}」這個版本，請換一個名稱"));
+
+			for (var i = 0; i < form.Blocks.Count; i++)
+			{
+				var block = form.Blocks[i];
+				void Add(string field, string message) => errors.Add(new FieldError($"Blocks[{i}].{field}", message));
+
+				switch (block.Type)
 				{
-					// 更新現有的 Layout 紀錄
-					await _repo.UpdateLayoutJsonAsync(dto.LayoutId.Value, cleanLayoutJson, dto.LayoutVersion, reviserId);
-					finalLayoutId = dto.LayoutId.Value;
+					case BrandBlockTypes.Banner:
+						if (block.FileId is not { } fileId || !await _db.SysAssetFiles.AnyAsync(f => f.FileId == fileId && !f.IsDeleted, ct))
+							Add(nameof(block.FileId), block.FileId == null ? "請選擇橫幅圖片" : "這張圖片已經從系統檔案刪除，請換一張");
+						block.LinkUrl = string.IsNullOrWhiteSpace(block.LinkUrl) ? null : block.LinkUrl.Trim();
+						if (block.LinkUrl != null && (block.LinkUrl.Length > MaxLinkLength || !SafeLink.IsAllowed(block.LinkUrl)))
+							Add(nameof(block.LinkUrl), $"請填 http://、https:// 開頭的網址或站內路徑（例如 /products），最多 {MaxLinkLength} 字");
+						break;
+
+					case BrandBlockTypes.Accordion or BrandBlockTypes.Article:
+						block.Title = block.Title?.Trim() ?? "";
+						if (block.Title.Length == 0) Add(nameof(block.Title), "請填標題");
+						else if (block.Title.Length > MaxTitleLength) Add(nameof(block.Title), $"標題最多 {MaxTitleLength} 字");
+						if (block.Content?.Length > HtmlWhitelist.MaxLength) Add(nameof(block.Content), $"內容過長，最多 {HtmlWhitelist.MaxLength:N0} 字（含格式）");
+						else block.Content = HtmlWhitelist.SanitizeRich(block.Content);
+						break;
+
+					default:
+						throw new UserFacingException($"第 {i + 1} 個區塊的種類不支援，請重新整理再試");
+				}
+			}
+			return errors;
+		}
+
+		/// <summary>只屬於這個版本的重點說明與文章。早期複製版本時會共用同一筆內容，那些不能改也不能刪</summary>
+		private async Task<List<LayoutItem>> OwnItemsAsync(int brandId, int layoutId, List<LayoutItem> items, CancellationToken ct)
+		{
+			var others = (await _db.SupBrandLayoutConfigs
+					.Where(l => l.BrandId == brandId && l.LayoutId != layoutId).Select(l => l.LayoutJson).ToListAsync(ct))
+				.SelectMany(Parse)
+				.ToList();
+			return items
+				.Where(i => !i.Is(BrandBlockTypes.Banner) && !others.Any(o => o.Is(i.Type) && o.ContentId == i.ContentId))
+				.Select(i => new LayoutItem(i.Type, i.ContentId))
+				.Distinct()
+				.ToList();
+		}
+
+		// 屬於這個版本的內容就地更新，其他一律新增，順序照表單
+		private async Task<List<LayoutItem>> SaveBlocksAsync(BrandLayoutEditDto form, List<LayoutItem> own, int userId, DateTime now, CancellationToken ct)
+		{
+			var accordionIds = IdsOf(own, BrandBlockTypes.Accordion);
+			var articleIds = IdsOf(own, BrandBlockTypes.Article);
+			var accordions = await _db.SupBrandAccordionContents.Where(c => accordionIds.Contains(c.ContentId)).ToDictionaryAsync(c => c.ContentId, ct);
+			var articles = await _db.SupBrandArticles.Where(c => articleIds.Contains(c.ContentId)).ToDictionaryAsync(c => c.ContentId, ct);
+
+			var saved = new List<Func<LayoutItem>>();
+			for (var i = 0; i < form.Blocks.Count; i++)
+			{
+				var block = form.Blocks[i];
+				if (block.Type == BrandBlockTypes.Banner)
+				{
+					saved.Add(() => new LayoutItem(block.Type, block.FileId!.Value, block.LinkUrl));
+				}
+				else if (block.Type == BrandBlockTypes.Accordion)
+				{
+					// Remove：同一筆內容在表單裡出現兩次時，第二次當成新的
+					if (accordions.Remove(block.ContentId, out var row))
+					{
+						row.Reviser = userId;
+						row.RevisedDate = now;
+					}
+					else
+					{
+						row = new SupBrandAccordionContent { BrandId = form.BrandId, Creator = userId, CreatedDate = now };
+						_db.SupBrandAccordionContents.Add(row);
+					}
+					row.ContentTitle = block.Title;
+					row.Content = block.Content;
+					row.OrderSeq = i;
+					row.IsActive = block.IsActive;
+					saved.Add(() => new LayoutItem(block.Type, row.ContentId));
 				}
 				else
 				{
-					// 建立一筆新的 Layout 紀錄
-					finalLayoutId = await _repo.CreateLayoutJsonAsync(dto.BrandId, cleanLayoutJson, dto.LayoutVersion, reviserId);
+					if (articles.Remove(block.ContentId, out var row))
+					{
+						row.Reviser = userId;
+						row.RevisedDate = now;
+					}
+					else
+					{
+						row = new SupBrandArticle { BrandId = form.BrandId, Creator = userId, CreatedDate = now };
+						_db.SupBrandArticles.Add(row);
+					}
+					row.ContentTitle = block.Title;
+					row.Content = block.Content;
+					row.OrderSeq = i;
+					row.IsActive = block.IsActive;
+					saved.Add(() => new LayoutItem(block.Type, row.ContentId));
 				}
+			}
 
-				// 6. 如果所有操作都成功，提交交易
-				await transaction.CommitAsync();
-				return finalLayoutId;
-			}
-			catch (Exception)
-			{
-				// 7. 如果任何一步失敗，回滾所有資料庫操作
-				await transaction.RollbackAsync();
-				throw; // 向上拋出異常，讓 Controller 知道發生了錯誤
-			}
+			// 新增的內容存檔後才有編號
+			await _db.SaveChangesAsync(ct);
+			return saved.Select(item => item()).ToList();
+		}
+
+		private async Task DeleteContentsAsync(IEnumerable<LayoutItem> removed, CancellationToken ct)
+		{
+			var items = removed.ToList();
+			var accordionIds = IdsOf(items, BrandBlockTypes.Accordion);
+			var articleIds = IdsOf(items, BrandBlockTypes.Article);
+			if (accordionIds.Count > 0) await _db.SupBrandAccordionContents.Where(c => accordionIds.Contains(c.ContentId)).ExecuteDeleteAsync(ct);
+			if (articleIds.Count > 0) await _db.SupBrandArticles.Where(c => articleIds.Contains(c.ContentId)).ExecuteDeleteAsync(ct);
 		}
 
 		#endregion
+
+		#region 啟用、停用、刪除
+
+		public async Task ActivateAsync(int brandId, int layoutId, int userId, CancellationToken ct = default)
+		{
+			var now = TaiwanTime.Now;
+			await using var transaction = await _db.Database.BeginTransactionAsync(ct);
+			var json = await _db.SupBrandLayoutConfigs
+				.Where(l => l.LayoutId == layoutId && l.BrandId == brandId).Select(l => l.LayoutJson).FirstOrDefaultAsync(ct)
+				?? throw new UserFacingException(NotFound);
+
+			// 停用原本的與啟用這一個寫在同一句，中間不會有「一個都沒啟用」或「兩個都啟用」的時候
+			await _db.SupBrandLayoutConfigs
+				.Where(l => l.BrandId == brandId && (l.IsActive || l.LayoutId == layoutId))
+				.ExecuteUpdateAsync(set => set
+					.SetProperty(l => l.IsActive, l => l.LayoutId == layoutId)
+					.SetProperty(l => l.Reviser, userId)
+					.SetProperty(l => l.RevisedDate, now), ct);
+			await SyncBannerAsync(brandId, Parse(json), ct);
+			await transaction.CommitAsync(ct);
+		}
+
+		// 前台的橫幅跟著啟用中的版本；版本裡沒有橫幅，前台就不顯示
+		private Task SyncBannerAsync(int brandId, List<LayoutItem> items, CancellationToken ct)
+		{
+			var fileId = items.FirstOrDefault(i => i.Is(BrandBlockTypes.Banner))?.ContentId;
+			return _db.SupBrands.Where(b => b.BrandId == brandId).ExecuteUpdateAsync(set => set.SetProperty(b => b.ImgId, fileId), ct);
+		}
+
+		public async Task DeactivateAsync(int brandId, int layoutId, int userId, CancellationToken ct = default)
+		{
+			var now = TaiwanTime.Now;
+			var updated = await _db.SupBrandLayoutConfigs
+				.Where(l => l.LayoutId == layoutId && l.BrandId == brandId)
+				.ExecuteUpdateAsync(set => set
+					.SetProperty(l => l.IsActive, false)
+					.SetProperty(l => l.Reviser, userId)
+					.SetProperty(l => l.RevisedDate, now), ct);
+			if (updated == 0) throw new UserFacingException(NotFound);
+		}
+
+		public async Task DeleteAsync(int brandId, int layoutId, CancellationToken ct = default)
+		{
+			await using var transaction = await _db.Database.BeginTransactionAsync(ct);
+			var layout = await _db.SupBrandLayoutConfigs.FirstOrDefaultAsync(l => l.LayoutId == layoutId && l.BrandId == brandId, ct)
+				?? throw new UserFacingException(NotFound);
+			var own = await OwnItemsAsync(brandId, layoutId, Parse(layout.LayoutJson), ct);
+
+			// 讀取之後才被啟用的也擋得到
+			if (await _db.SupBrandLayoutConfigs.Where(l => l.LayoutId == layoutId && !l.IsActive).ExecuteDeleteAsync(ct) == 0)
+				throw new UserFacingException("前台正在使用這個版本，請先啟用別的版本或停用它");
+			await DeleteContentsAsync(own, ct);
+			await transaction.CommitAsync(ct);
+		}
+
+		#endregion
+
+		private static long VersionOf(SupBrandLayoutConfig layout) => (layout.RevisedDate ?? layout.CreatedDate).Ticks;
 	}
 }

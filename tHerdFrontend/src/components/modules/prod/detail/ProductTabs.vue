@@ -66,7 +66,8 @@
         <div class="p-4">
           <h4>商品說明</h4>
           <p class="mb-3">{{ product.shortDesc }}</p>
-          <div v-html="product.fullDesc"></div>
+          <!-- 描述沒有 HTML 格式，用文字顯示（不用 v-html），保留換行 -->
+          <div class="full-desc">{{ product.fullDesc }}</div>
         </div>
       </div>
 
@@ -206,6 +207,10 @@ const groupedAttributes = computed(() => {
 </script>
 
 <style scoped>
+.full-desc {
+  white-space: pre-line;
+}
+
 .product-tabs {
   background: #fff;
   border-radius: 8px;

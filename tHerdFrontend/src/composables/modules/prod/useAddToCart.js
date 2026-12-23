@@ -45,7 +45,7 @@ export function useAddToCart() {
       }
 
       // 呼叫 API
-      const res = await ProductsApi.addToCart(payload)
+      await ProductsApi.addToCart(payload)
 
       // 立即刷新購物車紅點（Pinia）
       await cartStore.refreshCartCount()
@@ -58,7 +58,11 @@ export function useAddToCart() {
       )
     } catch (err) {
       console.error('❌ 加入購物車失敗', err)
-      showError('加入購物車失敗，請稍後再試')
+      showError(
+        err.response?.status === 401
+          ? '登入已過期，請重新登入後再加入購物車'
+          : err.response?.data?.message || '加入購物車失敗，請稍後再試'
+      )
     }
   }
 

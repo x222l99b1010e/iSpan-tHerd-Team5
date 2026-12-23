@@ -1,0 +1,80 @@
+@model AdFormDto
+<form asp-action="Save" method="post" novalidate>
+    <div class="modal-body">
+        <input type="hidden" asp-for="AdId" />
+        <input type="hidden" asp-for="Version" />
+        <div class="mb-3">
+            <span class="form-label d-block" data-help="輪播：首頁最上面的大圖，有標題、內容和按鈕。彈窗：進首頁時跳出的圖片。跑馬燈：頁面上方捲動的文字。存檔後不能改種類。">廣告種類</span>
+            @if (Model.AdId == 0)
+            {
+                foreach (var (value, text) in AdTypes.All)
+                {
+                    <div class="form-check form-check-inline">
+                        <input type="radio" class="form-check-input" asp-for="AdType" id="adType-@value" value="@value" />
+                        <label class="form-check-label" for="adType-@value">@text</label>
+                    </div>
+                }
+            }
+            else
+            {
+                <input type="hidden" asp-for="AdType" />
+                <span>@(AdTypes.All.Where(t => t.Value == Model.AdType).Select(t => t.Text).FirstOrDefault() ?? Model.AdType)</span>
+            }
+            <span asp-validation-for="AdType"></span>
+        </div>
+        <div class="mb-3">
+            <label asp-for="Title" class="form-label required"></label>
+            <input asp-for="Title" class="form-control" />
+            <div class="form-text" data-for="@AdTypes.Popup">彈窗只顯示圖片，標題是給後台辨識用的。</div>
+            <span asp-validation-for="Title"></span>
+        </div>
+        <div class="mb-3" data-for="@AdTypes.Carousel @AdTypes.Marquee">
+            <label asp-for="Content" class="form-label"></label>
+            <textarea asp-for="Content" class="form-control" rows="2"></textarea>
+            <span asp-validation-for="Content"></span>
+        </div>
+        <div class="row g-3 mb-3" data-for="@AdTypes.Carousel">
+            <div class="col-sm-4">
+                <label asp-for="ButtonText" class="form-label required"></label>
+                <input asp-for="ButtonText" class="form-control" placeholder="例如 立即搶購" />
+                <span asp-validation-for="ButtonText"></span>
+            </div>
+            <div class="col-sm-8">
+                <label asp-for="ButtonLink" class="form-label" data-help="按下按鈕要前往的頁面。站內頁面填 / 開頭的路徑，其他網站填完整網址。不填的話按了不會換頁。"></label>
+                <input asp-for="ButtonLink" class="form-control" placeholder="例如 /prod/products/search 或 https://…" />
+                <span asp-validation-for="ButtonLink"></span>
+            </div>
+        </div>
+        <div class="row g-3 mb-3">
+            <div class="col-sm-6">
+                <label asp-for="StartDate" class="form-label required"></label>
+                <input asp-for="StartDate" class="form-control" />
+                <span asp-validation-for="StartDate"></span>
+            </div>
+            <div class="col-sm-6">
+                <label asp-for="EndDate" class="form-label" data-help="當天整天都會顯示。不填就一直顯示。"></label>
+                <input asp-for="EndDate" class="form-control" />
+                <span asp-validation-for="EndDate"></span>
+            </div>
+        </div>
+        <div class="mb-3" data-for="@AdTypes.Carousel @AdTypes.Popup">
+            <span class="form-label required">圖片</span>
+            <partial name="_ImageField" model='("ImgId", Model.ImgId, Model.ImageUrl, "MKT", "Ad")' />
+        </div>
+        <div class="form-check form-switch">
+            <input asp-for="IsActive" class="form-check-input" role="switch" />
+            <label asp-for="IsActive" class="form-check-label" data-help="停用後前台不顯示這則廣告。"></label>
+        </div>
+        @if (Model.Audit != null)
+        {
+            <h6 class="dialog-section">建檔資訊</h6>
+            <dl class="info-list">
+                <partial name="_AuditInfo" model="Model.Audit" />
+            </dl>
+        }
+    </div>
+    <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+        <button type="submit" class="btn btn-primary">儲存</button>
+    </div>
+</form>

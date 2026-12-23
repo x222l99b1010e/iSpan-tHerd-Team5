@@ -7,6 +7,8 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Distributed;
+using Microsoft.IdentityModel.Tokens;
+using System.Net;
 using System.Net.Sockets;
 using System.Security.Claims;
 using System.Text;
@@ -81,6 +83,20 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 		private Task DeleteTwoFaSessionAsync(string sessionId)
 			=> _cache.RemoveAsync(TwoFaCacheKey(sessionId));
 
+		private static string TwoFaFailKey(string sessionId) => $"2fa:session:fail:{sessionId}";
+
+		// 6 位數驗證碼最多錯 5 次，超過就作廢
+		private const int MaxCodeAttempts = 5;
+
+		// 記一次驗證碼錯誤，回傳目前累計次數
+		private async Task<int> AddCodeFailureAsync(string key, TimeSpan ttl)
+		{
+			var count = int.TryParse(await _cache.GetStringAsync(key), out var n) ? n + 1 : 1;
+			await _cache.SetStringAsync(key, count.ToString(),
+				new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = ttl });
+			return count;
+		}
+
 		[AllowAnonymous]
 		[HttpGet("guest")]
 		public IActionResult Guest()
@@ -112,9 +128,10 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 		[HttpGet("ExternalLoginCallback")]
 		public async Task<IActionResult> ExternalLoginCallback([FromQuery] bool rememberMe = true, [FromQuery] string? redirect = "/")
 		{
+			redirect = SafeLocalPath(redirect);
 			var info = await _signInMgr.GetExternalLoginInfoAsync();
 			if (info == null)
-				return Redirect($"{(redirect ?? "/")}?login=failed");
+				return Redirect(LoginFailureUrl("failed", redirect));
 
 			// 取外部提供者 claims
 			var email = info.Principal.FindFirstValue(ClaimTypes.Email);
@@ -123,13 +140,18 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 			var displayName = info.Principal.FindFirstValue(ClaimTypes.Name) ?? (email ?? "");
 
 			if (string.IsNullOrWhiteSpace(email))
-				return Redirect($"{(redirect ?? "/")}?login=failed");
+				return Redirect(LoginFailureUrl("failed", redirect));
 
 			var signInResult = await _signInMgr.ExternalLoginSignInAsync(info.LoginProvider, info.ProviderKey, isPersistent: rememberMe);
 			ApplicationUser user;
 
 			if (!signInResult.Succeeded)
 			{
+				// Google 沒確認過這個 email，就不能用它建立或綁定帳號
+				var emailVerified = string.Equals(info.Principal.FindFirstValue("email_verified"), "true", StringComparison.OrdinalIgnoreCase);
+				if (!emailVerified)
+					return Redirect(LoginFailureUrl("failed", redirect));
+
 				// 沒綁定過 → 用 email 找；沒有就新建（對齊 register：IsActive / MemberRankId / ReferralCode）
 				user = await _userMgr.FindByEmailAsync(email);
 				if (user == null)
@@ -151,13 +173,18 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 					};
 					var createRes = await _userMgr.CreateAsync(user);
 					if (!createRes.Succeeded)
-						return Redirect($"{(redirect ?? "/")}?login=failed");
+						return Redirect(LoginFailureUrl("failed", redirect));
 
 					// 與 register 對齊：預設加入 Member 角色
 					try { await _userMgr.AddToRoleAsync(user, "Member"); } catch { /* 忽略失敗，不影響登入 */ }
 				}
 				else
 				{
+					// 員工帳號不自動綁定 Google，避免同 email 的 Google 帳號接管員工帳號
+					var existingRoles = await _userMgr.GetRolesAsync(user);
+					if (existingRoles.Any(r => r != "Member"))
+						return Redirect(LoginFailureUrl("failed", redirect));
+
 					// 帳號已存在但未有推薦碼 → 回填一次（與 register 規則一致）
 					if (string.IsNullOrEmpty(user.ReferralCode))
 					{
@@ -166,13 +193,13 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 					}
 					// 若帳號被停用
 					if (!user.IsActive)
-						return Redirect($"{(redirect ?? "/")}?login=disabled");
+						return Redirect(LoginFailureUrl("disabled", redirect));
 				}
 
 				// 綁定外部登入
 				var bindRes = await _userMgr.AddLoginAsync(user, info);
 				if (!bindRes.Succeeded)
-					return Redirect($"{(redirect ?? "/")}?login=failed");
+					return Redirect(LoginFailureUrl("failed", redirect));
 			}
 			else
 			{
@@ -180,7 +207,7 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 				user = await _userMgr.FindByLoginAsync(info.LoginProvider, info.ProviderKey)
 					   ?? await _userMgr.FindByEmailAsync(email);
 				if (user == null)
-					return Redirect($"{(redirect ?? "/")}?login=failed");
+					return Redirect(LoginFailureUrl("failed", redirect));
 
 				// 若已存在但沒推薦碼 → 也補上
 				if (string.IsNullOrEmpty(user.ReferralCode))
@@ -189,7 +216,7 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 					await _userMgr.UpdateAsync(user);
 				}
 				if (!user.IsActive)
-					return Redirect($"{(redirect ?? "/")}?login=disabled");
+					return Redirect(LoginFailureUrl("disabled", redirect));
 			}
 
 			// 發 JWT + Refresh（沿用既有）
@@ -209,34 +236,69 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 
 			return Redirect(target);
 		}
+
+		// Google 登入失敗時導回前台登入頁（原本導向相對路徑，會落在 API 主機上變成 404），帶原因讓前台顯示訊息
+		private string LoginFailureUrl(string reason, string? redirect)
+		{
+			var loginUrl = _cfg["Auth:FrontLoginUrl"] ?? "http://localhost:5173/user/login";
+			return $"{loginUrl}?login={reason}&redirect={Uri.EscapeDataString(SafeLocalPath(redirect))}";
+		}
+
+		// 寄給使用者的驗證連結用設定好的公開網址（Auth:ApiPublicBaseUrl）。請求的 Host 可以被偽造，
+		// 直接拿來組連結，信裡的連結就會指到別人的網站，連同驗證 token 一起送出去。沒設定時才退回用請求的網址（本機開發）
+		private string BuildConfirmEmailLink(string userId, string encodedToken)
+		{
+			var baseUrl = _cfg["Auth:ApiPublicBaseUrl"];
+			if (!string.IsNullOrWhiteSpace(baseUrl))
+				return $"{baseUrl.TrimEnd('/')}/api/auth/confirm-email?userId={Uri.EscapeDataString(userId)}&token={Uri.EscapeDataString(encodedToken)}";
+			return Url.ActionLink(nameof(ConfirmEmail), "Auth", new { userId, token = encodedToken }, Request.Scheme, Request.Host.ToString())!;
+		}
+
+		// 只接受站內相對路徑（"/" 開頭，不能是 "//" 或 "/\"），避免被導到外站
+		private static string SafeLocalPath(string? raw)
+			=> !string.IsNullOrWhiteSpace(raw) && raw.StartsWith('/') && !raw.StartsWith("//") && !raw.StartsWith("/\\") ? raw : "/";
+
 		public record RecaptchaVerifyResponse(bool success, decimal score, string action, DateTime challenge_ts, string hostname, string[]? errorCodes);
 
 		[AllowAnonymous]
 		[HttpPost("login")]
 		public async Task<IActionResult> Login([FromBody] LoginDto dto,
-	[FromServices] IHttpClientFactory httpClientFactory, IConfiguration cfg)
+	[FromServices] IHttpClientFactory httpClientFactory, IConfiguration cfg, [FromServices] ILogger<AuthController> logger)
 		{
 			if (string.IsNullOrWhiteSpace(dto?.Email) || string.IsNullOrWhiteSpace(dto?.Password))
 				return BadRequest(new { error_code = "missing_fields", message = "請輸入帳號與密碼" });
 
-			var user = await _userMgr.FindByEmailAsync(dto.Email.Trim());
-			if (user == null || !user.IsActive)
-				return Unauthorized(new { error_code = "not_found_or_inactive", message = "帳號不存在或已停用" });
+			// ---- 先驗 reCAPTCHA，再查帳號：沒通過機器人驗證就不能試出 email 有沒有註冊 ----
+			if (string.IsNullOrWhiteSpace(dto.RecaptchaToken))
+				return BadRequest(new { error_code = "recaptcha_failed", message = "reCAPTCHA 驗證失敗" });
 
-			// ---- 建議：先驗 recaptcha ----
 			var secret = cfg["Recaptcha:Secret"];
-			using (var http = httpClientFactory.CreateClient())
+			try
 			{
+				// 對外呼叫設 10 秒逾時；Google 沒回應或回傳格式不對，不讓整個登入變成 500
+				using var http = httpClientFactory.CreateClient();
+				using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
 				var content = new FormUrlEncodedContent(new Dictionary<string, string>
 				{
-					["secret"] = secret,
+					["secret"] = secret ?? "",
 					["response"] = dto.RecaptchaToken
 				});
-				var resp = await http.PostAsync("https://www.google.com/recaptcha/api/siteverify", content);
-				var json = await resp.Content.ReadFromJsonAsync<RecaptchaVerifyResponse>();
+				var resp = await http.PostAsync("https://www.google.com/recaptcha/api/siteverify", content, cts.Token);
+				var json = await resp.Content.ReadFromJsonAsync<RecaptchaVerifyResponse>(cancellationToken: cts.Token);
 				if (json is null || !json.success)
 					return BadRequest(new { error_code = "recaptcha_failed", message = "reCAPTCHA 驗證失敗" });
 			}
+			catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or NotSupportedException)
+			{
+				logger.LogWarning(ex, "reCAPTCHA 驗證服務呼叫失敗");
+				return StatusCode(StatusCodes.Status503ServiceUnavailable,
+					new { error_code = "recaptcha_unavailable", message = "人機驗證服務暫時無法使用，請稍後再試" });
+			}
+
+			// 帳號不存在、已停用、密碼錯誤都回同一個訊息
+			var user = await _userMgr.FindByEmailAsync(dto.Email.Trim());
+			if (user == null || !user.IsActive)
+				return Unauthorized(new { error_code = "bad_credentials", message = "帳號或密碼錯誤" });
 
 			// ---- 驗密碼（會計數與鎖定）----
 			var signIn = await _signInMgr.CheckPasswordSignInAsync(user, dto.Password, lockoutOnFailure: true);
@@ -265,16 +327,7 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 			}
 
 			if (!signIn.Succeeded)
-			{
-				var max = _signInMgr.Options.Lockout.MaxFailedAccessAttempts;
-				var remaining = Math.Max(0, max - user.AccessFailedCount);
-				return Unauthorized(new
-				{
-					error_code = "bad_credentials",
-					message = "帳號或密碼錯誤",
-					remainingAttempts = remaining
-				});
-			}
+				return Unauthorized(new { error_code = "bad_credentials", message = "帳號或密碼錯誤" });
 
 			// ★ 密碼正確 → 需要 2FA？
 			if (signIn.RequiresTwoFactor || user.TwoFactorEnabled)
@@ -315,6 +368,7 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 
 		private static string ForgotOtpKey(string email) => $"forgot:otp:{email.ToLower()}";
 		private static string ForgotThrottleKey(string email) => $"forgot:otp:throttle:{email.ToLower()}";
+		private static string ForgotFailKey(string email) => $"forgot:otp:fail:{email.ToLower()}";
 
 		[AllowAnonymous]
 		[HttpPost("forgot")]
@@ -340,6 +394,7 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 					AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10)
 				};
 				await _cache.SetStringAsync(ForgotOtpKey(email), code, options);
+				await _cache.RemoveAsync(ForgotFailKey(email)); // 新的驗證碼重新計算錯誤次數
 
 				// 節流 key，存活 60 秒
 				await _cache.SetStringAsync(throttleKey, "1",
@@ -364,12 +419,24 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 
 			var email = dto.Email.Trim();
 			var user = await _userMgr.FindByEmailAsync(email);
+			// 不透露帳號是否存在，和驗證碼錯誤回同一個訊息
 			if (user is null || !user.IsActive)
-				return Unauthorized(new { error = "帳號不存在或已停用" });
+				return BadRequest(new { error = "驗證碼錯誤或已過期" });
 
 			var cached = await _cache.GetStringAsync(ForgotOtpKey(email));
-			if (string.IsNullOrEmpty(cached) || !string.Equals(cached, dto.Code.Trim(), StringComparison.Ordinal))
+			if (string.IsNullOrEmpty(cached))
 				return BadRequest(new { error = "驗證碼錯誤或已過期" });
+			if (!string.Equals(cached, dto.Code.Trim(), StringComparison.Ordinal))
+			{
+				// 錯太多次就作廢這組驗證碼，要重新索取
+				if (await AddCodeFailureAsync(ForgotFailKey(email), TimeSpan.FromMinutes(10)) >= MaxCodeAttempts)
+				{
+					await _cache.RemoveAsync(ForgotOtpKey(email));
+					await _cache.RemoveAsync(ForgotFailKey(email));
+					return BadRequest(new { error = "驗證碼錯誤次數過多，請重新索取驗證碼" });
+				}
+				return BadRequest(new { error = "驗證碼錯誤或已過期" });
+			}
 
 			// 產生臨時密碼 & 重設
 			var tempPwd = GenerateMailPassword.GenerateTempPassword(12);
@@ -387,13 +454,18 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 
 			// 刪除 OTP（避免重放）
 			await _cache.RemoveAsync(ForgotOtpKey(email));
+			await _cache.RemoveAsync(ForgotFailKey(email));
+
+			// 密碼重設了，舊的登入狀態全部失效
+			await _refreshSvc.RevokeAllForUserAsync(user.Id, "password reset");
 
 			// 寄送臨時密碼
+			var loginUrl = WebUtility.HtmlEncode(_cfg["Auth:FrontLoginUrl"] ?? "http://localhost:5173/user/login");
 			var html = $@"
 <p>您的密碼已重設成功。</p>
 <p>臨時密碼如下（請妥善保管，並於登入後立刻修改）：</p>
 <pre style=""font-size:16px"">{tempPwd}</pre>
-<p>登入位置：<a href=""http://localhost:5173/user/login"">http://localhost:5173/user/login</a></p>";
+<p>登入位置：<a href=""{loginUrl}"">{loginUrl}</a></p>";
 			try { await _email.SendEmailAsync(email, "tHerd 臨時密碼", html); } catch { /* 可記 log */ }
 
 			return Ok(new { ok = true });
@@ -419,7 +491,16 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 			var code = dto.Code.Replace(" ", "").Replace("-", "");
 			var valid = await _userMgr.VerifyTwoFactorTokenAsync(user, TokenOptions.DefaultAuthenticatorProvider, code);
 			if (!valid)
+			{
+				// 錯太多次就作廢這次的 2FA 會話，要重新輸入帳密
+				if (await AddCodeFailureAsync(TwoFaFailKey(dto.TwoFactorSession), TimeSpan.FromMinutes(5)) >= MaxCodeAttempts)
+				{
+					await DeleteTwoFaSessionAsync(dto.TwoFactorSession);
+					await _cache.RemoveAsync(TwoFaFailKey(dto.TwoFactorSession));
+					return Unauthorized(new { error = "驗證碼錯誤次數過多，請重新登入" });
+				}
 				return BadRequest(new { error = "驗證碼錯誤或已過期" });
+			}
 
 			// （可選）成功後重置密碼失敗次數
 			await _userMgr.ResetAccessFailedCountAsync(user);
@@ -430,6 +511,7 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 
 			// 用完即丟，避免重放
 			await DeleteTwoFaSessionAsync(dto.TwoFactorSession);
+			await _cache.RemoveAsync(TwoFaFailKey(dto.TwoFactorSession));
 
 			return Ok(new
 			{
@@ -461,18 +543,23 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 			if (string.IsNullOrWhiteSpace(dto?.RefreshToken))
 				return BadRequest(new { error = "缺少 refresh token" });
 
-			// 1) 先驗證 refresh（新介面：回傳 userId 與 RefreshTokenInfo）
-			var (userId, current) = await _refreshSvc.ValidateAsync(dto.RefreshToken);
+			// 1) 先驗證 refresh（新介面：回傳 userId 與 RefreshTokenInfo）；無效、過期、已撤銷都回 401
+			string userId;
+			RefreshTokenInfo current;
+			try { (userId, current) = await _refreshSvc.ValidateAsync(dto.RefreshToken); }
+			catch (SecurityTokenException) { return Unauthorized(new { error = "refresh token 無效或已過期" }); }
 
 			// 2) 依 userId 取 Identity 使用者與角色，產新 access（新 jti）
-			var user = await _userMgr.FindByIdAsync(userId) ?? throw new InvalidOperationException("User not found");
-			if (!user.IsActive) return Unauthorized(new { error = "帳號不存在或已停用" });
+			var user = await _userMgr.FindByIdAsync(userId);
+			if (user == null || !user.IsActive) return Unauthorized(new { error = "帳號不存在或已停用" });
 
 			var roles = await _userMgr.GetRolesAsync(user);
 			var (accessToken, accessExpiresUtc, newJti) = _jwt.Generate(user, roles);
 
 			// 3) 旋轉 refresh（新介面：傳入 RefreshTokenInfo + userId）
-			var (newRefreshPlain, _) = await _refreshSvc.RotateAsync(current, newJti, user.Id);
+			string newRefreshPlain;
+			try { (newRefreshPlain, _) = await _refreshSvc.RotateAsync(current, newJti, user.Id); }
+			catch (SecurityTokenException) { return Unauthorized(new { error = "refresh token 無效或已過期" }); }
 
 			return Ok(new
 			{
@@ -493,8 +580,18 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 				return BadRequest(new { error = "缺少 refresh token" });
 
 			// 先驗證拿到 RefreshTokenInfo，再用其 Id 撤銷（介面不暴露 EF 實體）
-			var (_, current) = await _refreshSvc.ValidateAsync(dto.RefreshToken);
-			await _refreshSvc.RevokeAsync(current.Id, "user logout");
+			try
+			{
+				var (ownerId, current) = await _refreshSvc.ValidateAsync(dto.RefreshToken);
+				// 只能撤銷自己的 refresh token
+				if (ownerId != User.FindFirstValue("sub"))
+					return StatusCode(StatusCodes.Status403Forbidden, new { error = "只能登出自己的登入狀態" });
+				await _refreshSvc.RevokeAsync(current.Id, "user logout");
+			}
+			catch (SecurityTokenException)
+			{
+				// 已失效的 token 當作已經登出
+			}
 
 			return Ok(new { ok = true });
 		}
@@ -579,18 +676,12 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 			var tokenEncoded = WebEncoders.Base64UrlEncode(tokenBytes);
 
 			// 回到 SharedApi 的確認端點（下面會新增 ConfirmEmail）
-			var confirmUrl = Url.ActionLink(
-				action: nameof(ConfirmEmail),
-				controller: "Auth",
-				values: new { userId = user.Id, token = tokenEncoded },
-				protocol: Request.Scheme,
-				host: Request.Host.ToString()
-			);
+			var confirmUrl = BuildConfirmEmailLink(user.Id, tokenEncoded);
 
 			// 寄信
 			var subject = "請完成 tHerd 帳號的信箱驗證";
 			var html = $@"
-    <p>親愛的 {user.LastName}{user.FirstName} 您好：</p>
+    <p>親愛的 {WebUtility.HtmlEncode(user.LastName + user.FirstName)} 您好：</p>
     <p>請點擊以下連結完成信箱驗證：</p>
     <p><a href=""{confirmUrl}"">{confirmUrl}</a></p>
     <p>若不是您本人操作，請忽略本郵件。</p>";
@@ -606,10 +697,6 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 	[FromQuery] string token,
 	[FromQuery] string? redirect = "/")
 		{
-			// —— 工具函式：只允許相對路徑（避免外站跳轉）——
-			static string SafeRedirect(string? raw)
-				=> !string.IsNullOrWhiteSpace(raw) && raw.StartsWith("/") ? raw : "/";
-
 			// 記錄 rememberMe（支援 1/0/true/false），預設視為 true
 			var remember =
 				string.Equals(Request.Query["rememberMe"], "1", StringComparison.OrdinalIgnoreCase) ||
@@ -680,15 +767,18 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 				return Content(html, "text/html; charset=utf-8");
 			}
 
-			// 尚未確認才執行確認；已確認視為成功（避免重複點擊造成不友善）
-			if (!user.EmailConfirmed)
+			// 已經驗證過的帳號不再發登入憑證：這時不會檢查 token，發憑證等於任何人帶著 userId 就能登入
+			if (user.EmailConfirmed)
 			{
-				var result = await _userMgr.ConfirmEmailAsync(user, realToken);
-				if (!result.Succeeded)
-				{
-					var html = Html("驗證失敗", "<h1>驗證失敗</h1><p>連結無效或已過期，請重新索取驗證信。</p>", InfoWithVerified("0"));
-					return Content(html, "text/html; charset=utf-8");
-				}
+				var html = Html("信箱已驗證", "<h1>信箱已驗證</h1><p>這個信箱先前已完成驗證，請直接登入。</p>", InfoWithVerified("1"));
+				return Content(html, "text/html; charset=utf-8");
+			}
+
+			var result = await _userMgr.ConfirmEmailAsync(user, realToken);
+			if (!result.Succeeded)
+			{
+				var html = Html("驗證失敗", "<h1>驗證失敗</h1><p>連結無效或已過期，請重新索取驗證信。</p>", InfoWithVerified("0"));
+				return Content(html, "text/html; charset=utf-8");
 			}
 
 			// ✅ 確認成功 → 簽發 JWT + Refresh，讓前端 callback 儲存後自動導回個資頁
@@ -697,7 +787,7 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 			var (refreshPlain, _) = await _refreshSvc.IssueAsync(user.Id, jti);
 
 			// 將 redirect（若寄信時帶了）限制為相對路徑，並附帶 emailVerified=1
-			var safeRedirect = SafeRedirect(redirect);
+			var safeRedirect = SafeLocalPath(redirect);
 			// 在 redirect 後面加上 emailVerified=1（用最簡單方式拼接；若有現成 UrlHelper 可改用）
 			var redirectWithVerify = safeRedirect.Contains("?")
 				? $"{safeRedirect}&emailVerified=1"
@@ -731,7 +821,7 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 			var token = await _userMgr.GenerateEmailConfirmationTokenAsync(user);
 			var encoded = Microsoft.AspNetCore.WebUtilities.WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token));
 
-			var confirmUrl = Url.ActionLink(nameof(ConfirmEmail), "Auth", new { userId = user.Id, token = encoded }, Request.Scheme, Request.Host.ToString());
+			var confirmUrl = BuildConfirmEmailLink(user.Id, encoded);
 			await _email.SendEmailAsync(user.Email!, "請完成信箱驗證", $@"請點擊以下連結完成驗證：<a href=""{confirmUrl}"">{confirmUrl}</a>");
 
 			return Ok(new { ok = true });
@@ -781,10 +871,16 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 
 		[Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
 		[HttpPost("2fa/disable")]
-		public async Task<IActionResult> TwoFaDisable()
+		public async Task<IActionResult> TwoFaDisable([FromBody] TwoFaEnableDto? dto)
 		{
 			var user = await _userMgr.GetUserAsync(User);
 			if (user == null) return Unauthorized();
+			// 關閉前要輸入驗證器上的驗證碼，只拿到 access token 的人不能直接關掉
+			if (string.IsNullOrWhiteSpace(dto?.Code)) return BadRequest(new { error = "請輸入驗證器上的 6 位數驗證碼" });
+			var code = dto.Code.Replace(" ", "").Replace("-", "");
+			if (!await _userMgr.VerifyTwoFactorTokenAsync(user, TokenOptions.DefaultAuthenticatorProvider, code))
+				return BadRequest(new { error = "驗證碼錯誤，請重試" });
+
 			await _userMgr.SetTwoFactorEnabledAsync(user, false);
 			return Ok(new { ok = true });
 		}

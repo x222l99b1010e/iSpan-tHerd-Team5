@@ -8,20 +8,17 @@ public class PageTitleViewComponent : ViewComponent
     public PageTitleViewComponent(ISysProgramConfigRepository menu) => _menu = menu;
 
     /// <summary>
-    /// 取得頁面名稱
+    /// 目前頁面在選單上的名稱；選單上沒有這一頁（新增、編輯、明細）時用 fallback
     /// </summary>
-    /// <returns></returns>
-    public async Task<IViewComponentResult> InvokeAsync()
+    public async Task<IViewComponentResult> InvokeAsync(string? fallback = null)
     {
         var area = RouteData.Values["area"]?.ToString()
                    ?? HttpContext.GetRouteValue("area")?.ToString() ?? "";
         var controller = RouteData.Values["controller"]?.ToString() ?? "";
         var action = RouteData.Values["action"]?.ToString() ?? "Index";
 
-        // 先 await 取得模組清單
         var modules = await _menu.GetSidebarAsync();
 
-        // 在 Items 裡找出目前的程式
         var current = modules
             .SelectMany(m => m.Items)
             .FirstOrDefault(i =>
@@ -29,8 +26,6 @@ public class PageTitleViewComponent : ViewComponent
                 string.Equals(i.Controller ?? "", controller, StringComparison.OrdinalIgnoreCase) &&
                 string.Equals(i.ActionName ?? "", action, StringComparison.OrdinalIgnoreCase));
 
-        var title = current?.ProgName ?? "";
-
-        return Content(title);
+        return Content(current?.ProgName ?? fallback ?? "");
     }
 }

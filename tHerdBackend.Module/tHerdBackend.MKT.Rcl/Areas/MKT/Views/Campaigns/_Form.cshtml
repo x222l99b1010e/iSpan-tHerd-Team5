@@ -1,0 +1,46 @@
+@model CampaignFormDto
+<form asp-action="Save" method="post" novalidate>
+    <div class="modal-body">
+        <input type="hidden" asp-for="CampaignId" />
+        <input type="hidden" asp-for="Version" />
+        <div class="mb-3">
+            <label asp-for="CampaignName" class="form-label required"></label>
+            <input asp-for="CampaignName" class="form-control" />
+            <span asp-validation-for="CampaignName"></span>
+        </div>
+        <div class="mb-3">
+            <label asp-for="CampaignDescription" class="form-label"></label>
+            <textarea asp-for="CampaignDescription" class="form-control" rows="2"></textarea>
+            <span asp-validation-for="CampaignDescription"></span>
+        </div>
+        <div class="row g-3 mb-3">
+            <div class="col-sm-6">
+                <label asp-for="StartDate" class="form-label required"></label>
+                <input asp-for="StartDate" class="form-control" />
+                <span asp-validation-for="StartDate"></span>
+            </div>
+            <div class="col-sm-6">
+                <label asp-for="EndDate" class="form-label" data-help="當天整天都算活動期間。不填就沒有結束日。底下啟用中的優惠券不能超過這一天。"></label>
+                <input asp-for="EndDate" class="form-control" />
+                <span asp-validation-for="EndDate"></span>
+            </div>
+        </div>
+        <div class="form-check form-switch">
+            <input asp-for="IsActive" class="form-check-input" role="switch" />
+            <label asp-for="IsActive" class="form-check-label" data-help="停用後前台不顯示這個活動，也不能再加新的優惠券。底下已經有的優惠券不會一起停用。"></label>
+        </div>
+        @if (Model.Audit != null)
+        {
+            <h6 class="dialog-section">建檔資訊</h6>
+            <dl class="info-list">
+                <dt>優惠券</dt>
+                <dd>@Model.CouponCount 張</dd>
+                <partial name="_AuditInfo" model="Model.Audit" />
+            </dl>
+        }
+    </div>
+    <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+        <button type="submit" class="btn btn-primary">儲存</button>
+    </div>
+</form>

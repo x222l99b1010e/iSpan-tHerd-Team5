@@ -27,7 +27,7 @@ namespace tHerdBackend.Infra.Repository.SUP
 			if (!string.IsNullOrWhiteSpace(altText))
 				q = q.Where(f => f.AltText == altText);
 
-			// 排序規則現在用 CreatedDate（可視你需求調整）
+			// 依 CreatedDate 排序
 			var urls = await q.OrderBy(f => f.CreatedDate)
 							  .Select(f => f.FileUrl)
 							  .ToListAsync(ct);

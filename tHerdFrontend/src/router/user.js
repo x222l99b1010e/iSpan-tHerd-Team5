@@ -25,7 +25,7 @@ export default [
     path: '/user/me',
     name: 'userme',
     component: () => import('@/pages/modules/user/UserMe.vue'),
-    meta: { title: '我的帳戶', requiresAuth: false },
+    meta: { title: '我的帳戶', requiresAuth: true },
   },
   { path: '/user/login/callback', 
     name: 'userlogincallback', 

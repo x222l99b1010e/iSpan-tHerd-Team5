@@ -1,0 +1,76 @@
+@model List<NutritionOptionDto>
+@{
+    ViewData["Title"] = "營養素管理";
+    ViewData["MenuController"] = "Nutritions";
+}
+
+<div class="card mb-4">
+    <div class="card-header list-head">
+        <h6 class="m-0">營養素清單</h6>
+        <div class="list-actions">
+            <a asp-controller="Nutritions" asp-action="Index" class="btn btn-outline-secondary"><i class="fa-solid fa-arrow-left me-1"></i>食材清單</a>
+            <button type="button" id="btnBulkRemove" class="btn btn-outline-danger"><i class="fa-solid fa-trash-can me-1"></i>刪除勾選</button>
+            <button type="button" id="btnCreate" class="btn btn-primary"><i class="fa-solid fa-plus me-1"></i>新增營養素</button>
+        </div>
+    </div>
+    <div class="card-body list-wait">
+        <div class="list-toolbar">
+            <div class="input-group">
+                <label class="input-group-text" for="keyword">關鍵字</label>
+                <input type="text" id="keyword" class="form-control" placeholder="營養素名稱" maxlength="100">
+            </div>
+            <div class="input-group">
+                <label class="input-group-text" for="categoryId">分類</label>
+                <select id="categoryId" class="form-select" asp-items="@(new SelectList(Model, "Id", "Name"))">
+                    <option value="">全部</option>
+                </select>
+            </div>
+            <div class="input-group">
+                <label class="input-group-text" for="popular">常用</label>
+                <select id="popular" class="form-select">
+                    <option value="">全部</option>
+                    <option value="true">常用</option>
+                    <option value="false">一般</option>
+                </select>
+            </div>
+            <button type="button" id="btnSearch" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass me-1"></i>查詢</button>
+        </div>
+
+        <table id="analyteTable" class="grid-select w-100">
+            <thead>
+                <tr>
+                    <th><input type="checkbox" data-check-all class="form-check-input" aria-label="全選這一頁" /></th>
+                    <th>營養素</th>
+                    <th>分類</th>
+                    <th>預設單位</th>
+                    <th data-help="在編輯視窗勾選。前台目前還沒有使用這個標記。">常用</th>
+                    <th data-help="有幾個食材的營養數值用到它；有在用的不能刪除。">使用的食材</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/_content/tHerdBackend.UIKit.Rcl/js/crud-list.js" asp-append-version="true"></script>
+    <script>
+        $(function () {
+            tHerd.crudList('#analyteTable', {
+                noun: '營養素',
+                key: 'analyteId',
+                label: 'analyteName',
+                url: { list: '@Url.Action("List")', form: '@Url.Action("Form")', remove: '@Url.Action("Delete")' },
+                fields: { keyword: '#keyword', categoryId: '#categoryId', popular: '#popular' },
+                order: [[2, 'asc']],
+                columns: [
+                    { data: 'analyteName', className: 'cell-wrap', render: tHerd.cell.text },
+                    { data: 'categoryName', render: tHerd.cell.text },
+                    { data: 'defaultUnit', orderable: false, render: tHerd.cell.text },
+                    { data: 'isPopular', render: popular => popular ? '<span class="badge badge-tag">常用</span>' : '' },
+                    { data: 'usedCount', className: 'text-end', render: (count, type) => type === 'display' ? count.toLocaleString('zh-TW') : count }
+                ]
+            });
+        });
+    </script>
+}

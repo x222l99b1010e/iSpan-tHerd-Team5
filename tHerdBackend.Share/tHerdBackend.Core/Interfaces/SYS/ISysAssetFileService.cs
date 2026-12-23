@@ -1,57 +1,29 @@
-﻿using tHerdBackend.Core.DTOs;
+using tHerdBackend.Core.DTOs;
 using tHerdBackend.Core.DTOs.Common;
 using tHerdBackend.Core.DTOs.SYS;
+using tHerdBackend.Core.Web_Datatables;
 
 namespace tHerdBackend.Core.Interfaces.SYS
 {
-    /// <summary>
-    /// 系統資產（圖片與資料夾）服務層介面
-    /// </summary>
-    public interface ISysAssetFileService
-    {
-        // ============================================================
-        //  檔案 / 圖片操作
-        // ============================================================
+	/// <summary>圖庫的檔案與資料夾</summary>
+	public interface ISysAssetFileService
+	{
+		Task<(int Total, int Filtered, List<AssetRowDto> Rows, Dictionary<string, int> Counts)> GetListAsync(AssetFilter filter, ListQuery list, CancellationToken ct = default);
 
-        Task AddLocalFileAsync(AssetFileUploadDto uploadDto, AssetFileDetailsDto meta, string fileUrl, CancellationToken ct = default);
-        Task<object> AddFilesAsync(AssetFileUploadDto uploadDto, CancellationToken ct = default);
-        Task<PagedResult<SysAssetFileDto>> GetPagedFilesAsync(ImageFilterQueryDto query, CancellationToken ct = default);
-        Task<List<SysAssetFileDto>> GetFilesByProg(string moduleId, string progId, CancellationToken ct = default);
-        Task<SysAssetFileDto?> GetFileById(int id, CancellationToken ct = default);
-        Task<object> UpdateImageMeta(SysAssetFileDto dto, CancellationToken ct = default);
-        Task<bool> UpdateFileMetaField(FileMetaUpdateDto model);
-        Task<object> DeleteImage(int fileId, CancellationToken ct = default);
-        Task<object> DeleteImages(List<int> ids, CancellationToken ct = default);
-        Task<object> BatchDelete(List<int> ids, CancellationToken ct = default);
-        Task<object> BatchSetActive(BatchActiveRequest req);
-        Task<object> CleanOrphanCloudinaryFiles(CancellationToken ct = default);
+		/// <summary>某個模組、程式資料夾裡啟用中的圖片，新的在前（選擇圖片視窗用）</summary>
+		Task<PagedResult<SysAssetFileDto>> GetPickPageAsync(AssetPickQuery query, CancellationToken ct = default);
 
-        // ============================================================
-        //  資料夾操作
-        // ============================================================
+		Task<SysAssetFileDto?> GetFileById(int id, CancellationToken ct = default);
+		Task<AssetFormDto?> GetFormAsync(int id, CancellationToken ct = default);
+		Task<string> SaveAsync(AssetEditDto form, CancellationToken ct = default);
+		Task<AssetUploadResult> UploadAsync(AssetFileUploadDto upload, CancellationToken ct = default);
+		Task<string> SetActiveAsync(IReadOnlyCollection<int> ids, bool isActive, CancellationToken ct = default);
+		Task<string> MoveAsync(IReadOnlyCollection<int> ids, int folderId, CancellationToken ct = default);
+		Task<string> DeleteAsync(IReadOnlyCollection<int> ids, CancellationToken ct = default);
 
-        Task<object> CreateFolderAsync(string folderName, int? parentId);
-        Task<object> RenameFolder(SysFolderDto dto);
-        Task<object> DeleteFolder(int folderId);
-        Task<List<SysFolderDto>> GetSubFoldersAsync(int? parentId);
-        Task<object> GetTreeData();
-        Task<object> GetAllFolders();
-        Task<object> MoveToFolder(MoveRequestDto dto);
-
-        // ============================================================
-        //  檔案總管整合查詢
-        // ============================================================
-
-        Task<object> GetPagedFolderItems(
-            int? parentId = null,
-            string? keyword = "",
-            int? start = null,
-            int? length = null,
-            int draw = 1,
-            string? orderColumn = "Name",
-            string? orderDir = "asc"
-        );
-
-        Task<object> GetBreadcrumbPath(int folderId);
-    }
+		Task<List<AssetFolderDto>> GetFoldersAsync(CancellationToken ct = default);
+		Task<FolderFormDto?> GetFolderFormAsync(int? id, int? parentId, CancellationToken ct = default);
+		Task<(string Message, List<FieldError> Errors)> SaveFolderAsync(FolderEditDto form, CancellationToken ct = default);
+		Task<string> DeleteFolderAsync(int id, CancellationToken ct = default);
+	}
 }

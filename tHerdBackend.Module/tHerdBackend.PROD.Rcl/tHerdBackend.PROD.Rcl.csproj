@@ -8,33 +8,11 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Remove="Areas\PROD\Views\PartialView\**" />
-    <Content Remove="Areas\PROD\Views\PartialView\**" />
-    <EmbeddedResource Remove="Areas\PROD\Views\PartialView\**" />
-    <None Remove="Areas\PROD\Views\PartialView\**" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Compile Remove="Areas\HomeController1.cs" />
-  </ItemGroup>
-
-  <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Folder Include="Areas\PROD\ViewModels\" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <PackageReference Include="ExcelDataReader" Version="3.7.0" />
-    <PackageReference Include="ExcelDataReader.DataSet" Version="3.7.0" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\tHerdBackend.StyleMain\tHerdBackend.UIKit.Rcl\tHerdBackend.UIKit.Rcl.csproj" />
   </ItemGroup>
-
-
 
 </Project>

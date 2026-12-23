@@ -8,5 +8,5 @@ public record CouponWalletItemDto(
 	string Status,
 	//bool Usable,
 	bool IsUsable,
-	tHerdBackend.Core.DTOs.MKT.MktCouponDto coupon // ★ 內嵌券 DTO
+	tHerdBackend.Core.DTOs.MKT.MktCouponDto coupon // 內嵌券 DTO
 );

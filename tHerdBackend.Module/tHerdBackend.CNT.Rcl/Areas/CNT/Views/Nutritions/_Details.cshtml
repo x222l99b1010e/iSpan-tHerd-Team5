@@ -1,0 +1,70 @@
+@model FoodDetailsDto
+@using System.Globalization
+@{
+    var food = Model.Food;
+    string Text(string? value) => string.IsNullOrEmpty(value) ? "－" : value;
+    // 沒有資料顯示「－」，和實際的 0 分開
+    string Number(decimal? value) => value?.ToString("#,0.######", CultureInfo.InvariantCulture) ?? "－";
+}
+<div class="modal-body">
+    <dl class="info-list">
+        <dt>整合編號</dt>
+        <dd>@food.IntegrationCode</dd>
+        <dt>食品分類</dt>
+        <dd>@Model.CategoryName</dd>
+        <dt>資料類別</dt>
+        <dd>@Model.DataTypeName</dd>
+        <dt>俗名</dt>
+        <dd>@Text(food.AliasName)</dd>
+        <dt>英文名稱</dt>
+        <dd>@Text(food.SampleNameEn)</dd>
+        <dt>內容物描述</dt>
+        <dd>@Text(food.ContentDesc)</dd>
+        <dt>廢棄率</dt>
+        <dd>@(food.WasteRate == null ? "－" : $"{Number(food.WasteRate)}%")</dd>
+        <dt>一單位重量</dt>
+        <dd>@Text(Model.Values.UnitWeight)</dd>
+    </dl>
+    <h6 class="dialog-section">營養數值</h6>
+    @if (Model.Values.Count == 0)
+    {
+        <p class="text-muted mb-0">這個食材還沒有營養數值。</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>營養素</th>
+                        <th>單位</th>
+                        <th class="text-end">每 100 克含量</th>
+                        <th class="text-end">樣本數</th>
+                        <th class="text-end">標準差</th>
+                        <th class="text-end" data-help="一單位食材裡含有多少，一單位的重量見上方「一單位重量」。">每單位含量</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var group in Model.Values.Groups)
+                    {
+                        <tr><th colspan="6" scope="colgroup">@group.CategoryName</th></tr>
+                        @foreach (var row in group.Rows)
+                        {
+                            <tr>
+                                <td>@row.AnalyteName</td>
+                                <td>@Text(row.Unit)</td>
+                                <td class="text-end">@Number(row.ValuePer100g)</td>
+                                <td class="text-end">@Text(row.SampleCount?.ToString())</td>
+                                <td class="text-end">@Number(row.StdDev)</td>
+                                <td class="text-end">@Number(row.ValuePerServing)</td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+<div class="modal-footer">
+    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">關閉</button>
+</div>

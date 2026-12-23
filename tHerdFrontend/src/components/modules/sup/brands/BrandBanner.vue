@@ -25,6 +25,7 @@
 <script setup>
 import { ref, computed } from 'vue'
 import Swal from 'sweetalert2'
+import { isSafeLink } from '@/utils/safeLink'
 
 // === Props ===
 const props = defineProps({
@@ -40,7 +41,7 @@ const props = defineProps({
 
 // === 狀態 ===
 const showTip = ref(false)
-const hasLink = computed(() => !!props.linkUrl)
+const hasLink = computed(() => isSafeLink(props.linkUrl))
 const isExternal = computed(() => {
   if (!props.linkUrl) return false
   const origin = window.location.origin
@@ -97,10 +98,10 @@ function handleClick() {
       color: '#333',
       reverseButtons: true,
     }).then((result) => {
-      if (result.isConfirmed) window.open(props.linkUrl, '_blank')
+      if (result.isConfirmed) window.open(props.linkUrl.trim(), '_blank', 'noopener,noreferrer')
     })
   } else {
-    window.location.href = props.linkUrl
+    window.location.href = props.linkUrl.trim()
   }
 }
 </script>

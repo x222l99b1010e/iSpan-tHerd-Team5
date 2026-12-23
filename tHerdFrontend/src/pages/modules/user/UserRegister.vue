@@ -170,7 +170,7 @@
             <li>訂單追蹤｜即時客服</li>
           </ul>
           <!-- 一鍵註冊 CTA -->
-<div class="promo-cta">
+<div v-if="isDev" class="promo-cta">
   <button
     class="btn btn-primary w-100"
     :disabled="busy"
@@ -348,14 +348,27 @@ function goLogin() {
   router.replace({ name: 'userlogin', query: { email: email.value } })
 }
 
-// ✅ 自動填入你指定的註冊資料
+// 一鍵填入測試註冊資料：只在 npm run dev 時有，正式版沒有這個按鈕、bundle 裡也沒有這些資料
+const isDev = import.meta.env.DEV
+const DEV_REGISTER_DATA = import.meta.env.DEV
+  ? {
+      lastName: '簡',
+      firstName: '郡逸',
+      email: 'therd9513@gmail.com',
+      password: 'iSpan0919~',
+      phoneNumber: '0900000007',
+      usedReferralCode: 'REF-C68D52B4',
+    }
+  : null
+
 function quickFillRegister() {
-  lastName.value = '簡'
-  firstName.value = '郡逸'
-  email.value = 'therd9513@gmail.com'
-  password.value = 'iSpan0919~'
-  phoneNumber.value = '0900000007'
-  usedReferralCode.value = 'REF-C68D52B4'
+  if (!DEV_REGISTER_DATA) return
+  lastName.value = DEV_REGISTER_DATA.lastName
+  firstName.value = DEV_REGISTER_DATA.firstName
+  email.value = DEV_REGISTER_DATA.email
+  password.value = DEV_REGISTER_DATA.password
+  phoneNumber.value = DEV_REGISTER_DATA.phoneNumber
+  usedReferralCode.value = DEV_REGISTER_DATA.usedReferralCode
   gender.value = gender.value || '男' // 若沒選就維持預設男
 
   // 讓所有欄位呈現 touched 狀態，立即顯示驗證結果

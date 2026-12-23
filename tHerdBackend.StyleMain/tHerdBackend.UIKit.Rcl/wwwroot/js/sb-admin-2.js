@@ -44,12 +44,12 @@
     }
   });
 
-  // Smooth scrolling using jQuery easing
+  // 回到頂端
   $(document).on('click', 'a.scroll-to-top', function(e) {
     var $anchor = $(this);
     $('html, body').stop().animate({
       scrollTop: ($($anchor.attr('href')).offset().top)
-    }, 1000, 'easeInOutExpo');
+    }, 400);
     e.preventDefault();
   });
 

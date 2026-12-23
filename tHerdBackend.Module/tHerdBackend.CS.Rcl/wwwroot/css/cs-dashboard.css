@@ -1,0 +1,121 @@
+/* 儀表板專用：工具列排法與圖表尺寸 */
+.dash-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .625rem 1.5rem;
+    padding: .75rem 1.25rem;
+}
+
+.dash-toolbar .form-select,
+.dash-head .form-select {
+    width: auto;
+}
+
+.dash-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+}
+
+.dash-updated {
+    margin: .375rem 0 1rem;
+    font-size: .8125rem;
+    color: var(--admin-neutral);
+}
+
+/* 標題在左，控制項靠右 */
+.dash-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+    min-height: 3.5rem;
+}
+
+.dash-head > h6 {
+    margin-right: auto !important;
+}
+
+.chart-title {
+    font-size: .8125rem;
+    color: var(--admin-neutral);
+}
+
+.chart-wrap {
+    position: relative;
+    height: 24rem;
+}
+
+.chart-main {
+    height: 17rem;
+    margin-bottom: 1rem;
+}
+
+.chart-sub {
+    height: 9rem;
+}
+
+/* 和左邊的卡片等高，圖表撐滿剩下的空間 */
+@media (min-width: 1200px) {
+    .dash-fill:not(.chart-zoomed) {
+        height: calc(100% - 1.5rem);
+    }
+
+    .dash-fill .dash-charts {
+        display: flex;
+    }
+
+    .dash-fill .chart-wrap {
+        flex: 1;
+        height: auto;
+        min-width: 0;
+        min-height: 24rem;
+    }
+}
+
+.chart-empty {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-content: center;
+    color: var(--admin-neutral);
+    background-color: #fff;
+}
+
+/* 放大：卡片蓋滿整個畫面 */
+.chart-zoomed {
+    position: fixed;
+    inset: 0;
+    z-index: 1080;
+    margin: 0 !important;
+    border-radius: 0 !important;
+}
+
+.chart-zoomed .dash-charts {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.chart-zoomed .chart-wrap {
+    flex: 1 1 0;
+    min-height: 0;
+}
+
+.chart-zoomed .chart-main {
+    flex-grow: 2;
+}
+
+@media print {
+    .dash-toolbar,
+    .dash-head .btn,
+    .dash-head .form-select {
+        display: none;
+    }
+
+    #dashboard .card {
+        break-inside: avoid;
+    }
+}

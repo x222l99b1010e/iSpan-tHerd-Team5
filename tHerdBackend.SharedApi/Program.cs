@@ -20,7 +20,6 @@ using tHerdBackend.Core.Abstractions.Security;
 using tHerdBackend.Core.DTOs.ORD;
 using tHerdBackend.Core.DTOs.SUP.Brand;
 using tHerdBackend.Core.DTOs.USER;
-using tHerdBackend.Core.Interfaces.Abstractions;
 using tHerdBackend.Core.Interfaces.PROD;
 using tHerdBackend.Core.Interfaces.SYS;
 using tHerdBackend.Infra.DBSetting;
@@ -35,11 +34,7 @@ using tHerdBackend.Services.SUP;
 using tHerdBackend.Services.USER;
 using tHerdBackend.SharedApi.Controllers.Common;
 using tHerdBackend.SharedApi.Infrastructure.Auth;
-using tHerdBackend.SharedApi.Infrastructure.Config;
-using tHerdBackend.SharedApi.Infrastructure.Email.EmailSender.cs;
 using tHerdBackend.SharedApi.Infrastructure.Referral;
-using tHerdBackend.SharedApi.Infrastructure.Services;
-using SharedECPayService = tHerdBackend.SharedApi.Infrastructure.Services.ECPayService;
 
 
 
@@ -52,14 +47,6 @@ namespace tHerdBackend.SharedApi
         {
 
             var builder = WebApplication.CreateBuilder(args);
-
-            // ✅ 測試：印出 ECPay 設定
-            var ecpayConfig = builder.Configuration.GetSection("ECPay");
-            Console.WriteLine("=== ECPay 設定檢查 ===");
-            Console.WriteLine($"MerchantID: {ecpayConfig["MerchantID"]}");
-            Console.WriteLine($"HashKey: {ecpayConfig["HashKey"]}");
-            Console.WriteLine($"PaymentUrl: {ecpayConfig["PaymentUrl"]}");
-            Console.WriteLine("=====================");
 
             builder.Host.ConfigureAppConfiguration((context, config) =>
             {
@@ -76,10 +63,6 @@ namespace tHerdBackend.SharedApi
 			//取得連線字串
 			var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
 	?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
-
-			Console.WriteLine(
-	builder.Configuration.GetConnectionString("DefaultConnection")
-);
 
 			//與後台管理系統共用 Identity 使用者資料庫
 			// === Identity 使用者資料庫（與後台共用） ===
@@ -118,7 +101,7 @@ namespace tHerdBackend.SharedApi
 				builder.Configuration.GetSection("SmtpSettings"));
 
 			// 註冊寄信服務
-			builder.Services.AddTransient<IEmailSender, EmailSender>();
+			builder.Services.AddTransient<IEmailSender, tHerdBackend.Services.USER.SmtpEmailSender>();
 
 			// === 即時通訊（SignalR） ===
 			builder.Services.AddSignalR();
@@ -266,6 +249,9 @@ namespace tHerdBackend.SharedApi
 														 //options.CallbackPath = builder.Configuration["Authentication:Google:CallbackPath"];
 				options.SignInScheme = IdentityConstants.ExternalScheme; // ★ 重點：外部 Cookie
 				options.SaveTokens = true;
+				// 帶出 Google 是否確認過這個 email（userinfo v2 是 verified_email、OpenID 是 email_verified）
+				options.ClaimActions.MapJsonKey("email_verified", "verified_email");
+				options.ClaimActions.MapJsonKey("email_verified", "email_verified");
 				// options.Scope.Add("profile"); // 預設已含
 				// options.Scope.Add("email");   // 預設已含
 			});
@@ -304,36 +290,32 @@ namespace tHerdBackend.SharedApi
 			//			.AllowAnyMethod()
 			//			.AllowAnyHeader());
 			//});
+			// 允許跨來源呼叫的網站：部署時在設定 Cors:AllowedOrigins 填陣列；沒設定就用本機開發的三個網址
+			var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>();
+			if (allowedOrigins == null || allowedOrigins.Length == 0)
+			{
+				allowedOrigins = new[]
+				{
+					"http://localhost:5173",  // Vue 前台（http）
+					"https://localhost:5173", // Vue 前台（https）
+					"https://localhost:7157"  // Admin 後台
+				};
+			}
 			builder.Services.AddCors(options =>
 			{
 				options.AddPolicy("AllowFrontend", policy =>
-	policy
-		.WithOrigins(
-			"http://localhost:5173",  // Vue 前台（http）
-			"https://localhost:5173", // Vue 前台（https）
-			"https://localhost:7157"  // Admin 後台
-		)
-		.AllowAnyHeader()
-		.AllowAnyMethod()
-		.AllowCredentials()
-);
+					policy
+						.WithOrigins(allowedOrigins)
+						.AllowAnyHeader()
+						.AllowAnyMethod()
+						.AllowCredentials());
 			});
 
 			// 前台依賴註冊Identity，註冊 CurrentUser 本體（不要掛 ICurrentUser）
 			builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 
-			// 註冊 InternalApi HttpClient
-			builder.Services.AddHttpClient("InternalApi", client =>
-			{
-				client.BaseAddress = new Uri("https://localhost:7103"); // 換成你實際後端 BaseUrl
-																		// client.DefaultRequestHeaders.Add("X-Internal", "true"); // 需要可加
-			});
-
 			//前台圖片上傳註冊
 			builder.Services.AddScoped<ISysAssetFileRepository, SysAssetFileRepository>();
-
-			// Auth Service
-			//builder.Services.AddScoped<AuthService>();
 
 			// 加入 DI 註冊（這行會自動把 Infra、Service 都綁好）
 			builder.Services.AddtHerdBackend(builder.Configuration);
@@ -363,28 +345,21 @@ namespace tHerdBackend.SharedApi
 
 
             // === 綠界設定 ===
-            // 1. 金流設定 (SharedApi 使用的 ECPaySettings)
-            builder.Services.Configure<ECPaySettings>(
-                builder.Configuration.GetSection("ECPay"));
-            builder.Services.AddScoped<SharedECPayService>();
-
-            // 2. 金流設定 (Services/ORD 使用的 ECPayConfigDTO)
+            // 1. 金流設定 (Services/ORD 使用的 ECPayConfigDTO)
             builder.Services.Configure<ECPayConfigDTO>(
                 builder.Configuration.GetSection("ECPay"));
 
-            // 3. 物流設定 (ECPayLogisticsConfig)
+            // 2. 物流設定 (ECPayLogisticsConfig)
             builder.Services.Configure<ECPayLogisticsConfig>(
                 builder.Configuration.GetSection("ECPay:Logistics"));
             builder.Services.AddScoped<ECPayLogisticsService>();
 
-            // 4. 訂單計算服務
+            // 3. 訂單計算服務
             builder.Services.AddScoped<IOrderCalculationService, OrderCalculationService>();
 
             // 註冊 Cloudinary 為 Singleton
             var cloudinary = new Cloudinary(account);
 			builder.Services.AddSingleton(cloudinary);
-
-			builder.Services.AddScoped<IImageStorage, CloudinaryImageStorage>();
 
             // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
             // Controllers & Swagger
@@ -449,22 +424,7 @@ namespace tHerdBackend.SharedApi
 
             
 
-            			// 訪客追蹤：若無 guestId 就建立
-            			app.Use(async (ctx, next) =>
-
-            			{
-
-            				if (string.IsNullOrEmpty(ctx.Session.GetString("guestId")))
-
-            					ctx.Session.SetString("guestId", Guid.NewGuid().ToString("N"));
-
-            				await next();
-
-            			});
-
-            
-
-            			app.UseCors("AllowFrontend");   // 確保這行存在且在 UseAuthorization 之前
+			app.UseCors("AllowFrontend");   // 確保這行存在且在 UseAuthorization 之前
 
             								   // 啟用 JWT 驗證
 

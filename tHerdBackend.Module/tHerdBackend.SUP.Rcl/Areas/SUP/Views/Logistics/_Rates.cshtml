@@ -1,0 +1,44 @@
+@model List<LogisticsRateRowDto>
+<div class="child-panel">
+    <div class="child-panel-head">
+        <span>訂單總重落在哪一段，就收那一段的運費</span>
+        <button type="button" class="btn btn-sm btn-outline-primary" data-rate="add"><i class="fa-solid fa-plus me-1"></i>新增運費區間</button>
+    </div>
+    @if (Model.Count == 0)
+    {
+        <p class="text-muted mb-0">還沒有運費區間。設定之後才能啟用這個物流商。</p>
+    }
+    else
+    {
+        <table class="table table-sm mb-0">
+            <thead>
+                <tr>
+                    <th>訂單總重</th>
+                    <th>運費</th>
+                    <th class="text-center">啟用</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var rate in Model)
+                {
+                    <tr>
+                        <td>@rate.Range</td>
+                        <td>@rate.ShippingFee.ToString("0.##") 元</td>
+                        <td class="text-center">
+                            <div class="form-check form-switch table-switch">
+                                <input type="checkbox" role="switch" class="form-check-input" data-rate="toggle" data-id="@rate.LogisticsRateId"
+                                       data-effect="@rate.DisableEffect" aria-label="啟用 @rate.Range" checked="@rate.IsActive">
+                            </div>
+                        </td>
+                        <td>
+                            <button type="button" class="btn btn-sm btn-outline-danger" data-rate="remove" data-id="@rate.LogisticsRateId" data-effect="@rate.DeleteEffect">
+                                <i class="fa-solid fa-trash-can me-1"></i>刪除
+                            </button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</div>

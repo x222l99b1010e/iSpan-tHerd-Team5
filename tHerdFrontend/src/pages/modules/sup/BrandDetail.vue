@@ -138,6 +138,7 @@
 import { ref, onMounted, watch, nextTick, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
+import { http } from '@/api/http' // 需要登入的呼叫走這個：自動帶 token、過期自動續期
 import { Vibrant } from 'node-vibrant/browser'
 import { getBrandDetail, getBrandContentImages } from '@/core/api/modules/sup/supBrands'
 import { useAuthStore } from '@/stores/auth'
@@ -302,9 +303,7 @@ const fetchDetail = async () => {
 async function loadFavoriteStatus() {
   if (!auth.isAuthenticated) return
   try {
-    const res = await axios.get('/api/sup/BrandFavorites/my', {
-      headers: { Authorization: `Bearer ${auth.accessToken}` },
-    })
+    const res = await http.get('/sup/BrandFavorites/my')
     if (res.data.success && Array.isArray(res.data.data)) {
       const myFavs = res.data.data.map((f) => f.brandId)
       isFav.value = myFavs.includes(vm.value.brandId)
@@ -323,21 +322,13 @@ async function toggleFav() {
 
   try {
     if (isFav.value) {
-      const res = await axios.delete(`/api/sup/BrandFavorites/${vm.value.brandId}`, {
-        headers: { Authorization: `Bearer ${auth.accessToken}` },
-      })
+      const res = await http.delete(`/sup/BrandFavorites/${vm.value.brandId}`)
       if (res.data.success) {
         isFav.value = false
         notify({ text: '已移除收藏', type: 'success', group: 'bottom-center' })
       }
     } else {
-      const res = await axios.post(
-        '/api/sup/BrandFavorites',
-        { brandId: vm.value.brandId },
-        {
-          headers: { Authorization: `Bearer ${auth.accessToken}` },
-        },
-      )
+      const res = await http.post('/sup/BrandFavorites', { brandId: vm.value.brandId })
       if (res.data.success) {
         isFav.value = true
         notify({ text: '已加入收藏', type: 'success', group: 'bottom-center' })

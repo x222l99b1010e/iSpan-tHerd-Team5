@@ -14,18 +14,15 @@ namespace tHerdBackend.Services.PROD
         {
             // 註冊 Service
             services.AddScoped<IProductService, ProductService>();
-            services.AddScoped<IProductQueryService, ProductQueryService>();
 			services.AddScoped<IProductsForApiService, ProductsForApiService>();
 
 			// 註冊 Repository (實作在 Infra)
 			services.AddScoped<IProdProductRepository, ProdProductRepository>();
-            services.AddScoped<IProdProductQueryRepository, ProductQueryRepository>();
+            services.AddScoped<IProductEditRepository, ProductEditRepository>();
             services.AddScoped<ISysCodeRepository, SysCodeRepository>();
 
 			services.AddScoped<IShoppingCartRepository, ShoppingCartRepository>();
             services.AddScoped<IProdProductFilterRepository, ProdProductFilterRepository>();
-
-            MapsterConfig.Register();
 
             return services;
         }

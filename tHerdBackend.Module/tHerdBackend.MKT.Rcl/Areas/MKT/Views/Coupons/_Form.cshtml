@@ -1,0 +1,109 @@
+@model CouponFormDto
+<form asp-action="Save" method="post" novalidate>
+    <div class="modal-body">
+        <input type="hidden" asp-for="CouponId" />
+        <input type="hidden" asp-for="Version" />
+        @if (Model.IsReserved)
+        {
+            <div class="alert alert-info">這是系統用名稱與優惠碼辨識的券（生日禮、會員分級或翻牌遊戲獎勵），名稱與優惠碼不能改。</div>
+        }
+        <div class="row g-3 mb-3">
+            <div class="col-md-6">
+                <label asp-for="CouponName" class="form-label required" data-help="名稱與優惠碼不能和其他優惠券一樣。「會員生日禮優惠」、「(白銀)會員分級優惠券」、「(黃金)會員分級優惠券」這幾個名稱是系統用來判斷領取資格的，一般優惠券不能用。"></label>
+                <input asp-for="CouponName" class="form-control" readonly="@Model.IsReserved" />
+                <span asp-validation-for="CouponName"></span>
+            </div>
+            <div class="col-md-6">
+                <label asp-for="CouponCode" class="form-label required" data-help="會員結帳時輸入的代碼，只能用英文字母、數字、- 和 _。GAME 開頭的保留給翻牌遊戲獎勵。"></label>
+                <input asp-for="CouponCode" class="form-control" readonly="@Model.IsReserved" autocomplete="off" />
+                <span asp-validation-for="CouponCode"></span>
+            </div>
+            <div class="col-md-6">
+                <label asp-for="CampaignId" class="form-label required" data-help="只列出啟用中、還沒結束的活動。優惠券的期間要在活動期間內。"></label>
+                <select asp-for="CampaignId" class="form-select">
+                    <option value="">請選擇</option>
+                    @foreach (var campaign in Model.Campaigns)
+                    {
+                        <option value="@campaign.CampaignId" data-period="活動期間：@campaign.Period">@campaign.Name@(campaign.Note == null ? "" : $"（{campaign.Note}）")</option>
+                    }
+                </select>
+                <div class="form-text" id="campaignPeriod"></div>
+                <span asp-validation-for="CampaignId"></span>
+            </div>
+            <div class="col-md-6">
+                <label asp-for="RuleId" class="form-label required" data-help="訂單的商品小計要達到多少才能用這張券。選項在清單右上角的「使用門檻」管理。"></label>
+                <select asp-for="RuleId" class="form-select">
+                    <option value="">請選擇</option>
+                    @foreach (var rule in Model.Rules)
+                    {
+                        <option value="@rule.RuleId">@rule.Label</option>
+                    }
+                </select>
+                <span asp-validation-for="RuleId"></span>
+            </div>
+            <div class="col-md-6">
+                <label asp-for="StartDate" class="form-label required"></label>
+                <input asp-for="StartDate" class="form-control" type="datetime-local" asp-format="{0:yyyy-MM-ddTHH:mm}" />
+                <span asp-validation-for="StartDate"></span>
+            </div>
+            <div class="col-md-6">
+                <label asp-for="EndDate" class="form-label" data-help="不填就沒有結束時間；活動有結束日時一定要填。"></label>
+                <input asp-for="EndDate" class="form-control" type="datetime-local" asp-format="{0:yyyy-MM-ddTHH:mm}" />
+                <span asp-validation-for="EndDate"></span>
+            </div>
+            <div class="col-md-6">
+                <span class="form-label d-block" data-help="固定金額：每張訂單折同樣的錢。百分比：折掉商品小計的百分之幾，填 10 就是打九折。">折抵方式</span>
+                <div class="form-check form-check-inline">
+                    <input type="radio" class="form-check-input" asp-for="DiscountType" id="discountAmount" value="@CouponEditDto.ByAmount" />
+                    <label class="form-check-label" for="discountAmount">固定金額</label>
+                </div>
+                <div class="form-check form-check-inline">
+                    <input type="radio" class="form-check-input" asp-for="DiscountType" id="discountPercent" value="@CouponEditDto.ByPercent" />
+                    <label class="form-check-label" for="discountPercent">百分比</label>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <label asp-for="Discount" class="form-label required"></label>
+                <div class="input-group">
+                    <input asp-for="Discount" class="form-control" type="number" min="1" step="1" />
+                    <span class="input-group-text" id="discountUnit"></span>
+                </div>
+                <span asp-validation-for="Discount"></span>
+            </div>
+            <div class="col-md-4">
+                <label asp-for="TotQty" class="form-label required" data-help="一共發幾張。已經有人領取後再改，剩餘數量會跟著增減，總數量不能少於已經領走的張數。"></label>
+                <input asp-for="TotQty" class="form-control" type="number" min="1" step="1" />
+                @if (Model.CouponId != 0)
+                {
+                    <div class="form-text">已領取 @Model.ClaimedQty.ToString("N0") 張，剩餘 @Model.LeftQty.ToString("N0") 張</div>
+                }
+                <span asp-validation-for="TotQty"></span>
+            </div>
+            <div class="col-md-4">
+                <label asp-for="UserLimit" class="form-label required"></label>
+                <input asp-for="UserLimit" class="form-control" type="number" min="1" step="1" />
+                <span asp-validation-for="UserLimit"></span>
+            </div>
+            <div class="col-md-4">
+                <label asp-for="ValidHours" class="form-label required" data-help="會員領到之後幾小時內要用完，超過就從會員的可用優惠券消失。填 0 是不限制，到優惠券結束時間為止都能用。已經領走的券也會照新的時數算。"></label>
+                <div class="input-group">
+                    <input asp-for="ValidHours" class="form-control" type="number" min="0" step="1" />
+                    <span class="input-group-text">小時</span>
+                </div>
+                <span asp-validation-for="ValidHours"></span>
+            </div>
+        </div>
+        <div class="form-check form-switch">
+            <input asp-for="IsActive" class="form-check-input" role="switch" />
+            <label asp-for="IsActive" class="form-check-label" data-help="停用後會員不能再領取，已經領走的也不能使用。"></label>
+        </div>
+        @if (Model.Audit != null)
+        {
+            <p class="text-muted small mt-3 mb-0">建檔：@Model.Audit.Created</p>
+        }
+    </div>
+    <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+        <button type="submit" class="btn btn-primary">儲存</button>
+    </div>
+</form>

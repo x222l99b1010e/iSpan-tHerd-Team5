@@ -1,31 +1,38 @@
-﻿using tHerdBackend.Core.DTOs.MKT;
+using Microsoft.EntityFrameworkCore;
+using tHerdBackend.Core.DTOs.MKT;
 using tHerdBackend.Core.Interfaces.MKT;
-using tHerdBackend.Core.Interfaces.Repositories.MKT;
+using tHerdBackend.Core.Utilities;
+using tHerdBackend.Infra.Helpers;
+using tHerdBackend.Infra.Models;
 
-namespace tHerdBackend.Infrastructure.Services.MKT
+namespace tHerdBackend.Services.MKT
 {
-    public class CampaignService : ICampaignService
-    {
-        private readonly ICampaignRepository _repo;
+	public class CampaignService : ICampaignService
+	{
+		private readonly tHerdDBContext _db;
 
-        public CampaignService(ICampaignRepository repo)
-        {
-            _repo = repo;
-        }
+		public CampaignService(tHerdDBContext db) => _db = db;
 
-        public async Task<IEnumerable<MKTCampaignDto>> GetAllAsync()
-        {
-            return await _repo.GetAllAsync();
-        }
-
-        public async Task<IEnumerable<MKTCampaignDto>> GetActiveAsync()
-        {
-            return await _repo.GetActiveAsync();
-        }
-
-        public async Task<MKTCampaignDto?> GetByIdAsync(int id)
-        {
-            return await _repo.GetByIdAsync(id);
-        }
-    }
+		public Task<List<MKTCampaignDto>> GetActiveAsync()
+			=> _db.MktCampaigns.AsNoTracking()
+				.WhereLive(TaiwanTime.Now)
+				.Select(c => new MKTCampaignDto
+				{
+					CampaignId = c.CampaignId,
+					CampaignName = c.CampaignName,
+					CampaignType = c.CampaignType,
+					CampaignDescription = c.CampaignDescription,
+					ProductType = c.ProductType,
+					Status = c.Status,
+					StartDate = c.StartDate,
+					EndDate = c.EndDate,
+					ImgId = c.ImgId,
+					IsActive = c.IsActive,
+					Creator = c.Creator,
+					CreatedDate = c.CreatedDate,
+					Reviser = c.Reviser,
+					RevisedDate = c.RevisedDate
+				})
+				.ToListAsync();
+	}
 }

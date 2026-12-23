@@ -1,0 +1,104 @@
+@model TicketDetailsDto
+<form asp-action="@(Model.IsClosed ? "Reopen" : "Reply")" method="post" novalidate>
+    <input type="hidden" asp-for="TicketId" />
+    <input type="hidden" name="LastMessageId" value="@Model.LastMessageId" />
+    <div class="modal-body">
+        <dl class="info-list">
+            <dt>狀態</dt>
+            <dd>@TicketCodes.StatusText(Model.Status)</dd>
+            <dt>客戶</dt>
+            <dd>@Model.Customer</dd>
+            <dt>Email</dt>
+            <dd>@(Model.Email ?? "沒有留")</dd>
+            <dt>問題分類</dt>
+            <dd>@(Model.Category ?? "未分類")</dd>
+            <dt>優先</dt>
+            <dd>@Model.Priority</dd>
+            <dt>建立時間</dt>
+            <dd>@Model.CreatedDate.ToString("yyyy/MM/dd HH:mm")</dd>
+            @if (Model.ImageUrl != null)
+            {
+                <dt>附圖</dt>
+                <dd><a href="@Model.ImageUrl" target="_blank" rel="noopener" title="開新分頁看原圖"><img class="ticket-image border" src="@Model.ImageUrl" alt="客戶附的圖片" /></a></dd>
+            }
+        </dl>
+
+        <h6 class="dialog-section">對話</h6>
+        <div class="talk">
+            @foreach (var message in Model.Messages)
+            {
+                <div class="talk-item @(message.IsStaff ? "is-staff" : "")">
+                    <div class="talk-meta">@message.Sender　@message.CreatedDate.ToString("yyyy/MM/dd HH:mm")</div>
+                    @if (message.IsStaff)
+                    {
+                        <div class="talk-text">@Html.Raw(message.Text)</div>
+                    }
+                    else
+                    {
+                        <div class="talk-text text-prewrap">@message.Text</div>
+                    }
+                </div>
+            }
+            @if (Model.Messages.Count == 0)
+            {
+                <p class="text-muted mb-0">沒有對話內容。</p>
+            }
+        </div>
+
+        @if (!Model.IsClosed)
+        {
+            <h6 class="dialog-section">回覆</h6>
+            <label class="visually-hidden" for="ReplyHtml">回覆內容</label>
+            <textarea class="form-control" id="ReplyHtml" name="ReplyHtml" rows="6"></textarea>
+            <span data-valmsg-for="ReplyHtml" data-valmsg-replace="true"></span>
+            <p class="form-text mb-0">
+                @(Model.Email != null ? $"送出後寄到 {Model.Email}。" : "這張工單沒有 Email，回覆不會寄出去。")@(Model.IsMember ? "會員登入前台，在客服紀錄也看得到。" : "")
+            </p>
+        }
+
+        <h6 class="dialog-section">處理紀錄</h6>
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>時間</th>
+                        <th>動作</th>
+                        <th>人員</th>
+                        <th>說明</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var history in Model.Histories)
+                    {
+                        <tr>
+                            <td class="text-nowrap">@history.ChangedDate.ToString("yyyy/MM/dd HH:mm")</td>
+                            <td class="text-nowrap">@history.Action</td>
+                            <td class="text-nowrap">@history.Person</td>
+                            <td>@(string.IsNullOrEmpty(history.Note) ? "－" : history.Note)</td>
+                        </tr>
+                    }
+                    @if (Model.Histories.Count == 0)
+                    {
+                        <tr><td colspan="4" class="text-muted">沒有紀錄（早期的工單沒有留下處理紀錄）</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">關閉</button>
+        @if (Model.HasReply && Model.Email != null)
+        {
+            <button type="submit" class="btn btn-outline-secondary" asp-action="Resend" formnovalidate data-confirm="把最後一則回覆再寄一次到 @Model.Email？" data-confirm-safe>重寄通知信</button>
+        }
+        @if (Model.IsClosed)
+        {
+            <button type="submit" class="btn btn-primary">重新開啟</button>
+        }
+        else
+        {
+            <button type="submit" class="btn btn-outline-secondary" asp-action="Close" formnovalidate data-confirm="@(Model.HasReply ? "" : "這張工單還沒有回覆。\n")結案後客戶會看到「已結案」，要再回覆得先重新開啟。" data-confirm-safe>結案</button>
+            <button type="submit" class="btn btn-primary">@(Model.Email == null ? "儲存回覆" : "回覆並寄信")</button>
+        }
+    </div>
+</form>

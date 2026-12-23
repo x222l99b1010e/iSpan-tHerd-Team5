@@ -1,57 +1,29 @@
-﻿<!DOCTYPE html>
-<html lang="zh-hant">
+@* 登入、忘記密碼、雙因素驗證等帳號頁的版型：石墨底、銀色銘牌加一張卡片，不放後台選單 *@
+<!DOCTYPE html>
+<html lang="zh-Hant">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - tHerdBackend.Admin</title>
-    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
-    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/tHerdBackend.Admin.styles.css" asp-append-version="true" />
+    <title>@(ViewData["Title"] is string t && t.Length > 0 ? t + "｜tHerd 後台" : "tHerd 後台")</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" integrity="sha384-T3c6CoIi6uLrA9TneNEoa7RxnatzjcDSCmG1MXxSR1GAsXEV/Dwwykc2MPK8M2HN" crossorigin="anonymous" rel="stylesheet">
+    <link rel="stylesheet" href="~/_content/tHerdBackend.UIKit.Rcl/css/admin-common.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/_content/tHerdBackend.UIKit.Rcl/css/admin-frame.css" asp-append-version="true" />
     <link rel="icon" type="image/x-icon" href="~/_content/tHerdBackend.UIKit.Rcl/img/tHerd_icon.ico" />
-
-
     @RenderSection("Styles", required: false)
 </head>
-<body>
-    <header class="mb-5">
-        @* <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
-            <div class="container-fluid">
-                <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">tHerdBackend.Admin</a>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
-                        aria-expanded="false" aria-label="Toggle navigation">
-                    <span class="navbar-toggler-icon"></span>
-                </button>
-                <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
-                    <ul class="navbar-nav flex-grow-1">
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Index">Home</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
-                        </li>
-                    </ul>
-                    <partial name="_LoginPartial" />
-                </div>
-            </div>
-        </nav> *@
-    </header>
-
-    <div class="container"> 
-        <main role="main" class="pb-3"> 
-        @RenderBody() 
-        </main> 
-    </div>
-    
-
-@*     <footer class="border-top footer text-muted" style="background-color:#6f42c1;">
-        <div class="container text-dark font-weight-bold text-center py-3">
-            &copy; 2025 - tHerd -
-            <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
+<body class="auth-page">
+    <main class="auth-card">
+        <a class="brand-plate" href="~/">
+            <img src="~/_content/tHerdBackend.UIKit.Rcl/img/tHerd_logo.png" alt="tHerd" width="328" height="93" />
+            <small>後台管理</small>
+        </a>
+        <div class="auth-body">
+            @RenderBody()
         </div>
-    </footer> *@
-    <script src="~/lib/jquery/dist/jquery.min.js"></script>
-    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="~/js/site.js" asp-append-version="true"></script>
+    </main>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.4/jquery.min.js" integrity="sha384-UG8ao2jwOWB7/oDdObZc6ItJmwUkR/PfMyt9Qs5AwX7PsnYn1CRKCTWyncPTWvaS" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js" integrity="sha384-C6RzsynM9kWDrMNeT87bh95OGNyZPhcTNXj1NW7RuBCsyN/o0jlpcV8Qyq46cDfL" crossorigin="anonymous"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

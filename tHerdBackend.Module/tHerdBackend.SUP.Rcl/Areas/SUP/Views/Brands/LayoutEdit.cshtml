@@ -1,0 +1,122 @@
+@model BrandLayoutEditDto
+@{
+    ViewData["Title"] = Model.LayoutId == 0 ? "新增品牌版面" : "修改品牌版面";
+    var listUrl = Url.Action("Layouts", new { id = Model.BrandId, returnUrl = ViewData["ReturnUrl"] });
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/_content/tHerdBackend.SUP.Rcl/css/brand-layout.css" asp-append-version="true" />
+}
+
+<form asp-action="SaveLayout" method="post" id="layoutForm" novalidate data-warn-unsaved data-list-url="@listUrl">
+    <input type="hidden" asp-for="BrandId" />
+    <input type="hidden" asp-for="LayoutId" />
+    <input type="hidden" asp-for="Version" />
+
+    <div class="page-actions sticky-top">
+        <a href="@listUrl" class="btn btn-outline-secondary"><i class="fa-solid fa-arrow-left me-1"></i>返回版本清單</a>
+        <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk me-1"></i>儲存</button>
+        @if (!Model.IsActive)
+        {
+            <button type="submit" class="btn btn-outline-primary" value="true"><i class="fa-solid fa-check me-1"></i>儲存並啟用</button>
+        }
+    </div>
+
+    @if (Model.IsActive)
+    {
+        <div class="alert alert-warning">這是前台正在使用的版本，儲存後馬上生效。想先準備好再換，請回版本清單按「複製」另外做一個版本。</div>
+    }
+
+    <section class="card mb-4">
+        <div class="card-header list-head"><h6 class="m-0">@(Model.BrandName)</h6></div>
+        <div class="card-body">
+            <label asp-for="LayoutVersion" class="form-label required" data-help="只在後台看得到，用來分辨不同版本，例如「v1.2」或「聖誕檔期」。"></label>
+            <input asp-for="LayoutVersion" class="form-control layout-name" />
+            <span asp-validation-for="LayoutVersion"></span>
+        </div>
+    </section>
+
+    <section class="card mb-4">
+        <div class="card-header list-head">
+            <h6 class="m-0" data-help="固定顯示在品牌頁最上面。沒有選圖片就不顯示橫幅。">橫幅</h6>
+            <div class="list-actions">
+                <button type="button" class="btn btn-outline-primary" id="pickBanner"><i class="fa-regular fa-image me-1"></i>選擇圖片</button>
+                <button type="button" class="btn btn-outline-danger" id="removeBanner"><i class="fa-solid fa-xmark me-1"></i>移除橫幅</button>
+            </div>
+        </div>
+        <div class="card-body">
+            <div class="layout-banner" id="banner"></div>
+            <span data-block-error="FileId"></span>
+            <div class="mt-3" id="bannerLink">
+                <label class="form-label" for="bannerUrl" data-help="顧客點橫幅會前往的地方，可以不填。站內頁面填 / 開頭的路徑，其他網站填完整網址。">點擊後前往</label>
+                <input type="text" class="form-control" id="bannerUrl" maxlength="500" placeholder="例如 /products 或 https://…" />
+                <span data-block-error="LinkUrl"></span>
+            </div>
+        </div>
+    </section>
+
+    <section class="card mb-4">
+        <div class="card-header list-head">
+            <h6 class="m-0">內容區塊</h6>
+            <div class="list-actions">
+                <button type="button" class="btn btn-outline-primary" data-add="@BrandBlockTypes.Accordion"><i class="fa-solid fa-plus me-1"></i>重點說明</button>
+                <button type="button" class="btn btn-outline-primary" data-add="@BrandBlockTypes.Article"><i class="fa-solid fa-plus me-1"></i>文章</button>
+            </div>
+        </div>
+        <div class="card-body">
+            <p class="text-muted">前台照這裡的順序由上往下顯示。</p>
+            <div id="blocks"></div>
+        </div>
+    </section>
+</form>
+
+<template id="blockTemplate">
+    <article class="layout-block">
+        <div class="layout-block-head">
+            <span class="badge badge-tag" data-type></span>
+            <strong data-title></strong>
+            <span class="badge bg-secondary" data-off>前台不顯示</span>
+            <div class="table-actions">
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-move="-1" title="往上移" aria-label="往上移"><i class="fa-solid fa-arrow-up"></i></button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-move="1" title="往下移" aria-label="往下移"><i class="fa-solid fa-arrow-down"></i></button>
+                <button type="button" class="btn btn-sm btn-outline-primary" data-edit><i class="fa-solid fa-pen-to-square me-1"></i>編輯</button>
+                <button type="button" class="btn btn-sm btn-outline-danger" data-remove><i class="fa-solid fa-trash-can me-1"></i>移除</button>
+            </div>
+        </div>
+        <p class="layout-block-text" data-text></p>
+        <span data-block-error="Title"></span>
+        <span data-block-error="Content"></span>
+    </article>
+</template>
+
+<template id="blockDialog">
+    <form novalidate>
+        <div class="modal-body">
+            <div class="mb-3">
+                <label class="form-label required" for="blockTitle">標題</label>
+                <input type="text" class="form-control" id="blockTitle" name="title" maxlength="100" data-val="true" data-val-required="請填標題" />
+                <span data-valmsg-for="title" data-valmsg-replace="true"></span>
+            </div>
+            <div class="mb-3">
+                <label class="form-label" for="blockContent">內容</label>
+                <textarea class="form-control" id="blockContent" name="content" rows="12"></textarea>
+            </div>
+            <div class="form-check form-switch">
+                <input type="checkbox" role="switch" class="form-check-input" id="blockActive" name="isActive" value="true" />
+                <label class="form-check-label" for="blockActive" data-help="關閉後內容留在後台，前台不顯示這一塊。">在前台顯示</label>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+            <button type="submit" class="btn btn-primary">完成</button>
+        </div>
+    </form>
+</template>
+
+<script type="application/json" id="layoutBlocks">@Json.Serialize(Model.Blocks)</script>
+
+@section Scripts {
+    <partial name="_ImageTools" />
+    <partial name="_RichEditor" />
+    <script src="~/_content/tHerdBackend.SUP.Rcl/js/brand-layout.js" asp-append-version="true"></script>
+}

@@ -49,6 +49,7 @@
               active-text="只看可用"
             />
 
+            <el-button @click="clearFilters">清除篩選</el-button>
             <el-button :loading="loading" @click="refresh" class="ml-1">重新整理</el-button>
           </div>
         </el-card>
@@ -175,6 +176,12 @@ function onFilterChange() {
   page.value = 1
   loadWallet()
   loadSummary() // 同步更新摘要
+}
+
+function clearFilters() {
+  filters.status = ''
+  filters.onlyUsable = false
+  onFilterChange()
 }
 
 function onPageChange(p) {

@@ -1,0 +1,20 @@
+@model (string Name, int? FileId, string? Url, string ModuleId, string ProgId)
+@*
+    表單裡只要一張圖片的欄位：顯示目前的圖片，按鈕開共用的圖片視窗選或上傳。
+    頁面的 Scripts 區段要引用 _ImageTools
+*@
+<div class="image-field" data-module-id="@Model.ModuleId" data-prog-id="@Model.ProgId">
+    <input type="hidden" name="@Model.Name" value="@Model.FileId" />
+    <div class="image-field-preview">
+        @if (string.IsNullOrEmpty(Model.Url))
+        {
+            <div class="image-empty">還沒有選圖片</div>
+        }
+        else
+        {
+            <div class="image-thumb"><img src="@Model.Url" alt="目前的圖片" /></div>
+        }
+    </div>
+    <button type="button" class="btn btn-outline-primary" data-image-pick><i class="fa-regular fa-image me-1"></i>選擇圖片</button>
+    <span data-valmsg-for="@Model.Name" data-valmsg-replace="true" class="d-block"></span>
+</div>

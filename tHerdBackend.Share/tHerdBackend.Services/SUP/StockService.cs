@@ -1,388 +1,321 @@
-﻿using tHerdBackend.Core.Interfaces.SUP;
-using tHerdBackend.Infra.Models;
 using Microsoft.EntityFrameworkCore;
-using SupStockHistory = tHerdBackend.Infra.Models.SupStockHistory;
 using tHerdBackend.Core.DTOs.SUP.Stock;
-
+using tHerdBackend.Core.Exceptions;
+using tHerdBackend.Core.Interfaces.SUP;
+using tHerdBackend.Core.Utilities;
+using tHerdBackend.Infra.DBSetting;
+using tHerdBackend.Infra.Models;
 
 namespace tHerdBackend.Services.SUP
 {
 	public class StockService : IStockService
 	{
-		private readonly tHerdDBContext _context;
-		public StockService(tHerdDBContext context) => _context = context;
+		private const int MaxImportProblems = 20;
 
+		private readonly tHerdDBContext _db;
 
-		/// <summary>
-		/// FIFO 扣庫存(先比ExpireDate再比CreatedDate)
-		/// 有效期最早的先出
-		/// 沒有設定效期排到最後
-		/// 同效期則先建檔先出
-		/// 更新異動紀錄(SupStockHistory)
-		/// 更新SKU總庫存(ProdProductSkus.StockQty)
-		/// 
-		/// 庫存異動服務
-		/// 支援：
-		/// Purchase (採購入庫)
-		/// Adjust   (手動調整 + / -)
-		/// Sale/ORD (銷售出庫)
-		/// Return   (退貨入庫，若超過最大庫存自動報廢 FIFO)
-		/// Expire   (到期報廢 FIFO)
-		/// </summary>
-		public async Task<StockAdjustResultDto> AdjustStockAsync(
-			int batchId,
-			int skuId,
-			int changeQty,        // 前端傳入正整數
-			bool isAdd,           // 手動調整才用
-			string movementType,  // "Purchase", "Adjust", "Sale", "Return", "Expire"
-			int reviserId,
-			string remark,
-			int? orderItemId = null // 銷售/退貨要傳訂單明細編號
-		)
-		{
+		public StockService(tHerdDBContext db) => _db = db;
 
-			var result = new StockAdjustResultDto
+		public Task<StockChangeDto> StockInAsync(StockInDto input, int userId, CancellationToken ct = default)
+			=> _db.InTransactionAsync(async () =>
 			{
-				SkuId = skuId,
-				BatchMovements = new List<SupStockMovementDto>(),
-				ReturnedToOriginal = 0,
-				ExpiredQty = 0
-			};
+				ArgumentOutOfRangeException.ThrowIfNegativeOrZero(input.Qty);
+				// 先鎖流水號再鎖 SKU，匯入也是同樣順序，兩邊同時進行時才不會互等
+				await LockBatchNumbersAsync(ct);
+				var sku = await LockSkuAsync(input.SkuId, ct);
+				if (!sku.IsActive) throw new UserFacingException($"SKU「{sku.SkuCode}」已停用，不能入庫");
+				if (input.Type == StockMovementTypes.Purchase) CheckSupplier(sku.Product.Brand);
+				CheckRoom(sku, input.Qty);
 
-			if (changeQty <= 0)
-				return Fail(result, "異動數量必須大於 0");
-
-			var sku = await _context.ProdProductSkus
-				.Include(s => s.Product).ThenInclude(p => p.Brand)
-				.FirstOrDefaultAsync(s => s.SkuId == skuId);
-
-			if (sku == null)
-				return Fail(result, "找不到 SKU 資料");
-
-			try
-			{
-				// ===============================
-				// 入庫 / 手動調整+
-				// ===============================
-				if (isAdd && (movementType == "Purchase" || movementType == "Adjust"))
-				{
-					int maxAdd = sku.MaxStockQty - sku.StockQty;
-					int actualAdd = Math.Min(changeQty, maxAdd);
-					if (actualAdd <= 0)
-						return Fail(result, "已達最大庫存");
-
-					await AddToBatch(batchId, sku, actualAdd, reviserId, movementType, remark, orderItemId, result);
-					result.AdjustedQty = actualAdd;
-				}
-				// ===============================
-				// Sale / 手動調整-
-				// ===============================
-				else if (!isAdd && (movementType == "Sale" || movementType == "Adjust" || movementType == "Expire"))
-				{
-					await DeductFromBatches(sku, changeQty, reviserId, movementType, remark, orderItemId, result);
-					result.AdjustedQty = changeQty - result.RemainingQty;
-				}
-				// ===============================
-				// Return：退貨入庫 回原批次 + 超過報廢(FIFO)
-				// ===============================
-				else if (isAdd && movementType == "Return")
-				{
-					var originalBatches = await _context.SupStockHistories
-						.Where(h => h.OrderItemId == orderItemId && h.ChangeType == "Sale")
-						.OrderBy(h => h.RevisedDate)
-						.Select(h => h.StockBatchId)
-						.Distinct()
-						.ToListAsync();
-
-					int remainingReturnQty = changeQty;
-					int returnedToOriginal = 0;
-
-					var batchesUsed = new List<SupStockBatch>();
-
-					// 回原批次
-					foreach (var batchIdInHistory in originalBatches)
-					{
-						if (remainingReturnQty <= 0) break;
-
-						var batch = await _context.SupStockBatches.FirstOrDefaultAsync(b => b.StockBatchId == batchIdInHistory);
-						if (batch == null) continue;
-
-						int maxAdd = sku.MaxStockQty - sku.StockQty;
-						if (maxAdd <= 0) break;
-
-						int qtyToAdd = Math.Min(remainingReturnQty, maxAdd);
-
-						await AddToBatch(batch.StockBatchId, sku, qtyToAdd, reviserId, "Return",
-							$"退回原批次，自訂備註: {remark}", orderItemId, result);
-
-						returnedToOriginal += qtyToAdd;
-						remainingReturnQty -= qtyToAdd;
-
-						batchesUsed.Add(batch); // 記錄剛退回的批次
-					}
-
-					int expiredQty = 0;
-					if (remainingReturnQty > 0)
-					{
-						// 報廢時包含剛退回的批次
-						var allBatchesForExpire = await _context.SupStockBatches
-							.Where(b => b.SkuId == sku.SkuId && b.Qty > 0)
-							.OrderBy(b => b.ExpireDate ?? DateTime.MaxValue) // FIFO
-							.ThenBy(b => b.CreatedDate)
-							.ToListAsync();
-
-						await ExpireBatches(sku, remainingReturnQty, reviserId,
-							$"退貨超過最大庫存，自動報廢，自訂備註: {remark}", orderItemId, result, allBatchesForExpire);
-
-
-						expiredQty = remainingReturnQty;
-						remainingReturnQty = 0;
-					}
-
-					result.AdjustedQty = changeQty;
-					result.ReturnedToOriginal = returnedToOriginal;
-					result.ExpiredQty = expiredQty;
-				}
-
-
-				await _context.SaveChangesAsync();
-
-				result.Success = true;
-				result.TotalStock = sku.StockQty;
-				result.PredictedQty = sku.StockQty;
-				result.Message = "庫存異動成功";
-
-				return result;
-			}
-			catch (Exception ex)
-			{
-				return Fail(result, $"伺服器錯誤: {ex.Message}");
-			}
-		}
-
-
-		#region 🔹 Private Helper Methods
-
-		/// 入庫 (新增到指定批號)
-		/// 專責單批號入庫
-		/// 更新 batch + sku，寫歷史，填 BatchMovements
-		private async Task<bool> AddToBatch(
-			int batchId,
-			ProdProductSku sku,
-			int addQty,
-			int reviserId,
-			string movementType,
-			string remark,
-			int? orderItemId,
-			StockAdjustResultDto result)
-		{
-			var batch = await _context.SupStockBatches.FirstOrDefaultAsync(b => b.StockBatchId == batchId);
-			if (batch == null)
-			{
-				Fail(result, $"找不到批號 {batchId} 資料"); // 設定 result
-				return false; // 回傳 bool
-			}
-
-
-			int before = batch.Qty;
-			batch.Qty += addQty;
-			batch.Reviser = reviserId;
-			batch.RevisedDate = DateTime.Now;
-
-			sku.StockQty += addQty;
-
-			_context.SupStockHistories.Add(new SupStockHistory
-			{
-				StockBatchId = batch.StockBatchId,
-				ChangeType = movementType,
-				ChangeQty = addQty,
-				BeforeQty = before,
-				AfterQty = batch.Qty,
-				Reviser = reviserId,
-				RevisedDate = DateTime.Now,
-				Remark = remark,
-				OrderItemId = orderItemId
-			});
-
-			result.BatchMovements.Add(new SupStockMovementDto
-			{
-				SkuId = sku.SkuId,
-				StockBatchId = batch.StockBatchId,
-				MovementType = movementType,
-				ChangeQty = addQty,
-				IsAdd = true,
-				CurrentQty = before,
-				AfterQty = batch.Qty,
-				SkuCode = sku.SkuCode,
-				ProductName = sku.Product.ProductName,
-				BrandName = sku.Product.Brand.BrandName,
-				BatchNumber = batch.BatchNumber,
-				PredictedQty = sku.StockQty,
-				Remark = remark
-			});
-			return true;
-		}
-
-
-		/// 出庫 (FIFO 扣庫)
-		/// 專責 FIFO 扣庫
-		/// 更新多批號，寫歷史，填 BatchMovements
-		private async Task DeductFromBatches(
-			ProdProductSku sku,
-			int deductQty,
-			int reviserId,
-			string movementType,
-			string remark,
-			int? orderItemId,
-			StockAdjustResultDto result)
-		{
-			var batches = await _context.SupStockBatches
-				.Where(b => b.SkuId == sku.SkuId && b.Qty > 0)
-				.OrderBy(b => b.ExpireDate ?? DateTime.MaxValue)
-				.ThenBy(b => b.CreatedDate)
-				.ToListAsync();
-
-			if (!batches.Any())
-			{
-				result.Success = false;
-				result.Message = "無可扣庫存批號";
-				result.RemainingQty = deductQty;
-				return;
-			}
-
-			int remaining = deductQty;
-
-			foreach (var batch in batches)
-			{
-				if (remaining <= 0) break;
-
-				int qty = Math.Min(batch.Qty, remaining);
-				int before = batch.Qty;
-
-				batch.Qty -= qty;
-				batch.Reviser = reviserId;
-				batch.RevisedDate = DateTime.Now;
-
-				sku.StockQty -= qty;
-
-				_context.SupStockHistories.Add(new SupStockHistory
-				{
-					StockBatchId = batch.StockBatchId,
-					ChangeType = movementType,
-					ChangeQty = qty,
-					BeforeQty = before,
-					AfterQty = batch.Qty,
-					Reviser = reviserId,
-					RevisedDate = DateTime.Now,
-					Remark = remark,
-					OrderItemId = orderItemId
-				});
-
-				result.BatchMovements.Add(new SupStockMovementDto
+				var batch = new SupStockBatch
 				{
 					SkuId = sku.SkuId,
-					StockBatchId = batch.StockBatchId,
-					MovementType = movementType,
-					ChangeQty = qty,
-					IsAdd = false,
-					CurrentQty = before,
-					AfterQty = batch.Qty,
-					SkuCode = sku.SkuCode,
-					ProductName = sku.Product.ProductName,
-					BrandName = sku.Product.Brand.BrandName,
-					BatchNumber = batch.BatchNumber,
-					PredictedQty = sku.StockQty,
-					Remark = remark
-				});
+					BatchNumber = await NextBatchNumberAsync(sku.Product.Brand.BrandCode, ct),
+					ManufactureDate = input.ManufactureDate,
+					ExpireDate = input.ExpireDate,
+					Creator = userId,
+					CreatedDate = TaiwanTime.Now
+				};
+				_db.SupStockBatches.Add(batch);
 
-				remaining -= qty;
-			}
+				var change = new StockChangeDto();
+				Apply(change, sku, batch, input.Qty, input.Type, userId, input.Remark, null);
+				await _db.SaveChangesAsync(ct);
+				return change;
+			}, ct);
 
-			result.RemainingQty = remaining;
-		}
+		public Task<StockChangeDto> DecreaseAsync(int skuId, int qty, int userId, string? remark, CancellationToken ct = default)
+			=> DeductAsync(skuId, qty, StockMovementTypes.Adjust, userId, remark, null, ct);
 
+		public Task<StockChangeDto> SellAsync(int orderItemId, int skuId, int qty, int userId, string? remark, CancellationToken ct = default)
+			=> DeductAsync(skuId, qty, StockMovementTypes.Sale, userId, remark, orderItemId, ct);
 
-		// 報廢(FIFO)
-		private async Task ExpireBatches(
-			ProdProductSku sku,
-			int expireQty,
-			int reviserId,
-			string remark,
-			int? orderItemId,
-			StockAdjustResultDto result,
-			List<SupStockBatch>? batches = null // 可自訂批次列表
-		)
+		private Task<StockChangeDto> DeductAsync(int skuId, int qty, string type, int userId, string? remark, int? orderItemId, CancellationToken ct)
+			=> _db.InTransactionAsync(async () =>
+			{
+				ArgumentOutOfRangeException.ThrowIfNegativeOrZero(qty);
+				var sku = await LockSkuAsync(skuId, ct);
+				var batches = await LoadBatchesAsync(skuId, ct);
+				var today = TaiwanTime.Today;
+				var usable = type == StockMovementTypes.Sale ? batches.Where(b => !(b.ExpireDate < today)).ToList() : batches;
+
+				var available = Math.Min(usable.Sum(b => b.Qty), sku.StockQty);
+				if (available < qty)
+				{
+					var expired = batches.Sum(b => b.Qty) - usable.Sum(b => b.Qty);
+					throw new UserFacingException($"SKU「{sku.SkuCode}」庫存不足，最多只能減少 {available}"
+						+ (expired > 0 ? $"（另有 {expired} 件已過期，不能出貨）" : ""));
+				}
+
+				var change = new StockChangeDto();
+				var remaining = qty;
+				foreach (var batch in usable)
+				{
+					var taken = Math.Min(batch.Qty, remaining);
+					Apply(change, sku, batch, -taken, type, userId, remark, orderItemId);
+					remaining -= taken;
+					if (remaining == 0) break;
+				}
+				await _db.SaveChangesAsync(ct);
+				return change;
+			}, ct);
+
+		public Task ReturnAsync(int orderItemId, int skuId, int qty, int userId, string? remark, CancellationToken ct = default)
+			=> PutBackAsync(orderItemId, skuId, qty, allowExpired: false, userId, remark, ct);
+
+		public Task RestoreUnshippedAsync(int orderItemId, int skuId, int qty, int userId, string? remark, CancellationToken ct = default)
+			=> PutBackAsync(orderItemId, skuId, qty, allowExpired: true, userId, remark, ct);
+
+		// 貨已經回來了，超過最大庫存量也要入帳
+		private Task PutBackAsync(int orderItemId, int skuId, int qty, bool allowExpired, int userId, string? remark, CancellationToken ct)
+			=> _db.InTransactionAsync(async () =>
+			{
+				ArgumentOutOfRangeException.ThrowIfNegativeOrZero(qty);
+				var sku = await LockSkuAsync(skuId, ct);
+				var returnable = await ReturnableAsync(orderItemId, skuId, ct);
+				var expired = allowExpired ? [] : returnable.Where(r => r.Batch.ExpireDate < TaiwanTime.Today).ToList();
+
+				var change = new StockChangeDto();
+				var remaining = qty;
+				foreach (var (batch, left) in returnable.Except(expired))
+				{
+					var back = Math.Min(left, remaining);
+					if (back == 0) break;
+					Apply(change, sku, batch, back, StockMovementTypes.Return, userId, remark, orderItemId);
+					remaining -= back;
+				}
+				if (remaining > 0 && expired.Count > 0)
+				{
+					var batch = expired[0].Batch;
+					throw new UserFacingException($"SKU「{sku.SkuCode}」出貨的批號 {batch.BatchNumber} 已經在 {batch.ExpireDate:yyyy/MM/dd} 過期，不能加回庫存"
+						+ (qty > remaining ? $"，最多只能加回 {qty - remaining} 件" : ""));
+				}
+				sku.StockQty += remaining;
+				await _db.SaveChangesAsync(ct);
+				return change;
+			}, ct);
+
+		/// <summary>這筆訂單明細從每個批號出庫、還沒退回的數量，依當初出庫的順序</summary>
+		private async Task<List<(SupStockBatch Batch, int Qty)>> ReturnableAsync(int orderItemId, int skuId, CancellationToken ct)
 		{
-			if (batches == null)
-			{
-				batches = await _context.SupStockBatches
-					.Where(b => b.SkuId == sku.SkuId && b.Qty > 0)
-					.OrderBy(b => b.ExpireDate ?? DateTime.MaxValue)
-					.ThenBy(b => b.CreatedDate)
-					.ToListAsync();
-			}
-
-			int remaining = expireQty;
-
-			foreach (var batch in batches)
-			{
-				if (remaining <= 0) break;
-
-				int qty = Math.Min(batch.Qty, remaining);
-				int before = batch.Qty;
-
-				batch.Qty -= qty;
-				batch.Reviser = reviserId;
-				batch.RevisedDate = DateTime.Now;
-
-				sku.StockQty -= qty;
-
-				_context.SupStockHistories.Add(new SupStockHistory
-				{
-					StockBatchId = batch.StockBatchId,
-					ChangeType = "Expire",
-					ChangeQty = qty,
-					BeforeQty = before,
-					AfterQty = batch.Qty,
-					Reviser = reviserId,
-					RevisedDate = DateTime.Now,
-					Remark = remark,
-					OrderItemId = orderItemId
-				});
-
-				result.BatchMovements.Add(new SupStockMovementDto
-				{
-					SkuId = sku.SkuId,
-					StockBatchId = batch.StockBatchId,
-					MovementType = "Expire",
-					ChangeQty = qty,
-					IsAdd = false,
-					CurrentQty = before,
-					AfterQty = batch.Qty,
-					SkuCode = sku.SkuCode,
-					ProductName = sku.Product.ProductName,
-					BrandName = sku.Product.Brand.BrandName,
-					BatchNumber = batch.BatchNumber,
-					PredictedQty = sku.StockQty,
-					Remark = remark
-				});
-
-				remaining -= qty;
-			}
-
-			result.RemainingQty = remaining;
+			var movements = await _db.SupStockHistories.AsNoTracking()
+				.Where(h => h.OrderItemId == orderItemId && h.StockBatch.SkuId == skuId
+					&& (h.ChangeType == StockMovementTypes.Sale || h.ChangeType == StockMovementTypes.Return))
+				.OrderBy(h => h.StockHistoryId)
+				.Select(h => new { BatchId = h.StockBatchId!.Value, Sold = (h.BeforeQty ?? 0) - (h.AfterQty ?? 0) })
+				.ToListAsync(ct);
+			var left = movements.GroupBy(m => m.BatchId)
+				.Select(g => (BatchId: g.Key, Qty: g.Sum(m => m.Sold)))
+				.Where(b => b.Qty > 0)
+				.ToList();
+			var ids = left.ConvertAll(b => b.BatchId);
+			var batches = await _db.SupStockBatches.Where(b => ids.Contains(b.StockBatchId)).ToDictionaryAsync(b => b.StockBatchId, ct);
+			return left.ConvertAll(b => (batches[b.BatchId], b.Qty));
 		}
 
+		public Task<StockChangeDto> ChangeBatchAsync(StockBatchMoveDto form, int userId, CancellationToken ct = default)
+			=> _db.InTransactionAsync(async () =>
+			{
+				const string notFound = "找不到這個批號，請重新整理";
+				var qty = form.Qty ?? 0;
+				ArgumentOutOfRangeException.ThrowIfNegativeOrZero(qty);
+				var skuId = await _db.SupStockBatches.Where(b => b.StockBatchId == form.StockBatchId).Select(b => (int?)b.SkuId).FirstOrDefaultAsync(ct)
+					?? throw new UserFacingException(notFound);
+				var sku = await LockSkuAsync(skuId, ct);
+				var batch = await _db.SupStockBatches.FirstOrDefaultAsync(b => b.StockBatchId == form.StockBatchId, ct)
+					?? throw new UserFacingException(notFound);
+
+				var change = new StockChangeDto();
+				switch (form.Operation)
+				{
+					case StockActions.Increase:
+						CheckRoom(sku, qty);
+						Apply(change, sku, batch, qty, StockMovementTypes.Adjust, userId, form.Remark, null);
+						break;
+					case StockActions.Decrease:
+						CheckRemovable(sku, batch, qty);
+						Apply(change, sku, batch, -qty, StockMovementTypes.Adjust, userId, form.Remark, null);
+						break;
+					case StockActions.Expire:
+						if (!(batch.ExpireDate < TaiwanTime.Today)) throw new UserFacingException("這個批號還沒過期，不能報廢");
+						CheckRemovable(sku, batch, qty);
+						Apply(change, sku, batch, -qty, StockMovementTypes.Expire, userId, form.Remark, null);
+						break;
+					default:
+						throw new UserFacingException("請選擇要做的操作");
+				}
+				await _db.SaveChangesAsync(ct);
+				return change;
+			}, ct);
+
+		public async Task ImportAsync(IReadOnlyList<StockImportRowDto> rows, int userId, CancellationToken ct = default)
+		{
+			var codes = rows.Select(r => r.SkuCode).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+			var skus = (await _db.ProdProductSkus.AsNoTracking()
+					.Where(s => codes.Contains(s.SkuCode))
+					.Select(s => new { s.SkuId, s.SkuCode, s.ShelfLifeDays })
+					.ToListAsync(ct))
+				.ToDictionary(s => s.SkuCode, StringComparer.OrdinalIgnoreCase);
+
+			await _db.InTransactionAsync(async () =>
+			{
+				await LockBatchNumbersAsync(ct);
+				var problems = new List<string>();
+				foreach (var row in rows)
+				{
+					try
+					{
+						if (row.Error != null) throw new UserFacingException(row.Error);
+						if (!skus.TryGetValue(row.SkuCode, out var sku)) throw new UserFacingException("找不到這個 SKU");
+
+						var expireDate = row.ExpireDate ?? (sku.ShelfLifeDays > 0 ? row.ManufactureDate?.AddDays(sku.ShelfLifeDays) : null);
+						if (expireDate < TaiwanTime.Today) throw new UserFacingException($"{expireDate:yyyy/MM/dd} 已經過期，不能入庫");
+
+						await StockInAsync(new StockInDto
+						{
+							SkuId = sku.SkuId,
+							Qty = row.Qty,
+							ManufactureDate = row.ManufactureDate,
+							ExpireDate = expireDate,
+							Remark = row.Remark
+						}, userId, ct);
+					}
+					catch (UserFacingException ex)
+					{
+						problems.Add($"第 {row.Row} 列 {row.SkuCode}：{ex.Message}");
+					}
+				}
+				if (problems.Count > 0) throw new UserFacingException(Summarize(problems));
+				return true;
+			}, ct);
+		}
+
+		private static string Summarize(List<string> problems)
+		{
+			var lines = problems.Take(MaxImportProblems)
+				.Prepend($"有 {problems.Count} 列有問題，這次沒有匯入任何資料。修正後重新上傳同一個檔案即可。\n");
+			if (problems.Count > MaxImportProblems) lines = lines.Append($"……另外還有 {problems.Count - MaxImportProblems} 列");
+			return string.Join('\n', lines);
+		}
+
+		#region 檢查
+
+		private static void CheckSupplier(SupBrand brand)
+		{
+			if (brand.Supplier == null) throw new UserFacingException($"品牌「{brand.BrandName}」還沒有設定供應商，不能採購入庫");
+			if (!brand.Supplier.IsActive) throw new UserFacingException($"供應商「{brand.Supplier.SupplierName}」已停用，不能採購入庫");
+		}
+
+		private static void CheckRoom(ProdProductSku sku, int qty)
+		{
+			if (StockRoom.Left(sku.MaxStockQty, sku.StockQty) is { } room && room < qty)
+				throw new UserFacingException($"SKU「{sku.SkuCode}」最多只能再增加 {room}（目前 {sku.StockQty}，最大庫存量 {sku.MaxStockQty}）");
+		}
+
+		private static void CheckRemovable(ProdProductSku sku, SupStockBatch batch, int qty)
+		{
+			var most = Math.Min(batch.Qty, sku.StockQty);
+			if (most < qty) throw new UserFacingException($"這個批號最多只能減少 {most}");
+		}
 
 		#endregion
 
-		// 回傳失敗
-		private StockAdjustResultDto Fail(StockAdjustResultDto result, string message)
+		#region 交易、鎖與寫入
+
+		/// <summary>鎖住 SKU（同一個 SKU 的異動排隊執行）後讀最新資料</summary>
+		private async Task<ProdProductSku> LockSkuAsync(int skuId, CancellationToken ct)
 		{
-			result.Success = false;
-			result.Message = message;
-			return result;
+			await _db.Database.ExecuteSqlAsync($"SELECT SkuId FROM PROD_ProductSku WITH (UPDLOCK, HOLDLOCK) WHERE SkuId = {skuId}", ct);
+			var sku = await _db.ProdProductSkus
+				.Include(s => s.Product).ThenInclude(p => p.Brand).ThenInclude(b => b.Supplier)
+				.FirstOrDefaultAsync(s => s.SkuId == skuId, ct)
+				?? throw new UserFacingException("找不到這個 SKU，請重新整理");
+			// 同一個請求先前讀過的 SKU 會拿到追蹤中的舊值，以鎖住之後的為準
+			await _db.Entry(sku).ReloadAsync(ct);
+			return sku;
 		}
 
+		/// <summary>還有數量的批號，先到期的在前，沒有到期日的排最後</summary>
+		private async Task<List<SupStockBatch>> LoadBatchesAsync(int skuId, CancellationToken ct)
+		{
+			// 查詢條件在資料庫比對，追蹤中的批號則保留這次交易改過的數量，所以載入後要再濾一次
+			var batches = await _db.SupStockBatches
+				.Where(b => b.SkuId == skuId && b.Qty > 0)
+				.OrderBy(b => b.ExpireDate ?? DateTime.MaxValue).ThenBy(b => b.CreatedDate).ThenBy(b => b.StockBatchId)
+				.ToListAsync(ct);
+			return batches.Where(b => b.Qty > 0).ToList();
+		}
+
+		private async Task LockBatchNumbersAsync(CancellationToken ct)
+		{
+			var result = await _db.Database.SqlQueryRaw<int>(
+				"""
+				DECLARE @result int;
+				EXEC @result = sp_getapplock @Resource = 'SUP_StockBatchNumber', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 10000;
+				SELECT @result AS Value;
+				""").ToListAsync(ct);
+			if (result[0] < 0) throw new UserFacingException("現在有其他人正在入庫，請稍後再試");
+		}
+
+		/// <summary>批號：品牌簡碼＋日期＋當天流水號，流水號所有品牌共用</summary>
+		private async Task<string> NextBatchNumberAsync(string brandCode, CancellationToken ct)
+		{
+			var today = TaiwanTime.Today;
+			var numbers = await _db.SupStockBatches
+				.Where(b => b.CreatedDate >= today && b.CreatedDate < today.AddDays(1))
+				.Select(b => b.BatchNumber)
+				.ToListAsync(ct);
+			var last = numbers.Select(n => int.TryParse(n.Split('-').Last(), out var seq) ? seq : 0).DefaultIfEmpty(0).Max();
+			return $"{brandCode.Trim()}{today:yyyyMMdd}-{last + 1:000}";
+		}
+
+		/// <summary>批號、SKU 一起加減並寫異動紀錄。change 正數是增加；紀錄的 ChangeQty 一律存正數，方向看前後數量</summary>
+		private void Apply(StockChangeDto result, ProdProductSku sku, SupStockBatch batch, int change, string type, int userId, string? remark, int? orderItemId)
+		{
+			var now = TaiwanTime.Now;
+			var before = batch.Qty;
+			batch.Qty += change;
+			batch.Reviser = userId;
+			batch.RevisedDate = now;
+			sku.StockQty += change;
+
+			_db.SupStockHistories.Add(new SupStockHistory
+			{
+				StockBatch = batch,
+				OrderItemId = orderItemId,
+				ChangeType = type,
+				ChangeQty = Math.Abs(change),
+				BeforeQty = before,
+				AfterQty = batch.Qty,
+				Reviser = userId,
+				RevisedDate = now,
+				Remark = remark?.Trim() ?? ""
+			});
+
+			result.TotalStock = sku.StockQty;
+			result.Batches.Add(new StockBatchChangeDto(batch.BatchNumber, before, batch.Qty));
+		}
+
+		#endregion
 	}
 }

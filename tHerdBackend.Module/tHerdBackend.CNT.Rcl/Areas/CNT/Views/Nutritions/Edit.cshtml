@@ -1,0 +1,29 @@
+@model FoodFormDto
+@{
+    ViewData["Title"] = "編輯食材";
+}
+
+<div class="page-actions sticky-top">
+    <a href="@ViewData["ReturnUrl"]" class="btn btn-outline-secondary"><i class="fa-solid fa-arrow-left me-1"></i>返回清單</a>
+    <button type="submit" form="foodForm" class="btn btn-primary"><i class="fa-solid fa-floppy-disk me-1"></i>儲存基本資料</button>
+</div>
+
+<form asp-action="Save" asp-route-id="" method="post" id="foodForm" class="card mb-4" data-warn-unsaved novalidate>
+    <div class="card-header list-head"><h6 class="m-0">基本資料</h6></div>
+    <div class="card-body">
+        <partial name="_Fields" />
+    </div>
+</form>
+
+<div id="values" aria-live="polite"></div>
+
+@section Scripts {
+    <partial name="_SearchSelect" />
+    <script src="~/_content/tHerdBackend.CNT.Rcl/js/cnt-food.js" asp-append-version="true"></script>
+    <script>
+        initFoodPage({
+            id: @Model.SampleId,
+            url: { values: '@Url.Action("Values", new { id = "" })', save: '@Url.Action("SaveValues", new { id = "" })', add: '@Url.Action("AddValue", new { id = "" })', remove: '@Url.Action("DeleteValue", new { id = "" })' }
+        });
+    </script>
+}

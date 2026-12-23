@@ -1,25 +1,22 @@
 ﻿@page
+@using tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account.Manage
 @model Disable2faModel
 @{
-    ViewData["Title"] = "Disable two-factor authentication (2FA)";
-    ViewData["ActivePage"] = ManageNavPages.TwoFactorAuthentication;
+    ViewData["Title"] = "停用雙因素驗證";
+    ViewData["PageTitle"] = "停用雙因素驗證";
 }
 
 <partial name="_StatusMessage" for="StatusMessage" />
-<h3>@ViewData["Title"]</h3>
-
 <div class="alert alert-warning" role="alert">
-    <p>
-        <strong>This action only disables 2FA.</strong>
-    </p>
-    <p>
-        Disabling 2FA does not change the keys used in authenticator apps. If you wish to change the key
-        used in an authenticator app you should <a asp-page="./ResetAuthenticator">reset your authenticator keys.</a>
-    </p>
+    <p><strong>停用後，登入只需要密碼。</strong></p>
+    <p class="mb-0">停用不會更換驗證器的金鑰；要更換金鑰請<a asp-page="./ResetAuthenticator">重設驗證器</a>。</p>
 </div>
-
-<div>
-    <form method="post">
-        <button class="btn btn-danger" type="submit">Disable 2FA</button>
-    </form>
-</div>
+<form method="post">
+    <div class="mb-3" style="max-width:20rem">
+        <label asp-for="Password" class="form-label">請輸入目前密碼確認</label>
+        <input asp-for="Password" class="form-control" autocomplete="current-password" />
+        <span asp-validation-for="Password" class="text-danger small"></span>
+    </div>
+    <button class="btn btn-danger" type="submit">停用雙因素驗證</button>
+    <a asp-page="./TwoFactorAuthentication" class="btn btn-outline-secondary">返回</a>
+</form>

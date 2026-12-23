@@ -1,0 +1,26 @@
+@model ArticleBlockDto
+@* 一個內容區塊的樣子，編輯頁與預覽視窗共用。HTML 與網址由服務過濾過 *@
+<div class="article-block">
+    @switch (Model.BlockType)
+    {
+        case BlockCodes.RichText:
+            @Html.Raw(Model.Html)
+            break;
+        case BlockCodes.Image when !string.IsNullOrEmpty(Model.ImageUrl):
+            <img src="@Model.ImageUrl" alt="@Model.ImageAlt" loading="lazy" />
+            break;
+        case BlockCodes.Image:
+            <span class="text-danger">還沒有選圖片，前台不會顯示這個區塊</span>
+            break;
+        case BlockCodes.Link when !string.IsNullOrEmpty(Model.LinkUrl):
+            <a href="@Model.LinkUrl" class="btn btn-outline-primary" target="_blank" rel="noopener noreferrer">@Model.LinkText</a>
+            <div class="small text-muted mt-1">@Model.LinkUrl</div>
+            break;
+        case BlockCodes.Link:
+            <span class="text-danger">按鈕的連結不正確，請重新設定</span>
+            break;
+        default:
+            <span class="text-danger">前台不支援這種區塊（@Model.BlockType），不會顯示，可以刪除</span>
+            break;
+    }
+</div>

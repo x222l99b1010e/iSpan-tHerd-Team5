@@ -18,7 +18,7 @@ namespace tHerdBackend.SharedApi.Controllers.CS
 		[HttpPost("ask")]
 		public async Task<IActionResult> Ask([FromBody] ChatInput dto)
 		{
-			var result = await _chat.GetSmartReplyAsync(dto.Message);
+			var result = await _chat.GetSmartReplyAsync(dto?.Message ?? "");
 			return Ok(result);
 		}
 	}

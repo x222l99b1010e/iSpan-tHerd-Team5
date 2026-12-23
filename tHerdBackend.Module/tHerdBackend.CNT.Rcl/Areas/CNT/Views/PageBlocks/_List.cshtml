@@ -1,0 +1,30 @@
+@model List<ArticleBlockDto>
+@if (Model.Count == 0)
+{
+    <p class="text-muted mb-0">還沒有內容。按上面的按鈕加入文字、圖片或按鈕連結。</p>
+}
+else
+{
+    <ol class="block-list">
+        @foreach (var block in Model)
+        {
+            var name = BlockCodes.Text(block.BlockType);
+            <li class="block-item" data-block="@block.PageBlockId" data-type="@block.BlockType">
+                <div class="block-head">
+                    <span class="block-handle" title="拖曳調整順序" aria-hidden="true"><i class="fa-solid fa-grip-vertical"></i></span>
+                    <span class="badge badge-tag">@name</span>
+                    <div class="table-actions ms-auto">
+                        <button type="button" class="btn btn-sm btn-outline-secondary" data-move="-1" aria-label="往上移" title="往上移"><i class="fa-solid fa-arrow-up"></i></button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" data-move="1" aria-label="往下移" title="往下移"><i class="fa-solid fa-arrow-down"></i></button>
+                        @if (block.BlockType is BlockCodes.RichText or BlockCodes.Image or BlockCodes.Link)
+                        {
+                            <button type="button" class="btn btn-sm btn-outline-primary" data-edit><i class="fa-solid fa-pen-to-square me-1"></i>編輯</button>
+                        }
+                        <button type="button" class="btn btn-sm btn-outline-danger" data-remove><i class="fa-solid fa-trash-can me-1"></i>刪除</button>
+                    </div>
+                </div>
+                <partial name="_Block" model="block" />
+            </li>
+        }
+    </ol>
+}

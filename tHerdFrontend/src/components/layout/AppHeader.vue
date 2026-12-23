@@ -194,6 +194,12 @@ export default {
     }
   },
   
+  watch: {
+    '$route.query.q'(value) {
+      if (this.$route.name === 'product-main-search') this.searchQuery = value ?? ''
+    },
+  },
+
   methods: {
   handleSearch() {
     const keyword = this.searchQuery?.trim() || ''

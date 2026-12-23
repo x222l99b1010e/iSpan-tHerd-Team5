@@ -1,0 +1,359 @@
+/* =========================================================
+   後台外框：側欄、上方列、底色，以及登入等帳號頁
+   ---------------------------------------------------------
+   頁面內容（按鈕、表格、查詢列）的樣式在 admin-common.css，本檔只管外框。
+
+   金屬質感只用在三個地方，其他地方一律平面，長時間看表格才不累：
+     側欄           石墨
+     品牌銘牌       銀，放 logo
+     目前所在的選單  銀膠囊，取自 logo 中間那顆膠囊
+   ========================================================= */
+
+:root {
+    --frame-metal: linear-gradient(100deg, #2c3438 0%, #1f2629 34%, #2a3236 55%, #1a2023 100%);
+    --frame-solid: #242c30;
+    --frame-line: #3d474c;
+    --frame-text: #c8d1d4;
+    --frame-text-strong: #fff;
+    --frame-icon: #91a1a8;
+    --frame-hover: rgba(255, 255, 255, .08);
+
+    --silver-plate: linear-gradient(135deg, #fbfcfc 0%, #d3dadd 42%, #f1f4f5 58%, #bcc6ca 100%);
+    --silver-plate-shadow: inset 0 1px 0 #fff, inset 0 -1px 0 #8f9ba0, 0 2px 5px rgba(0, 0, 0, .45);
+    --silver-pill: linear-gradient(180deg, #fdfefe 0%, #dce2e5 48%, #c6cfd3 52%, #e6ebed 100%);
+    --silver-pill-shadow: inset 0 1px 0 #fff, 0 1px 3px rgba(0, 0, 0, .45);
+    --silver-text: #0c3c46;
+
+    --topbar-height: 3.5rem;
+}
+
+body {
+    color: var(--admin-ink);
+    background-color: var(--admin-canvas);
+}
+
+/* ---------- 側欄 ---------- */
+.sidebar {
+    position: sticky;
+    top: 0;
+    z-index: 1030; /* 收合時子選單浮在內容上面，要高過表格固定的表頭 */
+    flex-shrink: 0; /* 內容很寬時不把側欄壓窄 */
+    height: 100vh;
+    background: var(--frame-metal);
+    border-right: 1px solid var(--frame-line);
+}
+
+.sidebar .navbar-nav {
+    margin: 0;
+}
+
+.sidebar .sidebar-brand {
+    display: block;
+    height: auto;
+    padding: .875rem .875rem .625rem;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+.brand-plate {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: .1875rem;
+    padding: .625rem .5rem .4375rem;
+    background: var(--silver-plate);
+    border-radius: .4375rem;
+    box-shadow: var(--silver-plate-shadow);
+}
+
+.brand-plate img {
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    max-height: 1.875rem;
+}
+
+.brand-plate small {
+    font-size: .75rem;
+    font-weight: 500;
+    color: #3f5157;
+    letter-spacing: .18em;
+    text-indent: .18em;
+}
+
+.sidebar hr.sidebar-divider {
+    margin: .375rem .875rem;
+    border-top: 1px solid var(--frame-line);
+    opacity: 1;
+}
+
+.sidebar .nav-item:last-child {
+    margin-bottom: 0;
+}
+
+.sidebar .nav-item .nav-link {
+    padding: .625rem 1rem;
+    font-weight: 500;
+    color: var(--frame-text);
+}
+
+.sidebar .nav-item .nav-link i {
+    color: var(--frame-icon);
+}
+
+.sidebar .nav-item .nav-link:is(:hover, :focus-visible, [aria-expanded="true"]),
+.sidebar .nav-item .nav-link:is(:hover, :focus-visible, [aria-expanded="true"]) i {
+    color: var(--frame-text-strong);
+}
+
+.sidebar .nav-item .nav-link[data-bs-toggle="collapse"]::after {
+    color: var(--frame-icon);
+}
+
+.sidebar a:focus-visible,
+.sidebar button:focus-visible {
+    outline: 2px solid #7fd3de;
+    outline-offset: -2px;
+}
+
+.sidebar .nav-item :is(.collapse, .collapsing) .collapse-inner .collapse-item {
+    margin: 1px 0;
+    padding: .4375rem .8125rem;
+    font-size: .875rem;
+    color: var(--frame-text);
+    border-radius: 99px;
+}
+
+.sidebar .nav-item :is(.collapse, .collapsing) .collapse-inner .collapse-item:hover {
+    color: var(--frame-text-strong);
+    background-color: var(--frame-hover);
+}
+
+/* 目前所在的頁面 */
+.sidebar .nav-item.active .nav-link,
+.sidebar .nav-item :is(.collapse, .collapsing) .collapse-inner .collapse-item.active {
+    font-weight: 600;
+    color: var(--silver-text);
+    background: var(--silver-pill);
+    box-shadow: var(--silver-pill-shadow);
+}
+
+.sidebar .nav-item.active .nav-link i {
+    color: var(--silver-text);
+}
+
+/* 子選單浮在側欄外面（窄螢幕或收合成小圖示）時要有自己的底 */
+.sidebar .nav-item .collapse .collapse-inner {
+    padding: .5rem;
+    background-color: var(--frame-solid);
+    border: 1px solid var(--frame-line);
+    border-radius: .5rem;
+}
+
+.sidebar #sidebarToggle {
+    margin: .625rem 0 1rem;
+    color: var(--frame-text);
+    background-color: var(--frame-hover);
+}
+
+.sidebar #sidebarToggle:hover {
+    background-color: rgba(255, 255, 255, .16);
+}
+
+.sidebar #sidebarToggle::after {
+    color: inherit;
+}
+
+@media (min-width: 768px) {
+    .sidebar .nav-item.active .nav-link {
+        width: auto;
+        margin: 0 .625rem;
+        padding: .5rem .75rem;
+        border-radius: 99px;
+    }
+
+    .sidebar .nav-item .nav-link i {
+        width: 1.25rem;
+        margin-right: .4375rem;
+        text-align: center;
+    }
+
+    /* 完整寬度：選單可能比畫面高，讓側欄自己捲動。收合時子選單要浮出去，不能裁切 */
+    .sidebar:not(.toggled) {
+        overflow-x: hidden;
+        overflow-y: auto;
+        scrollbar-width: thin;
+        scrollbar-color: rgba(255, 255, 255, .3) transparent;
+    }
+
+    .sidebar:not(.toggled) .nav-item .nav-link {
+        width: 100%;
+    }
+
+    .sidebar:not(.toggled) .nav-item.active .nav-link {
+        width: calc(100% - 1.25rem);
+    }
+
+    .sidebar:not(.toggled) .nav-item :is(.collapse, .collapsing) {
+        margin: 0;
+    }
+
+    .sidebar:not(.toggled) .nav-item :is(.collapse, .collapsing) .collapse-inner {
+        min-width: 0;
+        margin: 0 .75rem .25rem 1.5625rem;
+        padding: .125rem 0 .375rem .5rem;
+        background: none;
+        border: 0;
+        border-left: 1px solid var(--frame-line);
+        border-radius: 0;
+    }
+
+    .sidebar.toggled .nav-item .nav-link i {
+        margin-right: 0;
+    }
+
+    .sidebar.toggled .brand-plate small {
+        display: none;
+    }
+}
+
+/* 手機：側欄預設收起，按上方的選單鈕才蓋在內容上面 */
+@media (max-width: 767.98px) {
+    .sidebar {
+        display: none;
+    }
+
+    .sidebar.is-open {
+        position: fixed;
+        left: 0;
+        display: block;
+        width: 6.5rem !important; /* 版型腳本在窄螢幕會把寬度設成 0 */
+        overflow: visible;
+        box-shadow: .25rem 0 1rem rgba(0, 0, 0, .35);
+    }
+
+    .brand-plate small {
+        display: none;
+    }
+
+    .sidebar .sidebar-brand {
+        padding: .625rem .5rem;
+    }
+
+    .sidebar .nav-item.active .nav-link {
+        width: calc(100% - .75rem);
+        margin: 0 .375rem;
+        border-radius: .75rem;
+    }
+}
+
+/* ---------- 上方列：頁面標題與使用者 ---------- */
+#wrapper #content-wrapper {
+    min-width: 0; /* 表格很寬時由表格自己捲動，不撐開整頁 */
+    overflow-x: clip; /* 用 hidden 的話，頁面裡的固定動作列會跟著捲走 */
+    background-color: var(--admin-canvas);
+}
+
+.topbar {
+    height: var(--topbar-height);
+    margin-bottom: 1rem;
+    padding: 0 1.5rem;
+    background-color: #fff;
+    border-bottom: 1px solid var(--grid-card-border);
+}
+
+.topbar .page-title {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.topbar .nav-item .nav-link {
+    height: var(--topbar-height);
+    padding-right: 0;
+}
+
+.topbar .user-name {
+    font-size: .875rem;
+    color: var(--admin-neutral-text);
+}
+
+.topbar .dropdown-item i {
+    color: var(--frame-icon);
+}
+
+@media (max-width: 767.98px) {
+    .topbar {
+        padding: 0 .75rem;
+    }
+}
+
+.sticky-footer {
+    padding: 1rem 0;
+    background: none;
+}
+
+footer.sticky-footer .copyright {
+    font-size: .8125rem;
+    color: var(--admin-neutral);
+}
+
+/* ---------- 登入、忘記密碼、雙因素驗證等帳號頁 ---------- */
+.auth-page {
+    display: flex;
+    min-height: 100vh;
+    margin: 0;
+    padding: 1.5rem 1rem;
+    background: var(--frame-metal) fixed;
+}
+
+.auth-card {
+    width: 100%;
+    max-width: 25rem;
+    margin: auto;
+    overflow: hidden;
+    background-color: #fff;
+    border-radius: .75rem;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, .4);
+}
+
+.auth-card .brand-plate {
+    gap: .3125rem;
+    padding: 1.625rem 1rem 1.25rem;
+    text-decoration: none;
+    border-radius: 0;
+    box-shadow: inset 0 1px 0 #fff, inset 0 -1px 0 #a9b5ba;
+}
+
+.auth-card .brand-plate img {
+    max-height: 2.875rem;
+}
+
+.auth-card .brand-plate small {
+    font-size: .875rem;
+}
+
+.auth-body {
+    padding: 1.625rem 1.75rem 1.75rem;
+}
+
+.auth-body h1 {
+    margin-bottom: 1rem;
+    font-size: 1.25rem;
+    font-weight: 700;
+}
+
+/* ---------- 列印：只印內容 ---------- */
+@media print {
+    .sidebar,
+    .topbar,
+    footer {
+        display: none !important;
+    }
+
+    body {
+        background-color: #fff;
+    }
+}

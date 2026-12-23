@@ -1,0 +1,36 @@
+@model ArticleBlockFormDto
+<form asp-action="Save" method="post" novalidate>
+    <div class="modal-body">
+        <input type="hidden" asp-for="PageBlockId" />
+        <input type="hidden" asp-for="PageId" />
+        <input type="hidden" asp-for="Version" />
+        <input type="hidden" asp-for="BlockType" />
+        @switch (Model.BlockType)
+        {
+            case BlockCodes.RichText:
+                <textarea asp-for="Html" class="form-control" rows="16" aria-label="內容"></textarea>
+                <span asp-validation-for="Html"></span>
+                break;
+            case BlockCodes.Image:
+                <partial name="_ImageField" model='(nameof(Model.ImgId), Model.ImgId, Model.ImageUrl, "CNT", "PageBlocks")' />
+                <div class="form-text">替代文字在選圖片的視窗裡設定。</div>
+                break;
+            case BlockCodes.Link:
+                <div class="mb-3">
+                    <label asp-for="LinkText" class="form-label required"></label>
+                    <input asp-for="LinkText" class="form-control" />
+                    <span asp-validation-for="LinkText"></span>
+                </div>
+                <div>
+                    <label asp-for="LinkUrl" class="form-label required" data-help="別的網站填完整網址，例如 https://example.com；自己的網站只填後半段，例如 /products/123。"></label>
+                    <input asp-for="LinkUrl" class="form-control" type="text" inputmode="url" maxlength="2048" placeholder="https://… 或 /products/123" />
+                    <span asp-validation-for="LinkUrl"></span>
+                </div>
+                break;
+        }
+    </div>
+    <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+        <button type="submit" class="btn btn-primary">儲存</button>
+    </div>
+</form>

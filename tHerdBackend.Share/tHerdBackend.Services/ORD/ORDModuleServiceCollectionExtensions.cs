@@ -1,11 +1,8 @@
-﻿using tHerdBackend.Services.ORD;
-using Microsoft.Extensions.DependencyInjection;
+﻿using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Configuration;
 using tHerdBackend.Core.DTOs.ORD;
 using tHerdBackend.Core.Interfaces.ORD;
 using tHerdBackend.Infra.Repository.ORD;
-using Microsoft.EntityFrameworkCore;
-using tHerdBackend.Infra.Models;
 
 namespace tHerdBackend.Services.ORD
 {
@@ -15,25 +12,15 @@ namespace tHerdBackend.Services.ORD
             this IServiceCollection services,
             IConfiguration configuration)
         {
-            services.AddScoped<OrderService>();
             services.AddHttpClient();
             services.AddHttpContextAccessor();
 
-            // ⚡ ORD 模組專用 DbContext - 只設定 Timeout,不用重試策略
-            services.AddScoped(sp =>
-            {
-                var optionsBuilder = new DbContextOptionsBuilder<tHerdDBContext>();
-                var connectionString = configuration.GetConnectionString("DefaultConnection");
-
-                optionsBuilder.UseSqlServer(connectionString, sqlOptions =>
-                {
-                    sqlOptions.CommandTimeout(120);  // ✅ 延長 timeout
-                });
-
-                return new tHerdDBContext(optionsBuilder.Options);
-            });
-
             services.Configure<ECPayConfigDTO>(configuration.GetSection("ECPay:Payment"));
+            services.Configure<OrderSettings>(configuration.GetSection("Orders"));
+            services.AddScoped<IOrderAdminService, OrderAdminService>();
+            services.AddScoped<IReturnAdminService, ReturnAdminService>();
+            services.AddScoped<IOrderCalculationService, OrderCalculationService>();
+            services.AddScoped<ITestOrderService, TestOrderService>();
             services.AddScoped<IECPayService, ECPayService>();
             services.AddScoped<IEcpayNotificationRepository, EcpayNotificationRepository>();
             services.AddScoped<IPaymentRepository, PaymentRepository>();

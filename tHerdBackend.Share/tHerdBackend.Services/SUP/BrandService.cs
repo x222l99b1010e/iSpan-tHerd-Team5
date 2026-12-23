@@ -4,6 +4,7 @@ using tHerdBackend.Core.Abstractions;
 using tHerdBackend.Core.DTOs.SUP.Brand;
 using tHerdBackend.Core.Interfaces.SUP;
 using tHerdBackend.Infra.Models.Sup;
+using tHerdBackend.Services.Common;
 
 public class BrandService : IBrandService
 {
@@ -19,7 +20,6 @@ public class BrandService : IBrandService
 	}
 
 	#region 品牌
-	//public async Task<List<BrandDto>> GetAllAsync() => await _repo.GetAllAsync();
 	
 	public async Task<BrandDto?> GetByIdAsync(int id) => await _repo.GetByIdAsync(id);
 
@@ -75,6 +75,9 @@ public class BrandService : IBrandService
 
 		// Accordions：扁平 → 分組
 		var raw = await _repo.GetBrandAccordionRawAsync(brandId, ct);
+		// 前台用 v-html 顯示，舊資料存檔時未過濾，讀取時再過濾一次
+		foreach (var (_, item) in raw)
+			item.Body = HtmlWhitelist.Sanitize(item.Body);
 		// raw: List<(string contentKey, BrandAccordionItemDto item)>
 		// item 內已含 Title/Body/Order
 
@@ -126,14 +129,20 @@ public class BrandService : IBrandService
 	{
 		var (id, _, _) = await _repo.GetBrandAsync(brandId, ct);
 		if (id == 0) return null;
-		return await _repo.GetAccordionByIdAsync(contentId, ct);
+		var dto = await _repo.GetAccordionByIdAsync(contentId, ct);
+		if (dto == null || dto.BrandId != brandId) return null; // 內容必須屬於該品牌
+		dto.Content = HtmlWhitelist.SanitizeRichForDisplay(dto.Content);
+		return dto;
 	}
 
 	public async Task<BrandArticleDto?> GetArticleAsync(int brandId, int contentId, CancellationToken ct)
 	{
 		var (id, _, _) = await _repo.GetBrandAsync(brandId, ct);
 		if (id == 0) return null;
-		return await _repo.GetArticleByIdAsync(contentId, ct);
+		var dto = await _repo.GetArticleByIdAsync(contentId, ct);
+		if (dto == null || dto.BrandId != brandId) return null; // 內容必須屬於該品牌
+		dto.Content = HtmlWhitelist.SanitizeRichForDisplay(dto.Content);
+		return dto;
 	}
 
 	public async Task<BannerDto?> GetBannerAsync(int brandId, string? linkUrl, CancellationToken ct)

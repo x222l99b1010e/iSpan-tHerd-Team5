@@ -8,6 +8,7 @@
  */
 
 import baseApi from '../../baseApi'
+import { http } from '@/api/http'
 import { useCartStore } from '@/composables/modules/prod/cartStore'
 
 /**
@@ -51,38 +52,27 @@ class productsApi {
   }
 
   // ==================== 購物車 ====================
+  // 後端用登入憑證分辨會員與訪客，所以走 http（自動帶憑證、過期自動續期），不走 baseApi
 
   /**
-   * 加入購物車 + 立即刷新購物車數量
+   * 加入購物車
    * @param {Object} data - 購物車資料
    * @param {number} data.userNumberId - 會員編號（訪客可為 0）
    * @param {number} data.skuId - SKU 編號
    * @param {number} data.qty - 數量
    * @param {number} data.unitPrice - 單價
    * @param {string} [data.sessionId] - 訪客 Session ID（可選）
-   * @returns {Promise<Object>} API 回應
+   * @returns {Promise<number>} 購物車編號；加入失敗會丟出錯誤，由呼叫端顯示原因
    */
   async addToCart(data = {}) {
-    try {
-      const res = await baseApi.post(`${this.path}/Products/add-to-cart`, data)
-      const result = res.data
-      if (res?.success) {
-        return result
-      } else {
-        console.warn('❌ 加入購物車失敗:', res.message)
-        return null
-      }
-    } catch (err) {
-      console.error('🚨 加入購物車 API 錯誤:', err)
-      return null
-    }
+    const { data: res } = await http.post(`${this.path}/Products/add-to-cart`, data)
+    return res.data
   }
 
   async getCartSummary(userNumberId = null, sessionId = null) {
-    try {      
-      const res = await baseApi.get(`${this.path}/Products/get-summary-cart`, {
-          userNumberId: userNumberId,
-          sessionId: sessionId,
+    try {
+      const { data: res } = await http.get(`${this.path}/Products/get-summary-cart`, {
+        params: { userNumberId, sessionId },
       })
 
       const result = res.data

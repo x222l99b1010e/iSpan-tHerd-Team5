@@ -1,0 +1,149 @@
+/* 商品編輯頁 */
+
+#productImages {
+    grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr));
+}
+
+/* 分類 */
+.type-row {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    padding: .375rem 0;
+    border-bottom: 1px solid var(--grid-line);
+}
+
+.type-row > .form-check {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+}
+
+.type-row .form-check-label {
+    word-break: break-word;
+}
+
+#productTypes:not(:empty) {
+    margin-bottom: .75rem;
+}
+
+.product-facts {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: .375rem .75rem;
+    margin: 0;
+}
+
+.product-facts dt {
+    font-weight: 400;
+    color: var(--admin-neutral);
+}
+
+.product-facts dd {
+    margin: 0;
+}
+
+/* 規格分類 */
+.spec-groups {
+    padding-bottom: 1.25rem;
+    margin-bottom: 1.25rem;
+    border-bottom: 1px solid var(--grid-line);
+}
+
+.spec-group {
+    display: flex;
+    align-items: flex-start;
+    gap: .5rem;
+    margin-bottom: .5rem;
+}
+
+.spec-group > div {
+    flex: 0 1 20rem;
+}
+
+.spec-group:first-child > [data-move] {
+    pointer-events: none;
+    opacity: .4;
+}
+
+/* SKU */
+.sku-card {
+    margin-bottom: .75rem;
+    border: 1px solid var(--grid-card-border);
+    border-radius: .5rem;
+}
+
+.sku-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem .75rem;
+    padding: .5rem .75rem;
+    background-color: var(--grid-row-odd);
+    border-radius: .5rem;
+}
+
+.sku-toggle {
+    display: flex;
+    flex: 1 1 18rem;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .25rem .625rem;
+    min-width: 0;
+    padding: .25rem;
+    text-align: left;
+    background: none;
+    border: 0;
+    border-radius: .375rem;
+}
+
+.sku-toggle:focus-visible {
+    outline: 2px solid var(--admin-primary);
+}
+
+.sku-toggle > i {
+    color: var(--admin-primary);
+    transition: transform .2s ease;
+}
+
+.sku-toggle.collapsed > i {
+    transform: rotate(-90deg);
+}
+
+.sku-title {
+    font-weight: 600;
+    color: var(--admin-ink);
+}
+
+.sku-code {
+    font-size: .8125rem;
+    color: var(--admin-neutral);
+}
+
+.sku-summary {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    font-size: .875rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.sku-body {
+    padding: 1rem;
+}
+
+.sku-body > .row:not(:empty) + .row {
+    margin-top: .25rem;
+}
+
+/* 啟用開關和旁邊的輸入框對齊 */
+.sku-active {
+    display: flex;
+    align-items: center;
+    padding-top: 1.75rem;
+}
+
+.sku-body .form-control-plaintext {
+    font-variant-numeric: tabular-nums;
+}

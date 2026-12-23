@@ -1,0 +1,17 @@
+@model RoleEditDto
+<form asp-action="Save" method="post" novalidate>
+    <div class="modal-body">
+        <div class="mb-3">
+            <label asp-for="Name" class="form-label required"></label>
+            <input asp-for="Name" class="form-control" />
+            <span asp-validation-for="Name"></span>
+        </div>
+        <div class="mb-3">
+            <label asp-for="Description" class="form-label"></label>
+            <input asp-for="Description" class="form-control" />
+            <span asp-validation-for="Description"></span>
+        </div>
+        <div class="form-text">建立後還要按「設定模組」，這個角色的員工才有東西可以用。</div>
+    </div>
+    <partial name="_DialogButtons" model='"建立"' />
+</form>

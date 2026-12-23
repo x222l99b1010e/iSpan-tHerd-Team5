@@ -9,14 +9,19 @@
 @foreach (var module in Model)
 {
     var menuId = $"menu-{module.ModuleId}";
-    var isOpen = false && module.Items.Any(i =>
+    // 目前所在頁面的模組保持展開（窄螢幕由 admin-common.js 收起，避免子選單蓋住內容）
+    var samePage = module.Items.Where(i =>
         string.Equals(i.Area ?? string.Empty, curArea, StringComparison.OrdinalIgnoreCase)
-        && string.Equals(i.Controller ?? string.Empty, curController, StringComparison.OrdinalIgnoreCase));
+        && string.Equals(i.Controller ?? string.Empty, curController, StringComparison.OrdinalIgnoreCase)).ToList();
+    var isOpen = samePage.Count > 0;
+    // 新增、編輯這類不在選單上的頁面，標示同一個功能的選單項
+    var activeItem = samePage.FirstOrDefault(i => string.Equals(i.ActionName, curAction, StringComparison.OrdinalIgnoreCase))
+        ?? samePage.FirstOrDefault();
 
     <li class="nav-item">
         <a class="nav-link @(isOpen ? "" : "collapsed")"
            href="#@menuId"
-           data-toggle="collapse"
+           data-bs-toggle="collapse"
            aria-expanded="@(isOpen.ToString().ToLower())"
            aria-controls="@menuId">
             <i class="@module.Icon"></i>
@@ -24,23 +29,16 @@
         </a>
         <div id="@menuId"
              class="collapse @(isOpen ? "show" : "")"
-             data-parent="#accordionSidebar">
-            <div class="bg-white py-2 collapse-inner rounded">
+             data-bs-parent="#accordionSidebar">
+            <div class="collapse-inner">
                 @foreach (var item in module.Items.OrderBy(i => i.OrderSeq).ThenBy(i => i.ProgId))
                 {
-                    var isActive = string.Equals(item.Area ?? string.Empty, curArea, StringComparison.OrdinalIgnoreCase)
-                    && string.Equals(item.Controller ?? string.Empty, curController, StringComparison.OrdinalIgnoreCase)
-                    && (string.IsNullOrEmpty(item.ActionName) || string.Equals(item.ActionName, curAction, StringComparison.OrdinalIgnoreCase));
+                    var isActive = item == activeItem;
                     <a class="collapse-item @(isActive ? "active" : "")"
                        asp-area="@item.Area"
                        asp-controller="@item.Controller"
-                       asp-action="@item.ActionName">
-                        @if (!string.IsNullOrWhiteSpace(item.Icon))
-                        {
-                            <i class="@item.Icon mr-1"></i>
-                        }
-                        <span>@item.ProgName</span>
-                    </a>
+                       asp-action="@item.ActionName"
+                       aria-current="@(isActive ? "page" : null)">@item.ProgName</a>
                 }
             </div>
         </div>

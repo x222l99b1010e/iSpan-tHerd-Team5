@@ -73,7 +73,7 @@
     <div v-if="featuredLoading" class="text-muted">
       <span class="spinner-border spinner-border-sm"></span> 載入中…
     </div>
-    <div v-else class="text-secondary small" v-html="featuredFaq?.answerHtml"></div>
+    <div v-else class="text-secondary small" v-html="safeHtml(featuredFaq?.answerHtml)"></div>
   </div>
 </div>
 
@@ -126,7 +126,7 @@
             <transition name="fade">
               <div v-if="openFaqId === f.faqId" class="ans-wrap">
                 <button class="btn-close ans-close" @click.stop="openFaqId = null"></button>
-                <div class="ans-body small text-secondary" v-html="f.answerHtml"></div>
+                <div class="ans-body small text-secondary" v-html="safeHtml(f.answerHtml)"></div>
               </div>
             </transition>
           </li>
@@ -162,6 +162,7 @@
 //CsChat.vue  的聊天機器人程式碼
 <script setup>
 import { onMounted, onUnmounted } from 'vue'
+import { safeHtml } from '@/utils/safeHtml'
 
 // 同一個 ID（用你那段 script 裡的 id）
 const CHATBASE_ID = 'BRCpzNGrd5C1SMBsd6zmU'

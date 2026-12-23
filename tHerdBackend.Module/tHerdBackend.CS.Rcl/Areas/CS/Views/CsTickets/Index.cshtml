@@ -1,32 +1,116 @@
-﻿@model IEnumerable<tHerdBackend.Core.DTOs.CS.TicketsDto>
+@model List<FaqCategoryOptionDto>
+@{
+    ViewData["Title"] = "客服工單";
+}
 
-<h2>客服工單清單</h2>
-<table class="table table-striped align-middle">
-    <thead class="table-light">
-        <tr>
-            <th>編號</th>
-            <th>會員編號</th>
-            <th>主旨</th>
-            <th>分類</th>
-            <th>狀態</th>
-            <th>建立日期</th>
-            <th></th>
-        </tr>
-    </thead>
-    <tbody>
-        @foreach (var t in Model)
-        {
-            <tr>
-                <td>@t.TicketId</td>
-                <td>@t.UserId</td>
-                <td>@t.Subject</td>
-                <td>@t.CategoryName</td>
-                <td>@t.StatusText</td>
-                <td>@t.CreatedDate.ToString("yyyy/MM/dd HH:mm")</td>
-                <td>
-                    <a asp-action="Details" asp-route-id="@t.TicketId" class="btn btn-sm btn-outline-primary">查看</a>
-                </td>
-            </tr>
-        }
-    </tbody>
-</table>
+@section Styles {
+    <link rel="stylesheet" href="~/_content/tHerdBackend.CS.Rcl/css/cs-common.css" asp-append-version="true" />
+}
+
+<div class="card mb-4">
+    <div class="card-header list-head">
+        <h6 class="m-0">工單清單</h6>
+    </div>
+    <div class="card-body list-wait">
+        <div class="list-toolbar list-filter">
+            <div class="list-fields">
+                <div class="list-field list-field-wide">
+                    <label for="keyword">關鍵字</label>
+                    <input type="text" id="keyword" class="form-control" placeholder="主旨、姓名、Email、編號" maxlength="100">
+                </div>
+                <div class="list-field">
+                    <label for="categoryId">問題分類</label>
+                    <select id="categoryId" class="form-select">
+                        <option value="">全部</option>
+                        @foreach (var category in Model)
+                        {
+                            <option value="@category.CategoryId">@category.Label</option>
+                        }
+                        <option value="0">未分類</option>
+                    </select>
+                </div>
+                <div class="list-field">
+                    <span class="list-label">建立日期</span>
+                    <div class="list-range">
+                        <input type="date" id="from" class="form-control" aria-label="建立日期起">
+                        <span>~</span>
+                        <input type="date" id="to" class="form-control" aria-label="建立日期迄">
+                    </div>
+                </div>
+            </div>
+            <div class="list-buttons">
+                <button type="button" id="btnSearch" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass me-1"></i>查詢</button>
+            </div>
+        </div>
+        <partial name="_ListTabs" model='("tab", TicketFilter.Pending, TicketFilter.Tabs.AsEnumerable())' />
+
+        <table id="ticketTable" class="w-100">
+            <thead>
+                <tr>
+                    <th>編號</th>
+                    <th>主旨</th>
+                    <th>問題分類</th>
+                    <th>客戶</th>
+                    <th>優先</th>
+                    <th>狀態</th>
+                    <th>建立時間</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_RichEditor" />
+    <script>
+        $(function () {
+            const STATUS = @Json.Serialize(TicketFilter.Tabs.ToDictionary(t => t.Value, t => t.Text));
+            const COLORS = { @TicketFilter.Pending: 'warning', @TicketFilter.Replied: 'success', @TicketFilter.Closed: 'secondary' };
+
+            const table = tHerd.queryTable('#ticketTable', '@Url.Action("List")', {
+                tab: '#tab', keyword: '#keyword', categoryId: '#categoryId', from: '#from', to: '#to'
+            }, {
+                order: [[6, 'desc']],
+                columns: [
+                    { data: 'ticketId', className: 'text-end' },
+                    {
+                        data: 'subject', orderable: false, className: 'cell-wrap',
+                        render: (subject, type, row) => tHerd.cell.text(subject, type)
+                            + (type === 'display' && row.hasImage ? ' <i class="fa-solid fa-paperclip text-muted" title="有附圖" aria-label="有附圖"></i>' : '')
+                    },
+                    { data: 'category', orderable: false, render: (name, type) => tHerd.cell.text(name || '未分類', type) },
+                    {
+                        data: 'customer', orderable: false,
+                        render: (name, type, row) => tHerd.cell.text(name, type) + (type === 'display' && row.email ? `<div class="small text-muted">${tHerd.escapeHtml(row.email)}</div>` : '')
+                    },
+                    { data: 'priority', className: 'text-center' },
+                    { data: 'status', orderable: false, render: status => `<span class="badge bg-${COLORS[status]}">${STATUS[status]}</span>` },
+                    { data: 'createdDate', render: tHerd.cell.dateTime },
+                    {
+                        data: 'status', orderable: false,
+                        render: (status, type) => tHerd.cell.buttons([status === '@TicketFilter.Pending'
+                            ? { action: 'open', text: '回覆', icon: 'reply', kind: 'primary' }
+                            : { action: 'open', text: '詳細', icon: 'circle-info' }])(status, type)
+                    }
+                ]
+            });
+
+            tHerd.rowActions('#ticketTable', {
+                open: row => tHerd.dialog({
+                    title: `工單 ${row.ticketId}　${row.subject}`,
+                    size: 'xl',
+                    url: '@Url.Action("Details")?id=' + row.ticketId,
+                    onReady: modal => {
+                        const reply = modal.querySelector('[name="ReplyHtml"]');
+                        if (reply) tHerd.richEditor(reply, { basic: true, height: 260 });
+                    },
+                    onSaved: result => {
+                        tHerd.done(result.message);
+                        table.ajax.reload(null, false);
+                    }
+                })
+            });
+        });
+    </script>
+}

@@ -1,0 +1,77 @@
+/* 圖片/影片管理：資料夾樹與清單縮圖 */
+
+/* 寬螢幕：左邊資料夾固定寬，其餘留給清單；放不下時資料夾排在上面 */
+.image-page {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
+}
+
+.folder-tree {
+    max-height: 14rem;
+    overflow-y: auto;
+}
+
+@media (min-width: 1400px) {
+    .image-page {
+        grid-template-columns: 16rem minmax(0, 1fr);
+    }
+
+    .folder-tree {
+        max-height: 60vh;
+    }
+}
+
+.folder-item {
+    display: flex;
+    gap: .375rem;
+    align-items: center;
+    width: 100%;
+    padding: .375rem .5rem;
+    padding-left: calc(.5rem + var(--depth) * 1rem);
+    color: inherit;
+    text-align: left;
+    background: none;
+    border: 0;
+    border-radius: .375rem;
+}
+
+.folder-item:hover {
+    background-color: var(--grid-row-hover);
+}
+
+.folder-item.active {
+    font-weight: 600;
+    color: var(--admin-primary);
+    background-color: var(--admin-primary-soft);
+}
+
+.folder-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.folder-lock {
+    font-size: .6875rem;
+    color: var(--admin-neutral);
+}
+
+.folder-count {
+    margin-left: auto;
+    font-size: .8125rem;
+    color: var(--admin-neutral);
+}
+
+.image-cell {
+    width: 4rem;
+    padding: 0;
+    overflow: hidden;
+    background: none;
+    border: 1px solid var(--grid-card-border);
+    border-radius: .375rem;
+}
+
+.image-cell:is(:hover, :focus-visible) {
+    border-color: var(--admin-primary);
+}

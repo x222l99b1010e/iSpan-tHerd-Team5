@@ -12,6 +12,9 @@ namespace tHerdBackend.Infra.Repository.PROD.Assemblers
     /// </summary>
     public class ProductAssembler
     {
+        /// <summary>商品明細最多帶幾則評價（最新的）</summary>
+        public const int MaxReviews = 500;
+
         private readonly tHerdDBContext _db;
         private readonly ISqlConnectionFactory _factory;
 
@@ -66,19 +69,19 @@ namespace tHerdBackend.Infra.Repository.PROD.Assemblers
 			// 3. 規格群組
 			item.SpecConfigs = await BuildSpecConfigsAsync(item, _db);
 
-            var configNames = item.SpecConfigs.Select(s => s.SpecificationConfigId);
+			// 依「規格群組順序 → SKU」先建索引，再組每個 SKU 的規格文字
+			var optionNameBySku = item.SpecConfigs
+				.Select(c => (c.SpecOptions ?? new()).GroupBy(o => o.SkuId).ToDictionary(g => g.Key, g => g.First().OptionName))
+				.ToList();
 
 			foreach (var s in item.Skus)
 			{
 				var optionNames = new List<string>();
 
-				foreach (var c in configNames)
+				foreach (var bySku in optionNameBySku)
 				{
-					var config = item.SpecConfigs.FirstOrDefault(a => a.SpecificationConfigId == c);
-					var option = config?.SpecOptions.FirstOrDefault(so => so.SkuId == s.SkuId);
-
-					if (!string.IsNullOrWhiteSpace(option?.OptionName))
-						optionNames.Add(option.OptionName);
+					if (bySku.TryGetValue(s.SkuId, out var name) && !string.IsNullOrWhiteSpace(name))
+						optionNames.Add(name);
 				}
 
 				s.OptionName = string.Join(" / ", optionNames);
@@ -150,9 +153,9 @@ namespace tHerdBackend.Infra.Repository.PROD.Assemblers
             var attrs = await conn.QueryAsync<ProductAttributeDto>(attrCmd);
             item.Attributes = attrs.ToList();
 
-            // 8️. 商品評價（Reviews）
+            // 8️. 商品評價（Reviews）：取最新的 MaxReviews 則（前台用全部評價算星等分布，見報告的討論項目）
             const string reviewSql = @"
-                SELECT 
+                SELECT TOP (@MaxReviews)
                     r.ReviewId,
                     r.ProductId,
                     r.SkuId,
@@ -171,7 +174,7 @@ namespace tHerdBackend.Infra.Repository.PROD.Assemblers
                 WHERE r.ProductId = @ProductId AND r.IsApproved = 1
                 ORDER BY r.CreatedDate DESC;";
 
-            var reviewCmd = new CommandDefinition(reviewSql, new { item.ProductId }, tx, cancellationToken: ct);
+            var reviewCmd = new CommandDefinition(reviewSql, new { item.ProductId, MaxReviews }, tx, cancellationToken: ct);
             var reviews = (await conn.QueryAsync<ProductReviewDto>(reviewCmd)).ToList();
 
             if (reviews.Any())
@@ -186,21 +189,25 @@ namespace tHerdBackend.Infra.Repository.PROD.Assemblers
                         ri.OrderSeq
                     FROM PROD_ProductReviewImage AS ri
                     LEFT JOIN SYS_AssetFile AS af ON ri.ImgId = af.FileId
-                    WHERE ri.ReviewId IN @ReviewIds
+                    WHERE ri.ReviewId IN (
+                        SELECT TOP (@MaxReviews) r.ReviewId
+                          FROM PROD_ProductReview AS r
+                          INNER JOIN AspNetUsers AS u ON r.UserNumberId = u.UserNumberId
+                         WHERE r.ProductId = @ProductId AND r.IsApproved = 1
+                         ORDER BY r.CreatedDate DESC)
                     ORDER BY ri.OrderSeq;";
 
+                // 用子查詢取附圖，不把評價編號逐一當參數傳（避免超過 SQL Server 2100 個參數上限）
                 var reviewImgs = await conn.QueryAsync<ProductReviewImageDto>(
-                    reviewImgSql,
-                    new { ReviewIds = reviews.Select(r => r.ReviewId).ToList() },
-                    tx
-                );
+                    new CommandDefinition(reviewImgSql, new { item.ProductId, MaxReviews }, tx, cancellationToken: ct));
 
-                // 附圖歸屬回對應的 Review
+                // 附圖歸屬回對應的 Review（先分組，避免每則評價都掃一次全部附圖）
+                var imgsByReview = reviewImgs.ToLookup(i => i.ReviewId);
                 foreach (var review in reviews)
-                    review.Images = reviewImgs.Where(i => i.ReviewId == review.ReviewId).ToList();
+                    review.Images = imgsByReview[review.ReviewId].ToList();
             }
 
-            item.Reviews = reviews; // ✅ 加進 ProductDetailDto
+            item.Reviews = reviews; // 加進 ProductDetailDto
 
 
             // 9️. 商品問與答（QA）
@@ -254,7 +261,7 @@ namespace tHerdBackend.Infra.Repository.PROD.Assemblers
                 })
                 .ToList();
 
-            item.Questions = questions; // ✅ 加進 ProductDetailDto
+            item.Questions = questions; // 加進 ProductDetailDto
         }
 
         private ProdProductSkuDto MapSku(ProdProductSku sku) => new()

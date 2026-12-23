@@ -1,0 +1,7 @@
+@model AccountEditDto
+<div class="col-12">
+    <div class="form-check form-switch">
+        <input asp-for="IsActive" class="form-check-input" role="switch" />
+        <label asp-for="IsActive" class="form-check-label" data-help="@ViewData["ActiveHelp"]"></label>
+    </div>
+</div>

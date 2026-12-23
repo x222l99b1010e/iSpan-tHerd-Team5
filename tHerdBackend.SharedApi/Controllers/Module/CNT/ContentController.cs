@@ -82,6 +82,12 @@ namespace tHerdBackend.SharedApi.Controllers.Module.CNT
 			[FromQuery] int page = 1,
 			[FromQuery] int pageSize = 12)
 		{
+			// 頁碼、每頁筆數、關鍵字長度都先收斂（和 Repository 的上限一致，回應裡的值也就是實際用的值）
+			page = Math.Clamp(page, 1, 10_000);
+			pageSize = pageSize is < 1 or > 100 ? 12 : pageSize;
+			q = q?.Trim();
+			if (q != null && q.Length > 100) q = q[..100];
+
 			var (items, total) = await _svc.GetArticleListAsync(categoryId, q, page, pageSize);
 			return Ok(new
 			{

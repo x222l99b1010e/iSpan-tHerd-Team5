@@ -1,187 +1,53 @@
-﻿<!-- ✅ CSS 套件 -->
-<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" />
-<link href="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.css" rel="stylesheet" />
-<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet" />
+@{
+    ViewData["Title"] = "廣告管理";
+}
 
-<style>
-    #calendar {
-        background: #fff;
-        border-radius: 16px;
-        box-shadow: 0 4px 12px rgba(0,0,0,0.1);
-        padding: 15px;
-        margin-top: 15px;
-    }
+@section Styles {
+    <partial name="_MktStyles" />
+    <style>
+        .ad-thumb { width: 6rem; height: 3.25rem; flex: none; object-fit: cover; border-radius: .5rem; }
+    </style>
+}
 
-    .fc-toolbar-title {
-        font-size: 1.5rem;
-        font-weight: bold;
-        color: #4a148c;
-    }
+<partial name="_MktPage" model='("廣告", "標題、內容", new (string, string?)[] { ("廣告", null), ("種類", null), ("顯示期間", null), ("狀態", null), ("操作", null) }.AsEnumerable(), Array.Empty<(string, string, string)>().AsEnumerable())' />
 
-    .btn, .fc-button {
-        background-color: #6a1b9a !important;
-        border: none !important;
-        color: #fff !important;
-        border-radius: 8px !important;
-        transition: all 0.2s ease-in-out;
-    }
+@section Scripts {
+    <partial name="_ImageTools" />
+    <partial name="_MktScripts" />
+    <script>
+        $(function () {
+            const TYPES = @Json.Serialize(AdTypes.All.ToDictionary(t => t.Value, t => t.Text));
+            const COLORS = { @AdTypes.Carousel: 'indigo', @AdTypes.Popup: 'orange', @AdTypes.Marquee: 'teal' };
 
-        .btn:hover, .fc-button:hover {
-            background-color: #8e24aa !important;
-        }
-
-    .fc-prev-button, .fc-next-button {
-        border-radius: 50% !important;
-        width: 36px !important;
-        height: 36px !important;
-        padding: 0 !important;
-    }
-
-    .fc-day-today {
-        background-color: rgba(156,39,176,0.15) !important;
-        border: 2px solid #8e24aa !important;
-    }
-
-    .fc-event {
-        border-radius: 8px;
-        padding: 2px 6px;
-        font-size: 0.85rem;
-        font-weight: 500;
-        transition: transform 0.15s ease-in-out;
-    }
-
-        .fc-event:hover {
-            transform: scale(1.05);
-        }
-
-    #adCount {
-        font-size: 1.2rem;
-        font-weight: bold;
-        color: #6a1b9a;
-        padding: 4px 10px;
-        border-radius: 6px;
-        background: rgba(106,27,154,0.1);
-    }
-
-    #goTodayBtn {
-        position: fixed;
-        bottom: 30px;
-        right: 30px;
-        width: 50px;
-        height: 50px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        background-color: #6a1b9a;
-        border: none;
-        border-radius: 50%;
-        color: #fff;
-        z-index: 9999;
-        transition: all 0.2s ease-in-out;
-    }
-
-        #goTodayBtn:hover {
-            background-color: #8e24aa;
-            transform: scale(1.1);
-        }
-
-    .fc-day-sat {
-        background-color: rgba(106,27,154,0.05);
-    }
-
-    .fc-day-sun {
-        background-color: rgba(106,27,154,0.1);
-    }
-</style>
-
-<div class="container my-4">
-    <h2>@ViewData["Title"]</h2>
-
-    <button id="btnCreateAd" class="btn mb-3">新增廣告</button>
-    <span class="ms-2">廣告總數 :</span>
-    <span id="adCount" class="text-dark fw-bold">0</span>
-
-    <div id="calendar"></div>
-</div>
-
-<button id="goTodayBtn" class="btn shadow">
-    <i class="bi bi-calendar-event"></i>
-</button>
-
-<div id="adModalContainer"></div>
-@Html.AntiForgeryToken()
-
-<!-- ✅ JS 套件 -->
-<script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/locales/zh-tw.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-
-<script>
-    $(document).ready(function () {
-
-        // ✅ 更新廣告總數
-        window.updateAdCount = function () {
-            $.get('/MKT/Ads/GetTotalCount?t=' + new Date().getTime(), function (res) {
-                const $count = $("#adCount");
-                const oldCount = parseInt($count.text()) || 0;
-                const newCount = res.count || 0;
-                if (newCount !== oldCount) {
-                    $count.fadeOut(150, function () {
-                        $(this).text(newCount).fadeIn(150);
-                    });
+            initMktPage({
+                name: '廣告',
+                viewKey: 'mktAdView',
+                url: { list: '@Url.Action("List")', events: '@Url.Action("Events")', form: '@Url.Action("Form")', remove: '@Url.Action("Delete")' },
+                columns: [
+                    {
+                        data: 'name', className: 'cell-wrap',
+                        render: (name, type, row) => {
+                            if (type !== 'display') return name;
+                            // 圖片網址只接受 http(s) 與站內路徑
+                            const url = /^(https?:\/\/|\/(?!\/))/i.test(row.imageUrl || '') ? row.imageUrl : '';
+                            const image = url ? `<img class="ad-thumb border" src="${tHerd.escapeHtml(url)}" alt="" loading="lazy">` : '';
+                            const link = row.link ? `<div class="small text-muted text-break">${tHerd.escapeHtml(row.link)}</div>` : '';
+                            return `<div class="d-flex align-items-center gap-3">${image}<div>${tHerd.escapeHtml(name)}${link}</div></div>`;
+                        }
+                    },
+                    { data: 'type', render: kind => `<span class="badge badge-cat-${COLORS[kind] || 'indigo'}">${tHerd.escapeHtml(TYPES[kind] || kind)}</span>` },
+                    mktColumns.period,
+                    mktColumns.state
+                ],
+                onForm: modal => {
+                    const form = modal.querySelector('form');
+                    // 每一種廣告只顯示用得到的欄位
+                    const show = () => modal.querySelectorAll('[data-for]').forEach(part =>
+                        part.classList.toggle('d-none', !part.dataset.for.split(' ').includes(form.elements.AdType.value)));
+                    form.addEventListener('change', show);
+                    show();
                 }
-            }).fail(() => $("#adCount").text(0));
-        };
-
-        // ✅ 初始化 FullCalendar 為全域變數
-        const calendarEl = document.getElementById('calendar');
-        window.calendar = new FullCalendar.Calendar(calendarEl, {
-            initialView: 'dayGridMonth',
-            locale: 'zh-tw',
-            themeSystem: 'bootstrap5',
-            height: 700,
-            displayEventTime: false,
-            events: '/MKT/Ads/GetEvents',
-            headerToolbar: {
-                left: 'prev,next today',
-                center: 'title',
-                right: 'dayGridMonth,timeGridWeek,timeGridDay'
-            },
-            buttonText: { month: '月', week: '週', day: '日', today: '今天' },
-
-            // 🟣 點擊事件顯示編輯視窗
-            eventClick: function (info) {
-                const adId = info.event.id;
-                $.get(`/MKT/Ads/Edit/${adId}`, function (html) {
-                    $('#adModalContainer').html(html);
-                    const $modal = $('#editAdModal');
-                    $modal.modal('show');
-                }).fail(function () {
-                    Swal.fire('錯誤', '無法載入廣告資料，請稍後再試。', 'error');
-                });
-            },
+            });
         });
-
-        window.calendar.render();
-        updateAdCount();
-
-        // ✅ 新增廣告按鈕
-        $('#btnCreateAd').on('click', async () => {
-            try {
-                const res = await fetch('/MKT/Ads/Create');
-                if (!res.ok) throw new Error(`伺服器回應 ${res.status}`);
-                const html = await res.text();
-                $('#adModalContainer').html(html);
-                const $modal = $('#createAdModal');
-                $modal.modal('show');
-            } catch (err) {
-                Swal.fire({ icon: 'error', title: '載入失敗', text: err.message });
-            }
-        });
-
-        // ✅ 回到今天按鈕
-        $('#goTodayBtn').click(() => window.calendar.today());
-    });
-</script>
+    </script>
+}

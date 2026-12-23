@@ -1,0 +1,19 @@
+@model LogisticsDetailsDto
+<div class="modal-body">
+    <dl class="info-list">
+        <dt>編號</dt>
+        <dd>@Model.LogisticsId</dd>
+        <dt>物流商名稱</dt>
+        <dd>@Model.LogisticsName</dd>
+        <dt>配送方式</dt>
+        <dd>@Model.ShippingMethod</dd>
+        <dt>狀態</dt>
+        <dd><span class="badge @(Model.IsActive ? "bg-success" : "bg-secondary")">@(Model.IsActive ? "啟用" : "停用")</span></dd>
+        <dt>運費區間</dt>
+        <dd>@(Model.RateCount == 0 ? "還沒有設定" : $"{Model.RateCount} 段啟用中")</dd>
+        <partial name="_AuditInfo" model="Model.Audit" />
+    </dl>
+</div>
+<div class="modal-footer">
+    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">關閉</button>
+</div>

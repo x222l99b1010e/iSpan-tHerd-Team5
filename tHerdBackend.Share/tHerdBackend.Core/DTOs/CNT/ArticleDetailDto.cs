@@ -34,7 +34,7 @@ namespace tHerdBackend.Share.DTOs.CNT
 		/// <summary>免費預覽長度（字數）</summary>
 		public int PreviewLength { get; set; }
 
-		/// <summary>🔸 新增：單篇文章價格（對應 CNT_Page.Price）/// </summary>
+		/// <summary>新增：單篇文章價格（對應 CNT_Page.Price）/// </summary>
 		public decimal? Price { get; set; }
 
 		/// <summary>標籤清單（顯示、導購用）</summary>
@@ -42,7 +42,7 @@ namespace tHerdBackend.Share.DTOs.CNT
 
 		/// <summary>
 		/// 文章內容區塊（若為未購買付費內容，則 Blocks 為 null）
-		/// 本 DTO 不再定義 PageBlockDto，改為使用專案內既有的 PageBlockDto 類別
+		/// 區塊沿用共用的 PageBlockDto
 		/// </summary>
 		public List<PageBlockDto>? Blocks { get; set; }
 

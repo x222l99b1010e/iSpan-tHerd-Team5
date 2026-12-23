@@ -18,6 +18,8 @@ using tHerdBackend.Services.ORD;
 using OrdDto = tHerdBackend.Core.DTOs.ORD.AddToCartDto;
 using ProdDto = tHerdBackend.Core.DTOs.PROD.ord.AddToCartDto;
 
+using tHerdBackend.Core.Exceptions;
+
 namespace tHerdBackend.SharedApi.Controllers.Module.ORD
 {
 	[ApiController]
@@ -31,7 +33,7 @@ namespace tHerdBackend.SharedApi.Controllers.Module.ORD
 		private readonly ICurrentUser _currentUser;
 		private readonly ICurrentUserService _current;
 		private readonly UserManager<ApplicationUser>? _userManager;
-		private readonly HttpClient _httpClient;
+		private readonly ILogger<CartController> _logger;
 
 		public CartController(
 			tHerdDBContext context,
@@ -40,16 +42,16 @@ namespace tHerdBackend.SharedApi.Controllers.Module.ORD
 			IShoppingCartRepository cartRepository,
 			ICurrentUser currentUser,
 			UserManager<ApplicationUser>? userManager,
-			IHttpClientFactory httpClientFactory,
-			ICurrentUserService current)
+			ICurrentUserService current,
+			ILogger<CartController> logger)
 		{
+			_logger = logger;
 			_context = context;
 			_ecpayService = ecpayService;
 			_calculationService = calculationService;
 			_cartRepository = cartRepository;
 			_currentUser = currentUser;
 			_userManager = userManager;
-			_httpClient = httpClientFactory.CreateClient("InternalApi");
 			_current = current;
 		}
 
@@ -126,8 +128,14 @@ namespace tHerdBackend.SharedApi.Controllers.Module.ORD
 		{
 			try
 			{
-				var cartId = await _cartRepository.AddShoppingCartAsync(dto);
+				if (dto == null)
+					return Ok(new { success = false, message = "請選擇商品規格" });
+
+				// 會員編號只取登入資訊；單價由 Repository 從 SKU 取
 				var auth = await GetAuthContextAsync();
+				dto.UserNumberId = auth.UserNumberId;
+
+				var cartId = await _cartRepository.AddShoppingCartAsync(dto);
 
 				return Ok(new
 				{
@@ -141,9 +149,14 @@ namespace tHerdBackend.SharedApi.Controllers.Module.ORD
 					}
 				});
 			}
-			catch (Exception ex)
+			catch (UserFacingException ex)
 			{
 				return Ok(new { success = false, message = ex.Message });
+			}
+			catch (Exception ex)
+			{
+				_logger.LogError(ex, "加入購物車失敗 SkuId={SkuId}", dto?.SkuId);
+				return Ok(new { success = false, message = "加入購物車時發生錯誤，請稍後再試" });
 			}
 		}
 
@@ -204,7 +217,7 @@ namespace tHerdBackend.SharedApi.Controllers.Module.ORD
 						productName = prod?.ProductName ?? "商品已下架",
 						skuName = i.Sku?.SpecCode ?? i.Sku?.SkuCode ?? "",
 						unitPrice = i.Sku?.UnitPrice ?? i.UnitPrice,
-						salePrice = i.Sku?.SalePrice ?? i.UnitPrice,
+						salePrice = i.Sku?.SalePrice is > 0 ? i.Sku.SalePrice : (i.Sku?.UnitPrice ?? i.UnitPrice),
 						quantity = i.Qty,
 						stockQty = i.Sku?.StockQty ?? 0,
 						isAvailable,
@@ -316,25 +329,14 @@ namespace tHerdBackend.SharedApi.Controllers.Module.ORD
 
 				return Ok(new { success = true, data = result });
 			}
-			catch (Exception ex)
+			catch (UserFacingException ex)
 			{
 				return Ok(new { success = false, message = ex.Message });
 			}
-		}
-
-		/// <summary>發送地址至 SUP</summary>
-		[HttpPost("send-address")]
-		[AllowAnonymous]
-		public async Task<IActionResult> SendAddressToSUP([FromBody] ShippingAddressDto dto)
-		{
-			try
-			{
-				await Task.Delay(100);
-				return Ok(new { success = true, message = "地址已傳送至 SUP 系統" });
-			}
 			catch (Exception ex)
 			{
-				return Ok(new { success = false, message = ex.Message });
+				_logger.LogError(ex, "試算訂單金額失敗");
+				return Ok(new { success = false, message = "試算金額時發生錯誤，請稍後再試" });
 			}
 		}
 
@@ -402,15 +404,16 @@ namespace tHerdBackend.SharedApi.Controllers.Module.ORD
 					return Ok(new { success = false, errors = errorList });
 				}
 
-				// 2) 計算金額
+				// 2) 計算金額：單價、運費、折扣都由後端計算（CalculateAsync 會改用資料庫售價），不採用前端送來的金額
+				var logisticsId = request.LogisticsId > 0 ? request.LogisticsId : 1000;
 				var items = request.CartItems.Select(x => new OrderItemDto
 				{
 					SkuId = x.SkuId,
-					SalePrice = x.SalePrice,
 					Quantity = x.Quantity
 				}).ToList();
 
-				var calculation = await _calculationService.CalculateAsync(auth.UserNumberId, items, request.CouponCode);
+				var calculation = await _calculationService.CalculateAsync(auth.UserNumberId, items, request.CouponCode, logisticsId);
+				var priceBySku = items.GroupBy(x => x.SkuId).ToDictionary(g => g.Key, g => g.First().SalePrice);
 
 				// 3) 取 PaymentConfig
 				var paymentConfigId = await _context.OrdPaymentConfigs
@@ -436,8 +439,8 @@ namespace tHerdBackend.SharedApi.Controllers.Module.ORD
 					ShippingStatusId = "unshipped",
 					Subtotal = calculation.Subtotal,
 					DiscountTotal = calculation.Discount,
-					ShippingFee = request.ShippingFee,
-					LogisticsId = request.LogisticsId > 0 ? request.LogisticsId : 1000,
+					ShippingFee = calculation.ShippingFee, // 和送綠界的總額一致，付款通知才比對得起來
+					LogisticsId = logisticsId,
 					PaymentConfigId = paymentConfigId.Value,
 					ReceiverName = receiverName,
 					ReceiverPhone = receiverPhone,
@@ -459,7 +462,7 @@ namespace tHerdBackend.SharedApi.Controllers.Module.ORD
 						ProductId = it.ProductId,
 						SkuId = it.SkuId,
 						Qty = it.Quantity,
-						UnitPrice = it.SalePrice
+						UnitPrice = priceBySku[it.SkuId]
 					});
 				}
 				// 🔥 關鍵：明細加入後立即保存
@@ -515,56 +518,55 @@ namespace tHerdBackend.SharedApi.Controllers.Module.ORD
 					await _context.SaveChangesAsync();
 				}
 
-				// 6.5) 核銷優惠券
-				if (!string.IsNullOrEmpty(appliedCode) &&
-					calculation.Discount > 0 &&
-					(request.CouponWalletId.HasValue || !string.IsNullOrWhiteSpace(sentCode)) &&
-					(string.IsNullOrWhiteSpace(sentCode) ||
-					 string.Equals(appliedCode, sentCode, StringComparison.OrdinalIgnoreCase)))
+				// 6.5) 核銷優惠券：有折扣就一定要核銷會員錢包裡的一張券，核銷不到就整筆不成立
+				if (calculation.Discount > 0)
 				{
-					var now = DateTime.Now;
-					UserCouponWallet? wallet = null;
-
+					var walletCode = !string.IsNullOrWhiteSpace(appliedCode) ? appliedCode : sentCode;
+					var walletQuery = from w in _context.UserCouponWallets
+									  join c in _context.MktCoupons on w.CouponId equals c.CouponId
+									  where w.UserNumberId == auth.UserNumberId
+											&& w.Status == "unuse"
+											&& c.CouponCode == walletCode
+									  select w;
 					if (request.CouponWalletId.HasValue)
-					{
-						wallet = await _context.UserCouponWallets
-							.SingleOrDefaultAsync(w =>
-								w.CouponWalletId == request.CouponWalletId.Value &&
-								w.UserNumberId == auth.UserNumberId &&
-								w.Status == "unuse");
-					}
+						walletQuery = walletQuery.Where(w => w.CouponWalletId == request.CouponWalletId.Value);
 
-					if (wallet is null && !string.IsNullOrWhiteSpace(appliedCode))
-					{
-						wallet = await (from w in _context.UserCouponWallets
-										join c in _context.MktCoupons on w.CouponId equals c.CouponId
-										where w.UserNumberId == auth.UserNumberId
-											  && w.Status == "unuse"
-											  && c.CouponCode == appliedCode
-										orderby w.ClaimedDate ascending
-										select w).FirstOrDefaultAsync();
-					}
+					var walletId = await walletQuery
+						.OrderBy(w => w.ClaimedDate)
+						.Select(w => (int?)w.CouponWalletId)
+						.FirstOrDefaultAsync();
 
-					if (wallet != null)
+					// 條件式更新：同一張券被兩筆結帳同時使用時，只有一筆會成功
+					var now = DateTime.Now;
+					var used = walletId.HasValue
+						? await _context.UserCouponWallets
+							.Where(w => w.CouponWalletId == walletId.Value && w.Status == "unuse")
+							.ExecuteUpdateAsync(u => u
+								.SetProperty(w => w.Status, "used")
+								.SetProperty(w => w.UsedDate, now))
+						: 0;
+
+					if (used == 0)
 					{
-						wallet.Status = "used";
-						wallet.UsedDate = now;
-						_context.UserCouponWallets.Update(wallet);
-						await _context.SaveChangesAsync();
+						await transaction.RollbackAsync();
+						return Ok(new { success = false, message = "優惠券已使用或不屬於這個帳號，請重新選擇優惠券。" });
 					}
 				}
 
-				// 7) 扣庫存
+				// 7) 扣庫存：條件式更新（庫存夠才扣），兩人同時買最後一件時只有一筆成功，不足就整筆回滾
 				foreach (var it in request.CartItems)
 				{
-					var sku = await _context.ProdProductSkus.FindAsync(it.SkuId);
-					if (sku != null)
+					var qty = it.Quantity;
+					var deducted = await _context.ProdProductSkus
+						.Where(s => s.SkuId == it.SkuId && s.StockQty >= qty)
+						.ExecuteUpdateAsync(u => u.SetProperty(s => s.StockQty, s => s.StockQty - qty));
+
+					if (deducted == 0)
 					{
-						sku.StockQty -= it.Quantity;
-						if (sku.StockQty < 0) sku.StockQty = 0;
+						await transaction.RollbackAsync();
+						return Ok(new { success = false, errors = new[] { $"庫存不足: SKU {it.SkuId}" } });
 					}
 				}
-				await _context.SaveChangesAsync();
 
 				// 8) 清空購物車
 				await _context.Database.ExecuteSqlRawAsync(@"
@@ -591,23 +593,29 @@ namespace tHerdBackend.SharedApi.Controllers.Module.ORD
 						orderId = order.OrderId,
 						orderNo,
 						subtotal = calculation.Subtotal,
-						shippingFee = request.ShippingFee,
+						shippingFee = calculation.ShippingFee,
 						discount = calculation.Discount,
 						total = calculation.Total
 					},
 					ecpayFormHtml
 				});
 			}
+			catch (UserFacingException ex)
+			{
+				await transaction.RollbackAsync();
+				return Ok(new { success = false, message = ex.Message });
+			}
 			catch (DbUpdateException ex)
 			{
-				var root = ex.InnerException?.Message ?? ex.Message;
 				await transaction.RollbackAsync();
-				return Ok(new { success = false, message = "資料庫寫入失敗", detail = root });
+				_logger.LogError(ex, "建立訂單寫入資料庫失敗");
+				return Ok(new { success = false, message = "建立訂單失敗，請稍後再試" });
 			}
 			catch (Exception ex)
 			{
 				await transaction.RollbackAsync();
-				return Ok(new { success = false, message = ex.Message });
+				_logger.LogError(ex, "建立訂單失敗");
+				return Ok(new { success = false, message = "建立訂單失敗，請稍後再試" });
 			}
 		}
 	}
@@ -650,13 +658,5 @@ namespace tHerdBackend.SharedApi.Controllers.Module.ORD
 	{
 		public List<OrderItemDto> CartItems { get; set; } = new();
 		public string? CouponCode { get; set; }
-	}
-
-	/// <summary>收件地址</summary>
-	public class ShippingAddressDto
-	{
-		public string ReceiverName { get; set; } = "";
-		public string ReceiverPhone { get; set; } = "";
-		public string ReceiverAddress { get; set; } = "";
 	}
 }

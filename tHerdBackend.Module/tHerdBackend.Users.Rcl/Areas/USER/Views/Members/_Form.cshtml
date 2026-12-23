@@ -1,0 +1,67 @@
+@model MemberEditDto
+@{
+    var isNew = string.IsNullOrEmpty(Model.Id);
+    ViewData["NumberLabel"] = "會員編號";
+    ViewData["ActiveHelp"] = "關掉之後會員無法登入前台。資料與訂單都會保留，可以再打開。";
+}
+<form asp-action="Save" method="post" novalidate>
+    <div class="modal-body">
+        <div class="row g-3">
+            <partial name="_NameFields" />
+            @if (isNew)
+            {
+                <partial name="_ContactFields" />
+                <div class="col-12 form-text">新會員的等級是「一般會員」。系統會產生一組隨機密碼，建立後顯示一次，請轉交給會員。</div>
+            }
+            else
+            {
+                <div class="col-md-3">
+                    <label asp-for="RankName" class="form-label"></label>
+                    <input asp-for="RankName" class="form-control" disabled />
+                </div>
+                <partial name="_ContactFields" />
+                <partial name="_PersonalFields" />
+                <partial name="_ActiveField" />
+            }
+        </div>
+
+        @if (!isNew)
+        {
+            <hr class="my-3" />
+            <div class="form-check form-switch mb-2">
+                <input asp-for="IsBlacklisted" class="form-check-input" role="switch" />
+                <label asp-for="IsBlacklisted" class="form-check-label" data-help="內部註記，不會自動擋下登入或下單。關掉會結束目前的黑名單紀錄。"></label>
+            </div>
+            <div id="blockFields" class="row g-3">
+                <div class="col-md-6">
+                    <label asp-for="BlockReason" class="form-label required"></label>
+                    <input asp-for="BlockReason" class="form-control" maxlength="@MemberEditDto.MaxBlockReasonLength" />
+                    <span asp-validation-for="BlockReason"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="BlockScope" class="form-label"></label>
+                    <input asp-for="BlockScope" class="form-control" maxlength="@MemberEditDto.MaxBlockScopeLength" placeholder="例如：門市、線上" />
+                    <span asp-validation-for="BlockScope"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="BlockStartDate" class="form-label"></label>
+                    <input asp-for="BlockStartDate" type="date" asp-format="{0:yyyy-MM-dd}" class="form-control" />
+                    <span asp-validation-for="BlockStartDate"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="BlockEndDate" class="form-label"></label>
+                    <input asp-for="BlockEndDate" type="date" asp-format="{0:yyyy-MM-dd}" class="form-control" />
+                    <span asp-validation-for="BlockEndDate"></span>
+                </div>
+            </div>
+
+            <hr class="my-3" />
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <button type="submit" asp-action="ResetPassword" class="btn btn-outline-danger" formnovalidate
+                        data-confirm="確定要重設這位會員的密碼？會產生新的隨機密碼，並登出該會員所有裝置。">重設密碼</button>
+                <span class="text-muted">系統會產生一組隨機密碼，只顯示一次，並登出該會員所有裝置。</span>
+            </div>
+        }
+    </div>
+    <partial name="_DialogButtons" model='isNew ? "建立" : "儲存"' />
+</form>

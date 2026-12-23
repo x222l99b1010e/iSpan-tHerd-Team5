@@ -18,8 +18,6 @@ namespace tHerdBackend.Infra
             // EF Core
             services.AddDbContext<tHerdDBContext>(options => options.UseSqlServer(connectionString));
 
-            MapsterConfig.Register();
-
             return services;
         }
     }

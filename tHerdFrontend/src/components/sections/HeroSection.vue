@@ -57,6 +57,7 @@
 </template>
 
 <script setup>
+import { isSafeLink } from '@/utils/safeLink'
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import axios from 'axios'
 
@@ -94,7 +95,7 @@ function setSlide(index) {
   currentIndex.value = index
 }
 function goToShop(link) {
-  if (link) window.location.href = link
+  if (isSafeLink(link)) window.location.href = link.trim()
 }
 
 // 📡 從後端抓輪播圖

@@ -1,0 +1,20 @@
+@model RoleModulesDto
+<form asp-action="SaveModules" method="post" novalidate>
+    <div class="modal-body">
+        <input type="hidden" asp-for="RoleId" />
+        <div class="row gy-2">
+            @foreach (var module in Model.Options)
+            {
+                <div class="col-6 col-md-4">
+                    <div class="form-check">
+                        <input type="checkbox" name="Modules" id="module_@module.Code" value="@module.Code" class="form-check-input"
+                               checked="@Model.Modules.Contains(module.Code, StringComparer.OrdinalIgnoreCase)" />
+                        <label class="form-check-label" for="module_@module.Code">@module.Name</label>
+                    </div>
+                </div>
+            }
+        </div>
+        <div class="form-text mt-3">「會員 / 權限」只包含會員管理；員工管理與系統權限管理只有超級管理員能用。修改後，已登入的員工約 30 秒內生效。</div>
+    </div>
+    <partial name="_DialogButtons" model='"儲存"' />
+</form>

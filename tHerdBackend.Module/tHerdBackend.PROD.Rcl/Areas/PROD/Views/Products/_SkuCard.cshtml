@@ -1,206 +1,113 @@
-﻿@using tHerdBackend.Core.DTOs.PROD
-@model ProdProductSkuDto
+@using tHerdBackend.Core.DTOs.PROD
+@model ProductEditSkuDto
 @{
-    var index = (int)ViewData["Index"];  // 從 Controller 傳進來的索引
-    var isTemp = !string.IsNullOrEmpty(Model.SkuCode) && Model.SkuCode.StartsWith("TEMP");
-    var uniqueId = $"Skus_{index}_{Model.SkuCode ?? "TEMP"}";
-    var specConfigs = ViewData["SpecConfigs"] as List<ProdSpecificationConfigDto>;
+    var isNew = Model.SkuId == 0;
+    var groups = ViewData["SpecGroups"] as List<ProductEditSpecGroupDto> ?? new();
+    var prefix = ViewData.TemplateInfo.HtmlFieldPrefix;
+    var hasError = ViewData.ModelState.Any(e => e.Key.StartsWith(prefix + ".") && e.Value!.Errors.Count > 0);
+    var open = isNew || hasError;
+
+    string? ErrorOf(string name) => ViewData.ModelState.TryGetValue(name, out var entry) ? entry.Errors.FirstOrDefault()?.ErrorMessage : null;
 }
 
-<div class="spec-card card shadow-sm mt-3 mb-3" data-index="@index">
-    <div class="card-header d-flex justify-content-between align-items-center">
-        <span class="fw-bold">Sku 代碼</span>
-        <div class="col-md-7 mb-0 justify-content-start">
-            <!-- 保證送回 -->
-            <input type="hidden" name="Skus[@index].SkuCode" value="@Model.SkuCode" />
-
-            @if (!isTemp)
-            {
-                <!-- 顯示已存在的 SkuCode -->
-                <input class="form-control" value="@Model.SkuCode" readonly />
-            }
-            else
-            {
-                <!-- TEMP 開頭不顯示 -->
-                <input class="form-control text-muted" value="" placeholder="尚未產生" readonly />
-            }
-        </div>
-
-        <!-- 複製 / 刪除 -->
-        <div class="btn-group">
-            <button type="button" class="btn btn-sm btn-outline-primary" onclick="copyCard(this)">
-                <i class="fas fa-copy"></i>
-            </button>
-             @if (isTemp)
-            {
-                <button type="button" class="btn btn-sm btn-outline-danger" onclick="markDeleted(this)">
-                    <i class="fas fa-trash"></i>
-                </button>
-            
-            }
-        </div>
-    </div>
-
-    <div class="card-body">
-        <div class="row">
-            <!-- 規格碼 -->
-            <div class="col-md-3 mb-3">
-                <label class="form-label fw-bold required" for="@($"{uniqueId}_SpecCode")">Sku 規格碼</label>
-                <input type="text"
-                       name="Skus[@index].SpecCode"
-                       id="@($"{uniqueId}_SpecCode")"
-                       value="@Model.SpecCode"
-                       class="form-control" />
-                <span class="text-danger small" data-valmsg-for="Skus[@index].SpecCode"></span>
-            </div>
-
-            <!-- 條碼 -->
-            <div class="col-md-3 mb-3">
-                <label class="form-label fw-bold" for="@($"{uniqueId}_Barcode")">條碼</label>
-                <input type="text"
-                       name="Skus[@index].Barcode"
-                       id="@($"{uniqueId}_Barcode")"
-                       value="@Model.Barcode"
-                       class="form-control" />
-            </div>
-
-            <!-- 啟用 -->
-            <div class="col-md-3 mb-3 d-flex justify-content-center align-items-center">
-                <div class="form-check form-switch">
-                    <input type="hidden" name="Skus[@index].IsActive" value="false" />
-                    <input type="checkbox"
-                           name="Skus[@index].IsActive"
-                           id="@($"{uniqueId}_IsActive")"
-                           class="form-check-input"
-                           value="true" @(Model.IsActive ? "checked" : "") />
-                    <label class="form-check-label fw-bold" for="@($"{uniqueId}_IsActive")">啟用</label>
-                </div>
-            </div>
-            <div class="col-md-3 mb-3">
-                <label class="form-label fw-bold text-danger">Sku 編號</label>
-
-                <!-- 隱藏欄位，確保回傳 -->
-                <input type="hidden" name="Skus[@index].SkuId" value="@Model.SkuId" />
-
-                <!-- 唯讀顯示 -->
-                <input class="form-control text-muted"
-                       value="@(Model.SkuId == 0 ? "" : Model.SkuId.ToString())"
-                       readonly placeholder="新增卡片 (尚未有 ID)" />
-            </div>
-        </div>
-
-        <!-- spec-values 容器 (提供 JS 更新用) -->
-        <div class="spec-values-container d-flex flex-wrap gap-2">
-        @{
-            var cfgs = ViewData["SpecConfigs"] as List<ProdSpecificationConfigDto> ?? new();
-            var skuId = Model.SkuId;
+<div class="sku-card" data-sku>
+    <div class="sku-head">
+        <button type="button" class="sku-toggle @(open ? "" : "collapsed")" data-bs-toggle="collapse" aria-expanded="@(open ? "true" : "false")">
+            <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+            <span class="sku-title" data-title></span>
+            <span class="sku-code">@(isNew ? "存檔後產生 SKU 代碼" : Model.SkuCode)</span>
+        </button>
+        <span class="sku-summary" data-summary></span>
+        <button type="button" class="btn btn-sm btn-outline-primary" data-copy><i class="fa-solid fa-copy me-1"></i>複製</button>
+        @if (isNew)
+        {
+            <button type="button" class="btn btn-sm btn-outline-danger" data-remove><i class="fa-solid fa-trash me-1"></i>移除</button>
         }
-
-            @for (int j = 0; j < cfgs.Count; j++)
+    </div>
+    <div class="sku-body collapse @(open ? "show" : "")">
+        <input type="hidden" asp-for="SkuId" />
+        <div class="row g-3" data-spec-values>
+            @for (var j = 0; j < groups.Count; j++)
             {
-                var cfg = cfgs[j];
-                var options = cfg.SpecOptions?.Where(o => o.SkuId == skuId).ToList() ?? new();
-
-                for (int k = 0; k < options.Count; k++)
-                {
-                    var opt = options[k];
-                    <div class="card p-2 flex-fill bg-warning bg-opacity-25 spec-values">
-                        <label class="form-label fw-bold small mb-1">@cfg.GroupName</label>
-
-                        <input type="hidden" name="SpecConfigs[@j].SpecOptions[@index].SpecificationConfigId" value="@opt.SpecificationConfigId" />
-                        <input type="hidden" name="SpecConfigs[@j].SpecOptions[@index].SpecificationOptionId" value="@opt.SpecificationOptionId" />
-                        <input type="hidden" name="SpecConfigs[@j].SpecOptions[@index].SkuId" value="@skuId" />
-                        <input type="text" class="form-control form-control-sm"
-                               name="SpecConfigs[@j].SpecOptions[@index].OptionName"
-                               value="@opt.OptionName" />
-
-                    </div>
-                }
+                var name = Html.Name($"SpecValues[{j}]");
+                <partial name="_SpecValue" model="(name, groups[j].GroupName ?? string.Empty, Model.SpecValues.ElementAtOrDefault(j), ErrorOf(name))" />
             }
         </div>
-
-
-        <!-- 價格設定 -->
-        <fieldset class="group-box mb-3">
-            <legend>價格設定</legend>
-            <div class="row">
-                <div class="col-md-3 mb-3">
-                    <label class="form-label fw-bold required">成本價</label>
-                    <input type="number" step="0.01"
-                           name="Skus[@index].CostPrice"
-                           value="@Model.CostPrice"
-                           class="form-control" required />
-                </div>
-                <div class="col-md-3 mb-3">
-                    <label class="form-label fw-bold required">原價</label>
-                    <input type="number" step="0.01"
-                           name="Skus[@index].ListPrice"
-                           value="@Model.ListPrice"
-                           class="form-control" required />
-                </div>
-                <div class="col-md-3 mb-3">
-                    <label class="form-label fw-bold required">單價</label>
-                    <input type="number" step="0.01"
-                           name="Skus[@index].UnitPrice"
-                           value="@Model.UnitPrice"
-                           class="form-control" required />
-                </div>
-                <div class="col-md-3 mb-3">
-                    <label class="form-label fw-bold required">優惠價</label>
-                    <input type="number" step="0.01"
-                           name="Skus[@index].SalePrice"
-                           value="@Model.SalePrice"
-                           class="form-control" required />
-                    <span class="text-danger small" data-valmsg-for="Skus[@index].SalePrice"></span>
+        <div class="row g-3">
+            <div class="col-md-3 col-6">
+                <label asp-for="SpecCode" class="form-label required" data-help="內部辨識用的簡短代碼，會接在 SKU 代碼最後面。"></label>
+                <input asp-for="SpecCode" class="form-control" required pattern="[A-Za-z0-9_\-]+" title="只能用英文、數字、- 與 _" />
+                <span asp-validation-for="SpecCode"></span>
+            </div>
+            <div class="col-md-3 col-6">
+                <label asp-for="Barcode" class="form-label"></label>
+                <input asp-for="Barcode" class="form-control" pattern="[A-Za-z0-9_\-]+" title="只能用英文、數字、- 與 _" />
+                <span asp-validation-for="Barcode"></span>
+            </div>
+            <div class="col-md-3 col-6 sku-active">
+                <div class="form-check form-switch">
+                    <input asp-for="IsActive" class="form-check-input" role="switch" />
+                    <label asp-for="IsActive" class="form-check-label" data-help="停用後顧客看不到也買不到這個 SKU。有訂單或庫存紀錄的 SKU 不能刪除，不賣了就停用。"></label>
                 </div>
             </div>
-        </fieldset>
-
-        <!-- 庫存控管 -->
-        <fieldset class="group-box mb-3">
-            <legend>庫存控管</legend>
-            <div class="row">
-                <div class="col-md-3 mb-3">
-                    <label class="form-label fw-bold">目前庫存</label>
-                    <input type="hidden" name="Skus[@index].StockQty" value="@Model.StockQty" />
-                    <input class="form-control" value="@Model.StockQty" readonly />
-                </div>
-                <div class="col-md-3 mb-3">
-                    <label class="form-label fw-bold required">安全庫存量</label>
-                    <input type="number" name="Skus[@index].SafetyStockQty"
-                           value="@Model.SafetyStockQty" class="form-control" />
-                </div>
-                <div class="col-md-3 mb-3">
-                    <label class="form-label fw-bold required">再訂購點</label>
-                    <input type="number" name="Skus[@index].ReorderPoint"
-                           value="@Model.ReorderPoint" class="form-control" />
-                </div>
-                <div class="col-md-3 mb-3">
-                    <label class="form-label fw-bold required">最大庫存量</label>
-                    <input type="number" name="Skus[@index].MaxStockQty"
-                           value="@Model.MaxStockQty" class="form-control" />
-                </div>
-                <div class="col-md-3 mb-3">
-                    <label class="form-label fw-bold">有效天數</label>
-                    <input type="number" name="Skus[@index].ShelfLifeDays"
-                           value="@Model.ShelfLifeDays" class="form-control" />
-                </div>
-                <div class="col-md-3 mb-3">
-                    <label class="form-label fw-bold required">上架日期</label>
-                    <input type="date" name="Skus[@index].StartDate"
-                           value="@(Model.StartDate == default ? "" : Model.StartDate.ToString("yyyy-MM-dd"))"
-                           class="form-control" />
-                </div>
-                <div class="col-md-3 mb-3">
-                    <label class="form-label fw-bold">下架日期</label>
-                    <input type="date" name="Skus[@index].EndDate"
-                           value="@(Model.EndDate?.ToString("yyyy-MM-dd"))"
-                           class="form-control" />
-                </div>
+        </div>
+        <div class="row g-3">
+            <div class="col-md-3 col-6">
+                <label asp-for="CostPrice" class="form-label required"></label>
+                <input asp-for="CostPrice" type="number" class="form-control" required min="0.01" step="0.01" />
+                <span asp-validation-for="CostPrice"></span>
             </div>
-        </fieldset>
-
-        <!-- 刪除標記 -->
-        <input type="hidden" name="Skus[@index].IsDeleted" value="false" />
+            <div class="col-md-3 col-6">
+                <label asp-for="ListPrice" class="form-label required" data-help="商品頁上劃掉的價格，不可低於單價。"></label>
+                <input asp-for="ListPrice" type="number" class="form-control" required min="0.01" step="0.01" />
+                <span asp-validation-for="ListPrice"></span>
+            </div>
+            <div class="col-md-3 col-6">
+                <label asp-for="UnitPrice" class="form-label required" data-help="平常的售價。"></label>
+                <input asp-for="UnitPrice" type="number" class="form-control" required min="0.01" step="0.01" />
+                <span asp-validation-for="UnitPrice"></span>
+            </div>
+            <div class="col-md-3 col-6">
+                <label asp-for="SalePrice" class="form-label" data-help="有填就用這個價格賣；沒有特價請留空。"></label>
+                <input asp-for="SalePrice" type="number" class="form-control" min="0" step="0.01" />
+                <span asp-validation-for="SalePrice"></span>
+            </div>
+        </div>
+        <div class="row g-3">
+            <div class="col-md-3 col-6">
+                <div class="form-label" data-help="由進貨、出貨自動增減，這裡不能改；要調整請到庫存管理。">目前庫存</div>
+                <div class="form-control-plaintext" data-stock>@(isNew ? "0" : Model.StockQty.ToString("N0"))</div>
+            </div>
+            <div class="col-md-3 col-6">
+                <label asp-for="SafetyStockQty" class="form-label required"></label>
+                <input asp-for="SafetyStockQty" class="form-control" required min="1" />
+                <span asp-validation-for="SafetyStockQty"></span>
+            </div>
+            <div class="col-md-3 col-6">
+                <label asp-for="ReorderPoint" class="form-label required" data-help="庫存低於這個數量就該補貨，不可低於安全庫存量。"></label>
+                <input asp-for="ReorderPoint" class="form-control" required min="1" />
+                <span asp-validation-for="ReorderPoint"></span>
+            </div>
+            <div class="col-md-3 col-6">
+                <label asp-for="MaxStockQty" class="form-label required"></label>
+                <input asp-for="MaxStockQty" class="form-control" required min="1" />
+                <span asp-validation-for="MaxStockQty"></span>
+            </div>
+            <div class="col-md-3 col-6">
+                <label asp-for="ShelfLifeDays" class="form-label required" data-help="從製造到過期的天數，沒有保存期限的填 0。"></label>
+                <input asp-for="ShelfLifeDays" class="form-control" required min="0" max="36500" />
+                <span asp-validation-for="ShelfLifeDays"></span>
+            </div>
+            <div class="col-md-3 col-6">
+                <label asp-for="StartDate" class="form-label required"></label>
+                <input asp-for="StartDate" class="form-control" required />
+                <span asp-validation-for="StartDate"></span>
+            </div>
+            <div class="col-md-3 col-6">
+                <label asp-for="EndDate" class="form-label" data-help="不打算下架請留空。"></label>
+                <input asp-for="EndDate" class="form-control" />
+                <span asp-validation-for="EndDate"></span>
+            </div>
+        </div>
     </div>
 </div>

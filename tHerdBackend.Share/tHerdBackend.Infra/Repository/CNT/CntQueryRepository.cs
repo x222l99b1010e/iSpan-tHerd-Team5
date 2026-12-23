@@ -16,8 +16,18 @@ namespace tHerdBackend.Infra.Repository.CNT
 	/// </summary>
 	public class CntQueryRepository : ICntQueryRepository
 	{
+		/// <summary>文章清單最多翻到第幾頁（避免頁碼乘上每頁筆數溢位）</summary>
+		private const int MaxPage = 10_000;
+
+		/// <summary>搜尋關鍵字最多取幾個字</summary>
+		private const int MaxKeywordLength = 100;
+
 		private readonly ISqlConnectionFactory _factory;
 		private readonly tHerdDBContext _db;
+
+		/// <summary>LIKE 的萬用字元當成一般文字</summary>
+		private static string EscapeLike(string s) =>
+			s.Replace("[", "[[]").Replace("%", "[%]").Replace("_", "[_]");
 
 		public CntQueryRepository(ISqlConnectionFactory factory, tHerdDBContext db)
 		{
@@ -30,7 +40,12 @@ namespace tHerdBackend.Infra.Repository.CNT
 			int? pageTypeId, string? keyword, int page, int pageSize, CancellationToken ct = default)
 		{
 			if (page <= 0) page = 1;
+			if (page > MaxPage) page = MaxPage;
 			if (pageSize <= 0 || pageSize > 100) pageSize = 12;
+
+			keyword = keyword?.Trim();
+			if (keyword != null && keyword.Length > MaxKeywordLength)
+				keyword = keyword[..MaxKeywordLength];
 
 			int skip = (page - 1) * pageSize;
 			int take = pageSize;
@@ -81,9 +96,9 @@ WHERE p.IsDeleted = 0
 
 			if (!string.IsNullOrWhiteSpace(keyword))
 			{
-				sql.Append(" AND p.Title LIKE CONCAT('%', @Keyword, '%')");
-				countSql.Append(" AND p.Title LIKE CONCAT('%', @Keyword, '%')");
-				param.Add("Keyword", keyword.Trim());
+				sql.Append(" AND p.Title LIKE @Keyword");
+				countSql.Append(" AND p.Title LIKE @Keyword");
+				param.Add("Keyword", "%" + EscapeLike(keyword) + "%");
 			}
 
 			if (pageTypeId.HasValue)
@@ -164,7 +179,7 @@ OFFSET @Skip ROWS FETCH NEXT @Take ROWS ONLY;");
 						s.SeoDesc
 					FROM CNT_Page p
 					LEFT JOIN SYS_SeoMeta s ON s.SeoId = p.SeoId AND s.RefTable = 'CNT_Page'
-					WHERE p.PageId = @PageId AND p.IsDeleted = 0;";
+					WHERE p.PageId = @PageId AND p.IsDeleted = 0 AND p.Status = 1;"; // 只有已發佈的文章能被讀到（草稿、封存、回收桶一律當不存在）
 
 				var main = await conn.QueryFirstOrDefaultAsync(mainSql, new { PageId = pageId }, tx);
 				if (main == null) return null;
@@ -205,7 +220,7 @@ OFFSET @Skip ROWS FETCH NEXT @Take ROWS ONLY;");
 					PreviewLength = (int)main.PreviewLength,
 					Price = (decimal?)main.Price,
 					Tags = tagRows,
-					// ★ 關鍵：把 PageTypeId 塞進 DTO，給 Service 作推薦使用
+					// 關鍵：把 PageTypeId 塞進 DTO，給 Service 作推薦使用
 					PageTypeId = (int)main.PageTypeId
 				};
 

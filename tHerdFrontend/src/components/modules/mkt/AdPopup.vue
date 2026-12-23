@@ -20,6 +20,7 @@
 </template>
 
 <script setup>
+import { isSafeLink } from '@/utils/safeLink'
 import { ref, onMounted } from 'vue'
 import axios from 'axios'
 
@@ -46,9 +47,10 @@ function dismissToday() {
   visible.value = false
 }
 
+
 // === 🔗 點擊圖片開啟連結 ===
 function goToLink(link) {
-  if (link) window.location.href = link
+  if (isSafeLink(link)) window.location.href = link.trim()
 }
 
 // === 📡 從後端載入廣告資料 ===

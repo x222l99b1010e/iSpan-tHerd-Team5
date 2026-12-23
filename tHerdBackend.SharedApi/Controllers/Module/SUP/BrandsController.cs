@@ -4,7 +4,6 @@ using tHerdBackend.Core.Abstractions;
 using tHerdBackend.Core.DTOs.SUP.Brand;
 using tHerdBackend.Core.DTOs.SUP.BrandLayout;
 using tHerdBackend.Core.Interfaces.SUP;
-using tHerdBackend.Core.Services.SUP;
 using tHerdBackend.Core.ValueObjects;
 using tHerdBackend.Infra.Models.Sup;
 
@@ -18,7 +17,6 @@ namespace tHerdBackend.SharedApi.Controllers.Module.SUP
 		private readonly IBrandService _service;// 處理品牌基本資料
 		private readonly IBrandLayoutService _layoutService; // 處理品牌版面配置
 		private readonly IBrandLogoService _brandLogoService;
-		private readonly ICurrentUser _me;
 		private readonly ILogger<BrandsController> _logger;
 		private readonly IBrandAssetsService _assetsService;
 
@@ -26,14 +24,12 @@ namespace tHerdBackend.SharedApi.Controllers.Module.SUP
 			IBrandService service,
 			IBrandLayoutService layoutService,
 			IBrandLogoService brandLogoService,
-			ICurrentUser me,
 			ILogger<BrandsController> logger,
 			IBrandAssetsService assetsService)
 		{
 			_service = service;
 			_layoutService = layoutService;
 			_brandLogoService = brandLogoService;
-			_me = me;
 			_logger = logger;
 			_assetsService = assetsService;
 		}
@@ -69,8 +65,9 @@ namespace tHerdBackend.SharedApi.Controllers.Module.SUP
 			}
 			catch (Exception ex)
 			{
+				_logger.LogError(ex, "品牌 API 發生錯誤");
 				// 記錄日誌 (Log) 的好地方
-				return StatusCode(500, new { success = false, message = ex.Message });
+				return StatusCode(500, new { success = false, message = "系統錯誤，請稍後再試" });
 			}
 		}
 
@@ -92,7 +89,8 @@ namespace tHerdBackend.SharedApi.Controllers.Module.SUP
 			}
 			catch (Exception ex)
 			{
-				return StatusCode(500, new { success = false, message = ex.Message });
+				_logger.LogError(ex, "品牌 API 發生錯誤");
+				return StatusCode(500, new { success = false, message = "系統錯誤，請稍後再試" });
 			}
 		}
 
@@ -115,7 +113,8 @@ namespace tHerdBackend.SharedApi.Controllers.Module.SUP
 			}
 			catch (Exception ex)
 			{
-				return StatusCode(500, ApiResponse<List<BrandDiscountDto>>.Fail("查詢品牌折扣失敗：" + ex.Message));
+				_logger.LogError(ex, "品牌 API 發生錯誤");
+				return StatusCode(500, ApiResponse<List<BrandDiscountDto>>.Fail("查詢品牌折扣失敗，請稍後再試"));
 			}
 		}
 
@@ -145,7 +144,8 @@ namespace tHerdBackend.SharedApi.Controllers.Module.SUP
 			}
 			catch (Exception ex)
 			{
-				return Ok(ApiResponse<BrandDiscountDto>.Fail("系統錯誤：" + ex.Message));
+				_logger.LogError(ex, "品牌 API 發生錯誤");
+				return Ok(ApiResponse<BrandDiscountDto>.Fail("系統錯誤，請稍後再試"));
 			}
 		}
 
@@ -170,7 +170,8 @@ namespace tHerdBackend.SharedApi.Controllers.Module.SUP
 			}
 			catch (Exception ex)
 			{
-				return StatusCode(500, new { success = false, message = ex.Message });
+				_logger.LogError(ex, "品牌 API 發生錯誤");
+				return StatusCode(500, new { success = false, message = "系統錯誤，請稍後再試" });
 			}
 		}
 
@@ -178,33 +179,7 @@ namespace tHerdBackend.SharedApi.Controllers.Module.SUP
 
 		#region 品牌版面 layouts API
 
-		//查詢所有版面	GET		/api/brands/{brandId}/layouts	取得特定品牌的所有歷史版面設定（含版本與啟用狀態）
-		//取得啟用版型	GET		/api/brands/{brandId}/layout/active	取得目前啟用中的 Layout（IsActive = 1）
-		//新增版型		POST	/api/brands/{brandId}/layout	建立新的 JSON 版型設定
-		//更新版型		PUT		/api/brands/layouts/{layoutId}	覆寫版面內容
-		//啟用指定版型	PATCH	/api/brands/layouts/{layoutId}/activate	設定為啟用版本並停用其他同品牌版型
-		//刪除版型		DELETE	/api/brands/layouts/{layoutId}	移除版面記錄（軟刪，停止啟用IsActive = 0）
-
-		/// <summary>
-		/// 取得特定品牌的所有歷史版面設定（含版本與啟用狀態）
-		/// </summary>
-		// GET /api/sup/Brands/{brandId}/layouts
-		[HttpGet("{brandId}/layouts")]
-		public async Task<IActionResult> GetBrandLayouts(int brandId)
-		{
-			try
-			{
-				var layouts = await _layoutService.GetLayoutsByBrandIdAsync(brandId);
-				if (layouts == null || !layouts.Any())
-					return NotFound(new { success = false, message = "該品牌尚未建立任何版面設定紀錄。" });
-
-				return Ok(layouts);
-			}
-			catch (Exception ex)
-			{
-				return StatusCode(500, new { success = false, message = $"伺服器錯誤: {ex.Message}" });
-			}
-		}
+		// 前台只提供「取得啟用中版面」；版面的新增、修改、啟用、刪除與歷史列表只在後台（SUP/Brands）。
 
 		/// <summary>
 		/// 取得目前啟用中的品牌 Layout（IsActive = 1）
@@ -231,114 +206,11 @@ namespace tHerdBackend.SharedApi.Controllers.Module.SUP
 			}
 			catch (Exception ex)
 			{
-				return StatusCode(500, new { success = false, message = $"伺服器錯誤: {ex.Message}" });
+				_logger.LogError(ex, "品牌 API 發生錯誤");
+				return StatusCode(500, new { success = false, message = "伺服器錯誤，請稍後再試" });
 			}
 		}
 
-		/// <summary>
-		/// 建立新的品牌 Layout JSON 設定
-		/// </summary>
-		// POST /api/sup/Brands/{brandId}/layout
-		[HttpPost("{brandId}/layout")]
-		public async Task<IActionResult> CreateBrandLayout(int brandId, [FromBody] BrandLayoutCreateDto dto)
-		{
-			if (!ModelState.IsValid)
-				return BadRequest(new { success = false, message = "輸入格式不正確，請檢查所有欄位。" });
-
-			// 2. 直接使用 _me.UserNumberId，不再需要判斷或使用硬編碼
-			dto.Creator = _me.UserNumberId;
-
-			try
-			{
-				var brand = await _service.GetByIdAsync(brandId);
-				if (brand == null)
-					return NotFound(new { success = false, message = $"找不到 ID 為 {brandId} 的品牌紀錄，無法新增版面。" });
-
-				var newId = await _layoutService.CreateLayoutAsync(brandId, dto);
-
-				return CreatedAtAction(nameof(GetActiveLayout), new { brandId = brandId },
-					new { success = true, layoutId = newId, message = "品牌版面設定已成功建立。" });
-			}
-			catch (Exception ex)
-			{
-				return StatusCode(500, new { success = false, message = $"執行建立操作時發生伺服器錯誤: {ex.Message}" });
-			}
-		}
-
-		/// <summary>
-		/// 修改品牌版面設定（整體覆寫 LayoutJson）
-		/// </summary>
-		// PUT /api/sup/Brands/layouts/{layoutId}
-		[HttpPut("layouts/{layoutId}")]
-		public async Task<IActionResult> UpdateBrandLayout(int layoutId, [FromBody] BrandLayoutUpdateDto dto)
-		{
-			if (!ModelState.IsValid)
-				return BadRequest(new { success = false, message = "輸入資料錯誤，請檢查所有欄位。" });
-
-			// 2. 直接使用 _me.UserNumberId
-			dto.Reviser = _me.UserNumberId;
-
-			try
-			{
-				var updated = await _layoutService.UpdateLayoutAsync(layoutId, dto);
-				if (!updated)
-					return NotFound(new { success = false, message = $"找不到 ID 為 {layoutId} 的品牌版面配置，更新失敗。" });
-
-				return Ok(new { success = true, message = "品牌版面設定已成功更新。" });
-			}
-			catch (Exception ex)
-			{
-				return StatusCode(500, new { success = false, message = $"執行更新操作時發生伺服器錯誤: {ex.Message}" });
-			}
-		}
-
-		/// <summary>
-		/// 啟用指定版型（同品牌僅允許一個 Layout 為啟用狀態）
-		/// </summary>
-		// PATCH /api/sup/Brands/layouts/{layoutId}/activate
-		[HttpPatch("layouts/{layoutId}/activate")]
-		public async Task<IActionResult> ActivateBrandLayout(int layoutId)
-		{
-			// 2. 直接使用 _me.UserNumberId
-			var reviserId = _me.UserNumberId;
-
-			try
-			{
-				var result = await _layoutService.ActivateLayoutAsync(layoutId, reviserId);
-				if (!result)
-					return NotFound(new { success = false, message = $"找不到指定的版面配置 (Layout ID: {layoutId})。" });
-
-				return Ok(new { success = true, message = "品牌版面設定已成功啟用為現行版本。" });
-			}
-			catch (Exception ex)
-			{
-				return StatusCode(500, new { success = false, message = $"執行啟用操作時發生伺服器錯誤: {ex.Message}" });
-			}
-		}
-
-		/// <summary>
-		/// 軟刪除（停用）品牌 Layout
-		/// </summary>
-		// DELETE /api/sup/Brands/layouts/{layoutId}
-		[HttpDelete("layouts/{layoutId}")]
-		public async Task<IActionResult> DeleteBrandLayout(int layoutId)
-		{
-			// 2. 直接使用 _me.UserNumberId
-			var reviserId = _me.UserNumberId;
-
-			try
-			{
-				var result = await _layoutService.SoftDeleteLayoutAsync(layoutId, reviserId);
-				if (!result)
-					return NotFound(new { success = false, message = "找不到指定的品牌版面配置 (Layout ID: " + layoutId + ")" });
-
-				return Ok(new { success = true, message = "品牌版面配置已成功停用。" });
-			}
-			catch (Exception ex)
-			{
-				return StatusCode(500, new { success = false, message = "執行停用操作時發生伺服器錯誤: " + ex.Message });
-			}
-		}
 
 		#endregion
 
@@ -412,7 +284,8 @@ namespace tHerdBackend.SharedApi.Controllers.Module.SUP
 			}
 			catch (Exception ex)
 			{
-				return StatusCode(500, ApiResponse<List<BrandGroupDto>>.Fail($"品牌分組載入失敗：{ex.Message}"));
+				_logger.LogError(ex, "品牌 API 發生錯誤");
+				return StatusCode(500, ApiResponse<List<BrandGroupDto>>.Fail("品牌分組載入失敗，請稍後再試"));
 			}
 		}
 
@@ -441,7 +314,8 @@ namespace tHerdBackend.SharedApi.Controllers.Module.SUP
 			}
 			catch (Exception ex)
 			{
-				return StatusCode(500, ApiResponse<object>.Fail($"取得品牌 Logo 發生錯誤：{ex.Message}"));
+				_logger.LogError(ex, "品牌 API 發生錯誤");
+				return StatusCode(500, ApiResponse<object>.Fail("取得品牌 Logo 發生錯誤，請稍後再試"));
 			}
 		}
 
@@ -484,7 +358,8 @@ namespace tHerdBackend.SharedApi.Controllers.Module.SUP
 			}
 			catch (Exception ex)
 			{
-				return StatusCode(500, ApiResponse<object>.Fail($"取得精選品牌時發生錯誤：{ex.Message}"));
+				_logger.LogError(ex, "品牌 API 發生錯誤");
+				return StatusCode(500, ApiResponse<object>.Fail("取得精選品牌時發生錯誤，請稍後再試"));
 			}
 		}
 
@@ -521,7 +396,7 @@ namespace tHerdBackend.SharedApi.Controllers.Module.SUP
 			{
 				_logger.LogError(ex, "GetDetail failed. brandId={BrandId}", brandId);
 				return StatusCode(StatusCodes.Status500InternalServerError,
-					ApiResponse<BrandDetailDto>.Fail($"發生錯誤：{ex.Message}"));
+					ApiResponse<BrandDetailDto>.Fail("發生錯誤，請稍後再試"));
 			}
 		}
 
@@ -561,7 +436,7 @@ namespace tHerdBackend.SharedApi.Controllers.Module.SUP
 			{
 				_logger.LogError(ex, "GetBrandContentImages failed. brandId={BrandId}, folderId={FolderId}, altText={AltText}", brandId, folderId, altText);
 				return StatusCode(StatusCodes.Status500InternalServerError,
-					ApiResponse<object>.Fail($"取得內容圖片發生錯誤：{ex.Message}"));
+					ApiResponse<object>.Fail("取得內容圖片發生錯誤，請稍後再試"));
 			}
 		}
 
@@ -586,8 +461,8 @@ namespace tHerdBackend.SharedApi.Controllers.Module.SUP
 			}
 			catch (Exception ex)
 			{
-				_logger.LogError(ex, "GetTopBrandsBySales error");
-				return BadRequest(ApiResponse<string>.Fail(ex.Message));
+				_logger.LogError(ex, "GetBrandOverview failed. brandId={BrandId}", brandId);
+				return BadRequest(ApiResponse<string>.Fail("系統錯誤，請稍後再試"));
 			}
 
 		}
@@ -607,7 +482,7 @@ namespace tHerdBackend.SharedApi.Controllers.Module.SUP
 			catch (Exception ex)
 			{
 				_logger.LogError(ex, "GetTopBrandsBySales error");
-				return BadRequest(ApiResponse<string>.Fail(ex.Message));
+				return BadRequest(ApiResponse<string>.Fail("系統錯誤，請稍後再試"));
 			}
 		}
 
@@ -635,7 +510,7 @@ namespace tHerdBackend.SharedApi.Controllers.Module.SUP
 			catch (Exception ex)
 			{
 				_logger.LogError(ex, "GetAccordion failed. brandId={BrandId}, contentId={ContentId}", brandId, contentId);
-				return StatusCode(StatusCodes.Status500InternalServerError, ApiResponse<object>.Fail(ex.Message));
+				return StatusCode(StatusCodes.Status500InternalServerError, ApiResponse<object>.Fail("系統錯誤，請稍後再試"));
 			}
 		}
 
@@ -661,7 +536,7 @@ namespace tHerdBackend.SharedApi.Controllers.Module.SUP
 			catch (Exception ex)
 			{
 				_logger.LogError(ex, "GetArticle failed. brandId={BrandId}, contentId={ContentId}", brandId, contentId);
-				return StatusCode(StatusCodes.Status500InternalServerError, ApiResponse<object>.Fail(ex.Message));
+				return StatusCode(StatusCodes.Status500InternalServerError, ApiResponse<object>.Fail("系統錯誤，請稍後再試"));
 			}
 		}
 
@@ -690,7 +565,7 @@ namespace tHerdBackend.SharedApi.Controllers.Module.SUP
 			catch (Exception ex)
 			{
 				_logger.LogError(ex, "GetBrandBanner failed. brandId={BrandId}", brandId);
-				return StatusCode(StatusCodes.Status500InternalServerError, ApiResponse<object>.Fail(ex.Message));
+				return StatusCode(StatusCodes.Status500InternalServerError, ApiResponse<object>.Fail("系統錯誤，請稍後再試"));
 			}
 		}
 

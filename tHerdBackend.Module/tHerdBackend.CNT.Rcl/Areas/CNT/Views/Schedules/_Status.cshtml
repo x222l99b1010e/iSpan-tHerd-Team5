@@ -1,0 +1,2 @@
+@model string
+<span class="badge bg-@(Model switch { ScheduleCodes.Done => "success", ScheduleCodes.Pending or ScheduleCodes.Running => "primary", _ => "danger" })">@ScheduleCodes.StatusText(Model)</span>

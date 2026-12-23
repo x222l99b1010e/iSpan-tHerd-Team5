@@ -10,6 +10,6 @@
         public string CodeDesc { get; set; } = string.Empty;
         public string Memo { get; set; } = string.Empty;
         public string GroupName { get; set; } = string.Empty;
-        public string ProdId { get; set; } = string.Empty;
+        public string ProgId { get; set; } = string.Empty;
     }
 }

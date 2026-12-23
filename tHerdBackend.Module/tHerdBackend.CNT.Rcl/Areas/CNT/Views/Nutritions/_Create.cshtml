@@ -1,0 +1,10 @@
+@model FoodFormDto
+<form asp-action="Save" method="post" novalidate>
+    <div class="modal-body">
+        <partial name="_Fields" />
+    </div>
+    <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+        <button type="submit" class="btn btn-primary">儲存，接著填營養數值</button>
+    </div>
+</form>

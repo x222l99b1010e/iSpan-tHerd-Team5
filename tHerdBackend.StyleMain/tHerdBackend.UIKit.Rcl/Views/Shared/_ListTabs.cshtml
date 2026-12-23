@@ -1,0 +1,12 @@
+@model (string Id, string Default, IEnumerable<(string Value, string Text)> Tabs)
+@*
+    清單的狀態分頁鈕，放在查詢列下面。Id 是目前分頁的欄位，交給 tHerd.queryTable 的 fields；
+    每顆鈕上的筆數由清單回傳的 counts 更新（鍵值就是 Value）。
+*@
+<div class="list-tabs segmented" role="group" aria-label="狀態">
+    <input type="text" id="@Model.Id" value="@Model.Default" class="d-none" />
+    @foreach (var tab in Model.Tabs)
+    {
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-tab="@tab.Value" aria-pressed="false">@tab.Text <span data-count="@tab.Value"></span></button>
+    }
+</div>

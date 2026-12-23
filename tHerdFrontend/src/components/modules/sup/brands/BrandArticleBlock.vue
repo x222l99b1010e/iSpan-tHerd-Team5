@@ -4,12 +4,13 @@
     <h4 class="mb-3">{{ content.contentTitle }}</h4>
 
     <!-- ✅ 內文渲染 -->
-    <div class="rich-content" v-html="content.content"></div>
+    <div class="rich-content" v-html="safeHtml(content.content)"></div>
   </div>
 </template>
 
 <script setup>
 import { computed } from 'vue'
+import { safeHtml } from '@/utils/safeHtml'
 
 const props = defineProps({
   content: { type: Object, default: () => ({}) },

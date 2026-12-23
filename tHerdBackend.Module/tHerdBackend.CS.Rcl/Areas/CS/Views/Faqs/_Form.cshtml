@@ -1,0 +1,67 @@
+@model FaqFormDto
+<form asp-action="Save" method="post" novalidate>
+    <div class="modal-body">
+        <input type="hidden" asp-for="FaqId" />
+        <input type="hidden" asp-for="Version" />
+        <div class="mb-3">
+            <label asp-for="Title" class="form-label required"></label>
+            <input asp-for="Title" class="form-control" />
+            <span asp-validation-for="Title"></span>
+        </div>
+        <div class="row g-3 mb-3">
+            <div class="col-sm-8">
+                <label asp-for="CategoryId" class="form-label required"></label>
+                <select asp-for="CategoryId" class="form-select">
+                    <option value="">請選擇</option>
+                    @foreach (var category in Model.Categories)
+                    {
+                        <option value="@category.CategoryId">@category.Label</option>
+                    }
+                </select>
+                <span asp-validation-for="CategoryId"></span>
+            </div>
+            <div class="col-sm-4">
+                <label asp-for="OrderSeq" class="form-label" data-help="前台在同一個分類裡，數字小的排前面，同分類不能重複。留空就排在最後面。"></label>
+                <input asp-for="OrderSeq" class="form-control" type="number" min="0" max="999999" step="1" placeholder="排在最後面" />
+                <span asp-validation-for="OrderSeq"></span>
+            </div>
+        </div>
+        <div class="mb-3">
+            <label asp-for="AnswerHtml" class="form-label required"></label>
+            <textarea asp-for="AnswerHtml" class="form-control" rows="10"></textarea>
+            <span asp-validation-for="AnswerHtml"></span>
+        </div>
+        <div class="mb-3">
+            <label asp-for="Keywords" class="form-label" data-help="客戶可能會用的說法，例如「退錢」「退貨」。前台搜尋常見問題時，打這些字也找得到這一筆。"></label>
+            <select name="Keywords" id="Keywords" class="form-select" multiple>
+                @foreach (var keyword in Model.Keywords)
+                {
+                    <option value="@keyword" selected>@keyword</option>
+                }
+            </select>
+            <span asp-validation-for="Keywords"></span>
+        </div>
+        <div class="form-check form-switch">
+            <input asp-for="IsActive" class="form-check-input" role="switch" />
+            <label asp-for="IsActive" class="form-check-label" data-help="停用後前台不顯示這一筆，內容會保留。"></label>
+        </div>
+        @if (Model.FaqId != 0)
+        {
+            <h6 class="dialog-section">紀錄</h6>
+            <dl class="info-list">
+                <dt>會員回饋</dt>
+                <dd>有幫助 @Model.HelpfulCount、沒幫助 @Model.UnhelpfulCount</dd>
+                <dt>上次啟用</dt>
+                <dd>@(Model.PublishedDate?.ToString("yyyy/MM/dd HH:mm") ?? "沒有紀錄")</dd>
+                <dt>建立</dt>
+                <dd>@Model.CreatedDate?.ToString("yyyy/MM/dd HH:mm")</dd>
+                <dt>最近異動</dt>
+                <dd>@(Model.RevisedDate?.ToString("yyyy/MM/dd HH:mm") ?? "還沒有異動過")</dd>
+            </dl>
+        }
+    </div>
+    <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+        <button type="submit" class="btn btn-primary">儲存</button>
+    </div>
+</form>

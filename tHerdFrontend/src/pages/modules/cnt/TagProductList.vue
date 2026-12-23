@@ -144,6 +144,7 @@
 import { ref, onMounted, watch } from "vue";
 import { useRouter } from "vue-router";
 import axios from "axios";
+import { API_ORIGIN } from "@/utils/apiOrigin";
 import ProductCard from "@/components/modules/prod/card/ProductCard.vue";
 
 const props = defineProps({
@@ -195,12 +196,12 @@ function fixImageUrl(path) {
   if (!path) return "/images/no-image.png";
   if (/^https?:\/\//i.test(path)) return path;
   if (path.startsWith("/uploads/")) {
-    return `https://localhost:7103${path}`;
+    return `${API_ORIGIN}${path}`;
   }
   if (path.startsWith("././file?id=")) {
-    return path.replace("././file?id=", "https://localhost:7103/file?id=");
+    return path.replace("././file?id=", `${API_ORIGIN}/file?id=`);
   }
-  return `https://localhost:7103${path}`;
+  return `${API_ORIGIN}${path}`;
 }
 
 // 取得標籤資訊

@@ -1,0 +1,71 @@
+@model StaffEditDto
+@{
+    var isNew = string.IsNullOrEmpty(Model.Id);
+    ViewData["NumberLabel"] = "員編";
+    ViewData["ActiveHelp"] = "關掉後這位員工立刻無法登入，已登入的連線也會被登出。不能停用自己，也不能停用最後一位超級管理員。";
+}
+<form asp-action="Save" method="post" novalidate>
+    <div class="modal-body">
+        <div class="row g-3">
+            <partial name="_NameFields" />
+            @if (isNew)
+            {
+                <partial name="_ContactFields" />
+            }
+            <div class="@(isNew ? "col-12" : "col-md-3")">
+                <label asp-for="RoleId" class="form-label required"></label>
+                <select asp-for="RoleId" asp-items='new SelectList(Model.Roles, "Id", "Name")' class="form-select">
+                    @if (string.IsNullOrEmpty(Model.RoleId))
+                    {
+                        <option value="">請選擇</option>
+                    }
+                </select>
+                <span asp-validation-for="RoleId"></span>
+            </div>
+            @if (isNew)
+            {
+                <div class="col-12 form-text">系統會產生一組隨機密碼，建立後顯示一次，請轉交給員工並請他登入後修改。</div>
+            }
+            else
+            {
+                <partial name="_ContactFields" />
+                <partial name="_PersonalFields" />
+                <partial name="_ActiveField" />
+            }
+        </div>
+
+        @if (!isNew)
+        {
+            <hr class="my-3" />
+            <h6 class="mb-2">變更密碼</h6>
+            <div class="row g-2 align-items-end">
+                <div class="col-md-4">
+                    <label class="form-label" for="NewPassword">新密碼</label>
+                    <input type="password" name="NewPassword" id="NewPassword" class="form-control" autocomplete="new-password" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label" for="ConfirmPassword">再次輸入新密碼</label>
+                    <input type="password" name="ConfirmPassword" id="ConfirmPassword" class="form-control" autocomplete="new-password" />
+                </div>
+                <div class="col-md-4">
+                    <button type="submit" asp-action="ChangePassword" class="btn btn-outline-primary w-100" formnovalidate>變更密碼</button>
+                </div>
+            </div>
+            <span data-valmsg-for="NewPassword" class="d-block"></span>
+            <span data-valmsg-for="ConfirmPassword" class="d-block"></span>
+            <div class="form-text">@UserProfileRules.PasswordHint</div>
+
+            @if (Model.TwoFactorEnabled)
+            {
+                <hr class="my-3" />
+                <h6 class="mb-2">雙因素驗證</h6>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <button type="submit" asp-action="ResetTwoFactor" class="btn btn-outline-danger" formnovalidate
+                            data-confirm="關閉後，這位員工只要密碼就能登入。請先確認是本人提出的要求。">關閉雙因素驗證</button>
+                    <span class="text-muted">員工手機遺失、又沒有復原碼而登不進來時使用。關閉後只要密碼就能登入，請他登入後重新設定。</span>
+                </div>
+            }
+        }
+    </div>
+    <partial name="_DialogButtons" model='isNew ? "建立" : "儲存"' />
+</form>

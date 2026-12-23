@@ -1,472 +1,86 @@
-﻿@model IEnumerable<tHerdBackend.CS.Rcl.Areas.CS.ViewModels.FaqCategoryListVM>
-
 @{
-    ViewData["Title"] = "FAQ分類設定";
+    ViewData["Title"] = "FAQ 分類設定";
 }
 
-@section Styles {
-    <!-- DataTables × Bootstrap 5 -->
-    <link href="https://cdn.datatables.net/2.3.3/css/dataTables.bootstrap5.min.css" rel="stylesheet" />
-    <link href="https://cdn.datatables.net/fixedheader/4.0.3/css/fixedHeader.bootstrap5.min.css" rel="stylesheet" />
-    <!-- Font Awesome -->
-    <link href="~/font-awesome/css/all.min.css" rel="stylesheet" />
+<div class="card mb-4">
+    <div class="card-header list-head">
+        <h6 class="m-0" data-help="前台的常見問題和客服表單的問題分類，用的都是這一份。">分類清單</h6>
+        <div class="list-actions">
+            <button type="button" id="btnBulkRemove" class="btn btn-outline-danger"><i class="fa-solid fa-trash-can me-1"></i>刪除勾選</button>
+            <button type="button" id="btnCreate" class="btn btn-primary"><i class="fa-solid fa-plus me-1"></i>新增分類</button>
+        </div>
+    </div>
+    <div class="card-body list-wait">
+        <div class="list-toolbar">
+            <div class="input-group">
+                <label class="input-group-text" for="keyword">關鍵字</label>
+                <input type="text" id="keyword" class="form-control" placeholder="分類名稱、上層分類" maxlength="100">
+            </div>
+            <button type="button" id="btnSearch" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass me-1"></i>查詢</button>
+        </div>
 
-    <style>
-        /* 標題列更清爽 */
-        .table thead th {
-            background: #f8f9fa;
-            font-weight: 600;
-            vertical-align: middle;
-        }
-
-        .table-sm > :not(caption) > * > * {
-            padding: .55rem .6rem;
-        }
-
-        .table-clean > :not(caption) > * > * {
-            border-bottom-color: #eee;
-        }
-
-        /* 紫色小標章（for FAQ 數量/父類別） */
-        :root {
-            --vio-bg: #f3e8ff;
-            --vio-bd: #e9d5ff;
-            --vio-fg: #6d28d9;
-        }
-
-        .badge-violet {
-            display: inline-block;
-            padding: .25rem .45rem;
-            font-size: .82rem;
-            font-weight: 600;
-            color: var(--vio-fg);
-            background: var(--vio-bg);
-            border: 1px solid var(--vio-bd);
-            border-radius: .35rem;
-            line-height: 1.05;
-        }
-
-        .text-muted-70 {
-            color: rgba(0,0,0,.55);
-        }
-
-        .w-70 {
-            width: 70px;
-        }
-
-        .w-90 {
-            width: 90px;
-        }
-
-        .w-110 {
-            width: 110px;
-        }
-
-        .w-140 {
-            width: 140px;
-        }
-
-        .order-input {
-            width: 5rem;
-            text-align: center;
-        }
-
-        .btn-icon {
-            width: 2rem;
-            height: 2rem;
-            padding: 0;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            border-radius: .5rem;
-        }
-    </style>
-}
-
-<h1 class="mb-3">@ViewData["Title"]</h1>
-
-<p class="d-flex gap-2">
-    <a asp-area="CS" asp-controller="FaqCategories" asp-action="Create" class="btn btn-success">
-        <i class="fa-solid fa-plus"></i> 新增分類
-    </a>
-    <button type="button" id="btnDeleteSelected" class="btn btn-outline-danger" disabled>
-        <i class="fa-regular fa-trash-can"></i> 刪除所選
-    </button>
-</p>
-
-<!-- 供 AJAX 取防偽權杖 -->
-<form id="antiForgeryForm" method="post">
-    @Html.AntiForgeryToken()
-</form>
-
-<table id="catTable" class="table table-sm table-hover table-clean align-middle">
-    <thead>
-        <tr>
-            <th class="text-center" style="width:36px;"><input type="checkbox" id="chkAll" /></th>
-            <th>分類名稱</th>
-            <th>上層分類</th>
-            <th class="text-center w-90">FAQ數</th>
-            <th class="text-center w-70">排序</th>
-            <th class="text-center w-90">啟用</th>
-            <th class="text-center w-140">建立時間</th>
-            <th class="text-center w-140">修改時間</th>
-            <th class="text-nowrap w-110">操作</th>
-        </tr>
-    </thead>
-    <tbody>
-        @foreach (var c in Model)
-        {
-            var toggleId = $"toggle-{c.CategoryId}";
-            <tr>
-                <!-- 勾選 -->
-                <td class="text-center">
-                    <input type="checkbox" class="js-row-check" value="@c.CategoryId" />
-                </td>
-
-                <!-- 名稱 -->
-                <td>@c.CategoryName</td>
-
-                <!-- 父分類（無 → 顯示 badge「最上層」） -->
-                <td>
-                    @if (string.IsNullOrWhiteSpace(c.ParentCategoryName))
-                    {
-                        <span class="badge-violet" title="無上層">最上層</span>
-                    }
-                    else
-                    {
-                        <span class="badge-violet" title="上層分類">@c.ParentCategoryName</span>
-                    }
-                </td>
-
-                <!-- FAQ 數（啟用/總數） -->
-                <td class="text-center">
-                    <span class="badge-violet" title="啟用 / 全部">
-                        @c.ActiveFaqCount / @c.TotalFaqCount
-                    </span>
-                </td>
-
-                <!-- 排序（變更即送出） -->
-                <td class="text-center">
-                    <input type="number"
-                           class="form-control form-control-sm order-input js-order-input"
-                           value="@c.OrderSeq" min="0"
-                           data-id="@c.CategoryId" />
-                </td>
-
-                <!-- 啟用 -->
-                <td class="text-center">
-                    <div class="form-check form-switch m-0 d-inline-flex align-items-center">
-                        <input id="@toggleId"
-                               class="form-check-input js-toggle-active"
-                               type="checkbox"
-                               data-id="@c.CategoryId"
-                               @(c.IsActive ? "checked" : "")
-                               aria-label="啟用狀態切換" />
-                        @* 原本的 label 整段刪掉 *@
-                    </div>
-                </td>
-
-                <!-- 時間 -->
-                <td class="text-center">@c.CreatedDate.ToString("yyyy/MM/dd HH:mm")</td>
-                <td class="text-center">@((c.RevisedDate)?.ToString("yyyy/MM/dd HH:mm"))</td>
-
-                <!-- 操作 -->
-                <td class="text-nowrap">
-                    <div class="btn-group" role="group">
-                        <a asp-area="CS" asp-controller="FaqCategories" asp-action="Edit" asp-route-id="@c.CategoryId"
-                           class="btn btn-outline-primary btn-icon" data-bs-toggle="tooltip" title="編輯">
-                            <i class="fa-solid fa-pen"></i>
-                        </a>
-                        <a asp-area="CS" asp-controller="FaqCategories" asp-action="Details" asp-route-id="@c.CategoryId"
-                           class="btn btn-outline-secondary btn-icon" data-bs-toggle="tooltip" title="檢視">
-                            <i class="fa-regular fa-eye"></i>
-                        </a>
-                        <button type="button" class="btn btn-outline-danger btn-icon js-delete-btn"
-                                data-id="@c.CategoryId" data-title="@c.CategoryName"
-                                data-bs-toggle="tooltip" title="刪除">
-                            <i class="fa-regular fa-trash-can"></i>
-                        </button>
-                    </div>
-                </td>
-            </tr>
-        }
-    </tbody>
-</table>
-
-@* ===== Razor 端先宣告好前端要用的 API URL（避免名稱不存在錯誤） ===== *@
-@{
-    var toggleUrl = Url.Action("ToggleActive", "FaqCategories", new { area = "CS" });
-    var updateOrderUrl = Url.Action("UpdateOrder", "FaqCategories", new { area = "CS" });
-    var deleteUrl = Url.Action("DeleteAjax", "FaqCategories", new { area = "CS" });
-    var deleteManyUrl = Url.Action("DeleteManyAjax", "FaqCategories", new { area = "CS" });
-}
+        <table id="faqTable" class="grid-select w-100">
+            <thead>
+                <tr>
+                    <th><input type="checkbox" data-check-all class="form-check-input" aria-label="全選這一頁" /></th>
+                    <th data-help="數字小的排前面。改了數字按 Enter 就會儲存。">排序</th>
+                    <th>分類</th>
+                    <th data-help="前台顯示的筆數，括號裡是連停用的一起算。">FAQ</th>
+                    <th>工單</th>
+                    <th>啟用</th>
+                    <th>最近異動</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+        </table>
+    </div>
+</div>
 
 @section Scripts {
-    <!-- jQuery / Bootstrap / SweetAlert2 -->
-    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-
-    <!-- DataTables × Bootstrap 5 (v2) -->
-    <script src="https://cdn.datatables.net/2.3.3/js/dataTables.min.js"></script>
-    <script src="https://cdn.datatables.net/2.3.3/js/dataTables.bootstrap5.min.js"></script>
-    <script src="https://cdn.datatables.net/fixedheader/4.0.3/js/dataTables.fixedHeader.min.js"></script>
-
+    <script src="~/_content/tHerdBackend.UIKit.Rcl/js/crud-list.js" asp-append-version="true"></script>
     <script>
         $(function () {
-            // ===== 取得 Anti-Forgery Token（ASP.NET Core）=====
-            const antiToken = $('#antiForgeryForm input[name="__RequestVerificationToken"]').val();
-
-            // ===== 初始化 DataTables (v2 語法) =====
-            const table = new DataTable('#catTable', {
-                fixedHeader: true,
-                processing: true,
-                layout: {
-                    topStart: ['pageLength'],   // 左上：每頁筆數下拉
-                    topEnd: 'search',           // 右上：搜尋
-                    bottomStart: 'info',        // 左下：資訊
-                    bottomEnd: 'paging'         // 右下：分頁按鈕
-                },
-                paging: true,
-                searching: true,
-                ordering: true,
-                responsive: true,
-                language: {
-                    url: "https://cdn.datatables.net/plug-ins/1.13.6/i18n/zh-HANT.json"
-                },
-                columnDefs: [
-                    { targets: 0, orderable: false, searchable: false, className: "text-center", width: 36 }, // 勾選框
-                    { targets: 3, className: "text-center" },  // FAQ 數
-                    { targets: 4, orderable: false, searchable: false, className: "text-center" }, // 排序輸入框
-                    { targets: 5, orderable: false, searchable: false, className: "text-center" }, // 啟用開關
-                    { targets: 6, className: "text-center" },  // 建立時間
-                    { targets: 7, className: "text-center" },  // 修改時間
-                    { targets: -1, orderable: false, searchable: false, className: "text-nowrap", width: 120 } // 操作按鈕
+            const table = tHerd.crudList('#faqTable', {
+                noun: '分類',
+                key: 'categoryId',
+                label: 'categoryName',
+                url: { list: '@Url.Action("List")', form: '@Url.Action("Form")', setActive: '@Url.Action("SetActive")', remove: '@Url.Action("Delete")' },
+                fields: { keyword: '#keyword' },
+                order: [[1, 'asc']],
+                columns: [
+                    {
+                        data: 'orderSeq',
+                        render: (order, type, row) => type !== 'display' ? order
+                            : `<input type="number" class="form-control form-control-sm qty-input" data-order value="${order}" min="0" max="999999" step="1" required aria-label="排序 ${tHerd.escapeHtml(row.categoryName)}">`
+                    },
+                    {
+                        data: 'categoryName', className: 'cell-wrap',
+                        render: (name, type, row) => tHerd.cell.text(name, type) + (type === 'display' && row.parent ? `<div class="small text-muted">上層：${tHerd.escapeHtml(row.parent)}</div>` : '')
+                    },
+                    { data: 'totalFaqs', className: 'text-end', render: (total, type, row) => type !== 'display' ? total : `${row.isActive ? row.activeFaqs : 0}（${total}）` },
+                    { data: 'tickets', className: 'text-end' },
+                    { data: 'isActive', orderable: false, className: 'text-center', render: tHerd.cell.toggle('categoryName') },
+                    { data: 'changedDate', render: tHerd.cell.dateTime }
                 ],
-                order: [[4, 'asc'], [1, 'asc']], // 先按排序欄，再按分類名稱
-                pageLength: 10,                   // 預設每頁 10 筆
-                paging: { firstLast: true, previousNext: true } // 顯示 << < > >>
+                confirmActive: (on, row) => on ? '' : `停用「${row.categoryName}」後，前台不顯示底下的 ${row.activeFaqs} 筆 FAQ，客戶填寫客服表單時也選不到這個分類。`
             });
 
-            // ===== 啟用 Tooltip（DataTables 重繪後需重綁）=====
-            const initTooltips = () => {
-                document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => {
-                    const t = bootstrap.Tooltip.getInstance(el);
-                    if (t) t.dispose(); // 先解除舊實例，避免重複
-                    new bootstrap.Tooltip(el);
-                });
-            };
-            initTooltips();
-            table.on('draw', initTooltips);
-
-            // ===== 啟用切換（開關）=====
-            // 修正點：避免 success 後多餘逗號造成整段 JS 中斷 -> DataTables 無法初始化（分頁消失）
-            $('#catTable').on('change', '.js-toggle-active', function () {
-                const $chk = $(this);
-                const id = $chk.data('id');
-                const isActive = $chk.is(':checked');
-                $chk.prop('disabled', true);
-
-                $.ajax({
-                    url: '@toggleUrl',
-                    type: 'POST',
-                    headers: { 'RequestVerificationToken': antiToken }, // Anti-Forgery
-                    data: { id, isActive },
-                    success: function (res) {
-                        // 後端期待回 { ok: true }
-                        if (!res || res.ok !== true) {
-                            $chk.prop('checked', !isActive); // 失敗復原狀態
-                            Swal.fire({ title: '切換失敗', icon: 'error' });
-                        }
-                        // 設計選擇：不更新任何旁邊文字，UI 乾淨
-                    },
-                    error: function () {
-                        $chk.prop('checked', !isActive);
-                        Swal.fire({ title: '連線失敗', icon: 'error' });
-                    },
-                    complete: function () {
-                        $chk.prop('disabled', false);
-                    }
-                });
-            });
-
-            // ===== 排序即時儲存（debounce 500ms）=====
-            let orderTimer = null;
-            $('#catTable').on('input', '.js-order-input', function () {
-                const $input = $(this);
-                clearTimeout(orderTimer);
-
-                orderTimer = setTimeout(() => {
-                    const id = $input.data('id');
-                    let orderSeq = parseInt($input.val(), 10);
-                    if (isNaN(orderSeq) || orderSeq < 0) orderSeq = 0;
-
-                    $input.prop('disabled', true);
-
-                    $.ajax({
-                        url: '@updateOrderUrl',
-                        type: 'POST',
-                        headers: { 'RequestVerificationToken': antiToken },
-                        data: { id, orderSeq },
-                        success: function (res) {
-                            if (!res || res.ok !== true) {
-                                Swal.fire({ title: '排序儲存失敗', icon: 'error' });
-                            } else {
-                                // 成功後用目前排序規則重繪（不跳頁）
-                                table.order([[4, 'asc'], [1, 'asc']]).draw(false);
-                            }
-                        },
-                        error: function () {
-                            Swal.fire({ title: '連線失敗', icon: 'error' });
-                        },
-                        complete: function () {
-                            $input.prop('disabled', false);
-                        }
-                    });
-                }, 500);
-            });
-
-            // ===== 單筆刪除（SweetAlert2 確認）=====
-            $('#catTable').on('click', '.js-delete-btn', function () {
-                const $btn = $(this);
-                const id = $btn.data('id');
-                const title = $btn.data('title');
-
-                Swal.fire({
-                    title: '確定要刪除嗎？',
-                    html: `你將刪除 <b>${$('<div>').text(title).html()}</b>。此動作無法復原！`,
-                    icon: 'warning',
-                    showCancelButton: true,
-                    confirmButtonText: '是的，刪除',
-                    cancelButtonText: '取消',
-                    reverseButtons: true,
-                    focusCancel: true,
-                }).then((r) => {
-                    if (!r.isConfirmed) return;
-
-                    $btn.prop('disabled', true);
-
-                    $.ajax({
-                        url: '@deleteUrl',
-                        type: 'POST',
-                        headers: { 'RequestVerificationToken': antiToken },
-                        data: { id },
-                        success: function (res) {
-                            if (res && res.ok === true) {
-                                const $tr = $btn.closest('tr');
-                                // 視覺提示後從 DataTables 移除並重繪
-                                $tr.addClass('table-danger').fadeOut(160, function () {
-                                    table.row($tr).remove().draw(false);
-                                    Swal.fire({
-                                        title: '已刪除',
-                                        icon: 'success',
-                                        timer: 1200,
-                                        showConfirmButton: false
-                                    });
-                                });
-                            } else {
-                                Swal.fire({
-                                    title: '刪除失敗',
-                                    text: res?.message ?? '請稍後再試',
-                                    icon: 'error'
-                                });
-                            }
-                        },
-                        error: function () {
-                            Swal.fire({ title: '連線失敗', icon: 'error' });
-                        },
-                        complete: function () {
-                            $btn.prop('disabled', false);
-                        }
-                    });
-                });
-            });
-
-            // ===== 多選：全選/行選/刪除所選 =====
-            const $chkAll = $('#chkAll');
-            const $btnDeleteSelected = $('#btnDeleteSelected');
-
-            // 依據勾選數更新 UI（全選/半選、刪除鈕是否可點）
-            const refreshBulkUI = () => {
-                const total = $('#catTable .js-row-check').length;
-                const checked = $('#catTable .js-row-check:checked').length;
-                $chkAll
-                    .prop('checked', total > 0 && checked === total)
-                    .prop('indeterminate', checked > 0 && checked < total);
-                $btnDeleteSelected.prop('disabled', checked === 0);
-            };
-
-            // 表頭「全選」
-            $('#catTable thead').on('change', '#chkAll', function () {
-                const checked = $(this).is(':checked');
-                $('#catTable .js-row-check').prop('checked', checked);
-                refreshBulkUI();
-            });
-
-            // 單列勾選
-            $('#catTable').on('change', '.js-row-check', refreshBulkUI);
-
-            // DataTables 重繪時也要同步狀態
-            table.on('draw', refreshBulkUI);
-
-            // 批次刪除
-            $btnDeleteSelected.on('click', function () {
-                const ids = $('#catTable .js-row-check:checked')
-                    .map(function () { return $(this).val(); })
-                    .get();
-
-                if (ids.length === 0) return;
-
-                Swal.fire({
-                    title: '批次刪除',
-                    html: `將刪除 <b>${ids.length}</b> 筆分類，確定？`,
-                    icon: 'warning',
-                    showCancelButton: true,
-                    confirmButtonText: '是的，刪除',
-                    cancelButtonText: '取消',
-                    reverseButtons: true
-                }).then((r) => {
-                    if (!r.isConfirmed) return;
-
-                    $btnDeleteSelected.prop('disabled', true);
-
-                    $.ajax({
-                        url: '@deleteManyUrl',
-                        type: 'POST',
-                        headers: { 'RequestVerificationToken': antiToken },
-                        traditional: true,           // 讓 jQuery 用 ids=1&ids=2… 的格式送出
-                        data: { ids: ids },
-                        success: function (res) {
-                            if (res && res.ok === true) {
-                                // 逐列移除並重繪
-                                $('#catTable .js-row-check:checked').each(function () {
-                                    const $tr = $(this).closest('tr').addClass('table-danger');
-                                    $tr.fadeOut(140, function () {
-                                        table.row($tr).remove().draw(false);
-                                    });
-                                });
-                                Swal.fire({
-                                    title: '已刪除',
-                                    icon: 'success',
-                                    timer: 1200,
-                                    showConfirmButton: false
-                                });
-                            } else {
-                                Swal.fire({
-                                    title: '刪除失敗',
-                                    text: res?.message ?? '請稍後再試',
-                                    icon: 'error'
-                                });
-                            }
-                        },
-                        error: function () {
-                            Swal.fire({ title: '連線失敗', icon: 'error' });
-                        },
-                        complete: function () {
-                            refreshBulkUI();
-                        }
-                    });
-                });
+            table.table().node().addEventListener('change', async e => {
+                const input = e.target.closest('[data-order]');
+                if (!input) return;
+                const row = table.row(input.closest('tr')).data();
+                if (!input.checkValidity()) {
+                    input.value = row.orderSeq;
+                    tHerd.warn('排序請填 0 到 999,999 的整數');
+                    return;
+                }
+                const result = await tHerd.post('@Url.Action("SetOrder")', { id: row.categoryId, orderSeq: input.value }, { button: input });
+                if (!result) {
+                    input.value = row.orderSeq;
+                    return;
+                }
+                tHerd.done(result.message);
+                table.ajax.reload(null, false);
             });
         });
     </script>

@@ -1,0 +1,22 @@
+@model FolderFormDto
+<form asp-action="SaveFolder" method="post" novalidate>
+    <div class="modal-body">
+        <input type="hidden" asp-for="FolderId" />
+        <div class="mb-3">
+            <label asp-for="FolderName" class="form-label required"></label>
+            <input asp-for="FolderName" class="form-control" autocomplete="off" />
+            <span asp-validation-for="FolderName"></span>
+        </div>
+        <div>
+            <label asp-for="ParentId" class="form-label"></label>
+            <select asp-for="ParentId" class="form-select" asp-items="@(new SelectList(Model.Parents, "FolderId", "Path"))">
+                <option value="">最上層</option>
+            </select>
+            <span asp-validation-for="ParentId"></span>
+        </div>
+    </div>
+    <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+        <button type="submit" class="btn btn-primary">儲存</button>
+    </div>
+</form>

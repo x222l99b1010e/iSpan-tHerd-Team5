@@ -52,6 +52,8 @@
           搜尋
         </el-button>
 
+        <el-button class="btn-wide" @click="clearFilters">清除篩選</el-button>
+
         <div class="ml-auto total-hint">
           共 <b>{{ total }}</b> 筆
         </div>
@@ -171,6 +173,12 @@ async function loadCategories() {
 // 🔎 立即搜尋：重置到第 1 頁
 function applySearch() {
   q.value.page = 1
+  fetchData()
+}
+
+// 清除篩選：關鍵字、分類、排序回到預設（每頁筆數不動）
+function clearFilters() {
+  q.value = { keyword: '', categoryId: null, sort: 'name', page: 1, pageSize: q.value.pageSize }
   fetchData()
 }
 

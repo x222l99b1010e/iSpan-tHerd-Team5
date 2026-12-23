@@ -15,11 +15,24 @@ namespace tHerdBackend.SharedApi.Controllers.Module.CNT
 	[ApiController]
 	public class NutritionController : ControllerBase
 	{
-		private readonly INutritionService _nutritionService;
+		/// <summary>搜尋關鍵字最多取幾個字</summary>
+		private const int MaxKeywordLength = 100;
 
-		public NutritionController(INutritionService nutritionService)
+		private readonly INutritionService _nutritionService;
+		private readonly ILogger<NutritionController> _logger;
+
+		public NutritionController(INutritionService nutritionService, ILogger<NutritionController> logger)
 		{
 			_nutritionService = nutritionService;
+			_logger = logger;
+		}
+
+		private static string? CleanKeyword(string? keyword)
+		{
+			keyword = keyword?.Trim();
+			if (keyword != null && keyword.Length > MaxKeywordLength)
+				keyword = keyword[..MaxKeywordLength];
+			return keyword;
 		}
 
 		// =========================================================================
@@ -34,12 +47,17 @@ namespace tHerdBackend.SharedApi.Controllers.Module.CNT
 			[FromQuery] string? sort,
 			[FromQuery] int page = 1,
 			[FromQuery] int pageSize = 12,
-			[FromQuery] bool all = false,             // ⬅️ 新增
+			[FromQuery] bool all = false,             // 一次回傳全部（給前端下拉）
 			CancellationToken ct = default)
 		{
 			try
 			{
-				// ⬅️ 新增：一次回傳全部（給前端下拉）
+				keyword = CleanKeyword(keyword);
+				if (sort != null && sort.Length > 40) sort = sort[..40];
+				page = Math.Clamp(page, 1, 10_000);
+				pageSize = pageSize is < 1 or > 100 ? 12 : pageSize;
+
+				// 一次回傳全部（給前端下拉）
 				if (all)
 				{
 					var allItems = await _nutritionService.GetAllSamplesAsync(keyword, categoryId, sort, ct);
@@ -51,9 +69,14 @@ namespace tHerdBackend.SharedApi.Controllers.Module.CNT
 
 				return Ok(new { items, total, page, pageSize });
 			}
+			catch (OperationCanceledException)
+			{
+				throw;
+			}
 			catch (Exception ex)
 			{
-				return StatusCode(500, new { error = "伺服器內部錯誤", detail = ex.Message });
+				_logger.LogError(ex, "營養食材列表查詢失敗");
+				return StatusCode(500, new { error = "伺服器內部錯誤" });
 			}
 		}
 
@@ -69,7 +92,7 @@ namespace tHerdBackend.SharedApi.Controllers.Module.CNT
 			var dto = await _nutritionService.GetSampleDetailAsync(id, ct);
 			if (dto == null)
 			{
-				return NotFound(new { message = $"Sample not found: {id}" });
+				return NotFound(new { message = "找不到這個食材" });
 			}
 
 			return Ok(new
@@ -103,18 +126,27 @@ namespace tHerdBackend.SharedApi.Controllers.Module.CNT
 				if (string.IsNullOrWhiteSpace(sampleIds) || string.IsNullOrWhiteSpace(analyteIds))
 					return BadRequest(new { error = "必須提供 sampleIds 與 analyteIds。" });
 
+				// 編號字串不會超過幾十個字；過長的直接拒絕，不拿去切字串
+				if (sampleIds.Length > 200 || analyteIds.Length > 500)
+					return BadRequest(new { error = "食材或營養素選太多了。" });
+
 				var result = await _nutritionService.CompareAsync(sampleIds, analyteIds, ct);
 				return Ok(result);
 			}
 			catch (ArgumentException ex)
 			{
-				// ⚠️ 捕捉你在 Service 中丟出的錯誤（例如「食材數量必須介於 2 至 6 之間」）
+				// Service 檢查輸入時丟出的錯誤（例如「食材數量必須介於 2 至 6 之間」），訊息是寫給使用者看的
 				return BadRequest(new { error = ex.Message });
+			}
+			catch (OperationCanceledException)
+			{
+				throw;
 			}
 			catch (Exception ex)
 			{
-				// 其他未預期錯誤，仍用 500 但不回傳堆疊
-				return StatusCode(500, new { error = "伺服器內部錯誤", detail = ex.Message });
+				// 其他未預期錯誤：只記 log，回固定訊息
+				_logger.LogError(ex, "營養素比較查詢失敗");
+				return StatusCode(500, new { error = "伺服器內部錯誤" });
 			}
 		}
 
@@ -127,9 +159,14 @@ namespace tHerdBackend.SharedApi.Controllers.Module.CNT
 				var list = await _nutritionService.GetAnalyteListAsync(isPopular, ct);
 				return Ok(new { items = list });
 			}
+			catch (OperationCanceledException)
+			{
+				throw;
+			}
 			catch (Exception ex)
 			{
-				return StatusCode(500, new { error = "載入營養素清單失敗", detail = ex.Message });
+				_logger.LogError(ex, "載入營養素清單失敗");
+				return StatusCode(500, new { error = "載入營養素清單失敗" });
 			}
 		}
 

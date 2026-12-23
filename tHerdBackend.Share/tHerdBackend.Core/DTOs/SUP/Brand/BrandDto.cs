@@ -37,7 +37,6 @@ namespace tHerdBackend.Core.DTOs.SUP.Brand
 		/// </summary>
 		[Display(Name = "設定SeoId")]
 		public int? SeoId { get; set; }
-		//public string? SeoId { get; set; }
 
 		/// <summary>
 		/// 折扣率 (0 ~ 100%)

@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 using tHerdBackend.Core.DTOs.CNT;
+using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Interfaces.CNT;
 using tHerdBackend.Infra.Models;
 
@@ -12,18 +13,32 @@ namespace tHerdBackend.SharedApi.Controllers.Module.CNT
 {
 	[ApiController]
 	[Route("api/cnt")]
-	//[Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
 	[Authorize]
 	public class CntPurchaseController : ControllerBase
 	{
 		private readonly ICntPurchaseService _svc;
 		private readonly tHerdDBContext _db;
+		private readonly IConfiguration _cfg;
+		private readonly IWebHostEnvironment _env;
+		private readonly ILogger<CntPurchaseController> _logger;
 
-		public CntPurchaseController(ICntPurchaseService svc, tHerdDBContext db)
+		public CntPurchaseController(
+			ICntPurchaseService svc,
+			tHerdDBContext db,
+			IConfiguration cfg,
+			IWebHostEnvironment env,
+			ILogger<CntPurchaseController> logger)
 		{
 			_svc = svc;
 			_db = db;
+			_cfg = cfg;
+			_env = env;
+			_logger = logger;
 		}
+
+		/// <summary>付款完成、取消後導回的前台網址（設定值 Cnt:FrontBaseUrl，沒設就用本機前台）</summary>
+		private string FrontBaseUrl =>
+			(_cfg["Cnt:FrontBaseUrl"] ?? "http://localhost:5173").TrimEnd('/');
 
 		// 建立 / 重新使用購買紀錄
 		[HttpPost("articles/{id:int}/purchase")]
@@ -32,119 +47,139 @@ namespace tHerdBackend.SharedApi.Controllers.Module.CNT
 				[FromBody] CreatePurchaseRequestDto request,
 				CancellationToken ct)
 		{
-			int userNumberId = GetCurrentUserNumberId();
-			var dto = await _svc.CreateOrReusePurchaseAsync(
-				id,
-				userNumberId,
-				request?.PaymentMethod ?? "LINEPAY",
-				ct);
+			if (!TryGetCurrentUserNumberId(out var userNumberId))
+				return Unauthorized();
 
-			return Ok(dto);
+			try
+			{
+				var dto = await _svc.CreateOrReusePurchaseAsync(
+					id,
+					userNumberId,
+					request?.PaymentMethod ?? "LINEPAY",
+					ct);
+
+				return Ok(dto);
+			}
+			catch (UserFacingException ex)
+			{
+				return BadRequest(new { message = ex.Message });
+			}
+			catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException
+				or InvalidOperationException or System.Text.Json.JsonException or KeyNotFoundException)
+			{
+				// 金流連不上、逾時或回應不正常：只記 log，回固定訊息
+				_logger.LogError(ex, "建立付款失敗：PageId={PageId}", id);
+				return StatusCode(StatusCodes.Status502BadGateway, new { message = "付款服務暫時無法使用，請稍後再試" });
+			}
 		}
 
+		/// <summary>
+		/// 開發用：不經過金流，把「自己的」待付款紀錄標記為已付款。
+		/// 只有開發環境才存在，正式環境一律 404。
+		/// </summary>
 		[HttpPost("purchases/{id:int}/mock-pay")]
-		#if DEBUG
-		[AllowAnonymous]   // 開發用
-		#endif
 		public async Task<IActionResult> MockPay([FromRoute] int id, CancellationToken ct)
 		{
-			await _svc.MockPayAsync(id, ct: ct);   // 👈 ct 用參數名稱帶
-			return NoContent();
+			if (!_env.IsDevelopment())
+				return NotFound();
+
+			if (!TryGetCurrentUserNumberId(out var userNumberId))
+				return Unauthorized();
+
+			var ok = await _svc.MockPayAsync(id, userNumberId, ct);
+			return ok ? NoContent() : NotFound();
 		}
 
 		// LINE Pay 付款成功後的 callback
+		// LINE Pay 的回呼不會帶 JWT，所以必須 AllowAnonymous；
+		// 也因此不能相信網址上的值，是否真的付款由伺服器向 LINE Pay 確認（見 ConfirmLinePayAsync）。
 		[HttpGet("payments/linepay/confirm")]
-		[AllowAnonymous]  // ⭐ 很重要：LINE Pay 回呼不會帶你的 JWT，所以一定要 AllowAnonymous
+		[AllowAnonymous]
 		public async Task<IActionResult> LinePayConfirm(
 			[FromQuery] int purchaseId,
-			[FromQuery] string transactionId,
-			[FromQuery] string orderId,
+			[FromQuery] string? transactionId,
+			[FromQuery] string? orderId,
 			CancellationToken ct)
 		{
-			// 1) 把這筆訂單標記為已付款，並寫入交易編號
-			await _svc.MockPayAsync(purchaseId, transactionId, ct);
+			var outcome = await _svc.ConfirmLinePayAsync(purchaseId, transactionId ?? "", ct);
 
-			// 2) 查出這筆訂單對應哪一篇文章
-			var purchase = await _db.CntPurchases
-				.AsNoTracking()
-				.FirstOrDefaultAsync(x => x.PurchaseId == purchaseId, ct);
-
-			if (purchase == null)
+			switch (outcome.Result)
 			{
-				// 找不到訂單，就顯示一段簡單訊息（不想 Redirect 也可以）
-				return Content("付款完成，但找不到對應訂單，請回會員中心確認。");
+				case PurchaseConfirmResult.Paid:
+				case PurchaseConfirmResult.AlreadyPaid:
+					return Redirect($"{FrontBaseUrl}/cnt/article/{outcome.PageId}?paid=1");
+
+				case PurchaseConfirmResult.NotFound:
+					return Redirect($"{FrontBaseUrl}/cnt/articles?payfail=1");
+
+				default:
+					// 交易編號不符、LINE Pay 回覆不成立、連不上 LINE Pay：回文章頁並標示付款失敗
+					return Redirect($"{FrontBaseUrl}/cnt/article/{outcome.PageId}?payfail=1");
 			}
-
-			// 3) Redirect 回前端文章頁（期末先寫死 localhost:5173 就好）
-			var frontBaseUrl = "http://localhost:5173";
-			var redirectUrl = $"{frontBaseUrl}/cnt/article/{purchase.PageId}?paid=1";
-
-			return Redirect(redirectUrl);
 		}
+
 		[HttpGet("payments/linepay/cancel")]
 		[AllowAnonymous]
 		public async Task<IActionResult> LinePayCancel(
 			[FromQuery] int purchaseId,
-			[FromQuery] string transactionId,
-			[FromQuery] string orderId,
+			[FromQuery] string? transactionId,
+			[FromQuery] string? orderId,
 			CancellationToken ct)
-				{
-					// 這裡看需求，要不要把訂單標記成 CANCELLED
-					var purchase = await _db.CntPurchases
-						.AsNoTracking()
-						.FirstOrDefaultAsync(x => x.PurchaseId == purchaseId, ct);
+		{
+			// 取消不會改動購買紀錄（會員可以重新付款），只導回文章頁
+			var pageId = await _db.CntPurchases
+				.AsNoTracking()
+				.Where(x => x.PurchaseId == purchaseId)
+				.Select(x => (int?)x.PageId)
+				.FirstOrDefaultAsync(ct);
 
-					var frontBaseUrl = "http://localhost:5173";
+			if (pageId == null)
+				return Redirect($"{FrontBaseUrl}/cnt/articles?cancel=1");
 
-					if (purchase == null)
-					{
-						return Redirect($"{frontBaseUrl}/cnt/articles?cancel=1");
-					}
-
-					var redirectUrl = $"{frontBaseUrl}/cnt/article/{purchase.PageId}?cancel=1";
-					return Redirect(redirectUrl);
-				}
+			return Redirect($"{FrontBaseUrl}/cnt/article/{pageId.Value}?cancel=1");
+		}
 
 		// 會員中心：我購買的文章
 		[HttpGet("member/purchased-articles")]
 		public async Task<ActionResult<IReadOnlyList<PurchasedArticleDto>>> GetMyPurchasedArticles(
 		CancellationToken ct)
 		{
-			int userNumberId = GetCurrentUserNumberId();
+			if (!TryGetCurrentUserNumberId(out var userNumberId))
+				return Unauthorized();
+
 			var items = await _svc.GetPurchasedArticlesAsync(userNumberId, ct);
 			return Ok(items);
 		}
 
-		private int GetCurrentUserNumberId()
+		/// <summary>取得登入會員的會員編號；沒登入、找不到使用者或會員編號沒設定都回 false。</summary>
+		private bool TryGetCurrentUserNumberId(out int userNumberId)
 		{
-			// 1️⃣ 若未來你有加自訂 claim，就優先用它
+			userNumberId = 0;
+
+			// 1) token 裡有 user_number_id 就直接用
 			var numClaim = User.FindFirst("user_number_id");
-			if (numClaim != null && int.TryParse(numClaim.Value, out var numId))
+			if (numClaim != null && int.TryParse(numClaim.Value, out var numId) && numId > 0)
 			{
-				return numId;
+				userNumberId = numId;
+				return true;
 			}
 
-			// 2️⃣ 目前狀況：用 Identity 的 NameIdentifier (就是 Users.Id 那個 GUID)
+			// 2) 否則用 NameIdentifier 查 AspNetUsers.UserNumberId
 			var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
 			if (string.IsNullOrEmpty(userId))
-			{
-				throw new UnauthorizedAccessException("未登入");  // cookie 都沒有
-			}
+				return false;
 
-			// 這裡用你的 DbContext 查 Users 表
-			// DbSet 名稱通常是 Users，如果你叫別的名字，就替換掉
-			var user = _db.AspNetUsers.FirstOrDefault(u => u.Id == userId);
-			if (user == null)
-			{
-				throw new UnauthorizedAccessException("找不到使用者");
-			}
+			var number = _db.AspNetUsers
+				.AsNoTracking()
+				.Where(u => u.Id == userId)
+				.Select(u => (int?)u.UserNumberId)
+				.FirstOrDefault();
 
-			if (user.UserNumberId <= 0)
-			{
-				throw new UnauthorizedAccessException("會員編號尚未設定");
-			}
+			if (number == null || number <= 0)
+				return false;
 
-			return user.UserNumberId;  // ✅ 這裡就會是 1025 / 1076 這類數字
+			userNumberId = number.Value;
+			return true;
 		}
 	}
 }

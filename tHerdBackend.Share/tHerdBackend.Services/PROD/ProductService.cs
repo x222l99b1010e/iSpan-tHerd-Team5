@@ -1,256 +1,127 @@
-﻿using tHerdBackend.Core.DTOs.PROD;
-using tHerdBackend.Core.DTOs.SYS;
+using tHerdBackend.Core.DTOs.Common;
+using tHerdBackend.Core.DTOs.PROD;
 using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Interfaces.PROD;
 using tHerdBackend.Core.Interfaces.Products;
-using tHerdBackend.Core.Interfaces.SYS;
-using tHerdBackend.Core.Models;
 
 namespace tHerdBackend.Services.PROD
 {
-    public class ProductService : IProductService
-    {
-        private readonly IProdProductRepository _repo;
-        private readonly IProdProductQueryRepository _qrepo;
-        private readonly ISysCodeRepository _srepo;
+	public class ProductService : IProductService
+	{
+		public const int MaxSkus = 100;
+		public const int MaxSpecGroups = 10;
+		public const int MaxImages = 50;
+		private const int MaxSpecValueLength = 50;
 
-        public ProductService(IProdProductRepository repo, IProdProductQueryRepository qrepo, ISysCodeRepository srepo)
-        {
-            _repo = repo;
-            _qrepo = qrepo;
-            _srepo = srepo;
-        }
+		private readonly IProdProductRepository _listRepo;
+		private readonly IProductEditRepository _editRepo;
 
-		public async Task<(bool IsValid, string ErrorMessage)> ValidateProductAsync(ProdProductDetailDto dto)
+		public ProductService(IProdProductRepository listRepo, IProductEditRepository editRepo)
 		{
-			string errorMessage = string.Empty;
-
-			// === A. 主檔必填 ===
-			if (dto.BrandId <= 0)
-				return (false, "品牌必須選擇！");
-			if (string.IsNullOrWhiteSpace(dto.ProductName))
-				return (false, "商品名稱為必填！");
-
-			// === B. 商品分類檢查 ===
-			if (dto.Types == null || !dto.Types.Any())
-				return (false, "至少必須選擇一個商品分類！");
-
-			if (!dto.Types.Any(t => t.IsPrimary))
-				return (false, "商品分類中必須設定一個主分類！ (可右鍵設定)");
-
-			// === C. 商品名稱唯一性檢查 ===
-			var existing = await _repo.GetByProductNameAsync(dto.ProductName.Trim(), dto.ProductId);
-			if (existing)
-			{
-				return (false, $"商品名稱「{dto.ProductName}」已存在，不可重複！");
-			}
-
-			// === B. SKU 必填 ===
-			foreach (var (sku, i) in dto.Skus.Select((x, i) => (x, i)))
-			{
-				if (string.IsNullOrWhiteSpace(sku.SpecCode))
-					return (false, $"第 {i + 1} 筆 SKU 缺少規格碼！");
-				if (sku.ListPrice == null || sku.ListPrice <= 0)
-					return (false, $"第 {i + 1} 筆 SKU 缺少原價！");
-				if (sku.UnitPrice == null || sku.UnitPrice <= 0)
-					return (false, $"第 {i + 1} 筆 SKU 缺少單價！");
-				if (sku.SalePrice == null)
-					return (false, $"第 {i + 1} 筆 SKU 缺少優惠價！");
-				if (sku.CostPrice == null || sku.CostPrice <= 0)
-					return (false, $"第 {i + 1} 筆 SKU 缺少成本價！");
-				if (sku.SafetyStockQty == null || sku.SafetyStockQty <= 0)
-					return (false, $"第 {i + 1} 筆 SKU 缺少安全庫存量！");
-				if (sku.ReorderPoint == null || sku.ReorderPoint <= 0)
-					return (false, $"第 {i + 1} 筆 SKU 缺少再訂購點！");
-				if (sku.MaxStockQty == null || sku.MaxStockQty <= 0)
-					return (false, $"第 {i + 1} 筆 SKU 缺少最大庫存量！");
-				if (sku.StartDate == DateTime.MinValue)
-					return (false, $"第 {i + 1} 筆 SKU 缺少上架日期！");
-
-				// 檢查Sku碼的規格
-				foreach (var (specConfig, k) in dto.SpecConfigs.Select((a, k) => (a, k)))
-				{
-					var spec_value = specConfig.SpecOptions
-						.FirstOrDefault(o => o.SkuId == sku.SkuId)?.OptionName;
-
-					if (string.IsNullOrWhiteSpace(spec_value))
-					{
-						return (false, $"第 {i + 1} 筆 SKU 缺少規格值（規格 {k + 1}）！");
-					}
-				}
-			}
-
-			// === 1. 檢查 SKU 庫存層級 ===
-			foreach (var (sku, i) in dto.Skus.Select((x, i) => (x, i)))
-			{
-				if (sku.MaxStockQty < sku.ReorderPoint || sku.ReorderPoint < sku.SafetyStockQty)
-				{
-					errorMessage = $"第 {i + 1} 筆 SKU 的庫存設定錯誤：最大庫存 > 再訂點 > 安全庫存！";
-					return (false, errorMessage);
-				}
-
-				if (!(sku.ListPrice >= sku.UnitPrice && sku.UnitPrice >= sku.SalePrice))
-				{
-					errorMessage = $"第 {i + 1} 筆 SKU 的價格設定錯誤：必須符合 原價 >= 單價 >= 優惠價！";
-					return (false, errorMessage);
-				}
-			}
-
-   //         var barcodesInForm = dto.Skus.Where(s => !string.IsNullOrWhiteSpace(s.Barcode))
-   //             .Select(s => s.Barcode.Trim())
-   //             .ToList();
-
-			//// === 2. 檢查表單內條碼是否重複 ===
-			//var barcode_existing = await _repo.CheckUniqulByBarcodeAsync(barcodesInForm);
-			//if (string.IsNullOrWhiteSpace(barcode_existing)==false)
-			//{
-			//	return (false, $"條碼「{barcode_existing}」已存在，不可重複！");
-			//}
-
-			// === 3. 檢查 DB 是否有重複條碼 ===
-			var excludeSkuIds = dto.Skus.Select(s => s.SkuId).ToList();
-			var barcodes = dto.Skus
-				.Where(s => !string.IsNullOrWhiteSpace(s.Barcode))
-				.Select(s => s.Barcode.Trim())
-				.ToList();
-
-			if (barcodes.Any())
-			{
-				var dupDb = await _repo.GetDuplicateBarcodesAsync(barcodes, excludeSkuIds);
-				if (dupDb.Any())
-				{
-					errorMessage = $"條碼已存在於資料庫：{string.Join("、", dupDb)}，請輸入其他值！";
-					return (false, errorMessage);
-				}
-			}
-
-			return (true, errorMessage);
+			_listRepo = listRepo;
+			_editRepo = editRepo;
 		}
 
-		/// <summary>
-		/// 商品完整分類清單
-		/// </summary>
-		/// <returns></returns>
-		public async Task<List<ProdProductTypeConfigDto>> GetAllProductTypesAsync(CancellationToken ct = default)
+		public Task<(IEnumerable<ProdProductDto> list, int totalCount)> GetAllAsync(ProductFilterQueryDto query, CancellationToken ct = default)
+			=> _listRepo.GetAllAsync(query, ct);
+
+		public Task<ProductOptionsDto> GetOptionsAsync(CancellationToken ct = default) => _editRepo.GetOptionsAsync(ct);
+
+		public Task<ProductEditDto?> GetForEditAsync(int productId, CancellationToken ct = default) => _editRepo.GetAsync(productId, ct);
+
+		public Task FillDisplayAsync(ProductEditDto form, CancellationToken ct = default) => _editRepo.FillDisplayAsync(form, ct);
+
+		public async Task<List<FieldError>> SaveAsync(ProductEditDto form, CancellationToken ct = default)
 		{
+			var errors = Check(form);
+
+			if (await _editRepo.NameExistsAsync(form.ProductName!.Trim(), form.ProductId, ct))
+				errors.Add(new(nameof(form.ProductName), "這個商品名稱已經有其他商品使用"));
+
+			// 資料庫比對條碼不分大小寫
+			var barcodes = form.Skus.Select(s => s.Barcode?.Trim()).Where(b => !string.IsNullOrEmpty(b)).Select(b => b!).ToList();
+			var used = new HashSet<string>(await _editRepo.GetUsedBarcodesAsync(barcodes, form.ProductId, ct), StringComparer.OrdinalIgnoreCase);
+			used.UnionWith(barcodes.GroupBy(b => b, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1).Select(g => g.Key));
+			for (var i = 0; i < form.Skus.Count; i++)
+			{
+				if (form.Skus[i].Barcode is { } barcode && used.Contains(barcode.Trim()))
+					errors.Add(Sku(i, nameof(ProductEditSkuDto.Barcode), $"條碼「{barcode}」重複"));
+			}
+
+			if (errors.Count > 0) return errors;
+
 			try
 			{
-				return await _repo.GetAllProductTypesAsync(ct);
+				form.ProductId = await _editRepo.SaveAsync(form, ct);
 			}
-			catch (Exception ex)
+			catch (UserFacingException ex)
 			{
-				ErrorHandler.HandleErrorMsg(ex);
-				throw;
+				errors.Add(new(string.Empty, ex.Message));
 			}
+			return errors;
 		}
 
-		/// <summary>
-		/// 商品完整資料清單
-		/// </summary>
-		/// <returns></returns>
-		public async Task<IEnumerable<ProdProductQueryDto>> GetAllProductQueryListAsync(int ProductId)
-        {
-            try
-            {
-                return await _qrepo.GetAllProductQueryListAsync(ProductId);
-            }
-            catch (Exception ex)
-            {
-                ErrorHandler.HandleErrorMsg(ex);
-                throw;
-            }
-        }
+		private static List<FieldError> Check(ProductEditDto form)
+		{
+			var errors = new List<FieldError>();
 
-        /// <summary>
-        /// 商品基本資料清單
-        /// </summary>
-        /// <returns></returns>
-        public async Task<(IEnumerable<ProdProductDto> list, int totalCount)> GetAllAsync(
-            ProductFilterQueryDto query, CancellationToken ct = default)
-        {
-            try
-            {
-                return await _repo.GetAllAsync(query, ct);
-            }
-            catch (Exception ex)
-            {
-                ErrorHandler.HandleErrorMsg(ex);
-                throw;
-            }
-        }
+			if (form.Types.Count == 0)
+				errors.Add(new(nameof(form.Types), "請至少選擇一個分類"));
+			else if (form.Types.Count(t => t.IsPrimary) != 1)
+				errors.Add(new(nameof(form.Types), "請指定一個主分類"));
 
-        public async Task<ProdProductDetailDto?> GetByIdAsync(int Id, int? skuId)
-        {
-            try
-            {
-                if (Id <= 0)
-                    throw new ArgumentException("ProductId must be greater than zero.");
+			if (form.ImageIds.Count > MaxImages)
+				errors.Add(new(nameof(form.ImageIds), $"圖片最多 {MaxImages} 張"));
 
-                return await _repo.GetByIdAsync(Id, skuId);
-            }
-            catch (Exception ex)
-            {
-                ErrorHandler.HandleErrorMsg(ex);
-                throw;
-            }
-        }
+			if (form.SpecGroups.Count > MaxSpecGroups)
+				errors.Add(new(nameof(form.SpecGroups), $"規格分類最多 {MaxSpecGroups} 個"));
 
-        public async Task<int> CreateAsync(ProdProductDetailDto dto)
-        {
-            try
-            {
-                if (string.IsNullOrWhiteSpace(dto.ProductName))
-                    throw new ArgumentException("Product name is required.");
+			for (var j = 0; j < form.SpecGroups.Count; j++)
+			{
+				var name = form.SpecGroups[j].GroupName!.Trim();
+				if (form.SpecGroups.Take(j).Any(g => g.GroupName!.Trim() == name))
+					errors.Add(new($"{nameof(form.SpecGroups)}[{j}].{nameof(ProductEditSpecGroupDto.GroupName)}", $"規格分類「{name}」重複"));
+			}
 
-                return await _repo.AddAsync(dto);
-            }
-            catch (Exception ex)
-            {
-                ErrorHandler.HandleErrorMsg(ex);
-                throw;
-            }
-        }
+			if (form.Skus.Count == 0)
+				errors.Add(new(nameof(form.Skus), "請至少新增一個 SKU"));
+			else if (form.Skus.Count > MaxSkus)
+				errors.Add(new(nameof(form.Skus), $"SKU 最多 {MaxSkus} 個"));
 
-        public async Task UpdateAsync(ProdProductDetailDto dto)
-        {
-            try
-            {
-                if (dto.ProductId <= 0)
-                    throw new ArgumentException("Invalid ProductId.");
+			// 整個分類都還沒填值時不擋（可能只是先建好分類）；有填就要每個 SKU 都填，前台才選得到
+			var usedGroups = Enumerable.Range(0, form.SpecGroups.Count)
+				.Where(j => form.Skus.Any(s => !string.IsNullOrWhiteSpace(s.SpecValues.ElementAtOrDefault(j))))
+				.ToList();
 
-                await _repo.UpdateAsync(dto);
-            }
-            catch (Exception ex)
-            {
-                ErrorHandler.HandleErrorMsg(ex);
-                throw;
-            }
-        }
+			for (var i = 0; i < form.Skus.Count; i++)
+			{
+				var sku = form.Skus[i];
 
-        public async Task DeleteAsync(int productId)
-        {
-            try
-            {
-                if (productId <= 0)
-                    throw new ArgumentException("Invalid ProductId.");
+				if (sku.UnitPrice > sku.ListPrice)
+					errors.Add(Sku(i, nameof(sku.UnitPrice), "單價不可高於原價"));
+				if (sku.SalePrice > sku.UnitPrice)
+					errors.Add(Sku(i, nameof(sku.SalePrice), "優惠價不可高於單價"));
+				if (sku.ReorderPoint < sku.SafetyStockQty)
+					errors.Add(Sku(i, nameof(sku.ReorderPoint), "再訂購點不可低於安全庫存量"));
+				if (sku.MaxStockQty < sku.ReorderPoint)
+					errors.Add(Sku(i, nameof(sku.MaxStockQty), "最大庫存量不可低於再訂購點"));
+				if (sku.EndDate < sku.StartDate)
+					errors.Add(Sku(i, nameof(sku.EndDate), "下架日期不可早於上架日期"));
 
-                await _repo.DeleteAsync(productId);
-            }
-            catch (Exception ex)
-            {
-                ErrorHandler.HandleErrorMsg(ex);
-                throw;
-            }
-        }
+				foreach (var j in usedGroups)
+				{
+					var value = sku.SpecValues.ElementAtOrDefault(j)?.Trim();
+					if (string.IsNullOrEmpty(value))
+						errors.Add(Sku(i, $"{nameof(sku.SpecValues)}[{j}]", $"請填寫「{form.SpecGroups[j].GroupName}」"));
+					else if (value.Length > MaxSpecValueLength)
+						errors.Add(Sku(i, $"{nameof(sku.SpecValues)}[{j}]", $"「{form.SpecGroups[j].GroupName}」最多 {MaxSpecValueLength} 字"));
+				}
+			}
 
-        public async Task<IEnumerable<LoadBrandOptionDto>> LoadBrandOptionsAsync()
-        {
-            return await _repo.LoadBrandOptionsAsync();
-        }
+			return errors;
+		}
 
-        public async Task<IEnumerable<SysCodeDto>> GetSysCodes(string Mod, List<string> ids)
-        {
-            return await _srepo.GetSysCodes(Mod, ids);
-        }
-    }
+		private static FieldError Sku(int index, string field, string message)
+			=> new($"{nameof(ProductEditDto.Skus)}[{index}].{field}", message);
+	}
 }

@@ -222,47 +222,16 @@ async function changePassword() {
   }
 }
 
+// 後端還沒有刪除帳戶的端點（要停用還是匿名化等 owner 決定），先請會員聯絡客服
 async function confirmDeleteAccount() {
   try {
-    await ElMessageBox.confirm(
-      '此動作將刪除您的帳戶與個人資料（通常不可復原）。是否繼續？',
-      '刪除帳戶確認',
-      {
-        confirmButtonText: '刪除',
-        cancelButtonText: '取消',
-        type: 'warning',
-        autofocus: false,
-        confirmButtonClass: 'el-button--danger'
-      }
+    await ElMessageBox.alert(
+      '線上刪除帳戶尚未開放，如需刪除帳戶請聯絡客服，我們會協助處理。',
+      '刪除帳戶',
+      { confirmButtonText: '知道了' }
     )
-
-    deleting.value = true
-
-    await http.delete('/user/me')
-
-    ElMessage.success('帳戶已刪除')
-    if (auth && typeof auth.logout === 'function') {
-      await auth.logout()
-    }
-    router.replace({ name: 'home' })
-  } catch (err) {
-    // 使用者取消
-    if (err === 'cancel' || err === 'close') {
-      ElMessage.info('已取消刪除')
-      return
-    }
-
-    // 不用 ?.，改成防禦式取值
-    let msg = '刪除失敗'
-    if (err && err.response && err.response.data && err.response.data.error) {
-      msg = err.response.data.error
-    } else if (err && err.message) {
-      msg = err.message
-    }
-    ElMessage.error(msg)
-    console.error('[AccountInfo] delete account FAIL', err)
-  } finally {
-    deleting.value = false
+  } catch {
+    // 關閉視窗
   }
 }
 

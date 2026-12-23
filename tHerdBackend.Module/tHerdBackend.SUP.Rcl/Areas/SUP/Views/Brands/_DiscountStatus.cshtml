@@ -1,0 +1,16 @@
+@model BrandDiscountInfoDto
+@if (Model.State == BrandDiscountState.None)
+{
+    <text>沒有設定</text>
+}
+else
+{
+    var (color, name) = Model.State switch
+    {
+        BrandDiscountState.Running => ("bg-success", "進行中"),
+        BrandDiscountState.Upcoming => ("bg-info", "尚未開始"),
+        _ => ("bg-secondary", "已結束")
+    };
+    <span class="badge @color">@name</span>
+    @($" {Model.Text}　{Model.StartDate:yyyy/MM/dd}～{Model.EndDate:yyyy/MM/dd}")
+}

@@ -8,26 +8,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Content Remove="wwwroot\qrcode\qr.js" />
-    <Content Remove="wwwroot\qrcode\qr.min.js" />
-    <Content Remove="wwwroot\qrcode\qrcode.js" />
-    <Content Remove="wwwroot\qrcode\qrcode.min.js" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <None Include="wwwroot\qrcode\qr.js" />
-    <None Include="wwwroot\qrcode\qr.min.js" />
-    <None Include="wwwroot\qrcode\qrcode.js" />
-    <None Include="wwwroot\qrcode\qrcode.min.js" />
-  </ItemGroup>
-
-  <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Diagnostics.EntityFrameworkCore" Version="8.0.19" />
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="8.0.19" />
     <PackageReference Include="Microsoft.AspNetCore.Identity.UI" Version="8.0.19" />
-    <PackageReference Include="Microsoft.AspNetCore.SignalR" Version="1.2.0" />
-    <PackageReference Include="Microsoft.AspNetCore.SignalR.Core" Version="1.2.0" />
-    <PackageReference Include="Microsoft.AspNetCore.SignalR.Protocols.Json" Version="9.0.10" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="9.0.10" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="9.0.10" />
   </ItemGroup>
@@ -45,7 +28,5 @@
     <ProjectReference Include="..\tHerdBackend.Share\tHerdBackend.Services\tHerdBackend.Services.csproj" />
     <ProjectReference Include="..\tHerdBackend.StyleMain\tHerdBackend.UIKit.Rcl\tHerdBackend.UIKit.Rcl.csproj" />
   </ItemGroup>
-
-  <ProjectExtensions><VisualStudio><UserProperties wwwroot_4lib_4bootstrap_4dist_4css_4bootstrap-grid_1css_1map__JsonSchema="" /></VisualStudio></ProjectExtensions>
 
 </Project>

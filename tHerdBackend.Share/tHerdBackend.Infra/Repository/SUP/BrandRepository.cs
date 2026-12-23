@@ -1,4 +1,6 @@
-﻿using Dapper;
+﻿using System.Linq.Expressions;
+using tHerdBackend.Core.Utilities;
+using Dapper;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using tHerdBackend.Core.DTOs.SUP.Brand;
@@ -21,101 +23,53 @@ public class BrandRepository : IBrandRepository
 	}
 
 
+	// 今天（品牌折扣的開始、結束日都含當天）。
+	// 折扣是否進行中一律依日期即時判斷
+	private static DateOnly Today => DateOnly.FromDateTime(TaiwanTime.Today);
+
 	#region 品牌
 
-	public async Task<List<BrandDto>> GetAllAsync()
-	{
-		return await _db.SupBrands.AsNoTracking()
-			.Select(b => new BrandDto
-			{
-				BrandId = b.BrandId,
-				BrandName = b.BrandName,
-				BrandCode = b.BrandCode,
-				SupplierId = b.SupplierId,
-				//SeoId = b.SeoId.HasValue ? b.SeoId.Value.ToString() : null,
-				DiscountRate = b.DiscountRate,
-				IsDiscountActive = b.IsDiscountActive,
-				StartDate = b.StartDate,
-				EndDate = b.EndDate,
-				IsFeatured = b.IsFeatured,
-				LikeCount = b.LikeCount,
-				IsActive = b.IsActive,
-				Creator = b.Creator,
-				CreatedDate = b.CreatedDate,
-				Reviser = b.Reviser,
-				RevisedDate = b.RevisedDate
-			})
-			.ToListAsync();
-	}
+	private static Expression<Func<SupBrand, bool>> DiscountRunning(DateOnly today)
+		=> b => b.DiscountRate > 0 && b.DiscountRate < 1 && b.StartDate <= today && b.EndDate >= today;
 
-	public async Task<BrandDto?> GetByIdAsync(int id)
+	private static Expression<Func<SupBrand, BrandDto>> ToDto(DateOnly today) => b => new BrandDto
 	{
-		return await _db.SupBrands.AsNoTracking()
-			.Where(b => b.BrandId == id)
-			.Select(b => new BrandDto
-			{
-				BrandId = b.BrandId,
-				BrandName = b.BrandName,
-				BrandCode = b.BrandCode,
-				SupplierId = b.SupplierId,
-				//SeoId = b.SeoId.HasValue ? b.SeoId.Value.ToString() : null,
-				DiscountRate = b.DiscountRate,
-				IsDiscountActive = b.IsDiscountActive,
-				StartDate = b.StartDate,
-				EndDate = b.EndDate,
-				IsFeatured = b.IsFeatured,
-				LikeCount = b.LikeCount,
-				IsActive = b.IsActive,
-				Creator = b.Creator,
-				CreatedDate = b.CreatedDate,
-				Reviser = b.Reviser,
-				RevisedDate = b.RevisedDate
-			})
-			.FirstOrDefaultAsync();
-	}
+		BrandId = b.BrandId,
+		BrandName = b.BrandName,
+		BrandCode = b.BrandCode,
+		SupplierId = b.SupplierId,
+		DiscountRate = b.DiscountRate,
+		IsDiscountActive = b.DiscountRate > 0 && b.DiscountRate < 1 && b.StartDate <= today && b.EndDate >= today,
+		StartDate = b.StartDate,
+		EndDate = b.EndDate,
+		IsFeatured = b.IsFeatured,
+		LikeCount = b.LikeCount,
+		IsActive = b.IsActive,
+		Creator = b.Creator,
+		CreatedDate = b.CreatedDate,
+		Reviser = b.Reviser,
+		RevisedDate = b.RevisedDate
+	};
+
+	public Task<BrandDto?> GetByIdAsync(int id)
+		=> _db.SupBrands.AsNoTracking().Where(b => b.BrandId == id).Select(ToDto(Today)).FirstOrDefaultAsync();
 
 	public async Task<List<BrandDto>> GetFilteredAsync(
 		bool? isActive = null,
 		bool? isDiscountActive = null,
 		bool? isFeatured = null)
 	{
+		var today = Today;
 		var query = _db.SupBrands.AsNoTracking().AsQueryable();
+		if (isActive.HasValue) query = query.Where(b => b.IsActive == isActive.Value);
+		if (isFeatured.HasValue) query = query.Where(b => b.IsFeatured == isFeatured.Value);
 
-		// 篩選品牌啟用狀態
-		if (isActive.HasValue)
-			query = query.Where(b => b.IsActive == isActive.Value);
+		var running = _db.SupBrands.Where(DiscountRunning(today)).Select(b => b.BrandId);
+		if (isDiscountActive.HasValue) query = query.Where(b => running.Contains(b.BrandId) == isDiscountActive.Value);
 
-		// 篩選折扣活動，只依 IsDiscountActive
-		if (isDiscountActive.HasValue)
-			query = query.Where(b => b.IsDiscountActive == isDiscountActive.Value);
-
-		// 篩選精選品牌
-		if (isFeatured.HasValue)
-			query = query.Where(b => b.IsFeatured == isFeatured.Value);
-
-		// 投影成 DTO
-		return await query
-			.Select(b => new BrandDto
-			{
-				BrandId = b.BrandId,
-				BrandName = b.BrandName,
-				BrandCode = b.BrandCode,
-				SupplierId = b.SupplierId,
-				//SeoId = b.SeoId.HasValue ? b.SeoId.Value.ToString() : null,
-				DiscountRate = b.DiscountRate,
-				IsDiscountActive = b.IsDiscountActive,
-				StartDate = b.StartDate,
-				EndDate = b.EndDate,
-				IsFeatured = b.IsFeatured,
-				LikeCount = b.LikeCount,
-				IsActive = b.IsActive,
-				Creator = b.Creator,
-				CreatedDate = b.CreatedDate,
-				Reviser = b.Reviser,
-				RevisedDate = b.RevisedDate
-			})
-			.ToListAsync();
+		return await query.Select(ToDto(today)).ToListAsync();
 	}
+
 	public async Task<bool> CheckBrandExistsAsync(int brandId)
 	{
 		return await _db.Set<SupBrand>()
@@ -136,36 +90,24 @@ public class BrandRepository : IBrandRepository
 
 	#region 品牌折扣
 
-	public async Task<List<BrandDiscountDto>> GetAllDiscountsAsync()
-	{
-		return await _db.Set<SupBrand>().AsNoTracking()
-			.Select(b => new BrandDiscountDto
-			{
-				BrandId = b.BrandId,
-				BrandName = b.BrandName,
-				DiscountRate = b.DiscountRate,
-				IsDiscountActive = b.IsDiscountActive,
-				StartDate = b.StartDate,
-				EndDate = b.EndDate
-			})
-			.ToListAsync();
-	}
+	// 只回進行中的折扣（前台顯示用，已過期或還沒開始的不顯示）
+	public Task<List<BrandDiscountDto>> GetAllDiscountsAsync()
+		=> RunningDiscounts().Where(b => b.IsActive).Select(ToDiscount).ToListAsync();
 
-	public async Task<BrandDiscountDto?> GetDiscountByBrandIdAsync(int brandId)
+	public Task<BrandDiscountDto?> GetDiscountByBrandIdAsync(int brandId)
+		=> RunningDiscounts().Where(b => b.BrandId == brandId).Select(ToDiscount).FirstOrDefaultAsync();
+
+	private IQueryable<SupBrand> RunningDiscounts() => _db.SupBrands.AsNoTracking().Where(DiscountRunning(Today));
+
+	private static readonly Expression<Func<SupBrand, BrandDiscountDto>> ToDiscount = b => new BrandDiscountDto
 	{
-		return await _db.SupBrands.AsNoTracking()
-			.Where(b => b.BrandId == brandId)
-			.Select(b => new BrandDiscountDto
-			{
-				BrandId = b.BrandId,
-				BrandName = b.BrandName,
-				DiscountRate = b.DiscountRate,
-				IsDiscountActive = b.IsDiscountActive,
-				StartDate = b.StartDate,
-				EndDate = b.EndDate
-			})
-			.FirstOrDefaultAsync();
-	}
+		BrandId = b.BrandId,
+		BrandName = b.BrandName,
+		DiscountRate = b.DiscountRate,
+		IsDiscountActive = true,
+		StartDate = b.StartDate,
+		EndDate = b.EndDate
+	};
 
 	#endregion
 
@@ -240,6 +182,11 @@ SELECT
     [Order]    = bac.[OrderSeq]       -- int
 FROM SUP_BrandAccordionContent bac
 WHERE bac.BrandId = @brandId AND bac.IsActive = 1
+  -- 已經放進版面版本的內容由版面顯示，草稿也不能從這裡露出
+  AND NOT EXISTS (
+      SELECT 1 FROM SUP_BrandLayoutConfig l
+      CROSS APPLY OPENJSON(l.LayoutJson) WITH ([type] nvarchar(20), contentId int) item
+      WHERE l.BrandId = bac.BrandId AND item.[type] = 'Accordion' AND item.contentId = bac.ContentId)
 ORDER BY bac.[ContentId], bac.[OrderSeq];";
 
 			// 直接映射成強型別，避免 dynamic

@@ -1,0 +1,1361 @@
+/* =========================================================
+   後台共用樣式（所有模組共用，由 _AdminLayout 載入）
+   ---------------------------------------------------------
+   按鈕規範
+     頁面主要動作（新增、儲存、查詢）  btn btn-primary
+     頁面次要動作（返回、取消、清除）  btn btn-outline-secondary
+     列內：編輯                       btn btn-sm btn-outline-primary
+     列內：檢視 / 詳細                btn btn-sm btn-outline-secondary
+     列內：刪除                       btn btn-sm btn-outline-danger
+     確認刪除（刪除頁 / 對話框）       btn btn-danger
+     圖示一律使用 Font Awesome，按鈕文字不放 emoji，列表頁不使用 btn-lg
+
+   Badge 規範（實色，給狀態用）
+     顏色只用來表示「狀態」，同一種意思在每個模組都用同一個顏色：
+       bg-success    正向 / 生效   啟用、已發佈、上架、完成、白名單
+       bg-secondary  中性 / 未生效 草稿、停用、下架、未分類
+       bg-warning    等待處理      待處理、排程中、封存、待審核
+       bg-danger     負向 / 異常   已刪除、失敗、黑名單、拒絕
+       bg-info       進行中        處理中、退款中
+     分類、類型、標籤這類「不是狀態」的資訊：
+       單一個註記（主圖、精選、常用）用 badge-tag（主色）；
+       一次好幾個的標籤、關鍵字用 .tag-list 包 .tag-chip（淡主色底、深主色字：有顏色但不和實色的狀態搶眼），清單用 tHerd.cell.tags；
+       需要一眼分出類別時（例如廣告的類型）用 badge-cat-*，每個類別固定一色，
+       這組顏色刻意避開上面的狀態色，不會跟狀態混在一起。
+
+   頁面標題
+     上方列左側的頁面標題（page-title）由版型輸出：清單頁用選單名稱，其他頁用 ViewData["Title"]。
+     頁面內不要再放一次同樣的大標題。
+
+   列表（datagrid）外觀：全後台一致
+     外框：白底圓角卡片、細框線；卡片標題（h5 / h6）左側加主色條，不用灰底標題列。
+     有 .list-head 的卡片（清單版面）即使裡面沒有表格也套用同一外觀。
+     表頭：白底、深色粗體；列：單雙列交錯底色（斑馬紋），滑鼠移過加深。
+     卡片內含 DataTables 表格或 table-list 表格時自動套用，頁面不需要自己寫表頭、條紋、hover 顏色。
+     表格不用 table-bordered（直線格線），也不要再包一層有邊框的容器。
+     捲軸：列表區有最大高度（依畫面高度），資料列放不下時右側出現可拖曳的捲軸、表頭固定不動，
+     欄位放不下時下方出現左右捲軸；高度依畫面計算，一般頁面的分頁列會留在畫面內。
+     自己設定 DataTables scrollY 的頁面（供應商、品牌、物流、庫存、圖片管理）沿用自己的高度。
+
+   表格規範
+     列表表格一律不換行；表頭、日期、數字、按鈕都維持一行。
+     內容很長的欄位（標題、名稱）加 cell-truncate：至少 15rem 寬（約 15 個中文字），畫面有空間時再加寬，
+     真的太長才以「…」省略，滑鼠移上去會顯示完整內容；欄位放不下時表格左右捲動，不會再擠窄。
+     商品名稱這類通常很長、又是辨認資料主要依據的欄位，再加 cell-wide（至少 24rem）。
+     非 DataTables 的列表表格請加 table-list，才會套用不換行規則。
+     開關 / 勾選欄置中（th、td 都加 text-center）。
+
+   欄位說明
+     需要解釋的欄位，在標籤或表頭加 data-help="說明文字"，admin-common.js 會補上問號按鈕（點一下顯示）。
+     頁面不要自己做提示框。
+
+   清單頁版面（全後台同一套，控制項都放在列表的卡片裡）
+     .card-header.list-head   標題在左；.list-actions（新增、批次動作、回收桶）靠右，主要動作排最後。
+     .list-toolbar            查詢列。只有搜尋框或一個條件時就是一列（input-group＋欄位）。
+     .list-toolbar.list-filter  兩個以上條件：淡底色區塊，.list-fields 是等寬格子，
+                              每格 .list-field（欄名在上、欄位在下）；起訖日期用 .list-field-range 佔兩格。
+                              提示文字放不下的搜尋框加 .list-field-wide，查詢區改用彈性排版，下拉照最長選項取寬
+                              （不要和 .list-field-range、.list-field-period 用在同一個查詢區）。
+                              起訖日期另有快速區間時，用 .list-field-period 自成一排：自訂起訖「或」快速選擇。
+                              查詢、清除放在 .list-buttons，固定在右下角。
+     清除篩選                  有查詢或篩選的查詢列一律要有。表格頁由 admin-common.js 自動補上；
+                              整頁送出的查詢列（<form>）自己放 data-list-clear 連結，保留每頁筆數。
+                              順序固定：搜尋框、下拉、日期。
+     .list-tabs               狀態分頁鈕，放在查詢列下面靠左。
+     每頁筆數                  一律在表格左下角（由 admin-common.js 搬過去）。
+     尺寸：按鈕與欄位同一高度。頁面不要在這些控制項上另外設寬高，也不要用 -sm 尺寸。
+   ========================================================= */
+
+:root {
+    --admin-primary: #006f82; /* logo 的藍綠色 */
+    --admin-primary-hover: #005a6a;
+    --admin-primary-active: #004753;
+    --admin-primary-rgb: 0, 111, 130;
+    --admin-primary-soft: #e8f3f5;
+    --admin-primary-soft-border: #b5d6dc;
+
+    --admin-canvas: #eef1f2;
+    --admin-ink: #1a2629;
+    --admin-neutral: #5f7177;
+    --admin-neutral-text: #33454b;
+    --admin-neutral-border: #c9d3d6;
+    --admin-neutral-soft: #f1f4f5;
+    --admin-neutral-soft-border: #dfe6e8;
+    --admin-field-border: #84959c;
+
+    /* Bootstrap 的主色與連結一起跟著走（text-primary、bg-primary、連結） */
+    --bs-primary: var(--admin-primary);
+    --bs-primary-rgb: var(--admin-primary-rgb);
+    --bs-link-color-rgb: var(--admin-primary-rgb);
+    --bs-link-hover-color-rgb: 0, 71, 83;
+
+    --admin-success: #15803d;
+    --admin-success-hover: #166534;
+    --admin-warning: #f5a524;
+    --admin-warning-text: #3d2800;
+    --admin-danger: #d92d20;
+    --admin-danger-hover: #b42318;
+    --admin-danger-soft: #fef3f2;
+    --admin-danger-soft-border: #fecdca;
+    --admin-info: #2563eb;
+
+    /* 圖表（依序使用，第 5 項起用 other；順序經過色覺辨識檢查，不要調換） */
+    --chart-1: #00869e;
+    --chart-2: #c2750a;
+    --chart-3: #5b6fc4;
+    --chart-4: #b5475f;
+    --chart-other: #8a9aa0;
+
+    /* 列表（datagrid） */
+    --grid-card-border: #d6dee0;
+    --grid-head-color: var(--admin-ink);
+    --grid-row-odd: #f6f9f9;
+    --grid-row-even: #fff;
+    --grid-row-hover: #e8f3f5;
+    --grid-row-selected: #d5eaee;
+    --grid-row-target: #cfe6ea;
+    --grid-line: #e8edee;
+    --grid-scroll-track: #e9eef0;
+    --grid-scroll-thumb: #a5b6bc;
+}
+
+/* ---------- 彈窗（SweetAlert2）按鈕配色與頁面按鈕一致 ---------- */
+.swal2-popup .swal-pre { white-space: pre-line; }
+.swal2-popup .swal2-styled.swal2-confirm { background-color: var(--admin-primary); }
+.swal2-popup .swal2-styled.swal2-confirm.swal-danger,
+.swal2-popup .swal2-styled.swal2-deny { background-color: var(--admin-danger); }
+.swal2-popup .swal2-styled.swal2-confirm:focus-visible { box-shadow: 0 0 0 3px rgba(var(--admin-primary-rgb), .35); }
+.swal2-popup .swal2-styled.swal2-cancel {
+    background-color: #fff;
+    color: var(--admin-neutral-text);
+    border: 1px solid var(--admin-neutral-border);
+}
+
+/* ---------- 按鈕 ---------- */
+.btn {
+    --bs-btn-font-weight: 500;
+    --bs-btn-border-radius: .5rem;
+    letter-spacing: .02em;
+    transition: color .15s ease, background-color .15s ease, border-color .15s ease, box-shadow .15s ease;
+}
+
+.btn-sm {
+    --bs-btn-border-radius: .375rem;
+}
+
+.btn-primary {
+    --bs-btn-bg: var(--admin-primary);
+    --bs-btn-border-color: var(--admin-primary);
+    --bs-btn-hover-bg: var(--admin-primary-hover);
+    --bs-btn-hover-border-color: var(--admin-primary-hover);
+    --bs-btn-active-bg: var(--admin-primary-active);
+    --bs-btn-active-border-color: var(--admin-primary-active);
+    --bs-btn-disabled-bg: var(--admin-primary);
+    --bs-btn-disabled-border-color: var(--admin-primary);
+    box-shadow: var(--admin-btn-shadow);
+}
+
+/* 上緣一道亮線加淡淡的陰影，實色按鈕才不會像一塊色塊；滑鼠移上去陰影帶品牌色 */
+:root {
+    --admin-btn-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 1px 2px rgba(16, 24, 40, .14);
+}
+
+.btn-primary:hover {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 4px 12px rgba(var(--admin-primary-rgb), .3);
+}
+
+.btn-link {
+    --bs-btn-color: var(--admin-primary);
+    --bs-btn-hover-color: var(--admin-primary-hover);
+    --bs-btn-active-color: var(--admin-primary-active);
+}
+
+.btn-outline-primary {
+    --bs-btn-color: var(--admin-primary);
+    --bs-btn-border-color: var(--admin-primary-soft-border);
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-bg: var(--admin-primary);
+    --bs-btn-hover-border-color: var(--admin-primary);
+    --bs-btn-active-color: #fff;
+    --bs-btn-active-bg: var(--admin-primary-hover);
+    --bs-btn-active-border-color: var(--admin-primary-hover);
+    --bs-btn-disabled-color: var(--admin-primary);
+    --bs-btn-disabled-border-color: var(--admin-primary-soft-border);
+}
+
+.btn-outline-secondary {
+    --bs-btn-color: var(--admin-neutral-text);
+    --bs-btn-bg: #fff;
+    --bs-btn-border-color: var(--admin-neutral-border);
+    --bs-btn-hover-color: var(--admin-ink);
+    --bs-btn-hover-bg: var(--admin-neutral-soft);
+    --bs-btn-hover-border-color: #a9b8bd;
+    --bs-btn-active-color: var(--admin-ink);
+    --bs-btn-active-bg: var(--admin-neutral-soft-border);
+    --bs-btn-active-border-color: #a9b8bd;
+    --bs-btn-disabled-color: var(--admin-neutral);
+    --bs-btn-disabled-border-color: var(--admin-neutral-soft-border);
+}
+
+.btn-outline-danger {
+    --bs-btn-color: var(--admin-danger);
+    --bs-btn-border-color: var(--admin-danger-soft-border);
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-bg: var(--admin-danger);
+    --bs-btn-hover-border-color: var(--admin-danger);
+    --bs-btn-active-color: #fff;
+    --bs-btn-active-bg: var(--admin-danger-hover);
+    --bs-btn-active-border-color: var(--admin-danger-hover);
+}
+
+.btn-danger {
+    --bs-btn-bg: var(--admin-danger);
+    --bs-btn-border-color: var(--admin-danger);
+    --bs-btn-hover-bg: var(--admin-danger-hover);
+    --bs-btn-hover-border-color: var(--admin-danger-hover);
+    --bs-btn-active-bg: var(--admin-danger-hover);
+    --bs-btn-active-border-color: var(--admin-danger-hover);
+}
+
+.btn-secondary {
+    --bs-btn-bg: var(--admin-neutral);
+    --bs-btn-border-color: var(--admin-neutral);
+    --bs-btn-hover-bg: #48595f;
+    --bs-btn-hover-border-color: #48595f;
+    --bs-btn-active-bg: var(--admin-neutral-text);
+    --bs-btn-active-border-color: var(--admin-neutral-text);
+}
+
+.btn-success {
+    --bs-btn-bg: var(--admin-success);
+    --bs-btn-border-color: var(--admin-success);
+    --bs-btn-hover-bg: var(--admin-success-hover);
+    --bs-btn-hover-border-color: var(--admin-success-hover);
+    --bs-btn-active-bg: var(--admin-success-hover);
+    --bs-btn-active-border-color: var(--admin-success-hover);
+}
+
+/* 焦點外框改成品牌色；滑鼠點擊後不留外框，只有鍵盤操作才顯示
+   （前面加 body：site.css 在本檔之後載入，且有藍色的 .btn:focus 規則） */
+body .btn:focus,
+body .btn:active:focus {
+    box-shadow: 0 0 0 .2rem rgba(var(--admin-primary-rgb), .25);
+}
+
+body .btn:focus:not(:focus-visible) {
+    box-shadow: none;
+}
+
+body .btn-primary:focus:not(:focus-visible) {
+    box-shadow: var(--admin-btn-shadow);
+}
+
+/* 表格列內的按鈕：淡色底，滑鼠移上去才變實色，避免整欄按鈕太搶眼 */
+.table .btn-sm.btn-outline-primary,
+table.dataTable .btn-sm.btn-outline-primary {
+    --bs-btn-bg: var(--admin-primary-soft);
+    --bs-btn-border-color: var(--admin-primary-soft-border);
+}
+
+.table .btn-sm.btn-outline-secondary,
+table.dataTable .btn-sm.btn-outline-secondary {
+    --bs-btn-color: #48595f;
+    --bs-btn-bg: var(--admin-neutral-soft);
+    --bs-btn-border-color: var(--admin-neutral-soft-border);
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-bg: #48595f;
+    --bs-btn-hover-border-color: #48595f;
+    --bs-btn-active-color: #fff;
+    --bs-btn-active-bg: var(--admin-neutral-text);
+    --bs-btn-active-border-color: var(--admin-neutral-text);
+}
+
+.table .btn-sm.btn-outline-danger,
+table.dataTable .btn-sm.btn-outline-danger {
+    --bs-btn-bg: var(--admin-danger-soft);
+    --bs-btn-border-color: var(--admin-danger-soft-border);
+}
+
+/* ---------- 切換鈕組（清單 / 月曆、狀態分頁） ---------- */
+.segmented .btn {
+    --bs-btn-active-color: var(--admin-primary);
+    --bs-btn-active-bg: var(--admin-primary-soft);
+    --bs-btn-active-border-color: var(--admin-primary);
+}
+
+/* ---------- 分頁 ---------- */
+/* Bootstrap 分頁（X.PagedList 等） */
+.pagination .page-link {
+    color: var(--admin-primary);
+}
+
+.pagination .page-link:hover {
+    color: var(--admin-primary-hover);
+    background-color: var(--admin-primary-soft);
+}
+
+.pagination .page-link:focus {
+    box-shadow: 0 0 0 .2rem rgba(var(--admin-primary-rgb), .25);
+}
+
+.pagination .page-item.active .page-link,
+.pagination .page-link.active {
+    color: #fff;
+    background-color: var(--admin-primary);
+    border-color: var(--admin-primary);
+}
+
+/* DataTables 分頁 */
+body div.dt-container .dt-paging .dt-paging-button {
+    border-radius: .375rem;
+}
+
+body div.dt-container .dt-paging .dt-paging-button.current,
+body div.dt-container .dt-paging .dt-paging-button.current:hover {
+    color: #fff !important;
+    background: var(--admin-primary) !important;
+    border-color: var(--admin-primary) !important;
+}
+
+body div.dt-container .dt-paging .dt-paging-button:not(.current):not(.disabled):hover {
+    color: var(--admin-primary) !important;
+    background: var(--admin-primary-soft) !important;
+    border-color: var(--admin-primary-soft-border) !important;
+}
+
+/* ---------- 開關 / 勾選 ---------- */
+body .form-check-input {
+    border-color: var(--admin-field-border);
+}
+
+body .form-check-input:checked,
+body .form-check-input:indeterminate {
+    background-color: var(--admin-primary);
+    border-color: var(--admin-primary);
+}
+
+/* 表格內的開關：置中（取消 form-switch 預設的左側縮排與浮動） */
+.table-switch {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+}
+
+.table-switch .form-check-input {
+    position: static;
+    float: none;
+    margin: 0;
+    cursor: pointer;
+}
+
+/* ---------- Badge ---------- */
+.badge {
+    --bs-badge-font-size: .75rem;
+    --bs-badge-font-weight: 600;
+    --bs-badge-padding-x: .6em;
+    --bs-badge-padding-y: .4em;
+    --bs-badge-border-radius: .375rem;
+    letter-spacing: .02em;
+    vertical-align: middle;
+}
+
+.badge.bg-success {
+    background-color: var(--admin-success) !important;
+    color: #fff !important;
+}
+
+.badge.bg-secondary {
+    background-color: var(--admin-neutral) !important;
+    color: #fff !important;
+}
+
+.badge.bg-warning {
+    background-color: var(--admin-warning) !important;
+    color: var(--admin-warning-text) !important;
+}
+
+.badge.bg-danger {
+    background-color: var(--admin-danger) !important;
+    color: #fff !important;
+}
+
+.badge.bg-info,
+.badge.bg-primary {
+    background-color: var(--admin-info) !important;
+    color: #fff !important;
+}
+
+.badge-tag {
+    background-color: var(--admin-primary);
+    color: #fff;
+}
+
+/* 一次好幾個的標籤、關鍵字 */
+.tag-list {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .25rem .375rem;
+}
+
+.tag-chip {
+    max-width: 20rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding: .125rem .625rem;
+    border: 1px solid var(--admin-primary-soft-border);
+    border-radius: 50rem;
+    background-color: #d9ecef;
+    color: var(--admin-primary-active);
+    font-size: .8125rem;
+    line-height: 1.5;
+}
+
+.tag-more {
+    padding: .125rem .5rem;
+    border: 0;
+    border-radius: 50rem;
+    background: none;
+    color: var(--admin-primary);
+    font-size: .8125rem;
+    font-weight: 600;
+    line-height: 1.5;
+}
+
+.tag-more:hover,
+.tag-more:focus-visible {
+    background-color: var(--admin-primary-soft-border);
+    color: var(--admin-primary-active);
+}
+
+/* 類別色（每個類別固定一色；避開狀態用的綠、灰、黃、紅、藍） */
+.badge-cat-indigo { background-color: #4338ca; color: #fff; }
+.badge-cat-orange { background-color: #c2410c; color: #fff; }
+.badge-cat-teal { background-color: #0f766e; color: #fff; }
+
+/* ---------- 表格：內容一律靠左 ---------- */
+.table > thead > tr > th,
+.table > tbody > tr > td,
+table.dataTable thead th,
+table.dataTable tbody td {
+    text-align: left;
+    vertical-align: middle;
+}
+
+/* DataTables 2 會把數字 / 日期欄自動靠右，統一改回靠左
+   （前面加 body 提高權重：有些頁面會在自己的 Styles 區塊再載入一次 DataTables CSS，
+     同權重時後載入的會蓋掉這裡） */
+body table.dataTable th.dt-type-numeric,
+body table.dataTable th.dt-type-date,
+body table.dataTable td.dt-type-numeric,
+body table.dataTable td.dt-type-date {
+    text-align: left;
+}
+
+/* 數字 / 日期欄的排序箭頭也維持在文字右側 */
+body table.dataTable th.dt-type-numeric div.dt-column-header,
+body table.dataTable th.dt-type-date div.dt-column-header,
+body table.dataTable td.dt-type-numeric div.dt-column-header,
+body table.dataTable td.dt-type-date div.dt-column-header {
+    flex-direction: row;
+}
+
+/* 「查無資料」那一列維持置中 */
+body table.dataTable td.dt-empty {
+    text-align: center;
+}
+
+/* ---------- 表格：不換行 ---------- */
+table.dataTable > thead > tr > th,
+table.dataTable > tbody > tr > td,
+.table-list > thead > tr > th,
+.table-list > tbody > tr > td {
+    white-space: nowrap;
+}
+
+/* 長文字欄：至少 15rem，畫面有空間時吃掉剩餘寬度，超出才以「…」省略（完整內容由 admin-common.js 補成 title 提示） */
+table.dataTable > tbody > tr > td.cell-truncate,
+.table-list > tbody > tr > td.cell-truncate {
+    width: 100%;
+    max-width: 0;
+    min-width: 15rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* 通常很長的名稱欄（例如商品名稱）：再寬一點，大部分名稱可以完整顯示 */
+table.dataTable > tbody > tr > td.cell-truncate.cell-wide,
+.table-list > tbody > tr > td.cell-truncate.cell-wide {
+    min-width: 24rem;
+}
+
+/* 列表捲動區：資料列放不下時右側出現捲軸（表頭固定），欄位放不下時下方出現左右捲軸，
+   不撐破版面，操作欄也不會被切掉。高度依畫面計算（查詢條件較多的頁面，分頁列可能要再往下捲一點）。
+   已用 DataTables scrollY 的表格（.dt-scroll）由 DataTables 自己捲動，這裡不再包一層。 */
+:root {
+    --grid-scroll-height: max(18rem, calc(100vh - 19.5rem));
+}
+
+body div.dt-container .dt-layout-table > .dt-layout-full:not(:has(.dt-scroll)),
+body .card-body:has(> table.table-list) {
+    max-height: var(--grid-scroll-height);
+    overflow: auto;
+    /* 固定的表頭貼在捲動區最上緣；上方留白的話，捲上去的資料列會從表頭上面那條縫露出來 */
+    padding-top: 0 !important;
+}
+
+/* 上面拿掉的留白改由卡片標題列補上 */
+body .card:has(> .card-body > table.table-list) > .card-header {
+    padding-bottom: .75rem;
+}
+
+/* 表頭固定在捲動區頂端（整個 thead 一起固定，兩層表頭也不會疊在一起） */
+body div.dt-container .dt-layout-full > table.dataTable > thead,
+body .card-body > table.table-list > thead {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+}
+
+/* 捲軸加粗、加深，看得出來可以拖曳 */
+body div.dt-container .dt-layout-table > .dt-layout-full::-webkit-scrollbar,
+body div.dt-container div.dt-scroll-body::-webkit-scrollbar,
+body .card-body:has(> table.table-list)::-webkit-scrollbar {
+    width: 12px;
+    height: 12px;
+}
+
+body div.dt-container .dt-layout-table > .dt-layout-full::-webkit-scrollbar-track,
+body div.dt-container div.dt-scroll-body::-webkit-scrollbar-track,
+body .card-body:has(> table.table-list)::-webkit-scrollbar-track {
+    background-color: var(--grid-scroll-track);
+    border-radius: 6px;
+}
+
+body div.dt-container .dt-layout-table > .dt-layout-full::-webkit-scrollbar-thumb,
+body div.dt-container div.dt-scroll-body::-webkit-scrollbar-thumb,
+body .card-body:has(> table.table-list)::-webkit-scrollbar-thumb {
+    background-color: var(--grid-scroll-thumb);
+    border: 2px solid var(--grid-scroll-track);
+    border-radius: 6px;
+}
+
+body div.dt-container .dt-layout-table > .dt-layout-full::-webkit-scrollbar-thumb:hover,
+body div.dt-container div.dt-scroll-body::-webkit-scrollbar-thumb:hover,
+body .card-body:has(> table.table-list)::-webkit-scrollbar-thumb:hover {
+    background-color: var(--admin-primary);
+}
+
+/* Firefox 沒有 ::-webkit-scrollbar，用 scrollbar-color */
+@supports not selector(::-webkit-scrollbar) {
+    body div.dt-container .dt-layout-table > .dt-layout-full,
+    body div.dt-container div.dt-scroll-body,
+    body .card-body:has(> table.table-list) {
+        scrollbar-color: var(--grid-scroll-thumb) var(--grid-scroll-track);
+    }
+}
+
+/* 長文字允許換行 */
+table.dataTable > tbody > tr > td.cell-wrap,
+.table-list > tbody > tr > td.cell-wrap {
+    white-space: normal;
+    min-width: 16rem;
+}
+
+/* 一格放多個標籤（tHerd.cell.tags） */
+table.dataTable > tbody > tr > td.cell-tags {
+    min-width: 13rem;
+    white-space: normal;
+}
+
+/* ---------- 表格：操作欄 ---------- */
+/* 操作欄的按鈕：排成一列不換行、間距一致 */
+.table-actions {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: .25rem;
+    align-items: center;
+}
+
+.table td .btn-sm {
+    white-space: nowrap;
+}
+
+/* ---------- 表格：回到列表時標示剛剛處理的那一筆 ---------- */
+/* 列表網址帶 #row-編號 時，該列會捲到畫面中並加深底色 */
+.table > tbody > tr[id] {
+    scroll-margin-top: 6rem;
+}
+
+body .table > tbody > tr:target > * {
+    background-color: var(--grid-row-target) !important;
+}
+
+/* ---------- 表格：可勾選的列 ---------- */
+/* table 加 grid-select，勾選時列加 is-selected：底色加深、左側一條主色 */
+body table.grid-select > tbody > tr.is-selected > * {
+    background-color: var(--grid-row-selected);
+}
+
+body table.grid-select > tbody > tr.is-selected > td:first-child {
+    box-shadow: inset 4px 0 0 var(--admin-primary);
+}
+
+/* 點了會展開明細或開視窗的欄位，看起來像連結 */
+.cell-link {
+    color: var(--admin-primary);
+    text-decoration: underline;
+    text-underline-offset: .15em;
+    cursor: pointer;
+}
+
+.cell-link:hover,
+tr.shown > .cell-link {
+    color: var(--admin-primary-active);
+}
+
+tr.shown > .cell-link {
+    font-weight: 700;
+}
+
+/* ---------- 表格：DataTables 初始化前先隱藏 ---------- */
+/* 伺服器先輸出整張表、再由 DataTables 接手的頁面，table 加 dt-loading：
+   初始化完成前不顯示，避免先閃出沒排版的原始表格（由 admin-common.js 移除） */
+table.dt-loading {
+    visibility: hidden;
+}
+
+/* ---------- 表單欄位：邊框加深、加粗，輸入框邊緣清楚可見 ---------- */
+body .form-control,
+body .form-select,
+body .input-group-text {
+    --bs-border-width: 1.5px;
+    --bs-border-color: var(--admin-field-border);
+}
+
+body div.dt-container .dt-input {
+    border: 1.5px solid var(--admin-field-border);
+}
+
+/* 只能看的欄位和停用的一樣用灰底，才分得出能不能改；日期選擇器的欄位是點開月曆填的，不算 */
+.form-control[readonly]:not(.flatpickr-input) {
+    background-color: var(--bs-secondary-bg);
+}
+
+body .form-control:focus,
+body .form-select:focus,
+body div.dt-container .dt-input:focus {
+    border-color: var(--admin-primary);
+    outline: 0;
+    box-shadow: 0 0 0 .2rem rgba(var(--admin-primary-rgb), .2);
+}
+
+/* 必填欄位的星號：排在欄名後面、說明問號前面 */
+.form-label.required {
+    display: inline-flex;
+    align-items: center;
+}
+
+.form-label.required::after {
+    margin-left: .2rem;
+    color: var(--admin-danger);
+    content: "*";
+}
+
+.form-label.required > .help-tip {
+    order: 1;
+}
+
+/* 檢查沒過的欄位與訊息 */
+body :is(.form-control, .form-select).input-validation-error,
+body .input-validation-error + .select2-container .select2-selection {
+    border-color: var(--admin-danger);
+}
+
+.field-validation-error {
+    display: block;
+    margin-top: .25rem;
+    font-size: .875rem;
+    color: var(--admin-danger);
+}
+
+/* 可搜尋的下拉（Select2）：和一般欄位同樣的高度、邊框與主色 */
+body .select2-container--default .select2-selection {
+    min-height: var(--admin-control-height);
+    border: 1.5px solid var(--admin-field-border);
+    border-radius: .375rem;
+}
+
+body .select2-container--default .select2-selection--single {
+    display: flex;
+    align-items: center;
+    height: auto;
+}
+
+body .select2-container--default .select2-selection--single .select2-selection__rendered {
+    flex: 1 1 auto;
+    padding: 0 2rem 0 .75rem;
+    line-height: 1.5;
+    color: var(--bs-body-color);
+}
+
+body .select2-container--default .select2-selection--single .select2-selection__arrow {
+    height: 100%;
+}
+
+body .select2-container--default .select2-selection--multiple .select2-selection__choice {
+    color: #fff;
+    background-color: var(--admin-primary);
+    border-color: var(--admin-primary);
+}
+
+body .select2-container--default .select2-selection--multiple .select2-selection__choice__remove {
+    color: #fff;
+    border-color: rgba(255, 255, 255, .35);
+}
+
+body .select2-container--default.select2-container--focus .select2-selection,
+body .select2-container--default.select2-container--open .select2-selection {
+    border-color: var(--admin-primary);
+}
+
+body .select2-container--default .select2-results__option--highlighted[aria-selected],
+body .select2-container--default .select2-results__option--highlighted.select2-results__option--selectable {
+    color: #fff;
+    background-color: var(--admin-primary);
+}
+
+body .select2-dropdown,
+body .select2-container--default .select2-search--dropdown .select2-search__field {
+    border-color: var(--admin-field-border);
+}
+
+/* ---------- 表單頁動作列 ---------- */
+.page-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    align-items: center;
+    margin-bottom: 1rem;
+}
+
+/* 表單很長時動作列留在畫面上方；底色與頁面相同，捲上去的內容才不會透出來 */
+.page-actions.sticky-top {
+    padding: .5rem 0;
+    background-color: var(--admin-canvas);
+}
+
+/* ---------- 清單頁版面 ---------- */
+:root {
+    --admin-card-shadow: 0 1px 2px rgba(26, 38, 41, .06);
+    --admin-control-height: 2.375rem;
+    --admin-field-width: 16rem;
+}
+
+/* 清單卡片：部分模組的樣式表替 .card 加了內距與間距，清單卡片一律以這裡為準 */
+body .card:has(> .list-head) {
+    padding: 0;
+    margin-bottom: 1.5rem;
+}
+
+/* 標題列：標題在左、按鈕靠右。有沒有按鈕高度都一樣，下面的查詢列才會在同一個位置
+   （選擇器權重要高過上面「列表外觀」的卡片規則） */
+.list-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem 1rem;
+}
+
+body .card > .card-header.list-head:first-child {
+    min-height: calc(var(--admin-control-height) + 1.75rem);
+    padding: 1rem 1.5rem .75rem;
+}
+
+body .card > .card-header.list-head + .card-body {
+    padding-top: 0;
+}
+
+.list-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: .5rem;
+    margin-left: auto;
+}
+
+/* 新增類的主要按鈕同寬，不會因為字數不同長短不一 */
+.list-actions .btn-primary {
+    min-width: 8.5rem;
+}
+
+/* 查詢列 */
+.list-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+}
+
+.list-toolbar:not(:empty) {
+    margin-bottom: .75rem;
+}
+
+.list-buttons {
+    display: flex;
+    flex: 0 0 auto;
+    gap: .5rem;
+}
+
+.list-toolbar .input-group {
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+    width: auto;
+    max-width: 100%;
+}
+
+.list-toolbar .input-group-text {
+    font-weight: 600;
+    color: var(--admin-neutral-text);
+    background-color: var(--admin-neutral-soft);
+    white-space: nowrap;
+}
+
+/* 文字框同寬、下拉有最小寬度並隨選項加寬；窄螢幕放不下時才縮 */
+.list-toolbar .input-group > .form-control {
+    flex: 0 1 auto;
+    width: var(--admin-field-width);
+    min-width: 0;
+}
+
+.list-toolbar .input-group > input[type="date"].form-control {
+    width: 11rem;
+}
+
+.list-toolbar .input-group > .form-select {
+    flex: 0 1 auto;
+    width: auto;
+    min-width: 9rem;
+    max-width: 22rem;
+}
+
+.list-toolbar :is(.form-control, .form-select, .input-group-text, .btn),
+.list-actions .btn {
+    height: var(--admin-control-height);
+}
+
+/* 標題列上的清單／月曆切換鈕同高 */
+.list-head .segmented .btn {
+    height: var(--admin-control-height);
+}
+
+.list-toolbar .btn,
+.list-actions .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+}
+
+/* 多條件查詢區：等寬格子讓欄位上下對齊，按鈕自己一欄靠右下，不會單獨掉到下一列 */
+.list-filter {
+    align-items: flex-end;
+    gap: .75rem 1rem;
+    padding: .875rem 1.25rem 1rem;
+    background-color: var(--grid-row-odd);
+    border: 1px solid var(--grid-card-border);
+    border-radius: .625rem;
+}
+
+.list-toolbar.list-filter:not(:empty) {
+    margin-bottom: 1rem;
+}
+
+.list-fields {
+    display: grid;
+    flex: 1 1 30rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(11rem, 100%), 1fr));
+    gap: .75rem 1rem;
+    min-width: 0;
+}
+
+.list-filter > .list-buttons {
+    margin-left: auto;
+}
+
+.list-field {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    text-align: left;
+}
+
+.list-field > :is(label, .list-label) {
+    margin: 0 0 .25rem;
+    font-size: .8125rem;
+    font-weight: 600;
+    color: var(--admin-neutral-text);
+    white-space: nowrap;
+}
+
+.list-filter .list-field > :is(.form-control, .form-select) {
+    width: 100%;
+    margin: 0;
+}
+
+/* 有寬欄位時改用彈性排版：格線的「佔兩格」在中等寬度會把後面的欄位擠到第二排 */
+.list-fields:has(> .list-field-wide) {
+    display: flex;
+    flex-wrap: wrap;
+}
+
+.list-fields:has(> .list-field-wide) > .list-field {
+    flex: 1 1 auto;
+}
+
+.list-fields > .list-field.list-field-wide {
+    flex: 1 1 16rem;
+}
+
+/* 選項文字很長的下拉不要撐滿整排；數字欄不用太寬 */
+.list-fields:has(> .list-field-wide) > .list-field:not(.list-field-wide) {
+    max-width: 15rem;
+}
+
+.list-fields:has(> .list-field-wide) > .list-field:has(> [type="number"]) {
+    flex: 1 1 7rem;
+}
+
+/* 起訖日期要放得下完整的年月日 */
+.list-fields:has(> .list-field-wide) > .list-field:has(> .list-range) {
+    flex: 1 1 19rem;
+    max-width: 22rem;
+}
+
+.list-field-range {
+    grid-column: span 2;
+}
+
+.list-range {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+}
+
+.list-range > :is(.form-control, .form-select) {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+/* 自訂起訖＋快速區間：自成一排，放不下時兩組整組換行 */
+.list-field-period {
+    grid-column: 1 / -1;
+}
+
+.list-period {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem .75rem;
+}
+
+.list-period > .list-range {
+    flex: 0 1 24rem;
+    min-width: min(19rem, 100%);
+}
+
+.list-period > .list-quick {
+    flex-basis: 13rem;
+    min-width: min(11rem, 100%);
+}
+
+.list-or {
+    color: var(--admin-neutral-text);
+    white-space: nowrap;
+}
+
+@media (max-width: 575.98px) {
+    .list-field-range {
+        grid-column: auto;
+    }
+
+    .list-range {
+        flex-wrap: wrap;
+    }
+
+    .list-range > .form-control {
+        flex-basis: 100%;
+    }
+
+    .list-range > span:not(.list-or) {
+        display: none;
+    }
+
+    .list-period > .list-range {
+        flex-basis: 100%;
+    }
+}
+
+/* 每頁筆數（DataTables 的 .dt-length 與自己輸出的 .list-length 同一個樣子） */
+:is(.dt-length, .list-length) label {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    margin: 0;
+    white-space: nowrap;
+}
+
+:is(.dt-length, .list-length) .form-select {
+    width: auto;
+    height: var(--admin-control-height);
+}
+
+/* DataTables 的內距會蓋掉 form-select 留給箭頭的位置，數字會被蓋住 */
+body div.dt-container .dt-length select.dt-input {
+    height: var(--admin-control-height);
+    margin: 0;
+    padding: .25rem 1.75rem .25rem .625rem;
+}
+
+.dt-layout-cell:has(> .dt-length) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem 1rem;
+}
+
+div.dt-container .dt-layout-cell > .dt-info {
+    padding-top: 0;
+}
+
+/* 搜尋框、筆數下拉搬走後留下的空列不佔高度 */
+body div.dt-container .dt-layout-row:not(.dt-layout-table):not(:has(.dt-layout-cell > *)) {
+    display: none;
+}
+
+/* DataTables 建好之前先不顯示查詢列和表格，搜尋框出現時版面才不會跳；
+   腳本沒跑起來（例如 CDN 載入失敗）時 3 秒後照樣顯示 */
+.list-wait {
+    visibility: hidden;
+    animation: list-reveal 0s linear 3s forwards;
+}
+
+@keyframes list-reveal {
+    to { visibility: visible; }
+}
+
+.list-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    margin-bottom: .75rem;
+}
+
+/* ---------- 頁面標題（上方列左側） ---------- */
+.page-title {
+    margin: 0;
+    font-size: 1.3125rem;
+    font-weight: 700;
+    line-height: 1.3;
+    color: var(--admin-ink);
+    letter-spacing: .02em;
+}
+
+/* ---------- 卡片：全後台同一種框線與圓角 ---------- */
+body .card {
+    border: 1px solid var(--grid-card-border);
+    border-radius: .5625rem;
+    box-shadow: var(--admin-card-shadow) !important; /* 頁面上的 shadow 類別帶 !important */
+}
+
+body .card > .card-header {
+    border-bottom-color: var(--grid-card-border);
+}
+
+/* ---------- 統計數字卡 ---------- */
+.stat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr));
+    gap: 1rem;
+}
+
+.stat-card {
+    padding: 1rem 1.25rem;
+    background-color: #fff;
+    border: 1px solid var(--grid-card-border);
+    border-radius: .5625rem;
+    box-shadow: var(--admin-card-shadow);
+}
+
+.stat-label {
+    font-size: .875rem;
+    color: var(--admin-neutral);
+}
+
+.stat-value {
+    font-size: 1.75rem;
+    font-weight: 700;
+    line-height: 1.3;
+    color: var(--admin-ink);
+    font-variant-numeric: tabular-nums;
+}
+
+.stat-note {
+    font-size: .8125rem;
+    color: var(--admin-neutral);
+}
+
+/* ---------- 列表（datagrid）：全後台同一種外觀 ---------- */
+/* 外框：包住列表的卡片（內含 DataTables 或 table-list 表格）一律白底、圓角、細框線。
+   頁面上的 shadow、border-0 等工具類別帶 !important，這裡也要用 !important 才蓋得過。 */
+body .card:has(> .list-head, table.dataTable, table.table-list) {
+    background-color: #fff;
+    border: 1px solid var(--grid-card-border) !important;
+    border-radius: .5625rem;
+    box-shadow: var(--admin-card-shadow) !important;
+}
+
+/* 卡片標題列：不要灰底與分隔線，只留文字（和按鈕） */
+body .card:has(> .list-head, table.dataTable, table.table-list) > .card-header {
+    background-color: transparent !important;
+    border-bottom: 0;
+    padding: 1rem 1.5rem .25rem;
+}
+
+/* 卡片標題文字：深色粗體，左側主色條 */
+body .card:has(> .list-head, table.dataTable, table.table-list) > .card-header :is(h5, h6),
+body .card:has(> .list-head, table.dataTable, table.table-list) > :is(h5, h6),
+body .card:has(> .list-head, table.dataTable, table.table-list) > .card-body > :is(h5, h6):first-child {
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: var(--grid-head-color) !important;
+    border-left: 4px solid var(--admin-primary);
+    padding-left: .5rem;
+}
+
+/* 卡片底部（分頁列）：同樣白底、不加分隔線 */
+body .card:has(> .list-head, table.dataTable, table.table-list) > .card-footer {
+    background-color: transparent;
+    border-top: 0;
+    padding: .25rem 1.5rem 1.25rem;
+}
+
+body .card:has(> .list-head, table.dataTable, table.table-list) > .card-body {
+    padding: 1rem 1.5rem 1.25rem;
+}
+
+/* 表頭：白底、深色粗體，與內容之間一條分隔線 */
+body table.dataTable > thead > tr > th,
+body .table-list > thead > tr > th {
+    background-color: #fff;
+    color: var(--grid-head-color);
+    font-weight: 600;
+    border-bottom: 2px solid var(--grid-card-border);
+    box-shadow: none;
+}
+
+/* 列：斑馬紋（單雙列交錯底色），滑鼠移過加深。
+   Bootstrap 與 DataTables 的條紋 / hover 是用 box-shadow 疊色，這裡關掉，改用底色統一。 */
+body table.dataTable > tbody > tr > *,
+body .table-list > tbody > tr > * {
+    background-color: var(--grid-row-even);
+    box-shadow: none;
+    border-bottom: 1px solid var(--grid-line);
+}
+
+body table.dataTable > tbody > tr:nth-child(odd) > *,
+body .table-list > tbody > tr:nth-child(odd) > * {
+    background-color: var(--grid-row-odd);
+}
+
+body table.dataTable > tbody > tr:hover > *,
+body .table-list > tbody > tr:hover > * {
+    background-color: var(--grid-row-hover);
+}
+
+/* 表格本身不再加外框與直線格線（外框由卡片負責，避免兩層框） */
+body table.dataTable,
+body .table-list {
+    border: 0;
+}
+
+body .table-list.table-bordered > :not(caption) > * > * {
+    border-left-width: 0;
+    border-right-width: 0;
+}
+
+/* ---------- Bootstrap 4 移除後的相容 ---------- */
+/* 舊頁面的 <label> 沒加 form-label，Bootstrap 4 原本給的下邊距保留，表單版面不變 */
+label {
+    display: inline-block;
+    margin-bottom: .5rem;
+}
+
+.form-check-label,
+.input-group label {
+    margin-bottom: 0;
+}
+
+/* 一組單選、勾選用 fieldset 包起來，標題（legend）看起來和一般欄位標題一樣 */
+legend.form-label {
+    float: none;
+    width: auto;
+    font-size: inherit;
+}
+
+/* 欄位說明的問號按鈕（標籤或表頭加 data-help，由 admin-common.js 產生） */
+.help-tip {
+    border: 0;
+    background: none;
+    padding: 0 .25rem;
+    margin-left: .125rem;
+    color: var(--admin-primary);
+    line-height: 1;
+    cursor: help;
+}
+
+.help-tip:focus-visible {
+    outline: 2px solid var(--admin-primary);
+    outline-offset: 1px;
+    border-radius: 50%;
+}
+
+/* ---------- 表格：可以直接修改的儲存格 ---------- */
+.cell-edit {
+    display: inline-block;
+    min-width: 2rem;
+    min-height: 1.4em;
+    border-bottom: 1px dashed var(--admin-field-border);
+    cursor: text;
+}
+
+.cell-edit[contenteditable="true"] {
+    min-width: 6rem;
+    padding: 0 .35rem;
+    border: 1px solid var(--admin-primary);
+    border-radius: var(--bs-border-radius-sm);
+    background: #fff;
+    outline: 0;
+}
+
+/* ---------- 對話框（tHerd.dialog） ---------- */
+/* 內容包在 <form> 裡時，仍然只有中間的內容捲動，標題與按鈕固定 */
+.modal-dialog-scrollable .modal-content > form {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+}
+
+/* 詳細資料：欄位名稱在左、內容在右，窄畫面改成上下 */
+.info-list {
+    display: grid;
+    grid-template-columns: 7em minmax(0, 1fr);
+    gap: .75rem 1rem;
+    margin: 0;
+}
+
+.info-list dt {
+    color: var(--admin-neutral);
+    font-weight: 500;
+}
+
+.info-list dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 575.98px) {
+    .info-list {
+        grid-template-columns: 1fr;
+        gap: .125rem;
+    }
+
+    .info-list dd {
+        margin-bottom: .625rem;
+    }
+}
+
+/* 視窗裡的表格標題不折行，窄螢幕由 .table-responsive 左右捲 */
+.modal .table > thead > tr > th {
+    white-space: nowrap;
+}
+
+/* 視窗內容分段的小標 */
+.dialog-section {
+    margin: 1.5rem 0 .75rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--grid-card-border);
+    font-weight: 700;
+}
+
+/* 金額明細：靠右對齊的項目與金額 */
+.amount-list {
+    display: grid;
+    grid-template-columns: 1fr max-content;
+    gap: .25rem 1.5rem;
+    margin: 0 .5rem .75rem;
+    text-align: right;
+}
+
+.amount-list dt {
+    color: var(--admin-neutral);
+    font-weight: 500;
+}
+
+.amount-list dd {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+}
+
+.amount-list .amount-total {
+    color: var(--admin-ink);
+    font-weight: 700;
+}
+
+/* ---------- 清單展開後的明細 ---------- */
+.child-panel {
+    padding: .5rem .75rem;
+}
+
+.child-panel-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem 1rem;
+    margin-bottom: .5rem;
+}
+
+/* 表格裡的數量欄 */
+.qty-input {
+    width: 6rem;
+}
+
+.text-end > .qty-input {
+    margin-left: auto;
+    text-align: right;
+}
+
+/* 退貨結案：勾選可再販售，再填加回庫存的件數 */
+.restock,
+.restock-qty {
+    display: flex;
+    align-items: center;
+    gap: .25rem .75rem;
+    white-space: nowrap;
+}
+
+.restock {
+    flex-wrap: wrap;
+}
+
+/* 使用者輸入的多行文字，保留換行 */
+.text-prewrap {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}

@@ -1,206 +1,139 @@
-﻿@using tHerdBackend.Core.DTOs.PROD
-@using tHerdBackend.Core.Models
-@model IEnumerable<ProdProductDto>
-
-@section Styles {
-    <style>
-        #dataTable tbody tr:nth-child(even) { background-color: #fff; }
-        #dataTable tbody tr:hover { background-color: #FFF2CC !important; }
-        table thead th {
-            background-color: #652D77 !important;
-            color: #fff !important;
-            position: relative;
-            padding-right: 20px !important;
-            white-space: nowrap;
-        }
-        table.dataTable thead th:nth-child(1),
-        table.dataTable thead tr:first-child th.no-sort-group {
-            cursor: default !important;
-            pointer-events: none !important;
-        }
-        table.dataTable thead th:nth-child(1) .dt-column-order,
-        table.dataTable thead tr:first-child th.no-sort-group .dt-column-order {
-            display: none !important;
-        }
-        .publish-toggle:checked { background-color: #28a745 !important; border-color: #28a745 !important; }
-        #dataTable { border-radius: 0.5rem; overflow: hidden; font-size: 0.95rem; background-color: #ffffff; }
-    </style>
+@using tHerdBackend.Core.DTOs.PROD
+@model ProductOptionsDto
+@{
+    ViewData["Title"] = "商品管理";
 }
 
-<div class="card shadow mb-4">
-    <div class="card-header py-3 d-flex justify-content-between align-items-center">
-        <h6 class="m-0 text-purple2">清單查詢</h6>
-        <a asp-area="PROD" asp-controller="Products" asp-action="Upsert" class="btn btn-sm btn-success shadow-sm">
-            <i class="fas fa-plus fa-sm text-white-50"></i> 新增產品
-        </a>
+<div class="card mb-4">
+    <div class="card-header list-head">
+        <h6 class="m-0">商品清單</h6>
+        <div class="list-actions">
+            <a asp-area="PROD" asp-controller="Products" asp-action="Upsert" data-return class="btn btn-primary">
+                <i class="fa-solid fa-plus me-1"></i>新增商品
+            </a>
+        </div>
     </div>
 
-    <div class="card-body">
-        @* 篩選區 *@
-        <div class="row mb-3 align-items-end">
-            <div class="col-md-3">
-                <label class="form-label fw-bold">品牌</label>
-                <select id="brandFilter" class="form-select">
-                    <option value="">全部</option>
-                    @foreach (var b in (List<LoadBrandOptionDto>)ViewBag.BrandDtos)
-                    {
-                        <option value="@b.BrandId">@b.BrandName</option>
-                    }
-                </select>
+    <div class="card-body list-wait">
+        <div class="list-toolbar list-filter">
+            <div class="list-fields">
+                <div class="list-field list-field-wide">
+                    <label for="keyword">商品名稱</label>
+                    <input type="text" id="keyword" class="form-control" placeholder="輸入部分名稱" maxlength="100">
+                </div>
+                <div class="list-field">
+                    <label for="productId">商品編號</label>
+                    <input type="number" id="productId" class="form-control" min="1">
+                </div>
+                <div class="list-field">
+                    <label for="brandFilter">品牌</label>
+                    <select id="brandFilter" class="form-select">
+                        <option value="">全部</option>
+                        @foreach (var brand in Model.Brands)
+                        {
+                            <option value="@brand.BrandId">@brand.BrandName</option>
+                        }
+                    </select>
+                </div>
+                <div class="list-field">
+                    <label for="typeFilter">分類</label>
+                    <select id="typeFilter" class="form-select">
+                        <option value="">全部</option>
+                        @foreach (var type in Model.Types)
+                        {
+                            <option value="@type.ProductTypeId">@type.Label</option>
+                        }
+                    </select>
+                </div>
+                <div class="list-field">
+                    <label for="publishFilter">上架狀態</label>
+                    <select id="publishFilter" class="form-select">
+                        <option value="">全部</option>
+                        <option value="true">上架</option>
+                        <option value="false">下架</option>
+                    </select>
+                </div>
             </div>
-
-            <div class="col-md-3">
-                <label class="form-label fw-bold">分類</label>
-                <select id="typeFilter" class="form-select">
-                    <option value="">全部</option>
-                    @foreach (var t in (List<ProdProductTypeConfigDto>)ViewBag.TypeDtos)
-                    {
-                        <option value="@t.ProductTypeId">@t.ProductTypeName</option>   <!-- ✅ 改成 Id -->
-                    }
-                </select>
-            </div>
-
-            <div class="col-md-2">
-                <label class="form-label fw-bold">是否上架</label>
-                <select id="publishFilter" class="form-select">
-                    <option value="">全部</option>
-                    <option value="true">上架</option>
-                    <option value="false">下架</option>
-                </select>
-            </div>
-
-            <div class="col-md-2">
-                <label class="form-label fw-bold">商品編號</label>
-                <input type="text" id="productId" class="form-control" placeholder="輸入商品編號">
-            </div>
-
-            <div class="col-md-2">
-                <button id="btnSearch" class="btn btn-primary w-100">
-                    <i class="bi bi-search"></i> 查詢
+            <div class="list-buttons">
+                <button id="btnSearch" type="button" class="btn btn-primary">
+                    <i class="fa-solid fa-magnifying-glass me-1"></i>查詢
                 </button>
             </div>
         </div>
 
-        <!-- 🔹 表格 -->
-        <div class="table-responsive">
-            <table class="display nowrap stripe hover" id="dataTable" width="100%" cellspacing="0">
-                <thead>
-                    <tr>
-                        <th rowspan="2" class="text-center">選項</th>
-                        <th rowspan="2" class="text-center">品牌</th>
-                        <th colspan="4" class="text-center">商品</th>
-                        <th rowspan="2" class="text-center">供應商</th>
-                        <th rowspan="2" class="text-center">是否上架</th>
-                        <th rowspan="2" class="text-center">建檔人員</th>
-                        <th rowspan="2" class="text-center">建檔日期</th>
-                    </tr>
-                    <tr>
-                        <th class="text-center">編號</th>
-                        <th class="text-center">分類</th>
-                        <th class="text-center">簡碼</th>
-                        <th class="text-center">名稱</th>
-                    </tr>
-                </thead>
-            </table>
-        </div>
+        <table id="dataTable" class="w-100">
+            <thead>
+                <tr>
+                    <th>操作</th>
+                    <th>編號</th>
+                    <th>商品名稱</th>
+                    <th>狀態</th>
+                    <th>品牌</th>
+                    <th>分類</th>
+                    <th>簡碼</th>
+                    <th>供應商</th>
+                    <th>建檔人員</th>
+                    <th>建檔日期</th>
+                </tr>
+            </thead>
+        </table>
     </div>
 </div>
 
 @section Scripts {
-@await Html.PartialAsync("_SweetAlertPartial")
-
 <script>
 $(function () {
-    const apiUrl = '@Url.Action("GetProducts", "Products", new { area = "PROD" })';
-    const upsertBase = '@Url.Action("Upsert", "Products", new { area = "PROD" })';
+    const text = (data, type) => type === 'display' ? tHerd.escapeHtml(data || '－') : data;
+    const editUrl = '@Url.Action("Upsert", "Products", new { area = "PROD" })';
+    const fields = {
+        keyword: '#keyword', productId: '#productId', brandId: '#brandFilter',
+        productTypeId: '#typeFilter', isPublished: '#publishFilter'
+    };
 
-    $.fn.dataTable.ext.errMode = 'throw';
-
-    var table = $('#dataTable').DataTable({
-        ajax: {
-            url: apiUrl,
-            type: "GET",
-            data: function (d) {
-                const isPublishedVal = $('#publishFilter').val();
-                const parsedIsPublished = 
-                    isPublishedVal === "" ? null :
-                    isPublishedVal === "true" ? true :
-                    isPublishedVal === "false" ? false : null;
-
-                d.brandId = $('#brandFilter').val();
-                d.productTypeId = $('#typeFilter').val();
-                d.isPublished = parsedIsPublished;
-                d.productId = $('#productId').val();
-                d.pageIndex = (d.start / d.length) + 1;
-                d.pageSize = d.length;
-            },
-            dataSrc: function (json) {
-                console.log("✅ DataTable Response:", json);
-                return json.data || [];
-            }
-        },
+    // 欄位的 name 是排序用的代號，對應 ProductQueryBuilder.BuildOrderClause
+    const table = $('#dataTable').DataTable(Object.assign({
         serverSide: true,
         processing: true,
+        searching: false,
+        order: [[1, 'desc']],
+        ajax: {
+            url: '@Url.Action("GetProducts", "Products", new { area = "PROD" })',
+            data: function (d) {
+                const order = d.order[0];
+                const query = {
+                    draw: d.draw,
+                    pageIndex: d.start / d.length + 1,
+                    pageSize: d.length,
+                    sortBy: order ? d.columns[order.column].name : '',
+                    sortDesc: !!order && order.dir === 'desc'
+                };
+                Object.keys(fields).forEach(name => { query[name] = $(fields[name]).val(); });
+                return query;
+            }
+        },
         columns: [
             {
-                data: null,
-                render: function (data, type, row) {
-                    return `<a href="${upsertBase}?id=${row.productId}" class="btn btn-sm btn-outline-primary">
-                                <i class="bi bi-pencil-square"></i> 編輯
-                            </a>`;
-                }
+                data: 'productId', orderable: false,
+                render: id => `<a href="${editUrl}/${id}" data-return class="btn btn-sm btn-outline-primary"><i class="fa-solid fa-pen-to-square me-1"></i>編輯</a>`
             },
-            { data: "brandName", defaultContent: "-" },
-            { data: "productId" },
+            { data: 'productId', name: 'id' },
+            { data: 'productName', name: 'name', className: 'cell-truncate cell-wide', render: text },
             {
-                data: "productTypeDesc",
-                render: function (data) {
-                    return data && data.length ? data.join(", ") : "-";
-                }
+                data: 'isPublished', name: 'published',
+                render: on => on ? '<span class="badge bg-success">上架</span>' : '<span class="badge bg-secondary">下架</span>'
             },
-            { data: "productCode" },
-            { data: "productName" },
-            { data: "supplierName" },
-            {
-                data: "isPublished",
-                render: function (data) {
-                    const checked = data ? "checked" : "";
-                    return `<div class="form-check form-switch d-flex justify-content-center">
-                                <input type="checkbox" class="form-check-input" ${checked} disabled>
-                            </div>`;
-                }
-            },
-            { data: "creatorNm" },
-            { data: "formateCreatedDate" }
-        ],
-        columnDefs: [
-            { targets: [0, 1], orderable: false },
-            { targets: "_all", className: "text-center align-middle" }
-        ],
-        paging: true,
-        searching: false,
-        ordering: true,
-        language: {
-            processing: "處理中...",
-            loadingRecords: "載入中...",
-            lengthMenu: "每頁顯示 _MENU_ 筆",
-            zeroRecords: "沒有符合的資料",
-            info: "第 _START_ ~ _END_ 筆，共 _TOTAL_ 筆",
-            infoEmpty: "第 0 ~ 0 筆，共 0 筆",
-            infoFiltered: "(從 _MAX_ 筆資料中篩選)",
-            paginate: {
-                first: "第一頁",
-                last: "最後一頁",
-                next: "下一頁",
-                previous: "上一頁"
-            }
-        }
-    });
+            { data: 'brandName', name: 'brand', render: text },
+            { data: 'productTypeName', className: 'cell-truncate', orderable: false, render: text },
+            { data: 'productCode', name: 'code', render: text },
+            { data: 'supplierName', name: 'supplier', render: text },
+            { data: 'creatorNm', orderable: false, render: text },
+            { data: 'formateCreatedDate', name: 'created' }
+        ]
+    }, tHerd.listState('#dataTable', fields)));
 
-    // ✅ 查詢按鈕重新載入表格
-    $('#btnSearch').on('click', function () {
-        console.log('🔍 Reloading table...');
-        table.ajax.reload(null, false);
+    $('#btnSearch').on('click', () => table.ajax.reload());   // 換條件後回到第 1 頁
+    $('#keyword, #productId').on('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); table.ajax.reload(); }
     });
 });
 </script>

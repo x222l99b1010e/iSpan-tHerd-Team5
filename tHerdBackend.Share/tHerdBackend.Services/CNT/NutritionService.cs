@@ -12,10 +12,13 @@ namespace tHerdBackend.Services.CNT
 	/// <summary>
 	/// 營養模組 Service
 	/// 處理 Repository 回傳資料 → DTO 映射
-	/// 修正版：使用 ContentDesc 作為 Description，且使用 GetSampleByIdAsync 查單筆
+	/// 使用 ContentDesc 作為 Description，單筆用 GetSampleByIdAsync 查
 	/// </summary>
 	public class NutritionService : INutritionService
 	{
+		/// <summary>營養素比較一次最多選幾個營養素</summary>
+		private const int MaxCompareAnalytes = 50;
+
 		private readonly INutritionRepository _repo;
 
 		public NutritionService(INutritionRepository repo)
@@ -54,7 +57,7 @@ namespace tHerdBackend.Services.CNT
 			int sampleId,
 			CancellationToken ct = default)
 		{
-			// 🆕 精準查 Sample 基本資料（取代原本從列表搜尋）
+			// 查 Sample 基本資料
 			var sampleRow = await _repo.GetSampleByIdAsync(sampleId, ct);
 			if (sampleRow == null)
 			{
@@ -71,13 +74,13 @@ namespace tHerdBackend.Services.CNT
 				SampleId = sampleRow.SampleId,
 				SampleName = SafeString(CombineName(sampleRow.SampleName, sampleRow.SampleNameEn)),
 				CategoryName = SafeString(sampleRow.CategoryName),
-				Description = SafeString(sampleRow.ContentDesc), // ✅ 使用 ContentDesc
+				Description = SafeString(sampleRow.ContentDesc), // 使用 ContentDesc
 				Nutrients = nutrientsRaw.Select(n => new NutrientDto
 				{
 					Category = SafeString(n.Category),
 					Name = SafeString(n.Name),
 					Unit = SafeString(n.Unit),
-					ValuePer100g = ParseDecimal(n.ValuePer100g)
+					ValuePer100g = (decimal?)n.ValuePer100g
 				}).ToList()
 			};
 
@@ -105,15 +108,6 @@ namespace tHerdBackend.Services.CNT
 			return string.IsNullOrEmpty(s) ? "-" : s;
 		}
 
-		private static decimal ParseDecimal(object? value)
-		{
-			if (value == null) return 0;
-			if (decimal.TryParse(value.ToString(), out var d)) return d;
-			return 0;
-		}
-
-		// 既有：GetSampleListAsync / GetSampleDetailAsync ...
-
 		public Task<IReadOnlyList<FoodCategoryDto>> GetFoodCategoriesAsync(CancellationToken ct = default)
 			=> _repo.GetFoodCategoriesAsync(ct);
 
@@ -125,15 +119,23 @@ namespace tHerdBackend.Services.CNT
 			if (string.IsNullOrWhiteSpace(sampleIds) || string.IsNullOrWhiteSpace(analyteIds))
 				throw new ArgumentException("必須提供 sampleIds 與 analyteIds");
 
+			// 去掉重複與非正數的編號（同一個食材選兩次不算兩個）
 			var sIds = sampleIds.Split(',', StringSplitOptions.RemoveEmptyEntries)
 								.Select(id => int.TryParse(id, out var i) ? i : 0)
 								.Where(i => i > 0)
+								.Distinct()
 								.ToList();
 
 			var aIds = analyteIds.Split(',', StringSplitOptions.RemoveEmptyEntries)
 								 .Select(id => int.TryParse(id, out var i) ? i : 0)
 								 .Where(i => i > 0)
+								 .Distinct()
 								 .ToList();
+
+			if (aIds.Count == 0)
+				throw new ArgumentException("請至少選擇一個營養素。");
+			if (aIds.Count > MaxCompareAnalytes)
+				throw new ArgumentException($"營養素最多選 {MaxCompareAnalytes} 個。");
 
 			// -------------------------------
 			// 2️⃣ 食材數量限制檢查
@@ -147,7 +149,7 @@ namespace tHerdBackend.Services.CNT
 			var data = await _repo.CompareNutritionAsync(sIds, aIds, ct);
 
 			// -------------------------------
-			// 4️⃣ 缺值處理 + 單位分組
+			// 4️⃣ 單位分組（沒有數值的維持 null，不補 0）
 			// -------------------------------
 			var groupedByUnit = data
 				.GroupBy(x => (string)(x.Unit ?? "未知單位"))
@@ -164,12 +166,13 @@ namespace tHerdBackend.Services.CNT
 							values = sIds.Select(sampleId =>
 							{
 								var row = analyteGroup.FirstOrDefault(r => (int)r.SampleId == sampleId);
+								var value = row == null ? (decimal?)null : (decimal?)row.ValuePer100g;
 								return new
 								{
 									sampleId,
 									sampleName = row?.SampleName ?? $"Sample {sampleId}",
-									value = row != null ? (decimal)row.ValuePer100g : 0M,
-									hasData = row != null
+									value,
+									hasData = value != null
 								};
 							}).ToList()
 						})

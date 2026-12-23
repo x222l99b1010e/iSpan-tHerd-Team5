@@ -1,7 +1,9 @@
 ﻿using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
+using tHerdBackend.Core.DTOs.SUP.Brand;
 using tHerdBackend.Core.Interfaces.SUP;
+using tHerdBackend.Services.SUP;
 using tHerdBackend.Core.ValueObjects;
 
 namespace tHerdBackend.SharedApi.Controllers.Module.SUP
@@ -18,13 +20,19 @@ namespace tHerdBackend.SharedApi.Controllers.Module.SUP
 		private readonly ILogisticsService _service;
 		// 注入新的物流綠界服務
 		private readonly IECPayLogisticsService _ecpayLogisticsService;
+		private readonly ECPayLogisticsConfig _logisticsConfig;
+		private readonly ILogger<LogisticsController> _logger;
 
 		public LogisticsController(
 			ILogisticsService service,
-			IECPayLogisticsService ecpayLogisticsService)
+			IECPayLogisticsService ecpayLogisticsService,
+			IOptions<ECPayLogisticsConfig> logisticsConfig,
+			ILogger<LogisticsController> logger)
 		{
 			_service = service;
 			_ecpayLogisticsService = ecpayLogisticsService;
+			_logisticsConfig = logisticsConfig.Value;
+			_logger = logger;
 		}
 
 		#region 查物流
@@ -43,7 +51,8 @@ namespace tHerdBackend.SharedApi.Controllers.Module.SUP
 			}
 			catch (Exception ex)
 			{
-				return Ok(ApiResponse<object>.Fail("系統錯誤：" + ex.Message));
+				_logger.LogError(ex, "查詢物流商失敗");
+				return Ok(ApiResponse<object>.Fail("系統錯誤，請稍後再試"));
 			}
 		}
 
@@ -61,7 +70,8 @@ namespace tHerdBackend.SharedApi.Controllers.Module.SUP
 			}
 			catch (Exception ex)
 			{
-				return Ok(ApiResponse<object>.Fail("系統錯誤：" + ex.Message));
+				_logger.LogError(ex, "查詢物流商失敗");
+				return Ok(ApiResponse<object>.Fail("系統錯誤，請稍後再試"));
 			}
 		}
 
@@ -81,7 +91,8 @@ namespace tHerdBackend.SharedApi.Controllers.Module.SUP
 			}
 			catch (Exception ex)
 			{
-				return Ok(ApiResponse<object>.Fail("系統錯誤：" + ex.Message));
+				_logger.LogError(ex, "查詢物流商失敗");
+				return Ok(ApiResponse<object>.Fail("系統錯誤，請稍後再試"));
 			}
 		}
 
@@ -96,14 +107,20 @@ namespace tHerdBackend.SharedApi.Controllers.Module.SUP
 		[AllowAnonymous] // 測試時方便，正式上線建議需授權
 		public IActionResult GetMapHtml([FromBody] MapRequest request)
 		{
+			if (request == null)
+				return BadRequest("缺少參數");
+			if (!ECPayLogisticsService.AllowedSubTypes.Contains(request.LogisticsSubType ?? ""))
+				return BadRequest("不支援的物流類型");
+			if (request.Device != 0 && request.Device != 1)
+				return BadRequest("裝置類型只能是 0 或 1");
+
 			try
 			{
-				// 定義綠界選完門市後要回傳給你的 API 網址 (必須是外網可存取)
-				// 建議從 Config 讀取 Host，這裡先寫死範例
-				// 如果您用 ngrok，請換成 ngrok 的 https 網址
-				//var callbackUrl = $"{Request.Scheme}://{Request.Host}/api/sup/logistics/map-reply";
-				var callbackUrl = "https://hoarier-jame-intersidereal.ngrok-free.dev/api/sup/logistics/map-reply";
-				
+				// 綠界選完門市後回傳的 API 網址（需外網可連，本機測試請在設定檔填 ngrok 網址）
+				var callbackUrl = string.IsNullOrWhiteSpace(_logisticsConfig.ServerReplyUrl)
+					? $"{Request.Scheme}://{Request.Host}/api/sup/logistics/map-reply"
+					: _logisticsConfig.ServerReplyUrl;
+
 				var html = _ecpayLogisticsService.CreateMapForm(
 					request.LogisticsSubType,
 					request.IsCollection,
@@ -114,9 +131,14 @@ namespace tHerdBackend.SharedApi.Controllers.Module.SUP
 				// 回傳 HTML 給前端，前端可以直接渲染或放入 iframe
 				return Content(html, "text/html");
 			}
+			catch (ArgumentException ex)
+			{
+				return BadRequest(ex.Message);
+			}
 			catch (Exception ex)
 			{
-				return BadRequest($"建立地圖失敗: {ex.Message}");
+				_logger.LogError(ex, "建立物流地圖失敗");
+				return BadRequest("建立地圖失敗，請稍後再試");
 			}
 		}
 
@@ -135,27 +157,32 @@ namespace tHerdBackend.SharedApi.Controllers.Module.SUP
 				var data = formData.ToDictionary(k => k.Key, v => v.Value.ToString());
 
 				// 取得關鍵門市資訊
-				var storeId = data.ContainsKey("CVSStoreID") ? data["CVSStoreID"] : "";
-				var storeName = data.ContainsKey("CVSStoreName") ? data["CVSStoreName"] : "";
-				var address = data.ContainsKey("CVSAddress") ? data["CVSAddress"] : "";
-				var logisticsSubType = data.ContainsKey("LogisticsSubType") ? data["LogisticsSubType"] : "";
+				var storeId = Truncate(data.GetValueOrDefault("CVSStoreID") ?? "", 20);
+				var storeName = Truncate(data.GetValueOrDefault("CVSStoreName") ?? "", 60);
+				var address = Truncate(data.GetValueOrDefault("CVSAddress") ?? "", 200);
+				var logisticsSubType = data.GetValueOrDefault("LogisticsSubType") ?? "";
+				if (!ECPayLogisticsService.AllowedSubTypes.Contains(logisticsSubType))
+					logisticsSubType = "";
 
 				// *重要*：此時使用者的瀏覽器停留在這個 POST 請求上。
 				// 您必須回傳一個 302 Redirect，把使用者帶回您的前端網站。
 				// 這裡示範帶參數回前端 (實際應用可用 Cache/Session 暫存，避免網址過長或洩漏資訊)
 
-				// 假設您的前端接收頁面是 http://localhost:5173/checkout/callback
-				var frontendCallbackUrl = "http://localhost:5173/checkout/callback";
-				var redirectUrl = $"{frontendCallbackUrl}?storeId={storeId}&storeName={System.Net.WebUtility.UrlEncode(storeName)}&address={System.Net.WebUtility.UrlEncode(address)}&type={logisticsSubType}";
+				// 前台接收頁面網址由設定檔決定（ECPay:Logistics:FrontendCallbackUrl）
+				var frontendCallbackUrl = _logisticsConfig.FrontendCallbackUrl;
+				var redirectUrl = $"{frontendCallbackUrl}?storeId={System.Net.WebUtility.UrlEncode(storeId)}&storeName={System.Net.WebUtility.UrlEncode(storeName)}&address={System.Net.WebUtility.UrlEncode(address)}&type={System.Net.WebUtility.UrlEncode(logisticsSubType)}";
 
 				return Redirect(redirectUrl);
 			}
 			catch (Exception ex)
 			{
-				// log error
-				return BadRequest($"處理門市回傳失敗: {ex.Message}");
+				_logger.LogError(ex, "處理門市回傳失敗");
+				return BadRequest("處理門市回傳失敗");
 			}
 		}
+
+		private static string Truncate(string value, int max)
+			=> value.Length <= max ? value : value[..max];
 
 		// DTO for Map Request
 		public class MapRequest
