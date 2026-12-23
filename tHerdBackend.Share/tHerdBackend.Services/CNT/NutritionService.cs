@@ -10,8 +10,8 @@ namespace tHerdBackend.Services.CNT
 	public class NutritionService
 	{
 		public const int MinCompareFoods = 2;
-		public const int MaxCompareFoods = 6;
-		public const int MaxCompareAnalytes = 20;
+		public const int MaxCompareFoods = 8;
+		public const int MaxCompareAnalytes = 16;
 		private const int MaxPageSize = 100;
 		private const int MaxKeywordLength = 100;
 

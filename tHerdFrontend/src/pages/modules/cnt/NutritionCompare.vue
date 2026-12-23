@@ -8,7 +8,7 @@
     <NutrientPicker v-model="analyteIds" :max="MAX_ANALYTES" class="mb-4" />
 
     <div class="text-center mb-4">
-      <button type="button" class="btn btn-lg teal-reflect-button px-5" :disabled="loading || missing !== ''" @click="start">{{ loading ? '分析中…' : '開始比較' }}</button>
+      <button type="button" class="btn btn-lg btn-primary px-5" :disabled="loading || missing !== ''" @click="start">{{ loading ? '分析中…' : '開始比較' }}</button>
       <p v-if="missing" class="small text-muted mt-2 mb-0">{{ missing }}</p>
     </div>
 
@@ -29,8 +29,8 @@ import FoodPicker from '@/components/modules/cnt/nutrition/FoodPicker.vue'
 import NutrientPicker from '@/components/modules/cnt/nutrition/NutrientPicker.vue'
 
 const MIN_FOODS = 2
-const MAX_FOODS = 6
-const MAX_ANALYTES = 12
+const MAX_FOODS = 8
+const MAX_ANALYTES = 16
 
 const route = useRoute()
 const router = useRouter()
