@@ -4,8 +4,8 @@
     <AdPopup />
     <HeroSection />
 
-    <section class="container py-4">
-      <h2 class="h3 fw-bold text-center main-color-green-text mb-3">熱門優惠券</h2>
+    <section class="container py-5">
+      <SectionHeading title="熱門優惠券" />
       <CouponList />
     </section>
 
@@ -13,7 +13,7 @@
     <ProductShowcase />
 
     <section v-if="topBrands.length" class="container py-5">
-      <h2 class="h3 fw-bold text-center main-color-green-text mb-3">銷量 Top 10 品牌</h2>
+      <SectionHeading title="銷量 Top 10 品牌" />
       <BrandCarousel :brands="topBrands" ranked />
     </section>
 
@@ -31,6 +31,7 @@ import BrandCarousel from '@/components/modules/sup/brands/BrandCarousel.vue'
 import CategorySection from '@/components/sections/CategorySection.vue'
 import FeatureSection from '@/components/sections/FeatureSection.vue'
 import HeroSection from '@/components/sections/HeroSection.vue'
+import SectionHeading from '@/components/ui/SectionHeading.vue'
 
 const topBrands = ref([])
 // 讀不到時整區不顯示

@@ -2,10 +2,9 @@
 <template>
   <section class="py-5 bg-light">
     <div class="container">
-      <div class="d-flex justify-content-between align-items-center mb-5 flex-wrap gap-2">
-        <h2 class="mb-0">{{ title }}</h2>
-        <router-link :to="{ name: 'product-hot-rank' }" class="btn btn-outline-primary">查看全部</router-link>
-      </div>
+      <SectionHeading :title="title">
+        <router-link :to="{ name: 'product-hot-rank' }" class="btn btn-sm btn-outline-primary">查看全部</router-link>
+      </SectionHeading>
       <ProductList :products="products" :loading="loading" :error-text="failText" empty-text="目前沒有熱銷商品" @retry="load" />
     </div>
   </section>
@@ -16,6 +15,7 @@ import { onMounted, ref } from 'vue'
 import { errorText } from '@/api/http'
 import { searchProducts } from '@/api/modules/prod/products'
 import ProductList from '@/components/modules/prod/list/ProductList.vue'
+import SectionHeading from '@/components/ui/SectionHeading.vue'
 
 const props = defineProps({
   title: { type: String, default: '熱銷產品' },

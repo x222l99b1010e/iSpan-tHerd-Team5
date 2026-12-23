@@ -1,7 +1,7 @@
 <template>
   <section class="py-5">
     <div class="container">
-      <h2 class="text-center mb-5">在 tHerd 購物</h2>
+      <SectionHeading title="在 tHerd 購物" />
       <div class="row g-4">
         <div v-for="feature in FEATURES" :key="feature.title" class="col-6 col-lg-3">
           <router-link :to="feature.to" class="feature">
@@ -16,6 +16,8 @@
 </template>
 
 <script setup>
+import SectionHeading from '@/components/ui/SectionHeading.vue'
+
 const FEATURES = [
   { title: '滿額免運', text: '看各種配送方式的運費與免運門檻', icon: 'bi-truck', to: '/sup/logistics-info' },
   { title: '7 天退貨', text: '收到商品 7 天內可以申請退換貨', icon: 'bi-arrow-clockwise', to: '/return-policy' },
@@ -40,6 +42,6 @@ const FEATURES = [
 }
 .icon {
   font-size: 3rem;
-  color: #1e8449;
+  color: var(--main-color);
 }
 </style>

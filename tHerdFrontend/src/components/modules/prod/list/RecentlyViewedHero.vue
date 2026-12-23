@@ -1,10 +1,12 @@
 <!-- 最近瀏覽的商品，可以左右捲動 -->
 <template>
   <section v-if="products.length" class="recently-viewed container position-relative">
-    <h2 class="h3 fw-bold text-center mb-4">最近瀏覽的商品</h2>
+    <SectionHeading title="最近瀏覽的商品" />
 
-    <button type="button" class="scroll-btn left" aria-label="往左捲動" @click="scroll(-300)"><i class="bi bi-chevron-left"></i></button>
-    <button type="button" class="scroll-btn right" aria-label="往右捲動" @click="scroll(300)"><i class="bi bi-chevron-right"></i></button>
+    <template v-if="scrollable">
+      <button type="button" class="arrow-button scroll-btn left" aria-label="往左捲動" @click="scroll(-300)"><i class="bi bi-chevron-left"></i></button>
+      <button type="button" class="arrow-button scroll-btn right" aria-label="往右捲動" @click="scroll(300)"><i class="bi bi-chevron-right"></i></button>
+    </template>
 
     <div ref="track" class="scroll-container d-flex flex-nowrap gap-3 overflow-auto px-2 py-1">
       <div v-for="product in products" :key="product.productId" class="card-slot flex-shrink-0">
@@ -15,21 +17,30 @@
 </template>
 
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import ProductCard from '@/components/modules/prod/card/ProductCard.vue'
+import SectionHeading from '@/components/ui/SectionHeading.vue'
 import { RECENTLY_VIEWED_CHANGED, readRecentlyViewed } from '@/utils/recentlyViewed'
 
 const products = ref([])
 const track = ref(null)
+/** 商品放得下時不用顯示左右按鈕 */
+const scrollable = ref(false)
 
 const load = () => (products.value = readRecentlyViewed())
+const measure = () => (scrollable.value = track.value?.scrollWidth > track.value?.clientWidth + 1)
+watch(products, measure, { flush: 'post' })
 const scroll = (left) => track.value.scrollBy({ left, behavior: 'smooth' })
 
 onMounted(() => {
   load()
   window.addEventListener(RECENTLY_VIEWED_CHANGED, load)
+  window.addEventListener('resize', measure)
 })
-onBeforeUnmount(() => window.removeEventListener(RECENTLY_VIEWED_CHANGED, load))
+onBeforeUnmount(() => {
+  window.removeEventListener(RECENTLY_VIEWED_CHANGED, load)
+  window.removeEventListener('resize', measure)
+})
 </script>
 
 <style scoped>
@@ -50,18 +61,6 @@ onBeforeUnmount(() => window.removeEventListener(RECENTLY_VIEWED_CHANGED, load))
   top: 50%;
   transform: translateY(-50%);
   z-index: 10;
-  width: 36px;
-  height: 36px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: white;
-  background: #0f5b5c;
-  border: none;
-  border-radius: 50%;
-}
-.scroll-btn:hover {
-  background: #0b3f40;
 }
 .scroll-btn.left {
   left: -10px;

@@ -1,7 +1,7 @@
 <template>
   <section class="py-5">
     <div class="container">
-      <h2 class="text-center mb-5">商品分類</h2>
+      <SectionHeading title="商品分類" />
       <div class="row g-3 g-md-4">
         <div v-for="category in CATEGORIES" :key="category.productTypeId" class="col-6 col-lg-3">
           <router-link :to="categoryLink(category.slug, category.productTypeId)" class="category">
@@ -15,6 +15,7 @@
 </template>
 
 <script setup>
+import SectionHeading from '@/components/ui/SectionHeading.vue'
 import { CATEGORIES, categoryLink } from '@/constants/navigation'
 </script>
 
@@ -36,7 +37,7 @@ import { CATEGORIES, categoryLink } from '@/constants/navigation'
   transition: all 0.3s ease;
 }
 .category:hover {
-  color: #007083;
+  color: var(--main-color);
   box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
   transform: translateY(-5px);
 }
