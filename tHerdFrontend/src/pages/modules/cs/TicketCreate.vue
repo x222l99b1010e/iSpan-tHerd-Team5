@@ -1,235 +1,170 @@
+<!-- 客服表單，沒有登入也可以送 -->
 <template>
-  <div class="center-narrow py-5">
-    <h3 class="text-center mb-4 main-color-green-text">聯絡客服</h3>
-
-    <form @submit.prevent="submitTicket" class="card p-4 shadow-sm">
-      <!-- 問題分類 -->
-<div class="mb-3">
-  <label class="form-label">問題分類 <span class="text-danger">*</span></label>
-  <select
-    v-model="form.categoryId"
-    class="form-select"
-    :class="{ 'is-invalid': errors.categoryId }"
-  >
-    <option disabled value="">請選擇</option>
-    <option
-      v-for="c in categories"
-      :key="c.categoryId"
-      :value="c.categoryId"
-    >
-      {{ c.categoryName }}
-    </option>
-  </select>
-  <div v-if="errors.categoryId" class="invalid-feedback">
-    {{ errors.categoryId }}
-  </div>
-</div>
-
-<!-- 聯絡信箱 -->
-<div class="mb-3">
-  <label class="form-label">聯絡信箱 <span class="text-danger">*</span></label>
-  <input
-    v-model="form.email"
-    type="email"
-    class="form-control"
-    :class="{ 'is-invalid': errors.email }"
-    placeholder="請輸入您的電子郵件"
-    required
-  />
-  <div class="form-text">客服回覆將寄送至此信箱。</div>
-  <div v-if="errors.email" class="invalid-feedback">
-    {{ errors.email }}
-  </div>
-</div>
-
-<!-- 主旨 -->
-<div class="mb-3">
-  <label class="form-label">主旨 <span class="text-danger">*</span></label>
-  <input
-    v-model="form.subject"
-    class="form-control"
-    :class="{ 'is-invalid': errors.subject }"
-    placeholder="請輸入問題主旨"
-  />
-  <div v-if="errors.subject" class="invalid-feedback">
-    {{ errors.subject }}
-  </div>
-</div>
-
-<!-- 問題描述 -->
-<div class="mb-3">
-  <label class="form-label">問題描述 <span class="text-danger">*</span></label>
-  <textarea
-    v-model="form.messageText"
-    rows="4"
-    class="form-control"
-    :class="{ 'is-invalid': errors.messageText }"
-  ></textarea>
-  <div v-if="errors.messageText" class="invalid-feedback">
-    {{ errors.messageText }}
-  </div>
-</div>
-
-<!-- 上傳附件（不加星號） -->
-<div class="mb-3">
-  <label class="form-label">上傳附件（限 1 張圖片）</label>
-  <input
-    type="file"
-    accept="image/*"
-    @change="onFileChange"
-    class="form-control"
-  />
-  <div v-if="previewUrl" class="text-center mt-3">
-    <img :src="previewUrl" alt="預覽" style="max-width: 200px; border-radius: 8px;" />
-  </div>
-</div>
-
-
-      <div class="text-center">
-        <button class="btn btn-success px-4" type="submit" :disabled="loading">
-          <span v-if="!loading">送出工單</span>
-          <span v-else class="spinner-border spinner-border-sm"></span>
-        </button>
+  <div class="container narrow py-5">
+    <div v-if="sent" class="card border-0 shadow-sm text-center p-4" role="status">
+      <i class="bi bi-check-circle-fill done main-color-green-text" aria-hidden="true"></i>
+      <h1 class="h3 main-color-green-text my-3">已經收到您的問題</h1>
+      <p class="mb-2">客服的回覆會寄到 <strong>{{ sent.email }}</strong></p>
+      <p class="text-muted">表單編號 {{ sent.ticketId }}<template v-if="auth.isAuthenticated">，也可以在「客服紀錄」看回覆與補充說明</template></p>
+      <p v-if="sent.attachmentFailed" class="alert alert-warning">附件圖片沒有存進去，問題內容已經收到。需要看圖片時，客服會再和您聯絡。</p>
+      <div class="d-flex flex-wrap gap-2 justify-content-center">
+        <button type="button" class="btn btn-outline-primary px-4" @click="sent = null">再問一個問題</button>
+        <router-link v-if="auth.isAuthenticated" :to="{ name: 'TicketDetail', params: { id: sent.ticketId } }" class="btn btn-primary px-4">查看這筆紀錄</router-link>
+        <router-link v-else :to="{ name: 'home' }" class="btn btn-primary px-4">回首頁</router-link>
       </div>
-    </form>
+    </div>
+
+    <template v-else>
+      <h1 class="h2 text-center mb-2 main-color-green-text">客服表單</h1>
+      <p class="text-center text-muted">寫下您的問題，客服的回覆會寄到您的信箱。<router-link :to="{ name: 'FaqSearch' }">先看看常見問題</router-link></p>
+
+      <form class="card p-4 shadow-sm" novalidate @submit.prevent="submit">
+        <div class="mb-3">
+          <label class="form-label" for="ticketCategory">問題分類 <span class="text-danger">*</span></label>
+          <select id="ticketCategory" v-model="form.categoryId" class="form-select" :class="{ 'is-invalid': errors.categoryId }">
+            <option value="" disabled>請選擇</option>
+            <option v-for="category in categories" :key="category.categoryId" :value="category.categoryId">{{ category.categoryName }}</option>
+          </select>
+          <div class="invalid-feedback">{{ errors.categoryId }}</div>
+          <div v-if="categoryError" class="text-danger small mt-1">{{ categoryError }} <button type="button" class="btn btn-link btn-sm p-0" @click="loadCategories">重新載入</button></div>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label" for="ticketEmail">聯絡信箱 <span class="text-danger">*</span></label>
+          <input id="ticketEmail" v-model="form.email" type="email" class="form-control" :class="{ 'is-invalid': errors.email }" maxlength="256" autocomplete="email" />
+          <div class="invalid-feedback">{{ errors.email }}</div>
+          <div class="form-text">客服的回覆會寄到這個信箱</div>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label" for="ticketSubject">主旨 <span class="text-danger">*</span></label>
+          <input id="ticketSubject" v-model="form.subject" type="text" class="form-control" :class="{ 'is-invalid': errors.subject }" :maxlength="SUBJECT_MAX" />
+          <div class="invalid-feedback">{{ errors.subject }}</div>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label" for="ticketMessage">問題描述 <span class="text-danger">*</span></label>
+          <textarea id="ticketMessage" v-model="form.message" rows="6" class="form-control" :class="{ 'is-invalid': errors.message }" :maxlength="MESSAGE_MAX" placeholder="和訂單有關的話，請附上訂單編號"></textarea>
+          <div class="invalid-feedback">{{ errors.message }}</div>
+          <div class="form-text text-end">{{ form.message.length }} / {{ MESSAGE_MAX }}</div>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label" for="ticketImage">附上圖片（可以不附，一張，最多 {{ IMAGE_MAX_MB }} MB）</label>
+          <input id="ticketImage" ref="fileInput" type="file" :accept="IMAGE_TYPES" class="form-control" :class="{ 'is-invalid': errors.image }" @change="chooseImage" />
+          <div class="invalid-feedback">{{ errors.image }}</div>
+          <div v-if="preview" class="d-flex align-items-end gap-2 mt-3">
+            <img :src="preview" alt="要附上的圖片" class="preview" />
+            <button type="button" class="btn btn-sm btn-outline-secondary" @click="clearImage">移除圖片</button>
+          </div>
+        </div>
+
+        <div v-if="submitError" class="alert alert-danger" role="alert">{{ submitError }}</div>
+        <button class="btn btn-primary px-5 mx-auto" :disabled="sending">
+          <span v-if="sending" class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>{{ sending ? '送出中…' : '送出' }}
+        </button>
+      </form>
+    </template>
   </div>
 </template>
 
-
 <script setup>
+import { onBeforeUnmount, reactive, ref } from 'vue'
+import { errorText } from '@/api/http'
+import { createTicket, getTicketCategories } from '@/api/modules/cs/tickets'
+import { useAuthStore } from '@/stores/auth'
 
-import { ref, onMounted } from 'vue'
-import { useRouter } from 'vue-router' 
-import { getCategories, createTicket } from '@/api/modules/cs/cstickets'
-import { useAuthStore } from '@/stores/auth' 
+const SUBJECT_MAX = 300
+const MESSAGE_MIN = 5
+const MESSAGE_MAX = 4000
+const IMAGE_MAX_MB = 5
+const IMAGE_TYPES = '.jpg,.jpeg,.png,.gif,.webp,.bmp,.avif'
 
-const auth = useAuthStore() //使用 Auth Store
-const router = useRouter() 
-const loading = ref(false)
-const categories = ref([])
-const previewUrl = ref('')
-const file = ref(null)
-
+const auth = useAuthStore()
+const emptyForm = () => ({ categoryId: '', email: auth.user?.email ?? '', subject: '', message: '' })
+const form = reactive(emptyForm())
 const errors = ref({})
+const submitError = ref('')
+const sending = ref(false)
+const sent = ref(null)
 
-const form = ref({
-  userId: auth.user?.userNumberId || 0,
-  email: '',
-  categoryId: '',
-  subject: '',
-  priority: 2,
-  messageText: ''
-})
-
-// 預覽圖片
-const onFileChange = (e) => {
-  const selected = e.target.files[0]
-  if (!selected) return
-  file.value = selected
-  previewUrl.value = URL.createObjectURL(selected)
-}
-
-// 初始化載入 FAQ 分類
-onMounted(async () => {
-  categories.value = await getCategories()
-})
-
-async function submitTicket() {
-  // 🔹 驗證欄位
-  errors.value = {}
-  if (!form.value.categoryId) errors.value.categoryId = '請選擇問題分類'
-  if (!form.value.email || !/\S+@\S+\.\S+/.test(form.value.email))
-    errors.value.email = '請輸入有效的電子郵件'
-  if (!form.value.subject.trim()) {
-  errors.value.subject = '主旨不可為空白'
-} else if (form.value.subject.trim().length < 2) {
-  errors.value.subject = '主旨至少需2個字以上'
-}
- if (!form.value.messageText.trim()) {
-  errors.value.messageText = '請輸入問題描述'
-} else if (form.value.messageText.trim().length < 5) {
-  errors.value.messageText = '問題描述請至少輸入 5 個字'
-}
-  // 檢查圖片檔案npm install sweetalert2
-
-  if (file.value) {
-    if (!file.value.type.startsWith('image/')) {
-      alert('附件必須是圖片檔案')
-      return
-    }
-    if (file.value.size > 5 * 1024 * 1024) {
-      alert('圖片大小不得超過 5MB')
-      return
-    }
-  }
-
- 
-if (Object.keys(errors.value).length > 0) {
-  // 不跳 Swal，只是把錯誤顯示在欄位下方
-  return
-}
-
+const categories = ref([])
+const categoryError = ref('')
+async function loadCategories() {
+  categoryError.value = ''
   try {
-    loading.value = true
-
-
-    // 使用 FormData 封裝文字 + 檔案
-    const formData = new FormData()
-    formData.append('userId', form.value.userId)
-    formData.append('email', form.value.email) // ✅ 新增這行
-    formData.append('categoryId', form.value.categoryId)
-    formData.append('subject', form.value.subject)
-    formData.append('priority', form.value.priority)
-    formData.append('messageText', form.value.messageText)
-    if (file.value) formData.append('image', file.value) // ✅ 關鍵：加上圖片
-
-    const res = await createTicket(formData)
-    if (res.success) {
-router.push('/cs/ticket/success') // ✅ 跳轉到成功頁面
-  resetForm()
-}
- else {
-      alert(res.message || '建立失敗')
-    }
+    categories.value = await getTicketCategories()
   } catch (err) {
-    console.error(err)
-    alert('伺服器錯誤')
-  } finally {
-    loading.value = false
+    categoryError.value = errorText(err, '問題分類讀取失敗')
   }
 }
+loadCategories()
 
-// 重置表單
-function resetForm() {
-  form.value = {
-    userId: auth.user?.userNumberId || 0,
-    email: '',                   // ✅ 清空 email
-    categoryId: '',
-    subject: '',
-    priority: 2,
-    messageText: ''
+const fileInput = ref(null)
+const image = ref(null)
+const preview = ref('')
+
+function clearImage() {
+  URL.revokeObjectURL(preview.value)
+  preview.value = ''
+  image.value = null
+  if (fileInput.value) fileInput.value.value = ''
+}
+onBeforeUnmount(clearImage)
+
+function chooseImage(event) {
+  const file = event.target.files[0]
+  errors.value.image = ''
+  if (!file) return clearImage()
+  if (!file.type.startsWith('image/') || file.size > IMAGE_MAX_MB * 1024 * 1024) {
+    clearImage()
+    errors.value.image = file.type.startsWith('image/') ? `圖片最多 ${IMAGE_MAX_MB} MB` : '附件只能用圖片檔案'
+    return
   }
+  URL.revokeObjectURL(preview.value)
+  image.value = file
+  preview.value = URL.createObjectURL(file)
+}
 
-  file.value = null
-  previewUrl.value = ''
+function check() {
+  const found = {}
+  if (!form.categoryId) found.categoryId = '請選擇問題分類'
+  if (!/^\S+@\S+$/.test(form.email.trim())) found.email = '請輸入收得到回覆的信箱'
+  if (form.subject.trim().length < 2) found.subject = '主旨至少 2 個字'
+  if (form.message.trim().length < MESSAGE_MIN) found.message = `問題描述至少 ${MESSAGE_MIN} 個字`
+  errors.value = found
+  return !Object.keys(found).length
+}
+
+async function submit() {
+  submitError.value = ''
+  if (sending.value || !check()) return
+  sending.value = true
+  try {
+    const result = await createTicket({ ...form, image: image.value })
+    sent.value = { ...result, email: form.email.trim() }
+    Object.assign(form, emptyForm())
+    clearImage()
+    window.scrollTo({ top: 0 })
+  } catch (err) {
+    submitError.value = errorText(err, '沒有送出去，請稍後再試。填好的內容還在')
+  } finally {
+    sending.value = false
+  }
 }
 </script>
 
 <style scoped>
-.center-narrow {
-  max-width: 600px;
-  margin: auto;
+.narrow {
+  max-width: 640px;
 }
-/* ✳️ 讓紅框顯示更明顯 */
-.is-invalid {
-  border-color: #dc3545 !important;
-  background-color: #fff6f6 !important;
+.done {
+  font-size: 4rem;
+  line-height: 1;
 }
-.invalid-feedback {
-  color: #dc3545;
+.preview {
+  max-width: 200px;
+  max-height: 200px;
+  border-radius: 8px;
 }
-label .text-danger {
-  margin-left: 3px;
-}
-
 </style>

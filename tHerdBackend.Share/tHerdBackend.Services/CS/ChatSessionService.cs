@@ -1,0 +1,121 @@
+using Microsoft.EntityFrameworkCore;
+using tHerdBackend.Core.DTOs.CS;
+using tHerdBackend.Core.Exceptions;
+using tHerdBackend.Core.Utilities;
+using tHerdBackend.Infra.DBSetting;
+using tHerdBackend.Infra.Models;
+
+namespace tHerdBackend.Services.CS
+{
+	/// <summary>
+	/// 即時客服的對話紀錄。會員固定同一段對話；訪客一次一段，第一句話送出時才建立。
+	/// 資料庫只有「會話」與「訊息」兩張表，沒有記是哪位客服回的
+	/// </summary>
+	public class ChatSessionService
+	{
+		private const int MaxMessages = 200;
+		private const int MaxRooms = 100;
+
+		private readonly tHerdDBContext _db;
+
+		public ChatSessionService(tHerdDBContext db) => _db = db;
+
+		private IQueryable<CsChatSession> Sessions => _db.CsChatSessions.Where(s => s.Status == ChatCodes.StatusLive);
+
+		public Task<int?> FindByMemberAsync(int userId, CancellationToken ct = default)
+			=> Sessions.Where(s => s.UserId == userId).OrderByDescending(s => s.SessionId).Select(s => (int?)s.SessionId).FirstOrDefaultAsync(ct);
+
+		/// <summary>訪客的對話還在不在（保留期限過了會刪除）</summary>
+		public Task<bool> IsGuestSessionAsync(int sessionId, CancellationToken ct = default)
+			=> Sessions.AnyAsync(s => s.SessionId == sessionId && s.UserId == null, ct);
+
+		/// <summary>最近的訊息，舊的在前面</summary>
+		public async Task<List<ChatMessageDto>> GetMessagesAsync(int sessionId, CancellationToken ct = default)
+		{
+			var messages = await _db.CsChatMessages.AsNoTracking()
+				.Where(m => m.SessionId == sessionId && m.Session.Status == ChatCodes.StatusLive)
+				.OrderByDescending(m => m.MessageId).Take(MaxMessages)
+				.Select(m => new ChatMessageDto(m.MessageId, m.SenderType == ChatCodes.SenderStaff, m.Message, m.CreatedDate))
+				.ToListAsync(ct);
+			messages.Reverse();
+			return messages;
+		}
+
+		/// <summary>客人說一句話；還沒有對話就建立一段。回傳是哪一段對話</summary>
+		public async Task<(int SessionId, ChatMessageDto Message)> AddFromCustomerAsync(int? sessionId, int? userId, string text, CancellationToken ct = default)
+			=> await _db.InTransactionAsync(async () =>
+			{
+				if (sessionId == null && userId is { } member)
+				{
+					// 會員同時開兩個分頁說第一句話時，只能建立一段
+					await _db.Database.ExecuteSqlAsync($"SELECT SessionId FROM CS_ChatSession WITH (UPDLOCK, HOLDLOCK) WHERE UserId = {member}", ct);
+					sessionId = await FindByMemberAsync(member, ct);
+				}
+				var session = sessionId == null ? null : await Sessions.FirstOrDefaultAsync(s => s.SessionId == sessionId, ct);
+				if (session == null)
+				{
+					session = new CsChatSession { UserId = userId, Channel = ChatCodes.ChannelWeb, Status = ChatCodes.StatusLive, CreatedDate = TaiwanTime.Now };
+					_db.CsChatSessions.Add(session);
+				}
+				var message = await AddAsync(session, ChatCodes.SenderCustomer, text, ct);
+				return (session.SessionId, message);
+			}, ct);
+
+		/// <summary>客服回一句話。回傳這段對話是哪個會員，訪客是 null</summary>
+		public async Task<(int? UserId, ChatMessageDto Message)> AddFromStaffAsync(int sessionId, string text, CancellationToken ct = default)
+		{
+			var session = await Sessions.FirstOrDefaultAsync(s => s.SessionId == sessionId, ct) ?? throw new UserFacingException("這段對話已經不在了，請重新整理");
+			return (session.UserId, await AddAsync(session, ChatCodes.SenderStaff, text, ct));
+		}
+
+		private async Task<ChatMessageDto> AddAsync(CsChatSession session, int sender, string text, CancellationToken ct)
+		{
+			var message = new CsChatMessage { Session = session, SenderType = sender, Message = text, CreatedDate = TaiwanTime.Now };
+			session.RevisedDate = message.CreatedDate;
+			_db.CsChatMessages.Add(message);
+			await _db.SaveChangesAsync(ct);
+			return new ChatMessageDto(message.MessageId, sender == ChatCodes.SenderStaff, text, message.CreatedDate);
+		}
+
+		/// <summary>最近有說話的對話，最新的在前面</summary>
+		public Task<List<ChatRoomDto>> GetRoomsAsync(CancellationToken ct = default)
+			=> RoomsAsync(Sessions.OrderByDescending(s => s.RevisedDate).Take(MaxRooms), ct);
+
+		public async Task<ChatRoomDto> GetRoomAsync(int sessionId, CancellationToken ct = default)
+			=> (await RoomsAsync(Sessions.Where(s => s.SessionId == sessionId), ct)).Single();
+
+		private async Task<List<ChatRoomDto>> RoomsAsync(IQueryable<CsChatSession> sessions, CancellationToken ct)
+		{
+			var rows = await sessions.AsNoTracking()
+				.Select(s => new
+				{
+					s.SessionId,
+					s.UserId,
+					Name = _db.AspNetUsers.Where(u => u.UserNumberId == s.UserId).Select(u => u.LastName + u.FirstName).FirstOrDefault(),
+					Waiting = s.CsChatMessages.Count(m => m.SenderType == ChatCodes.SenderCustomer
+						&& m.MessageId > (s.CsChatMessages.Where(x => x.SenderType == ChatCodes.SenderStaff).Max(x => (int?)x.MessageId) ?? 0)),
+					LastMessage = s.CsChatMessages.OrderByDescending(m => m.MessageId).Select(m => m.Message).FirstOrDefault(),
+					LastTime = s.RevisedDate ?? s.CreatedDate
+				})
+				.ToListAsync(ct);
+			return rows.ConvertAll(s => new ChatRoomDto
+			{
+				SessionId = s.SessionId,
+				UserId = s.UserId,
+				Name = s.UserId is not { } userId ? $"訪客 {s.SessionId}" : string.IsNullOrWhiteSpace(s.Name) ? $"會員 {userId}" : s.Name,
+				WaitingCount = s.Waiting,
+				LastMessage = s.LastMessage,
+				LastTime = s.LastTime
+			});
+		}
+
+		/// <summary>刪掉過了保留期限的訊息，以及因此變空的對話。回傳刪了幾則訊息</summary>
+		public Task<int> DeleteBeforeAsync(DateTime time, CancellationToken ct = default)
+			=> _db.InTransactionAsync(async () =>
+			{
+				var count = await _db.CsChatMessages.Where(m => m.Session.Status == ChatCodes.StatusLive && m.CreatedDate < time).ExecuteDeleteAsync(ct);
+				await Sessions.Where(s => (s.RevisedDate ?? s.CreatedDate) < time && !s.CsChatMessages.Any()).ExecuteDeleteAsync(ct);
+				return count;
+			}, ct);
+	}
+}

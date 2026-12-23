@@ -1,99 +1,47 @@
 <template>
-  <div class="center-narrow py-5">
-    <h3 class="text-center mb-4 main-color-green-text">我的客服紀錄</h3>
-
-    <div v-if="loading" class="text-center my-5">
-      <div class="spinner-border text-success"></div>
+  <AccountLayout title="客服紀錄">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+      <h2 class="h4 fw-bold mb-0">客服紀錄</h2>
+      <router-link :to="{ name: 'TicketCreate' }" class="btn btn-sm btn-primary">填客服表單</router-link>
     </div>
 
-    <div v-else-if="tickets.length === 0" class="text-center text-muted">
-      您尚未建立任何客服工單。
+    <div v-if="errorText" class="alert alert-danger d-flex justify-content-between align-items-center" role="alert">
+      {{ errorText }}
+      <button type="button" class="btn btn-sm btn-outline-danger" @click="load(paged.page)">再試一次</button>
     </div>
+    <p v-else-if="!paged.items.length" class="text-center text-muted py-5">{{ loading ? '載入中…' : '還沒有客服紀錄。登入後送出的客服表單會列在這裡。' }}</p>
 
-    <div v-else>
-      <div v-for="t in tickets" :key="t.ticketId" class="ticket-card mb-3 shadow-sm">
-        <div class="d-flex justify-content-between align-items-center">
-          <h5 class="fw-bold mb-1">{{ t.subject }}</h5>
-<span class="badge" :class="getStatusClass(t.statusText)">
-  {{ t.statusText }}
-</span>
-
+    <div v-else class="d-grid gap-3" :class="{ 'opacity-50': loading }">
+      <router-link v-for="ticket in paged.items" :key="ticket.ticketId" :to="{ name: 'TicketDetail', params: { id: ticket.ticketId } }" class="ticket card shadow-sm text-decoration-none text-body p-3">
+        <div class="d-flex justify-content-between align-items-start gap-3">
+          <span class="fw-bold text-break">{{ ticket.subject }}</span>
+          <span class="badge" :class="ticketBadge(ticket.status)">{{ ticket.status }}</span>
         </div>
-
-        <div class="small text-muted mb-2">
-          <i class="bi bi-calendar-event"></i>
-          {{ formatDate(t.createdDate) }}
-          <span class="mx-2">｜</span>
-          分類：{{ t.categoryName || '未分類' }}
-        </div>
-
-        <p class="mb-0 text-body-secondary small">
-          {{ t.userMessage || '（沒有留下問題描述）' }}
-        </p>
-      </div>
+        <small class="text-muted my-1">{{ formatDateTime(ticket.createdDate) }}　{{ ticket.categoryName }}</small>
+        <span v-if="ticket.lastMessage" class="line-clamp-2 small">{{ ticket.isLastFromStaff ? '客服：' : '' }}{{ ticket.lastMessage }}</span>
+      </router-link>
     </div>
-  </div>
+    <PagerBar v-if="!errorText" :page="paged.page" :page-size="paged.pageSize" :total="paged.total" :disabled="loading" @change="load" />
+  </AccountLayout>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
-import http from '@/api/http'
+import AccountLayout from '@/components/account/AccountLayout.vue'
+import PagerBar from '@/components/ui/PagerBar.vue'
+import { usePagedList } from '@/composables/usePagedList'
+import { formatDateTime } from '@/utils/dateFormat'
+import { ticketBadge } from '@/utils/ticketStatus'
 
-const tickets = ref([])
-const loading = ref(true)
-
-onMounted(async () => {
-  try {
-    const res = await http.get('/cs/cstickets/my')
-    if (res.data?.success) tickets.value = res.data.data
-  } catch (err) {
-    console.error('取得工單清單失敗', err)
-  } finally {
-    loading.value = false
-  }
-})
-
-function formatDate(dt) {
-  return new Date(dt).toLocaleString('zh-TW', { hour12: false })
-}
-function getStatusClass(status) {
-  switch (status) {
-    case '待處理':
-      return 'bg-warning text-dark'
-    case '已回覆':
-      return 'bg-success'
-    case '已結案':
-      return 'bg-secondary'
-    default:
-      return 'bg-light text-dark'
-  }
-}
-
+const { paged, loading, errorText, load } = usePagedList('/cs/tickets', undefined, '客服紀錄讀取失敗')
+load()
 </script>
 
 <style scoped>
-.center-narrow {
-  max-width: 720px;
-  margin: 0 auto;
-}
-
-.ticket-card {
-  background: #fff;
-  border: 1px solid #eaeaea;
+.ticket {
   border-radius: 1rem;
-  padding: 1rem 1.25rem;
-  transition: all 0.25s ease;
+  transition: box-shadow 0.2s ease;
 }
-.ticket-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
-}
-
-.badge.bg-status {
-  background-color: rgb(0, 147, 171);
-}
-
-.main-color-green-text {
-  color: rgb(0, 147, 171);
+.ticket:hover {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12) !important;
 }
 </style>

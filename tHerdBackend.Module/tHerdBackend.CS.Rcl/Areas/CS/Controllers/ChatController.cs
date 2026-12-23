@@ -2,14 +2,15 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
-using tHerdBackend.Core.Abstractions;
+using System.Security.Claims;
 using tHerdBackend.Core.Abstractions.Security;
+using tHerdBackend.Core.DTOs.CS;
 using tHerdBackend.Core.DTOs.USER;
 
 namespace tHerdBackend.CS.Rcl.Areas.CS.Controllers
 {
 	/// <summary>
-	/// 即時客服。聊天室在前台 API，只認 JWT：這裡用登入中的員工身分簽一張給聊天頁連線，
+	/// 即時客服。聊天室在前台 API，只認 JWT：這裡用登入中的員工身分簽一張帶有客服記號的給聊天頁連線，
 	/// 所以後台的 Jwt 設定要和前台 API 相同；聊天室網址是設定檔的 CustomerChat:HubUrl
 	/// </summary>
 	[Area("CS")]
@@ -18,15 +19,13 @@ namespace tHerdBackend.CS.Rcl.Areas.CS.Controllers
 		private readonly UserManager<ApplicationUser> _users;
 		private readonly IJwtTokenService _jwt;
 		private readonly IConfiguration _config;
-		private readonly ICurrentUser _me;
 		private readonly ILogger<ChatController> _logger;
 
-		public ChatController(UserManager<ApplicationUser> users, IJwtTokenService jwt, IConfiguration config, ICurrentUser me, ILogger<ChatController> logger)
+		public ChatController(UserManager<ApplicationUser> users, IJwtTokenService jwt, IConfiguration config, ILogger<ChatController> logger)
 		{
 			_users = users;
 			_jwt = jwt;
 			_config = config;
-			_me = me;
 			_logger = logger;
 		}
 
@@ -34,7 +33,6 @@ namespace tHerdBackend.CS.Rcl.Areas.CS.Controllers
 		public IActionResult Index()
 		{
 			ViewData["HubUrl"] = _config["CustomerChat:HubUrl"];
-			ViewData["StaffId"] = _me.UserNumberId;
 			return View();
 		}
 
@@ -46,7 +44,7 @@ namespace tHerdBackend.CS.Rcl.Areas.CS.Controllers
 			if (user is not { IsActive: true }) return Unauthorized();
 			try
 			{
-				var (token, _, _) = _jwt.Generate(user, await _users.GetRolesAsync(user));
+				var (token, _, _) = _jwt.Generate(user, await _users.GetRolesAsync(user), new Claim(ChatCodes.StaffClaim, "1"));
 				return Json(new { token });
 			}
 			catch (InvalidOperationException ex)

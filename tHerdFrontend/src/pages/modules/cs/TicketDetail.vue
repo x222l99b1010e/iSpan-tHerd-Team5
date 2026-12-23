@@ -1,88 +1,100 @@
 <template>
-  <div class="center-narrow py-5">
-    <h3 class="text-center mb-4 main-color-green-text">工單詳情</h3>
+  <AccountLayout title="客服紀錄">
+    <router-link :to="{ name: 'TicketList' }" class="d-inline-block mb-3">← 回客服紀錄</router-link>
 
-    <div v-if="loading" class="text-center my-5">
-      <div class="spinner-border text-success"></div>
-    </div>
+    <div v-if="loadError" class="alert alert-danger" role="alert">{{ loadError }}</div>
+    <p v-else-if="!ticket" class="text-center text-muted py-5">載入中…</p>
 
-    <div v-else-if="!ticket" class="text-center text-danger">
-      無法載入工單資料。
-    </div>
-
-    <div v-else>
-      <div class="card shadow-sm border-0 rounded-4 p-4 mb-4">
-        <p><b>主旨：</b>{{ ticket.subject }}</p>
-        <p><b>分類：</b>{{ ticket.categoryName }}</p>
-        <p><b>建立時間：</b>{{ formatDate(ticket.createdDate) }}</p>
-      </div>
-
-      <!-- 對話紀錄 -->
-      <div class="chat-box p-3 bg-light rounded-4 shadow-sm mb-3">
-        <div
-          v-for="m in messages"
-          :key="m.messageId"
-          class="mb-3"
-          :class="m.senderType === 1 ? 'text-end' : 'text-start'"
-        >
-          <div
-            :class="[
-              'p-2 rounded-3 d-inline-block',
-              m.senderType === 1
-                ? 'bg-white border text-dark'
-                : 'bg-success text-white'
-            ]"
-          >
-            <!-- 客服回覆是後端過濾過的 HTML；客戶留言是純文字 -->
-            <div v-if="m.senderType === 2" v-html="safeHtml(m.messageText)"></div>
-            <div v-else style="white-space: pre-wrap">{{ m.messageText }}</div>
-          </div>
-          <div class="text-muted small mt-1">{{ formatDate(m.createdDate) }}</div>
+    <template v-else>
+      <div class="card shadow-sm border-0 rounded-4 p-4 mb-3">
+        <div class="d-flex justify-content-between align-items-start gap-3">
+          <h2 class="h5 fw-bold text-break mb-1">{{ ticket.subject }}</h2>
+          <span class="badge" :class="ticketBadge(ticket.status)">{{ ticket.status }}</span>
         </div>
+        <small class="text-muted">表單編號 {{ ticket.ticketId }}　{{ formatDateTime(ticket.createdDate) }}　{{ ticket.categoryName }}</small>
+        <a v-if="ticket.imageUrl" :href="ticket.imageUrl" target="_blank" rel="noopener noreferrer" class="mt-3"><img :src="ticket.imageUrl" alt="附上的圖片" class="attachment" /></a>
       </div>
 
-      <div class="text-center">
-        <router-link to="/cs/tickets" class="btn btn-outline-secondary">返回我的工單</router-link>
+      <div class="bg-light rounded-4 shadow-sm p-3 mb-3">
+        <ChatBubble v-for="message in ticket.messages" :key="message.messageId" :is-mine="!message.isStaff" :time="message.createdDate">
+          <div v-if="message.isStaff" v-html="safeHtml(message.text)"></div>
+          <template v-else>{{ message.text }}</template>
+        </ChatBubble>
       </div>
-    </div>
-  </div>
+
+      <form v-if="ticket.canReply" @submit.prevent="send">
+        <label class="form-label fw-bold" for="ticketFollowUp">補充說明</label>
+        <textarea id="ticketFollowUp" v-model="text" class="form-control" rows="4" :maxlength="MESSAGE_MAX"></textarea>
+        <div v-if="sendError" class="text-danger small mt-1" role="alert">{{ sendError }}</div>
+        <button class="btn btn-primary px-4 mt-2" :disabled="sending || !text.trim()">{{ sending ? '送出中…' : '送出' }}</button>
+      </form>
+      <p v-else class="text-muted">這筆紀錄已經結案。還有問題的話，請<router-link :to="{ name: 'TicketCreate' }">重新填一張客服表單</router-link>。</p>
+    </template>
+  </AccountLayout>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
-import { useRoute } from 'vue-router'
-import http from '@/api/http'
+import { ref, watch } from 'vue'
+import { errorText } from '@/api/http'
+import { addTicketMessage, getTicket } from '@/api/modules/cs/tickets'
+import AccountLayout from '@/components/account/AccountLayout.vue'
+import ChatBubble from '@/components/modules/cs/ChatBubble.vue'
+import { formatDateTime } from '@/utils/dateFormat'
 import { safeHtml } from '@/utils/safeHtml'
+import { toast } from '@/utils/sweetalert'
+import { ticketBadge } from '@/utils/ticketStatus'
 
-const route = useRoute()
-const ticket = ref(null)
-const messages = ref([])
-const loading = ref(true)
+const MESSAGE_MAX = 4000
 
-onMounted(async () => {
-  const id = route.params.id
-  try {
-    const [tRes, mRes] = await Promise.all([
-      http.get(`/cs/cstickets/${id}`),
-      http.get(`/cs/cstickets/${id}/messages`)
-    ])
-    if (tRes.data?.success) ticket.value = tRes.data.data
-    if (mRes.data?.success) messages.value = mRes.data.data
-  } catch (err) {
-    console.error('載入工單失敗', err)
-  } finally {
-    loading.value = false
-  }
+const props = defineProps({
+  id: { type: Number, required: true },
 })
 
-function formatDate(dt) {
-  return new Date(dt).toLocaleString('zh-TW', { hour12: false })
+const ticket = ref(null)
+const loadError = ref('')
+async function load() {
+  const { id } = props
+  try {
+    const data = await getTicket(id)
+    if (id === props.id) ticket.value = data
+  } catch (err) {
+    if (id === props.id) loadError.value = errorText(err, '客服紀錄讀取失敗，請稍後再試')
+  }
+}
+watch(
+  () => props.id,
+  () => {
+    ticket.value = null
+    loadError.value = ''
+    load()
+  },
+  { immediate: true },
+)
+
+const text = ref('')
+const sending = ref(false)
+const sendError = ref('')
+async function send() {
+  if (sending.value) return
+  sending.value = true
+  sendError.value = ''
+  try {
+    await addTicketMessage(props.id, text.value)
+    text.value = ''
+    toast('已經送出，客服會再回覆您')
+    await load()
+  } catch (err) {
+    sendError.value = errorText(err, '沒有送出去，請稍後再試')
+  } finally {
+    sending.value = false
+  }
 }
 </script>
 
 <style scoped>
-.chat-box {
-  max-height: 500px;
-  overflow-y: auto;
+.attachment {
+  max-width: 200px;
+  max-height: 160px;
+  border-radius: 8px;
 }
 </style>

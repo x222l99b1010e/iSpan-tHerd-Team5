@@ -1,81 +1,118 @@
-﻿using tHerdBackend.Core.DTOs.CS;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
+using tHerdBackend.Core.DTOs.CS;
 using tHerdBackend.Core.Exceptions;
-using tHerdBackend.Core.Interfaces.CS;
+using tHerdBackend.Core.Utilities;
+using tHerdBackend.Infra.DBSetting;
+using tHerdBackend.Infra.Models;
 using tHerdBackend.Services.Common;
 
 namespace tHerdBackend.Services.CS
 {
-	/// <summary>
-	/// 前台 FAQ。答案 HTML 前台用 v-html 顯示，讀出時一律經過白名單過濾（舊資料存檔時沒過濾）。
-	/// </summary>
-	public sealed class FaqService : IFaqService
+	/// <summary>前台的常見問題、搜尋與智能客服。後台管理在 FaqAdminService</summary>
+	public class FaqService
 	{
-		public const int MaxKeywordLength = 100;
-		public const int MaxSuggestLimit = 20;
-		public const int MaxSessionKeyLength = 100;
+		private const string CacheKey = "cs:faqs";
+		private static readonly TimeSpan CacheTime = TimeSpan.FromMinutes(1);
 
-		private readonly IFaqRepository _repo;
-		public FaqService(IFaqRepository repo) => _repo = repo;
+		private const int MaxQueryLength = 200;
+		private const int MaxResults = 20;
+		private const int SuggestedCount = 3;
+		private static readonly string[] HumanWords = ["人工", "真人", "客服"];
 
-		public async Task<List<CategoryWithFaqsDto>> GetListAsync()
+		private readonly tHerdDBContext _db;
+		private readonly IMemoryCache _cache;
+
+		public FaqService(tHerdDBContext db, IMemoryCache cache)
 		{
-			var list = await _repo.GetListAsync();
-			foreach (var faq in list.SelectMany(c => c.Faqs))
-				faq.AnswerHtml = HtmlWhitelist.Sanitize(faq.AnswerHtml);
-			return list;
+			_db = db;
+			_cache = cache;
 		}
 
-		public async Task<List<FaqSearchDto>> SearchAsync(string keyword)
-		{
-			keyword = NormalizeKeyword(keyword);
-			if (keyword.Length == 0)
-				return new List<FaqSearchDto>();
+		public async Task<List<FaqGroupDto>> GetGroupsAsync(CancellationToken ct = default)
+			=> (await GetArticlesAsync(ct))
+				.GroupBy(a => (a.CategoryId, a.Faq.CategoryName))
+				.Select(g => new FaqGroupDto(g.Key.CategoryId, g.Key.CategoryName, g.Select(a => a.Faq).ToList()))
+				.ToList();
 
-			var rows = await _repo.SearchAsync(keyword);
-			foreach (var r in rows)
-				r.AnswerHtml = HtmlWhitelist.Sanitize(r.AnswerHtml);
-			return rows;
+		public async Task<List<FaqDto>> SearchAsync(string? keyword, int limit, CancellationToken ct = default)
+			=> (await FindAsync(Clean(keyword), ct)).Take(Math.Clamp(limit, 1, MaxResults)).Select(hit => hit.Faq).ToList();
+
+		/// <summary>智能客服：回答最相關的幾則常見問題，不會假裝已經轉給真人</summary>
+		public async Task<FaqReplyDto> AskAsync(string? message, CancellationToken ct = default)
+		{
+			var text = Clean(message);
+			if (HumanWords.Any(text.Contains))
+				return new FaqReplyDto("要找客服人員的話，可以用即時客服對話，或填寫客服表單，回覆會寄到您的信箱。", [], true);
+			if (FaqMatcher.Parse(text).Terms.Count == 0)
+				return new FaqReplyDto("請告訴我您想問的事，例如「運費多少」「怎麼取消訂單」。", [], false);
+
+			var hits = await FindAsync(text, ct);
+			if (hits.Count == 0)
+				return new FaqReplyDto("找不到相關的常見問題。可以換個說法再問一次，或直接找客服人員。", [], true);
+
+			// 分數差太多的多半只是剛好提到同一個詞
+			var related = hits.Where(hit => hit.Score * 3 >= hits[0].Score).Take(SuggestedCount).Select(hit => hit.Faq).ToList();
+			return new FaqReplyDto("這些常見問題可能有幫助：", related, false);
 		}
 
-		/// <summary>寫入回饋。userNumberId 由呼叫端依登入身分帶入，不採用前端送的值。</summary>
-		public async Task AddFeedbackAsync(FaqFeedbackIn input)
+		/// <summary>記下這則常見問題有沒有幫助。同一個人對同一則只算一次，再按就是改答案</summary>
+		public Task AddFeedbackAsync(int faqId, bool isHelpful, int? userId, string? guestId, CancellationToken ct = default)
 		{
-			if (input is null || input.FaqId <= 0)
-				throw new UserFacingException("找不到該常見問題");
+			if (userId == null && string.IsNullOrEmpty(guestId)) throw new UserFacingException("沒有訪客編號，請重新整理後再試");
+			return _db.InTransactionAsync(async () =>
+			{
+				// 鎖住這一則，同一個人連按兩次才不會變成兩筆
+				if (await _db.CsFaqs.FromSql($"SELECT * FROM CS_Faq WITH (UPDLOCK) WHERE FaqId = {faqId}").AsNoTracking().FirstOrDefaultAsync(ct) is not { IsActive: true })
+					throw new UserFacingException("這則常見問題已經下架了");
 
-			var key = input.ClientSessionKey?.Trim();
-			if (key != null && key.Length > MaxSessionKeyLength)
-				throw new UserFacingException("資料格式不正確");
-			input.ClientSessionKey = string.IsNullOrEmpty(key) ? null : key;
-
-			var affected = await _repo.AddFeedbackAsync(input);
-			if (affected <= 0) throw new UserFacingException("找不到該常見問題");
+				var feedbacks = _db.CsFaqFeedbacks.Where(f => f.FaqId == faqId);
+				feedbacks = userId != null ? feedbacks.Where(f => f.UserId == userId) : feedbacks.Where(f => f.UserId == null && f.ClientSessionKey == guestId);
+				var feedback = await feedbacks.FirstOrDefaultAsync(ct);
+				if (feedback == null)
+				{
+					feedback = new CsFaqFeedback { FaqId = faqId, UserId = userId, ClientSessionKey = userId == null ? guestId : null };
+					_db.CsFaqFeedbacks.Add(feedback);
+				}
+				feedback.IsHelpful = isHelpful;
+				feedback.CreatedDate = TaiwanTime.Now;
+				return await _db.SaveChangesAsync(ct);
+			}, ct);
 		}
 
-		public Task<IEnumerable<FaqSuggestDto>> SuggestAsync(string q, int limit)
+		private static string Clean(string? text)
 		{
-			q = NormalizeKeyword(q);
-			if (q.Length == 0)
-				return Task.FromResult(Enumerable.Empty<FaqSuggestDto>());
-			return _repo.SuggestAsync(q, Math.Clamp(limit, 1, MaxSuggestLimit));
+			var clean = text?.Trim() ?? "";
+			return clean.Length <= MaxQueryLength ? clean : throw new UserFacingException($"請簡短一點，最多 {MaxQueryLength} 字");
 		}
 
-		public async Task<FaqDetailDto?> GetDetailAsync(int id)
+		private async Task<List<(FaqDto Faq, int Score)>> FindAsync(string text, CancellationToken ct)
 		{
-			if (id <= 0) return null;
-			var dto = await _repo.GetDetailAsync(id);
-			if (dto != null) dto.AnswerHtml = HtmlWhitelist.Sanitize(dto.AnswerHtml);
-			return dto;
+			var query = FaqMatcher.Parse(text);
+			return (await GetArticlesAsync(ct))
+				.Select(article => (article.Faq, Score: FaqMatcher.Score(article, query)))
+				.Where(hit => hit.Score > 0)
+				.OrderByDescending(hit => hit.Score)
+				.ToList();
 		}
 
-		// 工單 faqcategory 下拉選單
-		public Task<IEnumerable<FaqCategoryDto>> GetActiveCategoriesAsync()
-			=> _repo.GetActiveCategoriesAsync();
-
-		private static string NormalizeKeyword(string? keyword)
-		{
-			var k = keyword?.Trim() ?? "";
-			return k.Length > MaxKeywordLength ? k[..MaxKeywordLength] : k;
-		}
+		// 數量不多，整份放在記憶體比對；後台改了之後最慢一分鐘看得到
+		private async Task<List<FaqArticle>> GetArticlesAsync(CancellationToken ct)
+			=> (await _cache.GetOrCreateAsync(CacheKey, async entry =>
+			{
+				entry.AbsoluteExpirationRelativeToNow = CacheTime;
+				var rows = await _db.CsFaqs.AsNoTracking()
+					.Where(f => f.IsActive && f.Category.IsActive)
+					.OrderBy(f => f.Category.OrderSeq).ThenBy(f => f.CategoryId).ThenBy(f => f.OrderSeq).ThenBy(f => f.FaqId)
+					.Select(f => new { f.FaqId, f.Title, f.AnswerHtml, f.CategoryId, f.Category.CategoryName, Keywords = f.CsFaqKeywords.Select(k => k.Keyword).ToList() })
+					.ToListAsync(ct);
+				return rows.ConvertAll(f => new FaqArticle(
+					new FaqDto(f.FaqId, f.Title, f.CategoryName, HtmlWhitelist.Sanitize(f.AnswerHtml)),
+					f.CategoryId,
+					FaqMatcher.Normalize(f.Title),
+					FaqMatcher.Normalize(f.CategoryName),
+					FaqMatcher.Normalize(HtmlWhitelist.ToText(f.AnswerHtml)),
+					f.Keywords.Select(k => FaqMatcher.Normalize(k).Trim()).Where(k => k.Length > 0).ToList()));
+			}))!;
 	}
 }

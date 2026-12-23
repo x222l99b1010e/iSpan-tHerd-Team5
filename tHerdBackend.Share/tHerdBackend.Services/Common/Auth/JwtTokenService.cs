@@ -12,16 +12,17 @@ namespace tHerdBackend.Services.Common.Auth
 	public class JwtTokenService : IJwtTokenService
 	{
 		public const string StampClaim = "stamp";
+		public const string UserNumberIdClaim = "user_number_id";
 		private static readonly TimeSpan Lifetime = TimeSpan.FromHours(2);
 
 		private readonly IConfiguration _config;
 
 		public JwtTokenService(IConfiguration config) => _config = config;
 
-		public (string token, DateTime expiresAtUtc, string jti) Generate(ApplicationUser user, IList<string> roles)
+		public (string token, DateTime expiresAtUtc, string jti) Generate(ApplicationUser user, IList<string> roles, params Claim[] extra)
 		{
 			var jwt = _config.GetSection("Jwt");
-			var signingKey = jwt["SigningKey"] ?? throw new InvalidOperationException("Jwt:SigningKey not configured");
+			var signingKey = jwt["SigningKey"] ?? throw new InvalidOperationException("沒有設定 Jwt:SigningKey");
 			var jti = Guid.NewGuid().ToString("N");
 			var claims = new List<Claim>
 			{
@@ -29,10 +30,11 @@ namespace tHerdBackend.Services.Common.Auth
 				new("sub", user.Id),
 				new("email", user.Email ?? string.Empty),
 				new("name", $"{user.LastName}{user.FirstName}"),
-				new("user_number_id", user.UserNumberId.ToString()),
+				new(UserNumberIdClaim, user.UserNumberId.ToString()),
 				new(StampClaim, Fingerprint(user.SecurityStamp))
 			};
 			claims.AddRange(roles.Select(role => new Claim("role", role)));
+			claims.AddRange(extra);
 
 			var now = DateTime.UtcNow;
 			var token = new JwtSecurityToken(
