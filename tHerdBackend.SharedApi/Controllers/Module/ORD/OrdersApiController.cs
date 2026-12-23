@@ -3,7 +3,8 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using tHerdBackend.Infra.Models;
-using tHerdBackend.Services.Common; // ICurrentUserService
+using tHerdBackend.Services.Common;
+using tHerdBackend.Services.ORD;
 
 namespace tHerdBackend.ORD.Rcl.Areas.ORD.ApiControllers
 {
@@ -35,6 +36,7 @@ namespace tHerdBackend.ORD.Rcl.Areas.ORD.ApiControllers
 				.ToListAsync();
 
 			var rmaOrderIds = await _db.OrdReturnRequests
+				.Where(r => r.Order.UserNumberId == userNumberId)
 				.Select(r => r.OrderId)
 				.Distinct()
 				.ToListAsync();
@@ -54,6 +56,7 @@ namespace tHerdBackend.ORD.Rcl.Areas.ORD.ApiControllers
 				revisedDate = o.RevisedDate,          
 				deliveredDate = o.DeliveredDate,
 				trackingNumber = o.TrackingNumber,
+				canPay = OrderStatusRules.CanPay(o.PaymentStatus, o.OrderStatusId),
 				hasRmaRequest = rmaOrderIds.Contains(o.OrderId),
 				canReturn = o.DeliveredDate.HasValue &&
 							(DateTime.Now - o.DeliveredDate.Value).TotalDays < 7 &&

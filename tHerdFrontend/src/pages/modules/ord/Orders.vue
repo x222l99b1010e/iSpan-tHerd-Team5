@@ -48,6 +48,15 @@
                     <strong class="main-color-green-text">NT$ {{ order.totalAmount.toLocaleString() }}</strong>
                   </div>
                   
+                  <div class="mb-2 d-flex flex-wrap gap-2">
+                    <span :class="getPaymentStatusClass(order.paymentStatus)" class="px-3 py-2">
+                      {{ getPaymentStatusText(order.paymentStatus) }}
+                    </span>
+                    <span :class="getOrderStatusClass(order.orderStatusId)" class="px-3 py-2">
+                      {{ getOrderStatusText(order.orderStatusId) }}
+                    </span>
+                  </div>
+
                   <div v-if="order.trackingNumber" class="text-muted" style="font-size: 0.9rem;">
                     <i class="bi bi-truck me-2"></i>物流單號: {{ order.trackingNumber }}
                   </div>
@@ -55,6 +64,16 @@
                 
                 <div class="col-md-5">
                   <div class="d-flex flex-column gap-2 align-items-stretch">
+                    <button
+                      v-if="order.canPay"
+                      type="button"
+                      class="btn orange-submit-btn fs-5"
+                      :disabled="payingOrderNo !== null"
+                      @click="pay(order)">
+                      <span v-if="payingOrderNo === order.orderNo" class="spinner-border spinner-border-sm me-2"></span>
+                      <i v-else class="bi bi-credit-card me-2"></i>去付款
+                    </button>
+
                     <button class="btn teal-reflect-button fs-5" @click="viewDetail(order.orderId)">
                       <i class="bi bi-eye me-2"></i>查看詳情
                     </button>
@@ -477,9 +496,11 @@
 <script>
 import { Modal } from 'bootstrap';
 import { http } from '@/api/http';
+import { submitEcpayForm } from '@/utils/ecpay';
+import { error as showError } from '@/utils/sweetalert';
 
 export default {
-  name: 'Orders',
+  name: 'OrdersPage',
   data() {
     return {
       activeTab: 'orders',
@@ -501,7 +522,8 @@ export default {
       rmaCurrentPage: 1,
       rmaPageSize: 10,
       pageInputRma: 1,
-      highlightRmaId: null
+      highlightRmaId: null,
+      payingOrderNo: null
     };
   },
   computed: {
@@ -572,7 +594,11 @@ export default {
     }
   },
   mounted() {
+    window.addEventListener('pageshow', this.onPageShow);
     this.loadOrders();
+  },
+  beforeUnmount() {
+    window.removeEventListener('pageshow', this.onPageShow);
   },
   methods: {
     async loadOrders() {
@@ -587,6 +613,25 @@ export default {
         alert('載入訂單失敗: ' + (err.response?.data || err.message));
       } finally {
         this.loading = false;
+      }
+    },
+    // 從綠界按上一頁回來時，瀏覽器會還原離開前的畫面，要重新讀付款狀態
+    onPageShow(event) {
+      if (!event.persisted) return;
+      this.payingOrderNo = null;
+      this.loadOrders();
+    },
+    async pay(order) {
+      if (this.payingOrderNo) return;
+      this.payingOrderNo = order.orderNo;
+      try {
+        const { data } = await http.post('/ord/payment/ecpay/create', { orderNo: order.orderNo });
+        submitEcpayForm(data.data);
+      } catch (err) {
+        console.error('無法前往付款:', err);
+        this.payingOrderNo = null;
+        await showError(err.response?.data?.message || '目前無法付款，請稍後再試');
+        this.loadOrders();
       }
     },
     async viewDetail(orderId) {
@@ -757,7 +802,10 @@ export default {
     getPaymentStatusText(status) {
       const map = {
         pending: '待付款',
+        auth: '已授權',
         paid: '已付款',
+        failed: '付款失敗',
+        refunding: '退款中',
         refunded: '已退款',
         cancelled: '已取消'
       };
@@ -766,7 +814,10 @@ export default {
     getPaymentStatusClass(status) {
       const map = {
         pending: 'badge orange-badge',
+        auth: 'badge bg-info',
         paid: 'badge bg-success',
+        failed: 'badge bg-danger',
+        refunding: 'badge badge-teal',
         refunded: 'badge bg-info',
         cancelled: 'badge bg-secondary'
       };
