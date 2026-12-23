@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using tHerdBackend.Core.DTOs.Common;
 using tHerdBackend.Core.DTOs.ORD;
 using tHerdBackend.Core.Exceptions;
@@ -16,8 +17,13 @@ namespace tHerdBackend.Services.ORD
 		private const string NotFound = "找不到這張訂單";
 
 		private readonly tHerdDBContext _db;
+		private readonly int _unpaidCancelDays;
 
-		public MemberOrderService(tHerdDBContext db) => _db = db;
+		public MemberOrderService(tHerdDBContext db, IOptions<OrderSettings> settings)
+		{
+			_db = db;
+			_unpaidCancelDays = settings.Value.UnpaidCancelDays;
+		}
 
 		/// <summary>一張訂單，加上判斷能不能退換貨要的資料</summary>
 		private sealed class OrderFacts
@@ -86,7 +92,7 @@ namespace tHerdBackend.Services.ORD
 			=> await Facts(OrdersOf(userNumberId).Where(o => o.OrderId == orderId)).FirstOrDefaultAsync(ct)
 				?? throw new UserFacingException(NotFound);
 
-		private static T Fill<T>(T dto, OrderFacts facts, DateTime today) where T : MemberOrderRowDto
+		private T Fill<T>(T dto, OrderFacts facts, DateTime today) where T : MemberOrderRowDto
 		{
 			var order = facts.Order;
 			dto.OrderId = order.OrderId;
@@ -99,6 +105,7 @@ namespace tHerdBackend.Services.ORD
 			dto.DeliveredDate = order.DeliveredDate;
 			dto.TrackingNumber = order.TrackingNumber;
 			dto.CanPay = OrderStatusRules.CanPay(order.PaymentStatus, order.OrderStatusId);
+			if (dto.CanPay && _unpaidCancelDays > 0 && order.CreatedDate.AddDays(_unpaidCancelDays) is var deadline && deadline > TaiwanTime.Now) dto.PayBefore = deadline;
 			dto.HasReturns = facts.HasReturns;
 			dto.CanReturn = facts.WhyNoReturn(today) == null;
 			if (order.DeliveredDate is { } delivered)

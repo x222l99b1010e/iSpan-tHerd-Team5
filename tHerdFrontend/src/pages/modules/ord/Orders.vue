@@ -33,7 +33,7 @@
             <div class="card-body p-4">
               <div class="row align-items-center g-3">
                 <div class="col-md-7">
-                  <h3 class="mb-3 fw-bold main-color-green-text">訂單號碼：{{ order.orderNo }}</h3>
+                  <h2 class="h3 mb-3 fw-bold main-color-green-text">訂單號碼：{{ order.orderNo }}</h2>
                   <div class="mb-2 text-muted"><i class="bi bi-calendar3 me-2"></i>訂購日期：{{ formatDate(order.createdDate) }}</div>
                   <div class="mb-3 fs-5">
                     <i class="bi bi-currency-dollar me-2 text-muted"></i>總金額：
@@ -51,6 +51,9 @@
                     <span v-if="payingOrderNo === order.orderNo" class="spinner-border spinner-border-sm me-2"></span>
                     <i v-else class="bi bi-credit-card me-2"></i>去付款
                   </button>
+                  <div v-if="order.payBefore" class="text-center fw-semibold deadline">
+                    <i class="bi bi-clock-history me-1"></i>請在 {{ formatDateTime(order.payBefore) }} 前付款，過了會自動取消
+                  </div>
                   <button type="button" class="btn teal-reflect-button fs-5" @click="detailModal.open(order.orderId)">
                     <i class="bi bi-eye me-2"></i>查看詳情
                   </button>
@@ -92,7 +95,7 @@ import OrderStatusTag from '@/components/modules/ord/OrderStatusTag.vue'
 import ReturnFormModal from '@/components/modules/ord/ReturnFormModal.vue'
 import ReturnList from '@/components/modules/ord/ReturnList.vue'
 import { usePagedList } from '@/composables/usePagedList'
-import { formatDate } from '@/utils/dateFormat'
+import { formatDate, formatDateTime } from '@/utils/dateFormat'
 import { submitEcpayForm } from '@/utils/ecpay'
 import { formatPrice } from '@/utils/productUtils'
 import { error as showError } from '@/utils/sweetalert'

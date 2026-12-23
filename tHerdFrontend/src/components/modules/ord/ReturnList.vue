@@ -22,7 +22,7 @@
         <div class="card-body p-4">
           <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
             <div>
-              <h3 class="mb-2 fw-bold main-color-green-text fs-4">申請單號：{{ request.rmaId }}</h3>
+              <h2 class="mb-2 fw-bold main-color-green-text fs-4">申請單號：{{ request.rmaId }}</h2>
               <p class="mb-0 text-muted fs-5"><i class="bi bi-receipt me-2"></i>訂單號碼：{{ request.orderNo }}</p>
             </div>
             <OrderStatusTag kind="return" :code="request.status" class="fs-5 rounded-pill" />
