@@ -1,6 +1,4 @@
-using System.Globalization;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 using tHerdBackend.Core.DTOs.Common;
 using tHerdBackend.Core.DTOs.ORD;
 using tHerdBackend.Core.Exceptions;
@@ -21,15 +19,15 @@ namespace tHerdBackend.Services.ORD
 		private readonly IOrderCalculationService _calculation;
 		private readonly OrderPlacer _placer;
 		private readonly IECPayService _ecpay;
-		private readonly OrderSettings _settings;
+		private readonly ShippingOptionsService _shipping;
 
-		public CartService(tHerdDBContext db, IOrderCalculationService calculation, OrderPlacer placer, IECPayService ecpay, IOptions<OrderSettings> settings)
+		public CartService(tHerdDBContext db, IOrderCalculationService calculation, OrderPlacer placer, IECPayService ecpay, ShippingOptionsService shipping)
 		{
 			_db = db;
 			_calculation = calculation;
 			_placer = placer;
 			_ecpay = ecpay;
-			_settings = settings.Value;
+			_shipping = shipping;
 		}
 
 		#region 購物車
@@ -121,15 +119,7 @@ namespace tHerdBackend.Services.ORD
 			=> _db.OrdShoppingCartItems.Where(i => i.Cart.UserNumberId == userNumberId && i.SkuId != null);
 
 		private async Task<List<CartLogisticsDto>> LogisticsAsync(CancellationToken ct)
-		{
-			var ids = _settings.CheckoutLogisticsIds.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
-				.Select(id => int.Parse(id, CultureInfo.InvariantCulture)).ToList();
-			return await _db.SupLogistics.AsNoTracking()
-				.Where(l => ids.Contains(l.LogisticsId) && l.IsActive)
-				.OrderBy(l => l.LogisticsId)
-				.Select(l => new CartLogisticsDto(l.LogisticsId, l.ShippingMethod + "（" + l.LogisticsName + "）"))
-				.ToListAsync(ct);
-		}
+			=> (await _shipping.ListAsync(ct)).ConvertAll(l => new CartLogisticsDto(l.LogisticsId, $"{l.ShippingMethod}（{l.LogisticsName}）"));
 
 		#endregion
 

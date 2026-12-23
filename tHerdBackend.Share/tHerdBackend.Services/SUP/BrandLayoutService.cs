@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using tHerdBackend.Core.DTOs.Common;
+using tHerdBackend.Core.DTOs.SUP.Brand;
 using tHerdBackend.Core.DTOs.SUP.BrandLayout;
 using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Interfaces.SUP;
@@ -47,38 +48,28 @@ namespace tHerdBackend.Services.SUP
 
 		#region 查詢
 
-		public async Task<BrandLayoutDto?> GetActiveLayoutAsync(int brandId, CancellationToken ct = default)
+		public async Task<BrandPageLayoutDto> GetPublishedAsync(int brandId, CancellationToken ct = default)
 		{
-			var layout = await _db.SupBrandLayoutConfigs.AsNoTracking()
-				.Where(l => l.BrandId == brandId && l.IsActive)
-				.Select(l => new BrandLayoutDto
-				{
-					LayoutId = l.LayoutId,
-					BrandId = l.BrandId,
-					LayoutJson = l.LayoutJson,
-					LayoutVersion = l.LayoutVersion,
-					IsActive = l.IsActive,
-					Creator = l.Creator,
-					CreatedDate = l.CreatedDate,
-					Reviser = l.Reviser,
-					RevisedDate = l.RevisedDate
-				})
-				.FirstOrDefaultAsync(ct);
-			if (layout == null) return null;
+			var active = await _db.SupBrandLayoutConfigs.AsNoTracking()
+				.Where(l => l.BrandId == brandId && l.IsActive).Select(l => l.LayoutJson).FirstOrDefaultAsync(ct);
+			if (active == null)
+			{
+				// 舊資料存檔時沒有過濾，顯示前再過濾一次
+				var legacy = await LegacyAccordionsAsync(brandId, ct);
+				return new BrandPageLayoutDto(null, new(), legacy
+					.GroupBy(c => c.ContentTitle ?? "")
+					.OrderBy(g => g.Min(c => c.ContentId))
+					.Select(g => new BrandHighlightDto(g.Key, g.Select(c => HtmlWhitelist.Sanitize(c.Content)).ToList()))
+					.ToList());
+			}
 
-			// 前台逐一讀每個區塊的內容，有一個讀不到整個版面就不顯示，所以先去掉關閉的區塊
-			var items = Parse(layout.LayoutJson);
-			var accordionIds = IdsOf(items, BrandBlockTypes.Accordion);
-			var articleIds = IdsOf(items, BrandBlockTypes.Article);
-			var accordions = await _db.SupBrandAccordionContents
-				.Where(c => c.BrandId == brandId && c.IsActive && accordionIds.Contains(c.ContentId)).Select(c => c.ContentId).ToListAsync(ct);
-			var articles = await _db.SupBrandArticles
-				.Where(c => c.BrandId == brandId && c.IsActive && articleIds.Contains(c.ContentId)).Select(c => c.ContentId).ToListAsync(ct);
-
-			layout.LayoutJson = JsonSerializer.Serialize(items.Where(i =>
-				i.Is(BrandBlockTypes.Accordion) ? accordions.Contains(i.ContentId)
-				: !i.Is(BrandBlockTypes.Article) || articles.Contains(i.ContentId)), JsonOptions);
-			return layout;
+			var blocks = await ReadBlocksAsync(brandId, Parse(active), ct);
+			var link = blocks.Find(b => b.Type == BrandBlockTypes.Banner)?.LinkUrl?.Trim();
+			return new BrandPageLayoutDto(
+				!string.IsNullOrEmpty(link) && SafeLink.IsAllowed(link) ? link : null,
+				blocks.Where(b => b.Type != BrandBlockTypes.Banner && b.IsActive)
+					.Select(b => new BrandBlockDto(b.Type, b.ContentId, b.Title ?? "", b.Content ?? "")).ToList(),
+				new());
 		}
 
 		public async Task<BrandLayoutListDto?> GetListAsync(int brandId, CancellationToken ct = default)

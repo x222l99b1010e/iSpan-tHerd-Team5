@@ -11,10 +11,5 @@
 		/// <param name="device">裝置類型 (0: PC, 1: Mobile)</param>
 		/// <returns>自動送出的 HTML Form 字串</returns>
 		string CreateMapForm(string logisticsSubType, bool isCollection, string serverReplyUrl, int device = 0);
-
-		/// <summary>
-		/// (未來擴充) 驗證物流相關的 CheckMacValue (使用 MD5)
-		/// </summary>
-		bool ValidateLogisticsCheckMacValue(Dictionary<string, string> parameters);
 	}
 }

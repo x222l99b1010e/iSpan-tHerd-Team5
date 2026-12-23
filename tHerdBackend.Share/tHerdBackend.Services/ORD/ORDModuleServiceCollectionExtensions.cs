@@ -9,7 +9,6 @@ namespace tHerdBackend.Services.ORD
 	{
 		public static IServiceCollection AddORDModule(this IServiceCollection services, IConfiguration configuration)
 		{
-			services.AddHttpClient();
 			services.AddHttpContextAccessor();
 
 			services.Configure<ECPayConfigDTO>(configuration.GetSection("ECPay:Payment"));
@@ -18,6 +17,7 @@ namespace tHerdBackend.Services.ORD
 			services.AddScoped<IReturnAdminService, ReturnAdminService>();
 			services.AddScoped<IMemberOrderService, MemberOrderService>();
 			services.AddScoped<IOrderCalculationService, OrderCalculationService>();
+			services.AddScoped<ShippingOptionsService>();
 			services.AddScoped<OrderPlacer>();
 			services.AddScoped<ITestOrderService, TestOrderService>();
 			services.AddScoped<ICartService, CartService>();

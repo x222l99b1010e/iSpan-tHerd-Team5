@@ -1,4 +1,5 @@
 using tHerdBackend.Core.DTOs.Common;
+using tHerdBackend.Core.DTOs.SUP.Brand;
 using tHerdBackend.Core.DTOs.SUP.BrandLayout;
 
 namespace tHerdBackend.Core.Interfaces.SUP
@@ -9,8 +10,8 @@ namespace tHerdBackend.Core.Interfaces.SUP
 	/// </summary>
 	public interface IBrandLayoutService
 	{
-		/// <summary>前台用：啟用中的版面，已去掉關閉的區塊；沒有啟用的版本時為 null</summary>
-		Task<BrandLayoutDto?> GetActiveLayoutAsync(int brandId, CancellationToken ct = default);
+		/// <summary>前台用：啟用中的版面，不含關閉的區塊；沒有啟用任何版本時改回舊的重點說明</summary>
+		Task<BrandPageLayoutDto> GetPublishedAsync(int brandId, CancellationToken ct = default);
 
 		Task<BrandLayoutListDto?> GetListAsync(int brandId, CancellationToken ct = default);
 

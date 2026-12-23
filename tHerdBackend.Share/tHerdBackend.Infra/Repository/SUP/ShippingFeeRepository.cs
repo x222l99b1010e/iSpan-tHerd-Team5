@@ -42,15 +42,5 @@ namespace tHerdBackend.Infra.Repository.SUP
 				if (needDispose) conn.Dispose();
 			}
 		}
-
-		public async Task<bool> LogisticsExistsAsync(int logisticsId, CancellationToken ct = default)
-		{
-			using var conn = _factory.Create();
-
-			const string sql = "SELECT COUNT(1) FROM SUP_Logistics WHERE LogisticsId = @LogisticsId";
-			var count = await conn.ExecuteScalarAsync<int>(sql, new { LogisticsId = logisticsId });
-
-			return count > 0;
-		}
 	}
 }

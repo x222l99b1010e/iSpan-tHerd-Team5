@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using tHerdBackend.Core.DTOs.ORD;
 using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Interfaces.MKT;
+using tHerdBackend.Core.Interfaces.SUP;
 using tHerdBackend.Core.Utilities;
 using tHerdBackend.Infra.Helpers;
 using tHerdBackend.Infra.Models;
@@ -20,7 +21,7 @@ namespace tHerdBackend.Services.ORD
 	public class OrderCalculationService : IOrderCalculationService
 	{
 		private const int DefaultLogisticsId = 1000;
-		private const decimal FreeShippingThreshold = 1500;
+		public const decimal FreeShippingThreshold = 1500;
 
 		private readonly tHerdDBContext _db;
 		private readonly IMktPromotionService _coupons;
