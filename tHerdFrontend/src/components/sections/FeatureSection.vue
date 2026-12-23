@@ -1,76 +1,45 @@
-<!--
-  FeatureSection.vue - 服務特色展示組件
-  功能：展示服務特色和優勢，建立競爭優勢
-  特色：圖標展示、簡潔布局、響應式設計
-  用途：用於首頁、關於我們頁面等需要展示服務優勢的區域
--->
 <template>
-  <!-- 服務特色區塊容器 -->
-  <section class="features-section py-5">
+  <section class="py-5">
     <div class="container">
-      <!-- 區塊標題 -->
-      <h2 class="text-center mb-5">{{ title }}</h2>
-      <!-- 特色項目網格 -->
+      <h2 class="text-center mb-5">在 tHerd 購物</h2>
       <div class="row g-4">
-        <!-- 遍歷特色數據，生成特色項目 -->
-        <div
-          v-for="feature in features"
-          :key="feature.id"
-          class="col-lg-3 col-md-6"
-        >
-          <!-- 特色項目 -->
-          <div class="feature-item text-center">
-            <!-- 特色圖標 -->
-            <div class="feature-icon">
-              <i :class="feature.icon"></i>
-            </div>
-            <!-- 特色標題 -->
-            <h5>{{ feature.title }}</h5>
-            <!-- 特色描述 -->
-            <p>{{ feature.description }}</p>
-          </div>
+        <div v-for="feature in FEATURES" :key="feature.title" class="col-6 col-lg-3">
+          <router-link :to="feature.to" class="feature">
+            <i class="bi icon" :class="feature.icon"></i>
+            <h3 class="h5">{{ feature.title }}</h3>
+            <p class="mb-0">{{ feature.text }}</p>
+          </router-link>
         </div>
       </div>
     </div>
   </section>
 </template>
 
-<script>
-/**
- * FeatureSection.vue 組件配置
- * 功能：可重用的服務特色展示組件
- * 特色：支持動態特色數據、圖標展示、簡潔布局
- */
-export default {
-  name: 'FeatureSection', // 組件名稱
-
-  /**
-   * Props定義 - 組件的可配置屬性
-   */
-  props: {
-    // 區塊標題
-    title: {
-      type: String,
-      default: '為什麼選擇 tHerd',
-    },
-    // 特色數據數組
-    features: {
-      type: Array,
-      required: true, // 必須提供特色數據
-      default: () => [], // 默認為空數組
-    },
-  },
-};
+<script setup>
+const FEATURES = [
+  { title: '滿額免運', text: '看各種配送方式的運費與免運門檻', icon: 'bi-truck', to: '/sup/logistics-info' },
+  { title: '7 天退貨', text: '收到商品 7 天內可以申請退換貨', icon: 'bi-arrow-clockwise', to: '/return-policy' },
+  { title: '客服中心', text: '先查常見問題，查不到再找客服', icon: 'bi-headset', to: '/cs/faq' },
+  { title: '營養資料庫', text: '查詢並比較各種食材的營養成分', icon: 'bi-clipboard-data', to: '/cnt/nutrition' },
+]
 </script>
 
 <style scoped>
-.feature-item {
-  padding: 2rem 1rem;
+.feature {
+  display: block;
+  height: 100%;
+  padding: 1.5rem 0.75rem;
+  color: #212529;
+  text-align: center;
+  text-decoration: none;
+  border-radius: 1rem;
+  transition: background-color 0.2s ease;
 }
-
-.feature-icon {
+.feature:hover {
+  background: #f2f9fa;
+}
+.icon {
   font-size: 3rem;
-  color: #28a745;
-  margin-bottom: 1rem;
+  color: #1e8449;
 }
 </style>

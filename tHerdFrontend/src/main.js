@@ -1,39 +1,19 @@
-import './assets/main.css'
 import 'bootstrap/dist/css/bootstrap.min.css'
 import 'bootstrap'
 import 'bootstrap-icons/font/bootstrap-icons.css'
 
 import { createApp, watch } from 'vue'
 import { createPinia } from 'pinia'
-import VueGoogleMaps from '@fawmi/vue-google-maps'
-import ElementPlus, { ElMessage } from 'element-plus'
-import 'element-plus/dist/index.css'
-import Notiwind from 'notiwind'
+import './assets/main.css'
 
 import App from './App.vue'
 import router from './router'
 import { http } from '@/api/http'
 import { useAuthStore } from '@/stores/auth'
-
-// 假資料只在本機開發有，正式版不會打包進去
-if (import.meta.env.DEV && import.meta.env.VITE_ENABLE_MOCK === 'true') {
-  const { initializeMocks } = await import('./services/mocks')
-  initializeMocks()
-}
+import { toast } from '@/utils/sweetalert'
 
 const app = createApp(App)
 app.use(createPinia())
-app.use(VueGoogleMaps, {
-  load: {
-    key: import.meta.env.VITE_GOOGLE_MAPS_KEY,
-    language: 'zh-TW',
-    v: 'weekly',
-    loading: 'async',
-    libraries: 'places',
-  },
-})
-app.use(ElementPlus)
-app.use(Notiwind)
 
 const auth = useAuthStore()
 await auth.init()
@@ -62,7 +42,7 @@ watch(
   () => auth.isAuthenticated,
   (isSignedIn) => {
     if (isSignedIn || auth.endedBy === 'logout') return
-    ElMessage.warning(auth.endedBy === 'other-tab' ? '您已經在其他分頁登出' : '登入已過期，請重新登入')
+    toast(auth.endedBy === 'other-tab' ? '您已經在其他分頁登出' : '登入已過期，請重新登入', 'warning', 6000)
     const current = router.currentRoute.value
     if (needsSignIn(current)) router.replace(signInPage(current))
   },
