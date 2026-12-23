@@ -9,14 +9,10 @@
 
 	<ItemGroup>
 		<PackageReference Include="Microsoft.AspNetCore.Authentication.Google" Version="8.0.19" />
-		<PackageReference Include="Microsoft.AspNetCore.SignalR" Version="1.2.0" />
-		<PackageReference Include="Microsoft.AspNetCore.SignalR.Core" Version="1.2.0" />
-		<PackageReference Include="Microsoft.AspNetCore.SignalR.Protocols.Json" Version="9.0.10" />
 		<PackageReference Include="Swashbuckle.AspNetCore" Version="6.6.2" />
 	</ItemGroup>
 
 	<ItemGroup>
-		<ProjectReference Include="..\tHerdBackend.Module\tHerdBackend.SUP.Rcl\tHerdBackend.SUP.Rcl.csproj" />
 		<ProjectReference Include="..\tHerdBackend.Share\tHerdBackend.Composition\tHerdBackend.Composition.csproj" />
 		<ProjectReference Include="..\tHerdBackend.Share\tHerdBackend.Core\tHerdBackend.Core.csproj" />
 		<ProjectReference Include="..\tHerdBackend.Share\tHerdBackend.Infra\tHerdBackend.Infra.csproj" />
@@ -24,7 +20,7 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<Folder Include="Controllers\Module\SYS\" />
+		<Content Update="secrets.example.json" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
 	</ItemGroup>
 
 </Project>

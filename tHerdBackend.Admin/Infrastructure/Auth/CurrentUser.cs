@@ -15,7 +15,7 @@ namespace tHerdBackend.Admin.Infrastructure.Auth
 		private string? Get(string type) => User?.FindFirstValue(type);
 
 		public bool IsAuthenticated => User?.Identity?.IsAuthenticated ?? false;
-		public string? Id => Get(ClaimTypes.NameIdentifier);
+		public string Id => Get(ClaimTypes.NameIdentifier) ?? "";
 		public string? Email => Get(ClaimTypes.Email);
 
 		// 一定要有值：若 claim 缺失（理論上不會），就丟例外提示登入態需刷新

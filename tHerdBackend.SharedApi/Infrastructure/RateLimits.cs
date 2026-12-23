@@ -13,24 +13,27 @@ namespace tHerdBackend.SharedApi.Infrastructure
 		public const string SignIn = "sign-in";
 		/// <summary>會寄信的</summary>
 		public const string Mail = "mail";
-		/// <summary>會上傳檔案或讓客服處理的</summary>
+		/// <summary>會上傳檔案、讓客服處理，或向付款公司開單的</summary>
 		public const string Submit = "submit";
+
+		private static readonly TimeSpan ShortWindow = TimeSpan.FromMinutes(1);
+		private static readonly TimeSpan LongWindow = TimeSpan.FromMinutes(10);
 
 		public static IServiceCollection AddRateLimits(this IServiceCollection services, IConfiguration config)
 		{
 			services.AddRateLimiter(options =>
 			{
-				options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(http => Limit(http, 600, TimeSpan.FromMinutes(1)));
-				options.AddPolicy(SignIn, http => Limit(http, 20, TimeSpan.FromMinutes(1)));
-				options.AddPolicy(Mail, http => Limit(http, 10, TimeSpan.FromMinutes(10)));
-				options.AddPolicy(Submit, http => Limit(http, 10, TimeSpan.FromMinutes(10)));
+				options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(http => Limit(http, 600, ShortWindow));
+				options.AddPolicy(SignIn, http => Limit(http, 20, ShortWindow));
+				options.AddPolicy(Mail, http => Limit(http, 10, LongWindow));
+				options.AddPolicy(Submit, http => Limit(http, 10, LongWindow));
 				options.OnRejected = async (context, ct) =>
 				{
-					var wait = context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var after) ? after : TimeSpan.FromMinutes(1);
+					var policy = context.HttpContext.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName;
+					var wait = policy is Mail or Submit ? LongWindow : ShortWindow;
 					context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
-					context.HttpContext.Response.Headers.RetryAfter = Math.Ceiling(wait.TotalSeconds).ToString("0");
-					var text = wait.TotalMinutes > 1 ? $"{Math.Ceiling(wait.TotalMinutes):0} 分鐘" : "一分鐘";
-					await context.HttpContext.Response.WriteAsJsonAsync(ApiResponse<object>.Fail($"操作太頻繁，請 {text}後再試"), ct);
+					context.HttpContext.Response.Headers.RetryAfter = wait.TotalSeconds.ToString("0");
+					await context.HttpContext.Response.WriteAsJsonAsync(ApiResponse<object>.Fail($"操作太頻繁，請 {wait.TotalMinutes:0} 分鐘後再試"), ct);
 				};
 			});
 

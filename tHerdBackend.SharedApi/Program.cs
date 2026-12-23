@@ -21,11 +21,13 @@ using tHerdBackend.Infra.Helpers;
 using tHerdBackend.Infra.Models;
 using tHerdBackend.Infra.Repository.PROD;
 using tHerdBackend.Infra.Repository.SYS;
+using tHerdBackend.Services.CNT;
 using tHerdBackend.Services.Common;
 using tHerdBackend.Services.Common.Auth;
+using tHerdBackend.Services.CS;
 using tHerdBackend.Services.SUP;
 using tHerdBackend.Services.USER;
-using tHerdBackend.SharedApi.Controllers.Common;
+using tHerdBackend.SharedApi.Hubs;
 using tHerdBackend.SharedApi.Infrastructure;
 using tHerdBackend.SharedApi.Infrastructure.Auth;
 
@@ -36,9 +38,10 @@ namespace tHerdBackend.SharedApi
 		public static void Main(string[] args)
 		{
 			var builder = WebApplication.CreateBuilder(args);
+			builder.WebHost.ConfigureKestrel(options => options.AddServerHeader = false);
 
-			var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
-				?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
+			var missingSettings = RequiredSettings.Check(builder.Configuration, builder.Environment);
+			var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")!;
 
 			// === 帳號（Identity），和後台同一個資料庫 ===
 			builder.Services.AddDbContext<ApplicationDbContext>(options => options.UseSqlServer(connectionString));
@@ -62,6 +65,8 @@ namespace tHerdBackend.SharedApi
 				.AddEntityFrameworkStores<ApplicationDbContext>()
 				.AddDefaultTokenProviders()
 				.AddErrorDescriber<ChineseIdentityErrorDescriber>();
+
+			builder.Services.AddKeyStorage(builder.Configuration, "tHerdBackend.SharedApi", "ApiKeys");
 
 			// === 寄信 ===
 			builder.Services.Configure<SmtpSettings>(builder.Configuration.GetSection("SmtpSettings"));
@@ -88,22 +93,22 @@ namespace tHerdBackend.SharedApi
 			builder.Services.AddScoped<ISqlConnectionFactory>(sp => new SqlConnectionFactory(connectionString));
 			builder.Services.AddDbContext<tHerdDBContext>(options => options.UseSqlServer(connectionString));
 			builder.Services.AddtHerdBackend(builder.Configuration);
+			builder.Services.AddHostedService<ArticlePaymentWorker>(); // LINE Pay 的設定只有這個網站有
 			builder.Services.AddScoped<ISysAssetFileRepository, SysAssetFileRepository>();
 			builder.Services.AddScoped<IShoppingCartRepository, ShoppingCartRepository>();
 
 			// === 即時客服 ===
 			builder.Services.AddSignalR();
+			builder.Services.AddSingleton<ChatPresence>();
+			builder.Services.AddHostedService<ChatRetentionWorker>();
 
 			// === 綠界物流（金流設定在 AddORDModule） ===
 			builder.Services.Configure<ECPayLogisticsConfig>(builder.Configuration.GetSection("ECPay:Logistics"));
-			builder.Services.AddScoped<ECPayLogisticsService>();
 
 			// === Cloudinary ===
 			var cloudinarySection = builder.Configuration.GetSection("CloudinarySettings");
 			builder.Services.Configure<CloudinarySettings>(cloudinarySection);
-			var cloudinary = cloudinarySection.Get<CloudinarySettings>();
-			if (cloudinary == null || string.IsNullOrEmpty(cloudinary.CloudName) || string.IsNullOrEmpty(cloudinary.ApiKey) || string.IsNullOrEmpty(cloudinary.ApiSecret))
-				throw new InvalidOperationException("沒有設定 CloudinarySettings");
+			var cloudinary = cloudinarySection.Get<CloudinarySettings>()!;
 			builder.Services.AddSingleton(new Cloudinary(new Account(cloudinary.CloudName, cloudinary.ApiKey, cloudinary.ApiSecret)));
 
 			// === 允許跨來源呼叫的網站：部署時在 Cors:AllowedOrigins 填陣列，沒設定就用本機開發的網址 ===
@@ -115,23 +120,25 @@ namespace tHerdBackend.SharedApi
 
 			builder.Services.AddControllers(options =>
 			{
-				options.Conventions.Add(new FolderBasedRouteConvention());
 				options.Filters.Add<UserFacingExceptionFilter>();
-			});
+			}).ConfigureApiBehaviorOptions(options => options.InvalidModelStateResponseFactory = InvalidRequest.Respond);
 			AddSwagger(builder.Services);
 
 			var app = builder.Build();
-
-			// 正式環境沒設定前台網址就不啟動，免得寄出去的連結是錯的
-			app.Services.GetRequiredService<FrontSite>();
+			if (missingSettings.Length > 0) app.Logger.LogWarning("這些設定還沒填，對應的功能不能用：{Settings}", string.Join("、", missingSettings));
 
 			app.UseForwardedHeaders();
-			app.UseMiddleware<ProblemDetailsExceptionMiddleware>();
 			if (app.Environment.IsDevelopment())
 			{
 				app.UseSwagger();
 				app.UseSwaggerUI();
 			}
+			else
+			{
+				app.UseHsts();
+			}
+			app.UseSecurityHeaders();
+			app.UseMiddleware<ProblemDetailsExceptionMiddleware>();
 			app.UseHttpsRedirection();
 			app.UseRouting();
 			app.UseCors("AllowFrontend");
@@ -140,7 +147,7 @@ namespace tHerdBackend.SharedApi
 			app.UseAuthorization();
 
 			app.MapControllers();
-			app.MapHub<Hubs.ChatHub>("/chatHub");
+			app.MapHub<ChatHub>("/chatHub", options => options.CloseOnAuthenticationExpiration = true);
 			app.Run();
 		}
 
@@ -160,7 +167,7 @@ namespace tHerdBackend.SharedApi
 			});
 
 			var jwt = builder.Configuration.GetSection("Jwt");
-			var signingKey = jwt["SigningKey"] ?? throw new InvalidOperationException("沒有設定 Jwt:SigningKey");
+			var signingKey = jwt["SigningKey"]!;
 			builder.Services
 				.AddAuthentication(options =>
 				{

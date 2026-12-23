@@ -1,6 +1,4 @@
-﻿using System;
-
-namespace tHerdBackend.Core.DTOs.ORD
+﻿namespace tHerdBackend.Core.DTOs.ORD
 {
     /// <summary>
     /// 綠界金流設定
@@ -13,6 +11,5 @@ namespace tHerdBackend.Core.DTOs.ORD
         public string PaymentUrl { get; set; } = string.Empty;
         public string ReturnUrl { get; set; } = string.Empty;
         public string OrderResultUrl { get; set; } = string.Empty;
-        public bool IsProduction { get; set; }
     }
 }
