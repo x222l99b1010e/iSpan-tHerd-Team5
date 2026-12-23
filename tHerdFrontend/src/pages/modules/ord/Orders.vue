@@ -54,7 +54,7 @@
                   <div v-if="order.payBefore" class="text-center fw-semibold deadline">
                     <i class="bi bi-clock-history me-1"></i>請在 {{ formatDateTime(order.payBefore) }} 前付款，過了會自動取消
                   </div>
-                  <button type="button" class="btn teal-reflect-button fs-5" @click="detailModal.open(order.orderId)">
+                  <button type="button" class="btn btn-primary fs-5" @click="detailModal.open(order.orderId)">
                     <i class="bi bi-eye me-2"></i>查看詳情
                   </button>
                   <button v-if="order.canReturn" type="button" class="btn amber-btn fs-5" @click="returnModal.open(order.orderId)">
@@ -170,14 +170,14 @@ async function pay(order) {
   font-weight: 600;
 }
 .nav-tabs .nav-link.active {
-  border-bottom: 4px solid rgb(0, 112, 131);
-  color: rgb(0, 112, 131);
+  border-bottom: 4px solid var(--main-color);
+  color: var(--main-color);
 }
 .nav-tabs .nav-link:hover {
   color: rgb(0, 147, 171);
 }
 .order-card {
-  border-left: 6px solid rgb(0, 112, 131);
+  border-left: 6px solid var(--main-color);
   transition: all 0.3s ease;
 }
 .order-card:hover {

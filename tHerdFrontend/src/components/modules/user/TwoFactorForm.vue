@@ -18,7 +18,7 @@
     />
     <div v-if="error" class="alert alert-danger py-2 mt-3 mb-0" role="alert">{{ error }}</div>
     <div class="d-grid gap-2 mt-3">
-      <button class="btn main-color-green" :disabled="busy || code.length < 6">
+      <button class="btn btn-primary" :disabled="busy || code.length < 6">
         <span class="main-color-white-text">{{ busy ? '驗證中…' : '登入' }}</span>
       </button>
       <button type="button" class="btn btn-link" :disabled="busy" @click="switchKind">

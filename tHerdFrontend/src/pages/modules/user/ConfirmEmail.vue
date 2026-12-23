@@ -6,7 +6,7 @@
       <div :class="['alert', error ? 'alert-danger' : 'alert-success']" role="alert">
         {{ error || '信箱驗證完成，現在可以登入了。' }}
       </div>
-      <router-link class="btn main-color-green" :to="{ name: 'userlogin' }">
+      <router-link class="btn btn-primary" :to="{ name: 'userlogin' }">
         <span class="main-color-white-text">前往登入</span>
       </router-link>
     </template>

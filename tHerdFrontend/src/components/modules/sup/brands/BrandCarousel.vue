@@ -1,7 +1,7 @@
 <!-- 品牌輪播。ranked 時前三名標獎盃，其他標名次 -->
 <template>
   <div class="brand-carousel" @mouseenter="stop" @mouseleave="play" @focusin="stop" @focusout="play">
-    <button type="button" class="arrow" aria-label="往前" @click="step(-1)"><i class="bi bi-chevron-left"></i></button>
+    <button type="button" class="arrow-button" aria-label="往前" @click="step(-1)"><i class="bi bi-chevron-left"></i></button>
     <ul ref="track" class="track list-unstyled mb-0">
       <li v-for="(brand, index) in brands" :key="brand.brandId" class="item">
         <router-link :to="toBrandSlug(brand.brandName, brand.brandId)" class="brand-link">
@@ -14,7 +14,7 @@
         </router-link>
       </li>
     </ul>
-    <button type="button" class="arrow" aria-label="往後" @click="step(1)"><i class="bi bi-chevron-right"></i></button>
+    <button type="button" class="arrow-button" aria-label="往後" @click="step(1)"><i class="bi bi-chevron-right"></i></button>
   </div>
 </template>
 
@@ -102,7 +102,7 @@ onBeforeUnmount(stop)
   transition: all 0.3s ease;
 }
 .brand-link:hover {
-  border-color: #007083;
+  border-color: var(--main-color);
   box-shadow: 0 4px 12px rgba(0, 112, 131, 0.25);
   transform: translateY(-3px);
 }
@@ -132,7 +132,7 @@ onBeforeUnmount(stop)
   height: 26px;
   font-size: 0.8rem;
   font-weight: 700;
-  color: #007083;
+  color: var(--main-color);
   background: #d3f0f3;
   border-radius: 50%;
 }
@@ -152,24 +152,8 @@ onBeforeUnmount(stop)
   color: #b45309;
 }
 
-.arrow {
-  flex: 0 0 auto;
-  width: 40px;
-  height: 40px;
-  color: #007083;
-  background: #fff;
-  border: none;
-  border-radius: 50%;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-  transition: all 0.2s ease;
-}
-.arrow:hover {
-  color: #fff;
-  background: #007083;
-}
-
 @media (max-width: 575.98px) {
-  .arrow {
+  .arrow-button {
     display: none;
   }
 }

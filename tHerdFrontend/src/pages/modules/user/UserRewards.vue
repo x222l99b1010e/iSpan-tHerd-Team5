@@ -75,6 +75,6 @@ const use = (row) => router.push({ name: 'Cart', query: { coupon: row.couponCode
 
 <style scoped>
 .nav-link:not(.active) {
-  color: rgb(0, 112, 131);
+  color: var(--main-color);
 }
 </style>

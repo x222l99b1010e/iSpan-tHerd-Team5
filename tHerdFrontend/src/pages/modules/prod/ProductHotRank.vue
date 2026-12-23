@@ -5,7 +5,7 @@
 
     <div v-if="failText" class="text-center py-5">
       <p class="text-danger mb-3">{{ failText }}</p>
-      <button type="button" class="btn main-color-green" @click="load">重新載入</button>
+      <button type="button" class="btn btn-primary" @click="load">重新載入</button>
     </div>
     <p v-else-if="!products.length" class="text-center text-muted py-5">{{ loading ? '載入中…' : '目前沒有暢銷商品' }}</p>
 

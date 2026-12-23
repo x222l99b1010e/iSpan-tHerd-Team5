@@ -8,7 +8,7 @@
 
     <div v-if="errorText" class="text-center py-5">
       <p class="text-danger">{{ errorText }}</p>
-      <button type="button" class="btn main-color-green" @click="load(paged.page)">重新載入</button>
+      <button type="button" class="btn btn-primary" @click="load(paged.page)">重新載入</button>
     </div>
     <div v-else-if="paged.items.length" class="row g-3" data-paged-list :class="{ 'opacity-50': loading }">
       <div v-for="article in paged.items" :key="article.purchaseId" class="col-12 col-xl-6">
@@ -20,7 +20,7 @@
             </div>
             <h2 class="h5 main-color-green-text">{{ article.title }}</h2>
             <p>售價：<strong class="text-danger">{{ formatPrice(article.unitPrice) }}</strong></p>
-            <router-link v-if="article.isAvailable" :to="{ name: 'cnt-article-detail', params: { id: article.pageId } }" class="btn btn-sm teal-reflect-button mt-auto ms-auto">
+            <router-link v-if="article.isAvailable" :to="{ name: 'cnt-article-detail', params: { id: article.pageId } }" class="btn btn-sm btn-primary mt-auto ms-auto">
               前往閱讀 →
             </router-link>
             <span v-else class="text-muted mt-auto ms-auto">這篇文章已經下架</span>
@@ -32,7 +32,7 @@
       <template v-if="loading">載入中…</template>
       <template v-else>
         <p>目前還沒有購買紀錄</p>
-        <router-link :to="{ name: 'cnt-articles' }" class="btn teal-reflect-button px-4">去逛逛文章 →</router-link>
+        <router-link :to="{ name: 'cnt-articles' }" class="btn btn-primary px-4">去逛逛文章 →</router-link>
       </template>
     </div>
     <PagerBar v-if="!errorText" :page="paged.page" :page-size="paged.pageSize" :total="paged.total" :disabled="loading" @change="load" />

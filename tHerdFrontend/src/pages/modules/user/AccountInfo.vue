@@ -40,7 +40,7 @@
         <label class="col-form-label" for="account-birthday">生日</label>
         <div><input id="account-birthday" v-model="form.birthDate" type="date" class="form-control short" :max="today" autocomplete="bday" /></div>
       </div>
-      <button class="btn teal-reflect-button mt-3" :disabled="saving || !email">{{ saving ? '儲存中…' : '儲存變更' }}</button>
+      <button class="btn btn-primary mt-3" :disabled="saving || !email">{{ saving ? '儲存中…' : '儲存變更' }}</button>
     </form>
 
     <form class="panel" novalidate @submit.prevent="changePassword">
@@ -59,7 +59,7 @@
         <label class="col-form-label" for="password-confirm">確認新密碼</label>
         <PasswordInput id="password-confirm" v-model="pwd.confirmNewPassword" :invalid="passwordErrors.confirmNewPassword" autocomplete="new-password" />
       </div>
-      <button class="btn teal-reflect-button mt-3" :disabled="changing">{{ changing ? '變更中…' : '變更密碼' }}</button>
+      <button class="btn btn-primary mt-3" :disabled="changing">{{ changing ? '變更中…' : '變更密碼' }}</button>
     </form>
 
     <button type="button" class="btn btn-link text-danger px-0" @click="deleteDialog.open()">刪除帳戶</button>

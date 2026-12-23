@@ -8,10 +8,10 @@
       <p v-if="article.price > 0">
         單篇價格：<strong class="text-danger">{{ formatPrice(article.price) }}</strong>
       </p>
-      <button v-if="auth.isAuthenticated" type="button" class="btn teal-reflect-button px-4" :disabled="buying" @click="buy">
+      <button v-if="auth.isAuthenticated" type="button" class="btn btn-primary px-4" :disabled="buying" @click="buy">
         {{ buying ? '正在前往 LINE Pay…' : '用 LINE Pay 購買' }}
       </button>
-      <router-link v-else :to="{ name: 'userlogin', query: { redirect: route.fullPath } }" class="btn teal-reflect-button px-4">登入後購買</router-link>
+      <router-link v-else :to="{ name: 'userlogin', query: { redirect: route.fullPath } }" class="btn btn-primary px-4">登入後購買</router-link>
       <p class="small text-muted mt-3 mb-0">已經買過的話，請用當時的帳號登入。</p>
     </div>
   </div>

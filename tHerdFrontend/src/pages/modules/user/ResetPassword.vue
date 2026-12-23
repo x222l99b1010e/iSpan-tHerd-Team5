@@ -5,7 +5,7 @@
       <div :class="['alert', isDone ? 'alert-success' : 'alert-danger']" role="alert">
         {{ isDone ? '密碼已經改好，請用新密碼登入。其他裝置也需要重新登入。' : '這個連結不完整。請從信件裡重新按一次，或重新申請。' }}
       </div>
-      <router-link class="btn main-color-green" :to="{ name: isDone ? 'userlogin' : 'userforgot' }">
+      <router-link class="btn btn-primary" :to="{ name: isDone ? 'userlogin' : 'userforgot' }">
         <span class="main-color-white-text">{{ isDone ? '前往登入' : '重新申請' }}</span>
       </router-link>
     </template>
@@ -26,7 +26,7 @@
         <router-link :to="{ name: 'userforgot' }">重新申請連結</router-link>
       </div>
       <div class="d-grid">
-        <button class="btn main-color-green" :disabled="busy || confirm !== password || Boolean(passwordError(password))">
+        <button class="btn btn-primary" :disabled="busy || confirm !== password || Boolean(passwordError(password))">
           <span class="main-color-white-text">{{ busy ? '儲存中…' : '儲存新密碼' }}</span>
         </button>
       </div>

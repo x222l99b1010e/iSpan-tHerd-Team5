@@ -148,7 +148,7 @@ const steps = computed(() => {
   margin-bottom: 1rem;
   font-size: 1.5rem;
   font-weight: 700;
-  color: rgb(0, 112, 131);
+  color: var(--main-color);
 }
 .amounts > div {
   display: flex;
@@ -218,12 +218,12 @@ const steps = computed(() => {
 }
 .done > .timeline-icon,
 .timeline-line.done {
-  background-color: rgb(0, 112, 131);
+  background-color: var(--main-color);
   color: #fff;
 }
 .done .timeline-title,
 .done .timeline-date {
-  color: rgb(0, 112, 131);
+  color: var(--main-color);
 }
 @media (max-width: 768px) {
   .block {

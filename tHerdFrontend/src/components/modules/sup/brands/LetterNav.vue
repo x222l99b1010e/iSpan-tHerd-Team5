@@ -44,7 +44,7 @@ const LETTERS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ', '0-9']
   height: 34px;
   padding: 0 8px;
   font-weight: 600;
-  color: #007083;
+  color: var(--main-color);
   background: #fff;
   border: 1px solid #dfe5e8;
   border-radius: 999px;
@@ -53,8 +53,8 @@ const LETTERS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ', '0-9']
 .letter:hover:not(:disabled),
 .letter.active {
   color: #fff;
-  background: #007083;
-  border-color: #007083;
+  background: var(--main-color);
+  border-color: var(--main-color);
 }
 .letter:disabled {
   color: #9aa5ab;

@@ -28,7 +28,7 @@ onUnmounted(() => window.removeEventListener('scroll', update))
   color: white;
   font-size: 2.5rem;
   line-height: 1;
-  background-color: rgb(0, 112, 131);
+  background-color: var(--main-color);
   border: none;
   border-radius: 50%;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);

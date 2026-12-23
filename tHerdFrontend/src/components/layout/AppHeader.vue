@@ -13,7 +13,7 @@
 
       <div class="actions">
         <div class="dropdown d-none d-md-block">
-          <button type="button" class="btn dropdown-toggle main-color-green" data-bs-toggle="dropdown" data-bs-display="static" aria-expanded="false">
+          <button type="button" class="btn btn-primary dropdown-toggle" data-bs-toggle="dropdown" data-bs-display="static" aria-expanded="false">
             <i class="bi bi-person me-1"></i>{{ auth.isAuthenticated ? '已登入' : '登入' }}
           </button>
           <ul class="dropdown-menu dropdown-menu-end">
@@ -28,12 +28,12 @@
             </template>
           </ul>
         </div>
-        <router-link to="/orders" class="btn main-color-green d-none d-md-block"><i class="bi bi-bag me-1"></i>訂單</router-link>
-        <router-link to="/cart" class="btn main-color-green position-relative" :aria-label="`購物車，${cart.totalCount} 件商品`">
+        <router-link to="/orders" class="btn btn-primary d-none d-md-block"><i class="bi bi-bag me-1"></i>訂單</router-link>
+        <router-link to="/cart" class="btn btn-primary position-relative" :aria-label="`購物車，${cart.totalCount} 件商品`">
           <i class="bi bi-cart3"></i><span class="d-none d-md-inline ms-1">購物車</span>
           <span v-if="cart.totalCount" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">{{ cart.totalCount }}</span>
         </router-link>
-        <button type="button" class="btn main-color-green d-lg-none" data-bs-toggle="offcanvas" data-bs-target="#mobile-menu" aria-label="打開選單">
+        <button type="button" class="btn btn-primary d-lg-none" data-bs-toggle="offcanvas" data-bs-target="#mobile-menu" aria-label="打開選單">
           <i class="bi bi-list"></i>
         </button>
       </div>
@@ -111,7 +111,7 @@ const search = () => router.push({ name: SEARCH_PAGE, query: { q: keyword.value.
   transform: translateY(-50%);
   width: 38px;
   height: 38px;
-  color: rgb(0, 112, 131);
+  color: var(--main-color);
   background: none;
   border: none;
   border-radius: 50%;
@@ -119,7 +119,7 @@ const search = () => router.push({ name: SEARCH_PAGE, query: { q: keyword.value.
 }
 .search-btn:hover {
   color: white;
-  background-color: rgb(0, 112, 131);
+  background-color: var(--main-color);
 }
 
 /* 小螢幕搜尋欄換到第二行 */

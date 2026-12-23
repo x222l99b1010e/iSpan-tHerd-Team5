@@ -5,7 +5,7 @@
     <p v-if="tag" class="text-center text-muted">標籤 <span class="badge rounded-pill main-color-green">#{{ tag.tagName }}</span></p>
     <div v-if="tagError" class="text-center py-5">
       <p>{{ tagError }}</p>
-      <router-link :to="{ name: 'cnt-articles' }" class="btn main-color-green">看健康文章</router-link>
+      <router-link :to="{ name: 'cnt-articles' }" class="btn btn-primary">看健康文章</router-link>
     </div>
 
     <template v-else>

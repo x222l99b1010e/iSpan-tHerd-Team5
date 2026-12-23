@@ -20,7 +20,7 @@
       </div>
       <div v-if="mail.error.value" class="alert alert-danger mt-3 mb-0" role="alert">{{ mail.error.value }}</div>
       <div class="d-grid gap-2 mt-3">
-        <button class="btn main-color-green" :disabled="!mail.canSend.value || !email">
+        <button class="btn btn-primary" :disabled="!mail.canSend.value || !email">
           <span class="main-color-white-text">{{ mail.buttonText(mail.sentTo.value ? '再寄一次' : '寄送連結') }}</span>
         </button>
         <router-link class="btn btn-link" :to="{ name: 'userlogin' }">回到登入</router-link>

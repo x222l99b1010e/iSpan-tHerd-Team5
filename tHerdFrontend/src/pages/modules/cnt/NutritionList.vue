@@ -27,7 +27,7 @@
           </select>
         </div>
         <div class="col-12 col-md-2 d-flex gap-2">
-          <button class="btn teal-reflect-button flex-fill">搜尋</button>
+          <button class="btn btn-primary flex-fill">搜尋</button>
           <button type="button" class="btn btn-outline-secondary flex-fill" @click="go({ keyword: '', categoryId: null, sort: 'name' })">清除</button>
         </div>
       </div>
@@ -35,7 +35,7 @@
 
     <div v-if="errorText" class="text-center py-5">
       <p class="text-danger">{{ errorText }}</p>
-      <button type="button" class="btn main-color-green" @click="load(filters.page)">重新載入</button>
+      <button type="button" class="btn btn-primary" @click="load(filters.page)">重新載入</button>
     </div>
     <template v-else>
       <div class="d-flex justify-content-between align-items-center mb-2" data-paged-list>

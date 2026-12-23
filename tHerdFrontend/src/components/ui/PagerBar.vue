@@ -1,7 +1,7 @@
 <!-- 上一頁、下一頁與跳頁；只有一頁時不顯示 -->
 <template>
   <nav v-if="totalPages > 1" class="d-flex flex-wrap justify-content-center align-items-center gap-3 mt-4 py-3" aria-label="分頁">
-    <button type="button" class="btn btn-sm main-color-green px-3 py-2" :disabled="disabled || page <= 1" @click="go(page - 1)">
+    <button type="button" class="btn btn-sm btn-primary px-3 py-2" :disabled="disabled || page <= 1" @click="go(page - 1)">
       <i class="bi bi-chevron-left"></i> 上一頁
     </button>
 
@@ -22,7 +22,7 @@
       <span class="ms-2">（共 {{ total }} 筆）</span>
     </div>
 
-    <button type="button" class="btn btn-sm main-color-green px-3 py-2" :disabled="disabled || page >= totalPages" @click="go(page + 1)">
+    <button type="button" class="btn btn-sm btn-primary px-3 py-2" :disabled="disabled || page >= totalPages" @click="go(page + 1)">
       下一頁 <i class="bi bi-chevron-right"></i>
     </button>
   </nav>
@@ -59,7 +59,7 @@ function go(target) {
   font-weight: 600;
 }
 .page-input:focus {
-  border-color: rgb(0, 112, 131);
+  border-color: var(--main-color);
   box-shadow: 0 0 0 0.2rem rgba(0, 112, 131, 0.25);
 }
 </style>

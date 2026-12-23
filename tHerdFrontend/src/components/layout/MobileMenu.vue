@@ -57,14 +57,14 @@ function signOut() {
   --bs-offcanvas-width: min(85%, 350px);
 }
 .offcanvas-header {
-  background: linear-gradient(135deg, rgb(0, 135, 150), rgb(0, 112, 131));
+  background: linear-gradient(135deg, rgb(0, 135, 150), var(--main-color));
 }
 .menu-section {
   margin: 1rem 0 0.5rem;
   padding: 0 0.75rem 0.4rem;
   font-size: 0.9rem;
   font-weight: 700;
-  color: rgb(0, 112, 131);
+  color: var(--main-color);
   border-bottom: 2px solid rgb(77, 180, 193);
 }
 .menu-section:first-child {
@@ -86,7 +86,7 @@ function signOut() {
 }
 .menu-item:hover,
 .menu-item.router-link-exact-active {
-  color: rgb(0, 112, 131);
+  color: var(--main-color);
   background: linear-gradient(135deg, #e8f5e9, #c8e6c9);
 }
 .menu-item img,

@@ -116,11 +116,11 @@ const fee = computed(() => {
   max-width: 800px;
 }
 .nav-link {
-  color: rgb(0, 112, 131);
+  color: var(--main-color);
 }
 .nav-link.active {
   color: #fff;
-  background: rgb(0, 112, 131);
+  background: var(--main-color);
 }
 .free-shipping {
   color: #055160;
@@ -140,6 +140,6 @@ const fee = computed(() => {
 }
 .result strong {
   font-size: 1.5rem;
-  color: rgb(0, 112, 131);
+  color: var(--main-color);
 }
 </style>

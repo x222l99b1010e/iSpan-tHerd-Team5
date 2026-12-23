@@ -6,7 +6,7 @@
         <h2 class="h5 main-color-green-text mb-0">
           <router-link :to="{ name: 'cnt-home' }" class="text-reset text-decoration-none">健康中心</router-link>
         </h2>
-        <button type="button" class="btn btn-sm teal-reflect-button d-lg-none" aria-controls="cnt-menu" :aria-expanded="menuOpen" @click="menuOpen = !menuOpen">
+        <button type="button" class="btn btn-sm btn-primary d-lg-none" aria-controls="cnt-menu" :aria-expanded="menuOpen" @click="menuOpen = !menuOpen">
           <i class="bi" :class="menuOpen ? 'bi-x-lg' : 'bi-list'"></i> 選單
         </button>
       </div>

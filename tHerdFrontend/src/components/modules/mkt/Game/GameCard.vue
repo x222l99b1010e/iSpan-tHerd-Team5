@@ -52,7 +52,7 @@ const isOpen = computed(() => props.isFlipped || props.isMatched)
   border-radius: 10px;
   backface-visibility: hidden;
   overflow: hidden;
-  border: 2px solid #007083;
+  border: 2px solid var(--main-color);
   display: flex;
   align-items: center;
   justify-content: center;

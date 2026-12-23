@@ -3,7 +3,7 @@
   <div class="container brand-page" :style="colorVars(color)">
     <div v-if="failText" class="text-center py-5">
       <p class="text-danger fs-5 mb-3">{{ failText }}</p>
-      <router-link to="/brands" class="btn main-color-green">看所有品牌</router-link>
+      <router-link to="/brands" class="btn btn-primary">看所有品牌</router-link>
     </div>
     <p v-else-if="!brand" class="text-center text-muted fs-5 py-5">載入中…</p>
     <template v-else>
@@ -19,7 +19,7 @@
       <BrandButtons v-if="brand.buttons.length" :brand-id="brandId" :buttons="brand.buttons" />
 
       <div class="split-line my-4">
-        <button type="button" class="btn btn-sm main-color-green" :aria-expanded="showMore" aria-controls="brand-more" @click="showMore = !showMore">
+        <button type="button" class="btn btn-sm btn-primary" :aria-expanded="showMore" aria-controls="brand-more" @click="showMore = !showMore">
           {{ showMore ? '收起品牌介紹' : `了解更多關於 ${brand.brandName}` }}
         </button>
       </div>

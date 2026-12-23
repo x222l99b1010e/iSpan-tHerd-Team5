@@ -11,7 +11,7 @@
       <p class="text-muted small flex-grow-1 line-clamp-3">{{ article.excerpt }}</p>
       <div class="d-flex align-items-center justify-content-between">
         <small class="text-muted">{{ formatDate(article.publishedDate) }}</small>
-        <router-link :to="{ name: 'cnt-article-detail', params: { id: article.pageId } }" class="btn btn-sm teal-reflect-button stretched-link">
+        <router-link :to="{ name: 'cnt-article-detail', params: { id: article.pageId } }" class="btn btn-sm btn-primary stretched-link">
           閱讀更多 →
         </router-link>
       </div>
@@ -48,16 +48,5 @@ const image = computed(() => (props.article.coverImage && !broken.value ? { src:
   aspect-ratio: 16 / 9;
   object-fit: cover;
   background-color: #f7f7f7;
-}
-/* 整張卡片都可以點，按鈕本身不能是定位的起點 */
-.stretched-link {
-  position: static;
-  overflow: visible;
-}
-.teal-reflect-button.stretched-link::after {
-  left: 0;
-  width: auto;
-  background: none;
-  transform: none;
 }
 </style>

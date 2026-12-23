@@ -22,7 +22,7 @@
     <div v-if="open" class="results border rounded bg-light mt-3 px-3">
       <p v-if="errorMessage" class="text-center py-3 mb-0">
         <span class="text-danger me-2">{{ errorMessage }}</span>
-        <button type="button" class="btn btn-sm main-color-green" @click="search(1)">重試</button>
+        <button type="button" class="btn btn-sm btn-primary" @click="search(1)">重試</button>
       </p>
       <template v-else>
         <div v-for="food in foods" :key="food.sampleId" class="d-flex justify-content-between align-items-center gap-2 py-2 border-bottom">

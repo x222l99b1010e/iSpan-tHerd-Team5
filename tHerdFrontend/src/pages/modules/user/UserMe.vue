@@ -13,7 +13,7 @@
             </div>
 
             <div class="d-flex flex-wrap gap-2 avatar-actions">
-              <button type="button" class="btn btn-sm teal-reflect-button" :disabled="uploading" @click="openFileDialog">{{ uploading ? '上傳中…' : '上傳/更換大頭貼' }}</button>
+              <button type="button" class="btn btn-sm btn-primary" :disabled="uploading" @click="openFileDialog">{{ uploading ? '上傳中…' : '上傳/更換大頭貼' }}</button>
               <button type="button" class="btn btn-sm btn-outline-danger" :disabled="!avatarUrl || removing" @click="removeAvatar">移除</button>
               <input ref="fileInput" class="d-none" type="file" accept="image/*" aria-label="選擇大頭貼" @change="onFileChange" />
               <div class="w-100 text-muted small">支援圖片檔，最多 {{ MAX_AVATAR_MB }} MB。</div>
@@ -51,7 +51,7 @@
             </div>
 
             <div class="claim">
-              <button type="button" class="btn teal-reflect-button" :disabled="!profile?.usedReferralCode || claiming" @click="claimReferralCoupon">領取推薦碼優惠券</button>
+              <button type="button" class="btn btn-primary" :disabled="!profile?.usedReferralCode || claiming" @click="claimReferralCoupon">領取推薦碼優惠券</button>
               <div class="hint">＊需先有「已使用的推薦碼」才可領取。</div>
             </div>
           </div>

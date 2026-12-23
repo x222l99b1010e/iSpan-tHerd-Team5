@@ -101,7 +101,7 @@ async function remove(item) {
   text-decoration: none;
 }
 a.name:hover {
-  color: rgb(0, 112, 131);
+  color: var(--main-color);
   text-decoration: underline;
 }
 </style>

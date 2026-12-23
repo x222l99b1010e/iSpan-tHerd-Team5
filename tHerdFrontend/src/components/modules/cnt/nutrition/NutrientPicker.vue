@@ -19,7 +19,7 @@
 
     <p v-if="errorMessage" class="text-center py-3 mb-0">
       <span class="text-danger me-2">{{ errorMessage }}</span>
-      <button type="button" class="btn btn-sm main-color-green" @click="load">重試</button>
+      <button type="button" class="btn btn-sm btn-primary" @click="load">重試</button>
     </p>
     <p v-else-if="!groups.length" class="text-center text-muted py-3 mb-0">{{ analytes ? '找不到符合的營養素' : '載入中…' }}</p>
     <div v-for="group in groups" v-else :key="group.name" class="mb-3">
@@ -133,9 +133,6 @@ const pickShown = () => (picked.value = [...new Set([...picked.value, ...shown.v
 }
 .item:hover {
   border-color: var(--main-color) !important;
-}
-.item .form-check-input:not(:checked) {
-  border-color: #7fa9ae;
 }
 .item.picked {
   background: #e3f3f3;

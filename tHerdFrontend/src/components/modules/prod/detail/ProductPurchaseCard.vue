@@ -97,11 +97,11 @@ function add() {
   height: 48px;
   border: none;
   font-size: 1.4rem;
-  color: #3d6558;
-  background-color: #f3f8f5;
+  color: var(--main-color);
+  background-color: #eef6f7;
 }
 .btn-qty:hover:not(:disabled) {
-  background-color: #d8efe4;
+  background-color: #d9ecef;
 }
 .btn-qty:disabled {
   opacity: 0.4;

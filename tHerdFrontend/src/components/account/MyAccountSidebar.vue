@@ -88,7 +88,7 @@ const GROUPS = [
   color: #2c3e50;
   background-color: rgba(0, 112, 131, 0.08);
   border-color: rgb(77, 180, 193);
-  box-shadow: inset 3px 0 0 0 rgb(0, 112, 131);
+  box-shadow: inset 3px 0 0 0 var(--main-color);
 }
 
 /* 小螢幕改成一排連結，內容不會被整份選單擠到下面 */

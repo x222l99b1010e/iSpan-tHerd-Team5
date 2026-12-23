@@ -5,11 +5,11 @@
     <div class="d-flex flex-column flex-xl-row align-items-xl-center gap-3 mb-4">
       <div class="d-flex align-items-center flex-wrap gap-3">
         <h1 class="h2 mb-0 main-color-green-text">健康文章</h1>
-        <router-link v-if="auth.isAuthenticated" :to="{ name: 'cnt-my-articles' }" class="btn btn-sm teal-reflect-button">我買過的文章 →</router-link>
+        <router-link v-if="auth.isAuthenticated" :to="{ name: 'cnt-my-articles' }" class="btn btn-sm btn-primary">我買過的文章 →</router-link>
       </div>
       <form class="input-group search ms-xl-auto" role="search" @submit.prevent="go({ keyword: input.trim() })">
         <input v-model="input" type="search" class="form-control" placeholder="搜尋文章標題" aria-label="搜尋文章標題" maxlength="100" />
-        <button class="btn teal-reflect-button">搜尋</button>
+        <button class="btn btn-primary">搜尋</button>
         <button v-if="keyword || categoryId" type="button" class="btn btn-outline-secondary" @click="go({ keyword: '', categoryId: null })">清除篩選</button>
       </form>
     </div>
@@ -20,7 +20,7 @@
         :key="tab.id"
         type="button"
         class="btn"
-        :class="tab.id === categoryId ? 'teal-reflect-button' : 'btn-outline-secondary bg-light main-color-green-text'"
+        :class="tab.id === categoryId ? 'btn-primary' : 'btn-outline-secondary bg-light main-color-green-text'"
         :aria-pressed="tab.id === categoryId"
         @click="go({ categoryId: tab.id })"
       >
@@ -31,7 +31,7 @@
     <div data-paged-list>
       <div v-if="errorText" class="text-center py-5">
         <p class="text-danger">{{ errorText }}</p>
-        <button type="button" class="btn main-color-green" @click="load(page)">重新載入</button>
+        <button type="button" class="btn btn-primary" @click="load(page)">重新載入</button>
       </div>
       <div v-else-if="paged.items.length" class="row g-4" :class="{ 'opacity-50': loading }">
         <div v-for="article in paged.items" :key="article.pageId" class="col-12 col-md-6 col-xl-4">

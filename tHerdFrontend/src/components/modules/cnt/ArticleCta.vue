@@ -4,10 +4,10 @@
     <p v-if="link.title" class="h4 main-color-green-text">{{ link.title }}</p>
     <p v-if="link.desc" class="text-muted">{{ link.desc }}</p>
     <template v-if="target">
-      <router-link v-if="target.path" :to="target.path" class="btn teal-reflect-button px-4 py-2">
+      <router-link v-if="target.path" :to="target.path" class="btn btn-primary px-4 py-2">
         <i class="bi bi-arrow-right me-2"></i>{{ text }}
       </router-link>
-      <a v-else :href="target.href" target="_blank" rel="noopener noreferrer" class="btn teal-reflect-button px-4 py-2">
+      <a v-else :href="target.href" target="_blank" rel="noopener noreferrer" class="btn btn-primary px-4 py-2">
         <i v-if="isInstagram" class="bi bi-instagram instagram me-2"></i>
         <i v-else class="bi bi-box-arrow-up-right me-2"></i>{{ text }}
       </a>

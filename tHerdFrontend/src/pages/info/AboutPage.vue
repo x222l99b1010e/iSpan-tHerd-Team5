@@ -84,9 +84,9 @@ const TECHNOLOGIES = [
 }
 .icon {
   font-size: 2.25rem;
-  color: rgb(0, 112, 131);
+  color: var(--main-color);
 }
 .tech dt {
-  color: rgb(0, 112, 131);
+  color: var(--main-color);
 }
 </style>

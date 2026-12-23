@@ -34,7 +34,7 @@ const items = computed(() => {
 <style scoped>
 .stats {
   padding: 1.5rem;
-  color: #007083;
+  color: var(--main-color);
   background: #fff;
   border: 1px solid #e9ecef;
   border-top: 4px solid var(--brand);

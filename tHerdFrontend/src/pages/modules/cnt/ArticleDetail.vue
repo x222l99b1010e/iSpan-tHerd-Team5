@@ -3,8 +3,8 @@
   <div class="article-page mx-auto">
     <PaymentNotice />
     <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
-      <button type="button" class="btn btn-sm teal-reflect-button" @click="backToList">← 返回文章列表</button>
-      <router-link v-if="auth.isAuthenticated" :to="{ name: 'cnt-my-articles' }" class="btn btn-sm teal-reflect-button">我買過的文章 →</router-link>
+      <button type="button" class="btn btn-sm btn-primary" @click="backToList">← 返回文章列表</button>
+      <router-link v-if="auth.isAuthenticated" :to="{ name: 'cnt-my-articles' }" class="btn btn-sm btn-primary">我買過的文章 →</router-link>
       <div v-if="article" class="d-flex align-items-center gap-2 ms-auto">
         <span class="text-muted small d-none d-sm-inline">分享：</span>
         <a v-for="target in shareTargets" :key="target.name" :href="target.href" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-secondary" :title="`分享到 ${target.name}`" :aria-label="`分享到 ${target.name}`">
@@ -15,7 +15,7 @@
 
     <div v-if="errorMessage" class="text-center py-5">
       <p class="fs-5">{{ errorMessage }}</p>
-      <button v-if="canRetry" type="button" class="btn main-color-green" @click="load">重新載入</button>
+      <button v-if="canRetry" type="button" class="btn btn-primary" @click="load">重新載入</button>
     </div>
     <p v-else-if="!article" class="text-center text-muted py-5">文章載入中…</p>
 

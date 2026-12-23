@@ -4,12 +4,12 @@
     <div v-if="notFound" class="container text-center py-5">
       <i class="bi bi-box-seam display-4 text-muted"></i>
       <h1 class="h4 mt-3">這個商品不存在或已經下架</h1>
-      <router-link :to="{ name: 'product-main-search' }" class="btn main-color-green mt-3">看看其他商品</router-link>
+      <router-link :to="{ name: 'product-main-search' }" class="btn btn-primary mt-3">看看其他商品</router-link>
     </div>
 
     <div v-else-if="failText" class="container text-center py-5">
       <p class="text-danger mb-3">{{ failText }}</p>
-      <button type="button" class="btn main-color-green" @click="load">重新載入</button>
+      <button type="button" class="btn btn-primary" @click="load">重新載入</button>
     </div>
 
     <template v-else-if="product">

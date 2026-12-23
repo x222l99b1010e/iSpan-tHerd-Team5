@@ -4,7 +4,7 @@
     <TwoFactorForm v-if="ticket" :ticket="ticket" @success="finish" @cancel="backToSignIn" />
     <template v-else-if="error">
       <div class="alert alert-danger" role="alert">{{ error }}</div>
-      <button type="button" class="btn main-color-green" @click="backToSignIn">
+      <button type="button" class="btn btn-primary" @click="backToSignIn">
         <span class="main-color-white-text">回到登入</span>
       </button>
     </template>

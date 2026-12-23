@@ -154,7 +154,7 @@ function isActive({ to }) {
   gap: clamp(0.25rem, 0.5vw, 0.5rem);
   min-height: 52px;
   padding: 0.5rem clamp(0.25rem, 1vw - 0.5rem, 0.9rem);
-  color: rgb(0, 112, 131);
+  color: var(--main-color);
   font-size: clamp(0.9375rem, 0.5rem + 0.6vw, 1.15rem);
   font-weight: 500;
   white-space: nowrap;
@@ -167,7 +167,7 @@ function isActive({ to }) {
 }
 .nav-link.active {
   color: white;
-  background-color: rgb(0, 112, 131);
+  background-color: var(--main-color);
 }
 .nav-link.highlight:not(.active) {
   color: #dc3545;
@@ -222,7 +222,7 @@ function isActive({ to }) {
   margin-bottom: 10px;
   font-size: 1.1rem;
   font-weight: bold;
-  color: rgb(0, 112, 131);
+  color: var(--main-color);
   border-bottom: 1px solid #e0e0e0;
 }
 .menu-link {
@@ -234,7 +234,7 @@ function isActive({ to }) {
   transition: all 0.2s ease;
 }
 .menu-link:hover {
-  color: rgb(0, 112, 131);
+  color: var(--main-color);
   background-color: rgba(0, 112, 131, 0.07);
   text-decoration: underline;
 }
@@ -252,7 +252,7 @@ function isActive({ to }) {
   transition: all 0.3s ease;
 }
 .recommended-brand:hover {
-  color: rgb(0, 112, 131);
+  color: var(--main-color);
   background: linear-gradient(135deg, #e8f5e9 0%, #c8e6c9 100%);
   transform: translateX(5px);
 }

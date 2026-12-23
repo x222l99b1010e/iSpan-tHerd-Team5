@@ -2,7 +2,7 @@
 <template>
   <div v-if="!auth.isAuthenticated" class="text-center py-3">
     <p class="text-muted fs-5">登入會員就可以查看和領取優惠券</p>
-    <router-link class="btn teal-reflect-button" :to="{ name: 'userlogin', query: { redirect: route.fullPath } }">登入會員</router-link>
+    <router-link class="btn btn-primary" :to="{ name: 'userlogin', query: { redirect: route.fullPath } }">登入會員</router-link>
   </div>
   <div v-else-if="state === 'loading'" class="text-center py-3">
     <div class="spinner-border main-color-green-text" role="status"><span class="visually-hidden">載入中</span></div>

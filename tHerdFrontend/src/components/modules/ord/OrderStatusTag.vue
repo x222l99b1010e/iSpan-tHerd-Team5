@@ -60,7 +60,7 @@ const view = computed(() => {
   color: #000;
 }
 .tag-teal {
-  background-color: rgb(0, 112, 131);
+  background-color: var(--main-color);
 }
 .tag-cyan {
   background-color: rgb(0, 125, 146);

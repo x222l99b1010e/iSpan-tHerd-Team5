@@ -1,12 +1,12 @@
 <template>
   <div class="container my-5">
     <div class="d-flex align-items-center mb-4">
-      <i class="bi bi-cart3 me-3" style="font-size: 2rem"></i>
-      <h1 class="h2 fw-bold text-teal mb-0">購物車</h1>
+      <i class="bi bi-cart3 me-3 main-color-green-text" style="font-size: 2rem"></i>
+      <h1 class="h2 fw-bold main-color-green-text mb-0">購物車</h1>
     </div>
 
     <div v-if="state === 'loading'" class="text-center py-5">
-      <div class="spinner-border text-teal" role="status">
+      <div class="spinner-border main-color-green-text" role="status">
         <span class="visually-hidden">載入中</span>
       </div>
     </div>
@@ -14,19 +14,19 @@
     <div v-else-if="state === 'guest'" class="text-center py-5">
       <i class="bi bi-person-circle big-icon"></i>
       <p class="h4 mt-3 text-muted">登入後才能查看購物車與結帳</p>
-      <button type="button" class="btn teal-reflect-button mt-3" @click="goLogin">登入</button>
+      <button type="button" class="btn btn-primary mt-3" @click="goLogin">登入</button>
     </div>
 
     <div v-else-if="state === 'error'" class="text-center py-5">
       <i class="bi bi-exclamation-triangle big-icon"></i>
       <p class="h4 mt-3 text-muted">購物車讀取失敗，商品還在，請再試一次</p>
-      <button type="button" class="btn teal-reflect-button mt-3" @click="load()">重新載入</button>
+      <button type="button" class="btn btn-primary mt-3" @click="load()">重新載入</button>
     </div>
 
     <div v-else-if="items.length === 0" class="text-center py-5">
       <i class="bi bi-cart-x big-icon"></i>
       <p class="h4 mt-3 text-muted">購物車是空的</p>
-      <button type="button" class="btn teal-reflect-button mt-3" @click="continueShopping">
+      <button type="button" class="btn btn-primary mt-3" @click="continueShopping">
         <i class="bi bi-arrow-left"></i> 繼續購物
       </button>
     </div>
@@ -83,7 +83,7 @@
             </div>
             <div
               class="fw-bold fs-5 text-end line-total"
-              :class="item.isValid ? 'text-teal' : 'text-muted'"
+              :class="item.isValid ? 'main-color-green-text' : 'text-muted'"
             >
               {{ formatPrice(item.salePrice * item.quantity) }}
             </div>
@@ -103,7 +103,7 @@
       <!-- 右側：訂單摘要 -->
       <div class="col-lg-4">
         <div class="card shadow-sm border-0 p-4 summary-card">
-          <h2 class="h5 fw-bold mb-4 text-teal"><i class="bi bi-receipt"></i> 訂單摘要</h2>
+          <h2 class="h5 fw-bold mb-4 main-color-green-text"><i class="bi bi-receipt"></i> 訂單摘要</h2>
 
           <div v-if="invalidCount > 0" class="alert alert-warning mb-3">
             <i class="bi bi-exclamation-triangle"></i>
@@ -126,7 +126,7 @@
                 placeholder="請輸入優惠券代碼"
                 :disabled="locked"
               />
-              <button type="submit" class="btn teal-reflect-button" :disabled="locked || !couponInput">
+              <button type="submit" class="btn btn-primary" :disabled="locked || !couponInput">
                 套用
               </button>
             </form>
@@ -285,7 +285,7 @@
 
               <button
                 type="submit"
-                class="btn w-100 py-3 mt-3 teal-reflect-button"
+                class="btn btn-primary w-100 py-3 mt-3"
                 :disabled="locked || !!amount.shippingError"
               >
                 <template v-if="checkingOut">
@@ -483,9 +483,6 @@ onBeforeUnmount(() => window.removeEventListener('pageshow', onPageShow))
 </script>
 
 <style scoped>
-.text-teal {
-  color: #007083;
-}
 .big-icon {
   font-size: 4rem;
   color: #adb5bd;
@@ -527,7 +524,7 @@ onBeforeUnmount(() => window.removeEventListener('pageshow', onPageShow))
   height: 42px;
   border-radius: 50%;
   border: none;
-  background: #007083;
+  background: var(--main-color);
   color: #fff;
   font-size: 1.35rem;
   font-weight: 700;
@@ -594,11 +591,6 @@ onBeforeUnmount(() => window.removeEventListener('pageshow', onPageShow))
   color: #155724;
   text-align: center;
   font-weight: 600;
-}
-.teal-reflect-button:disabled,
-.silver-reflect-button:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
 }
 @media (min-width: 992px) {
   .summary-card {

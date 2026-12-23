@@ -9,7 +9,7 @@
       <div v-if="confirmMail.sentTo.value" class="alert alert-success py-2">已經重新寄出，幾分鐘內會收到。</div>
       <div v-if="confirmMail.error.value" class="alert alert-danger py-2" role="alert">{{ confirmMail.error.value }}</div>
       <div class="d-grid gap-2">
-        <button type="button" class="btn main-color-green" :disabled="!confirmMail.canSend.value" @click="confirmMail.send(email)">
+        <button type="button" class="btn btn-primary" :disabled="!confirmMail.canSend.value" @click="confirmMail.send(email)">
           <span class="main-color-white-text">{{ confirmMail.buttonText('重新寄送驗證信') }}</span>
         </button>
         <button type="button" class="btn btn-link" @click="needsEmailConfirm = false">回到登入</button>
@@ -80,7 +80,7 @@
       <div v-if="error" class="alert alert-danger py-2" role="alert">{{ error }}</div>
 
       <div class="d-grid gap-2">
-        <button class="btn main-color-green" :disabled="busy || !email || !password || !recaptchaToken">
+        <button class="btn btn-primary" :disabled="busy || !email || !password || !recaptchaToken">
           <span class="main-color-white-text">{{ busy ? '登入中…' : '登入' }}</span>
         </button>
         <router-link class="btn btn-link" :to="{ name: 'userforgot', query: email ? { email } : {} }">忘記密碼？</router-link>

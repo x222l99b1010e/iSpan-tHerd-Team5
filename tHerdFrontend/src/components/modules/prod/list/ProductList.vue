@@ -3,7 +3,7 @@
   <section class="py-4" data-paged-list>
     <div v-if="errorText" class="text-center py-5">
       <p class="text-danger mb-3">{{ errorText }}</p>
-      <button type="button" class="btn main-color-green" @click="$emit('retry')">重新載入</button>
+      <button type="button" class="btn btn-primary" @click="$emit('retry')">重新載入</button>
     </div>
     <div v-else-if="products.length" class="row g-3 g-md-4" :class="{ 'opacity-50': loading }">
       <div v-for="product in products" :key="product.productId" class="col-6 col-md-4 col-xl-3 d-flex justify-content-center">
@@ -24,7 +24,7 @@
         <label :for="jumpId" class="text-muted">跳至第</label>
         <input :id="jumpId" v-model.number="jumpTo" type="number" class="form-control form-control-sm jump-input" min="1" :max="totalPages" required />
         <span class="text-muted">/ {{ totalPages }} 頁</span>
-        <button class="btn btn-sm main-color-green">前往</button>
+        <button class="btn btn-sm btn-primary">前往</button>
       </form>
     </nav>
   </section>
@@ -77,7 +77,7 @@ function go(page) {
 
 <style scoped>
 .page-link {
-  color: rgb(0, 112, 131);
+  color: var(--main-color);
   font-weight: 500;
   padding: 0.4rem 0.75rem;
 }
@@ -90,8 +90,8 @@ function go(page) {
   background-color: #f8f9fa;
 }
 .page-item.active .page-link {
-  background-color: rgb(0, 112, 131);
-  border-color: rgb(0, 112, 131);
+  background-color: var(--main-color);
+  border-color: var(--main-color);
   color: #fff;
 }
 .jump-input {

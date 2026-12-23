@@ -60,7 +60,12 @@
 .dropdown-menu {
   --bs-dropdown-link-active-bg: var(--main-color);
 }
-.form-check-input:checked {
+/* 沒勾選的方塊也要看得清楚 */
+.form-check-input {
+  border-color: #5c8f97;
+}
+.form-check-input:checked,
+.form-check-input[type='checkbox']:indeterminate {
   background-color: var(--main-color);
   border-color: var(--main-color);
 }
@@ -113,69 +118,78 @@ video {
   box-shadow: 0 0 12px rgba(0, 0, 0, 0.15);
   transform: translateY(-1px);
 }
+.btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
 .btn:disabled {
   cursor: not-allowed;
 }
 
-/* 反光按鈕：滑過去時底色移動，並有一道光掃過 */
-.silver-reflect-button,
-.teal-reflect-button {
-  position: relative;
-  overflow: hidden;
+/* 整張卡片都可以點的按鈕：移動或縮放會讓可以點的範圍縮回按鈕本身 */
+.btn.stretched-link:hover,
+.btn.stretched-link:active {
+  transform: none;
+}
+
+/* 主要按鈕與銀色的次要按鈕：滑過去時底色移動，並有一道光掃過 */
+.btn-primary,
+.silver-reflect-button {
   font-weight: 600;
-  background-size: 300% 300%;
+  background-image: linear-gradient(120deg, transparent 42%, rgba(255, 255, 255, 0.6) 50%, transparent 58%), var(--metal);
+  background-position:
+    100% 0,
+    0 0;
+  background-size:
+    300% 100%,
+    300% 300%;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15);
   transition:
     background-position 0.8s ease,
     box-shadow 0.4s ease,
     transform 0.2s ease;
 }
+.btn-primary {
+  --metal: linear-gradient(135deg, rgb(0, 124, 143) 0%, var(--main-color) 25%, var(--main-color-dark) 50%, rgb(0, 124, 143) 75%, var(--main-color) 100%);
+}
 .silver-reflect-button {
+  --metal: linear-gradient(135deg, #fff 0%, #e6e6e6 25%, #cfcfcf 50%, #f5f5f5 75%, #dcdcdc 100%);
   --bs-btn-color: var(--main-color);
+  --bs-btn-border-color: #c0c0c0;
   --bs-btn-hover-color: var(--main-color);
+  --bs-btn-hover-border-color: #c0c0c0;
   --bs-btn-active-color: var(--main-color);
+  --bs-btn-active-border-color: #c0c0c0;
   --bs-btn-disabled-color: var(--main-color);
+  --bs-btn-disabled-border-color: #c0c0c0;
+}
+.btn-primary:hover,
+.silver-reflect-button:hover {
+  background-position:
+    0 0,
+    100% 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn-primary,
+  .silver-reflect-button {
+    transition: none;
+  }
+}
+
+/* 左右捲動的圓形按鈕 */
+.arrow-button {
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
   color: var(--main-color);
-  background-image: linear-gradient(135deg, #fff 0%, #e6e6e6 25%, #cfcfcf 50%, #f5f5f5 75%, #dcdcdc 100%);
-  border: 1px solid #c0c0c0;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+  background: #fff;
+  border: none;
+  border-radius: 50%;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  transition: all 0.2s ease;
 }
-.teal-reflect-button {
-  --bs-btn-color: #fff;
-  --bs-btn-hover-color: #fff;
-  --bs-btn-active-color: #fff;
-  --bs-btn-disabled-color: #fff;
+.arrow-button:hover {
   color: #fff;
-  background-image: linear-gradient(135deg, rgb(0, 124, 143) 0%, var(--main-color) 25%, var(--main-color-dark) 50%, rgb(0, 124, 143) 75%, var(--main-color) 100%);
-  border: 1px solid var(--main-color);
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15);
-}
-.silver-reflect-button:hover,
-.teal-reflect-button:hover {
-  background-position: 100% 0;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
-}
-.teal-reflect-button:hover {
-  color: #fff;
-}
-.silver-reflect-button:active,
-.teal-reflect-button:active {
-  transform: scale(0.96);
-}
-.silver-reflect-button::after,
-.teal-reflect-button::after {
-  position: absolute;
-  top: 0;
-  left: -80%;
-  width: 50%;
-  height: 100%;
-  content: '';
-  background: linear-gradient(120deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.8) 50%, rgba(255, 255, 255, 0) 100%);
-  transform: skewX(-25deg);
-  transition: left 0.8s ease;
-}
-.silver-reflect-button:hover::after,
-.teal-reflect-button:hover::after {
-  left: 130%;
+  background: var(--main-color);
 }
 
 /* ---- 文字最多幾行，超過的用…代替 ---- */

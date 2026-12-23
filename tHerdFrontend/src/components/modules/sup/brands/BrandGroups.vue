@@ -51,12 +51,12 @@ const shown = computed(() =>
 
 <style scoped>
 .btn-outline-teal {
-  color: #007083;
-  border-color: #007083;
+  color: var(--main-color);
+  border-color: var(--main-color);
 }
 .btn-check:checked + .btn-outline-teal {
   color: #fff;
-  background: #007083;
+  background: var(--main-color);
 }
 
 /* 跳到某個字母時，標題不要被固定在頁首下方的字母列蓋住 */
@@ -84,7 +84,7 @@ const shown = computed(() =>
 .brand-name {
   font-size: 1.1rem;
   font-weight: 700;
-  color: #007083;
+  color: var(--main-color);
   text-decoration: none;
 }
 .brand-name:hover {
@@ -94,10 +94,10 @@ const shown = computed(() =>
   padding: 2px 6px;
   font-size: 0.75rem;
   font-weight: 700;
-  color: #007083;
+  color: var(--main-color);
   white-space: nowrap;
   background: rgba(0, 147, 171, 0.1);
-  border: 1px solid #007083;
+  border: 1px solid var(--main-color);
   border-radius: 6px;
 }
 </style>

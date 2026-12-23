@@ -9,12 +9,12 @@
 
     <div v-else-if="phase === 'error'" class="py-4">
       <p class="hint">{{ errorText }}</p>
-      <button type="button" class="btn teal-reflect-button" @click="retry">{{ retryText }}</button>
+      <button type="button" class="btn btn-primary" @click="retry">{{ retryText }}</button>
     </div>
 
     <div v-else-if="phase === 'ready'" class="py-5">
       <p class="hint">限時 {{ playSeconds }} 秒，配對越多優惠越大，每天可以玩一次</p>
-      <button type="button" class="btn teal-reflect-button fs-5" @click="prepareStart">開始遊戲</button>
+      <button type="button" class="btn btn-primary fs-5" @click="prepareStart">開始遊戲</button>
     </div>
 
     <div v-else-if="phase === 'countdown'" class="countdown">{{ countdown > 0 ? countdown : 'GO!' }}</div>
@@ -42,7 +42,7 @@
       </template>
       <p v-else class="hint">{{ score > 0 ? '這個分數的獎勵券目前沒有開放' : '這次沒有配對成功' }}</p>
       <p class="text-muted mt-3">明天可以再來挑戰</p>
-      <router-link class="btn teal-reflect-button" :to="{ name: 'home' }">回首頁</router-link>
+      <router-link class="btn btn-primary" :to="{ name: 'home' }">回首頁</router-link>
     </div>
   </div>
 </template>
@@ -217,11 +217,11 @@ function cover(card) {
 }
 .hint {
   font-size: 1.4rem;
-  color: rgb(0, 112, 131);
+  color: var(--main-color);
 }
 .countdown {
   font-size: 80px;
-  color: rgb(0, 112, 131);
+  color: var(--main-color);
   font-weight: bold;
   animation: zoom 1s ease-in-out infinite;
 }
@@ -255,7 +255,7 @@ function cover(card) {
     rgb(0, 90, 110) 0%,
     rgb(0, 135, 150) 30%,
     rgb(0, 180, 190) 45%,
-    rgb(0, 112, 131) 60%,
+    var(--main-color) 60%,
     rgb(0, 90, 110) 100%
   );
   background-size: 300% 300%;

@@ -74,7 +74,7 @@ const icon = computed(
 <style scoped>
 .coupon-hint {
   --hint: 0, 112, 131;
-  --hint-tag: linear-gradient(135deg, rgb(0, 112, 131), rgb(0, 147, 171));
+  --hint-tag: linear-gradient(135deg, var(--main-color), rgb(0, 147, 171));
   background: rgba(var(--hint), 0.08);
   border: 2px solid rgba(var(--hint), 0.35);
   border-radius: 12px;
@@ -103,7 +103,7 @@ const icon = computed(
   font-weight: 500;
 }
 .amount-highlight {
-  color: rgb(0, 112, 131);
+  color: var(--main-color);
   font-weight: 700;
   font-size: 1.15em;
 }
