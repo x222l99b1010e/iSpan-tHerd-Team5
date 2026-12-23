@@ -11,6 +11,7 @@ using tHerdBackend.Core.DTOs.Common;
 using tHerdBackend.Core.DTOs.USER;
 using tHerdBackend.Core.Interfaces.SYS;
 using tHerdBackend.Core.Utilities;
+using tHerdBackend.Infra.Helpers;
 using tHerdBackend.Infra.Models;          // ApplicationDbContext, ApplicationUser (Identity)
 
 
@@ -794,33 +795,13 @@ namespace tHerdBackend.SharedApi.Controllers.Module.USER
 				page = page <= 0 ? 1 : page;
 				pageSize = ClampPageSize(pageSize, 20);
 
-				var q = from w in _herdDb.UserCouponWallets.AsNoTracking()
-						join c in _herdDb.MktCoupons.AsNoTracking() on w.CouponId equals c.CouponId
-						where w.UserNumberId == numberId
-						select new { w, c };
+				var projected = _herdDb.WalletCouponsOf(numberId, TaiwanTime.Now).AsNoTracking();
 
 				if (!string.IsNullOrWhiteSpace(status))
 				{
 					var s = status.Trim();
-					q = q.Where(x => x.w.Status == s);
+					projected = projected.Where(x => x.Wallet.Status == s);
 				}
-
-				var now = DateTime.Now;
-
-				// 可用條件見 IsWalletCouponUsable；LeftQty 是「還能領的張數」，已經領到的人不受影響
-				var projected = q.Select(x => new
-				{
-					x.w,
-					x.c,
-					IsUsable =
-						x.w.Status == "unuse" &&
-						x.w.UsedDate == null &&
-						x.c.IsActive &&
-						x.c.Status == "pActive" &&
-						x.c.StartDate <= now &&
-						(x.c.EndDate == null || x.c.EndDate >= now) &&
-						(x.c.ValidHours <= 0 || x.w.ClaimedDate.AddHours(x.c.ValidHours) >= now)
-				});
 
 				if (onlyUsable)
 					projected = projected.Where(z => z.IsUsable);
@@ -828,35 +809,35 @@ namespace tHerdBackend.SharedApi.Controllers.Module.USER
 				var total = await projected.CountAsync();
 
 				var items = await projected
-					.OrderByDescending(z => z.w.ClaimedDate)
+					.OrderByDescending(z => z.Wallet.ClaimedDate)
 					.Skip((page - 1) * pageSize)
 					.Take(pageSize)
 					.Select(z => new CouponWalletItemDto(
-						z.w.CouponWalletId,
-						z.w.CouponId,
-						z.w.ClaimedDate,
-						z.w.UsedDate,
-						z.w.Status,
+						z.Wallet.CouponWalletId,
+						z.Wallet.CouponId,
+						z.Wallet.ClaimedDate,
+						z.Wallet.UsedDate,
+						z.Wallet.Status,
 						z.IsUsable,
 						new tHerdBackend.Core.DTOs.MKT.MktCouponDto
 						{
-							CouponId = z.c.CouponId,
-							CampaignId = z.c.CampaignId,
-							RuleId = z.c.RuleId,
-							CouponName = z.c.CouponName,
-							CouponCode = z.c.CouponCode,
-							Status = z.c.Status,
-							StartDate = z.c.StartDate,
-							EndDate = z.c.EndDate,
-							DiscountAmount = z.c.DiscountAmount,
-							DiscountPercent = z.c.DiscountPercent,
-							TotQty = z.c.TotQty,
-							LeftQty = z.c.LeftQty,
-							UserLimit = z.c.UserLimit,
-							ValidHours = z.c.ValidHours,
-							IsActive = z.c.IsActive,
-							Creator = z.c.Creator,
-							CreatedDate = z.c.CreatedDate,
+							CouponId = z.Coupon.CouponId,
+							CampaignId = z.Coupon.CampaignId,
+							RuleId = z.Coupon.RuleId,
+							CouponName = z.Coupon.CouponName,
+							CouponCode = z.Coupon.CouponCode,
+							Status = z.Coupon.Status,
+							StartDate = z.Coupon.StartDate,
+							EndDate = z.Coupon.EndDate,
+							DiscountAmount = z.Coupon.DiscountAmount,
+							DiscountPercent = z.Coupon.DiscountPercent,
+							TotQty = z.Coupon.TotQty,
+							LeftQty = z.Coupon.LeftQty,
+							UserLimit = z.Coupon.UserLimit,
+							ValidHours = z.Coupon.ValidHours,
+							IsActive = z.Coupon.IsActive,
+							Creator = z.Coupon.Creator,
+							CreatedDate = z.Coupon.CreatedDate,
 							IsReceived = true // ★ 在錢包中＝必定已領取
 						}
 					))
@@ -896,17 +877,7 @@ namespace tHerdBackend.SharedApi.Controllers.Module.USER
 
 				var total = byStatus.Values.Sum();
 
-				var usable = await (from w in _herdDb.UserCouponWallets.AsNoTracking()
-									join c in _herdDb.MktCoupons.AsNoTracking() on w.CouponId equals c.CouponId
-									where w.UserNumberId == numberId
-										  && w.Status == "unuse"
-										  && w.UsedDate == null
-										  && c.IsActive
-										  && c.Status == "pActive"
-										  && c.StartDate <= now
-										  && (c.EndDate == null || c.EndDate >= now)
-										  && (c.ValidHours <= 0 || w.ClaimedDate.AddHours(c.ValidHours) >= now)
-									select w.CouponWalletId).CountAsync();
+				var usable = await _herdDb.WalletCouponsOf(numberId, TaiwanTime.Now).CountAsync(x => x.IsUsable);
 
 				return Ok(new
 				{

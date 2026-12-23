@@ -33,6 +33,7 @@ using tHerdBackend.Services.ORD;
 using tHerdBackend.Services.SUP;
 using tHerdBackend.Services.USER;
 using tHerdBackend.SharedApi.Controllers.Common;
+using tHerdBackend.SharedApi.Infrastructure;
 using tHerdBackend.SharedApi.Infrastructure.Auth;
 using tHerdBackend.SharedApi.Infrastructure.Referral;
 
@@ -55,10 +56,6 @@ namespace tHerdBackend.SharedApi
                     config.AddUserSecrets<Program>();
                 }
             });
-
-			// builder.Services.Configure<ECPaySettings>(
-			//	builder.Configuration.GetSection("ECPay")
-			//);
 
 			//取得連線字串
 			var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
@@ -344,18 +341,10 @@ namespace tHerdBackend.SharedApi
             builder.Services.AddScoped<IShoppingCartRepository, ShoppingCartRepository>();
 
 
-            // === 綠界設定 ===
-            // 1. 金流設定 (Services/ORD 使用的 ECPayConfigDTO)
-            builder.Services.Configure<ECPayConfigDTO>(
-                builder.Configuration.GetSection("ECPay"));
-
-            // 2. 物流設定 (ECPayLogisticsConfig)
+            // === 綠界物流設定（金流設定在 AddORDModule） ===
             builder.Services.Configure<ECPayLogisticsConfig>(
                 builder.Configuration.GetSection("ECPay:Logistics"));
             builder.Services.AddScoped<ECPayLogisticsService>();
-
-            // 3. 訂單計算服務
-            builder.Services.AddScoped<IOrderCalculationService, OrderCalculationService>();
 
             // 註冊 Cloudinary 為 Singleton
             var cloudinary = new Cloudinary(account);
@@ -367,6 +356,7 @@ namespace tHerdBackend.SharedApi
             {
                 // ➜ 設定全域 Controller 行為，例如加入自訂路由規則
                 options.Conventions.Add(new FolderBasedRouteConvention());
+                options.Filters.Add<UserFacingExceptionFilter>();
             })
             .AddJsonOptions(o =>
             {

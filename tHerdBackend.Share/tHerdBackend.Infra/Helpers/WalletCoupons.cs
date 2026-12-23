@@ -1,0 +1,32 @@
+using tHerdBackend.Infra.Models;
+
+namespace tHerdBackend.Infra.Helpers
+{
+	public class WalletCoupon
+	{
+		public UserCouponWallet Wallet { get; set; } = null!;
+		public MktCoupon Coupon { get; set; } = null!;
+
+		/// <summary>這張券現在能不能用。沒有看滿額門檻，門檻要有購物車金額才能判斷</summary>
+		public bool IsUsable { get; set; }
+	}
+
+	/// <summary>會員券夾裡的券。券夾頁與結帳共用同一份「能不能用」</summary>
+	public static class WalletCoupons
+	{
+		public static IQueryable<WalletCoupon> WalletCouponsOf(this tHerdDBContext db, int userNumberId, DateTime now)
+			=> from w in db.UserCouponWallets
+			   join c in db.MktCoupons on w.CouponId equals c.CouponId
+			   where w.UserNumberId == userNumberId
+			   select new WalletCoupon
+			   {
+				   Wallet = w,
+				   Coupon = c,
+				   // LeftQty 是「還能領的張數」，已經領到的人不受影響
+				   IsUsable = w.Status == "unuse" && w.UsedDate == null
+					   && c.IsActive && c.Status == "pActive"
+					   && c.StartDate <= now && (c.EndDate == null || c.EndDate >= now)
+					   && (c.ValidHours <= 0 || w.ClaimedDate.AddHours(c.ValidHours) >= now)
+			   };
+	}
+}

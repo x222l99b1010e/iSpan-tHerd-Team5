@@ -1,0 +1,12 @@
+namespace tHerdBackend.Core.Interfaces.ORD
+{
+	/// <summary>訂單的綠界付款：再次付款與付款結果通知</summary>
+	public interface IOrderPaymentService
+	{
+		/// <summary>待付款的訂單再付一次款，回傳綠界付款表單。不是本人的訂單、已取消或已付款時丟 UserFacingException</summary>
+		Task<string> CreateFormAsync(string orderNo, int userNumberId, CancellationToken ct = default);
+
+		/// <summary>處理綠界的付款結果通知，回傳要回給綠界的內容。1|OK 以外綠界會再送一次</summary>
+		Task<string> HandleNotificationAsync(IReadOnlyDictionary<string, string> fields, CancellationToken ct = default);
+	}
+}

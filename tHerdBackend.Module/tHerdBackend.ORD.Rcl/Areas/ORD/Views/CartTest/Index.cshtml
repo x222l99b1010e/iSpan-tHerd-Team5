@@ -97,7 +97,7 @@
                 });
                 const order = await tHerd.post('@Url.Action("Checkout")', data, { button: checkout, errorTitle: '結帳失敗' });
                 if (!order) return;
-                tHerd.success(`訂單編號 ${order.orderNo}，商品 ${tHerd.money(order.subtotal)}，運費 ${tHerd.money(order.shippingFee)}，合計 ${tHerd.money(order.total)}`, '訂單已建立');
+                tHerd.success(`訂單編號 ${order.orderNo}，商品 ${tHerd.money(order.subtotal)}，品牌折扣 ${tHerd.money(order.discount)}，運費 ${tHerd.money(order.shippingFee)}，合計 ${tHerd.money(order.total)}`, '訂單已建立');
                 load();
             });
 

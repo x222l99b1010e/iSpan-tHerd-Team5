@@ -1,8 +1,10 @@
 ﻿using Dapper;
+using Microsoft.EntityFrameworkCore;
 using System.Text.RegularExpressions;
 using tHerdBackend.Core.DTOs.PROD.ord;
 using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Interfaces.PROD;
+using tHerdBackend.Core.Utilities;
 using tHerdBackend.Infra.DBSetting;
 using tHerdBackend.Infra.Helpers;
 using tHerdBackend.Infra.Models;
@@ -12,9 +14,6 @@ namespace tHerdBackend.Infra.Repository.PROD
 {
     public class ShoppingCartRepository : BaseRepository, IShoppingCartRepository
     {
-        /// <summary>同一個 SKU 在購物車裡最多幾件</summary>
-        public const int MaxQtyPerItem = 99;
-
         /// <summary>購物車沒有設定上限時，最多幾項商品</summary>
         private const int DefaultMaxItems = 20;
 
@@ -26,13 +25,6 @@ namespace tHerdBackend.Infra.Repository.PROD
             tHerdDBContext db)
             : base(factory, db)
         {
-        }
-
-        private sealed class SkuPrice
-        {
-            public int ProductId { get; set; }
-            public decimal? SalePrice { get; set; }
-            public decimal? UnitPrice { get; set; }
         }
 
         private sealed class CartRow
@@ -64,13 +56,23 @@ namespace tHerdBackend.Infra.Repository.PROD
         {
             if (dto == null || dto.SkuId <= 0)
                 throw new UserFacingException("請選擇商品規格");
-            if (dto.Qty < 1 || dto.Qty > MaxQtyPerItem)
-                throw new UserFacingException($"數量需介於 1～{MaxQtyPerItem}");
+            if (dto.Qty < 1 || dto.Qty > SkuSale.MaxQtyPerItem)
+                throw new UserFacingException($"數量需介於 1～{SkuSale.MaxQtyPerItem}");
 
             int? userNumberId = dto.UserNumberId > 0 ? dto.UserNumberId : null;
             var sessionId = userNumberId == null ? NormalizeSessionId(dto.SessionId) : null;
             if (userNumberId == null && sessionId == null)
                 throw new UserFacingException("無法識別購物車，請重新整理頁面後再試");
+
+            var now = TaiwanTime.Now;
+            var sku = await _db.ProdProductSkus.AsNoTracking()
+                .Where(s => s.SkuId == dto.SkuId)
+                .SelectSaleInfo(now)
+                .FirstOrDefaultAsync(ct);
+            if (sku == null || !sku.IsOnSale)
+                throw new UserFacingException("此商品目前無法購買");
+            if (sku.WhyNot(dto.Qty) is { } problem)
+                throw new UserFacingException(problem);
 
             var (conn, outerTran, needDispose) = await DbConnectionHelper.GetConnectionAsync(_db, _factory, ct);
             var ownTran = outerTran == null;
@@ -78,26 +80,7 @@ namespace tHerdBackend.Infra.Repository.PROD
 
             try
             {
-                var now = DateTime.Now;
-
-                // 1. SKU 要啟用、在上下架日期內，商品要上架；價格以 SKU 為準（與結帳相同：優惠價，沒有就單價）
-                var sku = await conn.QueryFirstOrDefaultAsync<SkuPrice>(
-                    @"SELECT s.ProductId, s.SalePrice, s.UnitPrice
-                        FROM PROD_ProductSku s
-                        JOIN PROD_Product p ON p.ProductId = s.ProductId
-                       WHERE s.SkuId = @SkuId
-                         AND s.IsActive = 1
-                         AND p.IsPublished = 1
-                         AND s.StartDate <= @Now
-                         AND (s.EndDate IS NULL OR s.EndDate >= @Today)",
-                    new { dto.SkuId, Now = now, Today = now.Date }, tran);
-
-                // 優惠價要大於 0 才採用；0 視為沒有優惠價，避免以 0 元成交
-                var price = sku?.SalePrice is > 0 ? sku.SalePrice : sku?.UnitPrice;
-                if (sku == null || price == null || price <= 0)
-                    throw new UserFacingException("此商品目前無法購買");
-
-                // 2. 找購物車（鎖住，避免同時加入時建立兩台購物車或數量算錯）
+                // 1. 找購物車（鎖住，避免同時加入時建立兩台購物車或數量算錯）
                 var cart = userNumberId != null
                     ? await conn.QueryFirstOrDefaultAsync<CartRow>(
                         @"SELECT CartId, UserNumberId, MaxItemsAllowed
@@ -125,7 +108,7 @@ namespace tHerdBackend.Infra.Repository.PROD
                     cart = new CartRow { CartId = newCartId, UserNumberId = userNumberId, MaxItemsAllowed = DefaultMaxItems };
                 }
 
-                // 3. 已有相同 SKU 就加數量，否則新增一項
+                // 2. 已有相同 SKU 就加數量，否則新增一項
                 var exist = await conn.QueryFirstOrDefaultAsync<CartItemRow>(
                     @"SELECT CartItemId, Qty FROM ORD_ShoppingCartItem
                        WHERE CartId = @CartId AND SkuId = @SkuId",
@@ -134,14 +117,16 @@ namespace tHerdBackend.Infra.Repository.PROD
                 if (exist != null)
                 {
                     var newQty = exist.Qty + dto.Qty;
-                    if (newQty > MaxQtyPerItem)
-                        throw new UserFacingException($"同一商品最多 {MaxQtyPerItem} 件，購物車裡已有 {exist.Qty} 件");
+                    if (newQty > SkuSale.MaxQtyPerItem)
+                        throw new UserFacingException($"同一商品最多 {SkuSale.MaxQtyPerItem} 件，購物車裡已有 {exist.Qty} 件");
+                    if (sku.WhyNot(newQty) is { } shortage)
+                        throw new UserFacingException($"{shortage}，購物車裡已有 {exist.Qty} 件");
 
                     await conn.ExecuteAsync(
                         @"UPDATE ORD_ShoppingCartItem
                              SET Qty = @Qty, UnitPrice = @UnitPrice, CreatedDate = @Now
                            WHERE CartItemId = @CartItemId",
-                        new { exist.CartItemId, Qty = newQty, UnitPrice = price, Now = now }, tran);
+                        new { exist.CartItemId, Qty = newQty, UnitPrice = sku.Price, Now = now }, tran);
                 }
                 else
                 {
@@ -155,10 +140,10 @@ namespace tHerdBackend.Infra.Repository.PROD
                     await conn.ExecuteAsync(
                         @"INSERT INTO ORD_ShoppingCartItem (CartId, ProductId, SkuId, Qty, UnitPrice, CreatedDate)
                           VALUES (@CartId, @ProductId, @SkuId, @Qty, @UnitPrice, @Now)",
-                        new { cart.CartId, sku.ProductId, dto.SkuId, dto.Qty, UnitPrice = price, Now = now }, tran);
+                        new { cart.CartId, sku.ProductId, dto.SkuId, dto.Qty, UnitPrice = sku.Price, Now = now }, tran);
                 }
 
-                // 4. 更新購物車修改時間
+                // 3. 更新購物車修改時間
                 await conn.ExecuteAsync(
                     "UPDATE ORD_ShoppingCart SET RevisedDate = @Now WHERE CartId = @CartId",
                     new { cart.CartId, Now = now }, tran);

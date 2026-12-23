@@ -358,8 +358,8 @@ namespace tHerdBackend.Services.ORD
 				&& (o.PaymentStatus == PaymentStatuses.Pending || o.PaymentStatus == PaymentStatuses.Failed)
 				&& ShippingStatuses.BeforeShipment.Contains(o.ShippingStatusId)
 				&& (o.OrderStatusId == OrderStatuses.Pending || o.OrderStatusId == OrderStatuses.Confirmed || o.OrderStatusId == OrderStatuses.Processing)
-				&& !o.OrdPayments.Any(p => p.Status != PaymentStatuses.Pending && p.Status != PaymentStatuses.Failed)
-				&& !_db.OrdEcpayReturnNotifications.Any(n => n.MerchantTradeNo == o.OrderNo && n.RtnCode == 1 && n.SimulatePaid != true));
+				&& !o.OrdPayments.Any(p => p.Status != PaymentStatuses.Pending && p.Status != PaymentStatuses.Failed && !p.SimulatePaid)
+				&& !_db.OrdEcpayReturnNotifications.Any(n => (n.MerchantTradeNo == o.OrderNo || n.MerchantTradeNo.StartsWith(o.OrderNo + OrderNumbers.RetryMark)) && n.RtnCode == 1 && n.SimulatePaid != true));
 
 		public async Task SetVisibleAsync(int orderId, bool visible, CancellationToken ct = default)
 		{

@@ -24,6 +24,10 @@ namespace tHerdBackend.Services.ORD
 	/// <summary>訂單狀態可以怎麼轉。只擋前後矛盾的組合，其他照原本可以自由修改</summary>
 	public static class OrderStatusRules
 	{
+		/// <summary>會員還可以付款：待付款或上次付款失敗，而且訂單沒有取消</summary>
+		public static bool CanPay(string payment, string order)
+			=> (OrderState.Is(payment, PaymentStatuses.Pending) || OrderState.Is(payment, PaymentStatuses.Failed)) && !OrderState.Is(order, OrderStatuses.Cancelled);
+
 		/// <summary>不能改的原因；可以改時回傳 null</summary>
 		public static string? WhyNot(OrderState now, OrderStatusField field, string to)
 		{

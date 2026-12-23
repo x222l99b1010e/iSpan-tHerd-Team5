@@ -1,130 +1,100 @@
-﻿using Microsoft.EntityFrameworkCore;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using tHerdBackend.Core.DTOs.MKT;
 using tHerdBackend.Core.Interfaces.MKT;
+using tHerdBackend.Core.Utilities;
+using tHerdBackend.Infra.Helpers;
 using tHerdBackend.Infra.Models;
 
 namespace tHerdBackend.Services.MKT
 {
-    public class MktPromotionService : IMktPromotionService
-    {
-        private readonly tHerdDBContext _db;
+	public class MktPromotionService : IMktPromotionService
+	{
+		private const int MaxWalletCoupons = 500;
 
-        public MktPromotionService(tHerdDBContext db)
-        {
-            _db = db;
-        }
+		private readonly tHerdDBContext _db;
+		private readonly ILogger<MktPromotionService> _logger;
 
-        public async Task<PromotionCalculateResponseDto> CalculatePromotionAsync(PromotionCalculateRequestDto dto)
-        {
-            var response = new PromotionCalculateResponseDto();
+		public MktPromotionService(tHerdDBContext db, ILogger<MktPromotionService> logger)
+		{
+			_db = db;
+			_logger = logger;
+		}
 
-            // 1️⃣ 驗證會員是否存在且啟用
-            var userExists = await _db.AspNetUsers
-                .AnyAsync(u => u.UserNumberId == dto.UserNumberId && u.IsActive);
+		public async Task<List<CouponOfferDto>> GetOffersAsync(int userNumberId, decimal subtotal, CancellationToken ct = default)
+		{
+			var rows = await _db.WalletCouponsOf(userNumberId, TaiwanTime.Now).AsNoTracking()
+				.Where(x => x.IsUsable)
+				.OrderBy(x => x.Wallet.ClaimedDate).ThenBy(x => x.Wallet.CouponWalletId)
+				.Take(MaxWalletCoupons)
+				.Select(x => new
+				{
+					x.Wallet.CouponWalletId,
+					x.Coupon.CouponId,
+					x.Coupon.CouponCode,
+					x.Coupon.CouponName,
+					x.Coupon.DiscountAmount,
+					x.Coupon.DiscountPercent,
+					Condition = _db.MktCouponRules.Where(r => r.RuleId == x.Coupon.RuleId).Select(r => r.DefaultCondition).FirstOrDefault()
+				})
+				.ToListAsync(ct);
 
-            if (!userExists)
-            {
-                return new PromotionCalculateResponseDto
-                {
-                    Success = false,
-                    Message = "會員不存在或未啟用，請重新登入或註冊帳號。"
-                };
-            }
+			var offers = new List<CouponOfferDto>();
+			// 同一種券有好幾張時先用最早領的，它最先過期
+			foreach (var row in rows.DistinctBy(r => r.CouponId))
+			{
+				var threshold = Threshold(row.Condition);
+				var discount = threshold == null ? 0 : Discount(row.DiscountAmount, row.DiscountPercent, Math.Max(subtotal, threshold.Value));
+				if (discount <= 0)
+				{
+					_logger.LogWarning("優惠券 {CouponId} 的門檻或折扣設定有誤，會員無法使用", row.CouponId);
+					continue;
+				}
+				offers.Add(new CouponOfferDto
+				{
+					CouponWalletId = row.CouponWalletId,
+					CouponId = row.CouponId,
+					CouponCode = row.CouponCode,
+					CouponName = row.CouponName,
+					Threshold = threshold!.Value,
+					Gap = Math.Max(threshold.Value - subtotal, 0),
+					DiscountAmount = discount
+				});
+			}
+			return offers.OrderBy(o => o.Gap).ThenByDescending(o => o.DiscountAmount).ThenBy(o => o.CouponWalletId).ToList();
+		}
 
-            // 2️⃣ 若沒輸入優惠券，直接回傳 0 折扣
-            if (string.IsNullOrWhiteSpace(dto.CouponId))
-            {
-                response.Success = true;
-                response.Message = "未使用優惠券";
-                response.Data = new PromotionCalculateResponseDto.PromotionData();
-                return response;
-            }
+		public async Task<string> ExplainAsync(int userNumberId, string couponCode, CancellationToken ct = default)
+		{
+			var now = TaiwanTime.Now;
+			var owned = await _db.WalletCouponsOf(userNumberId, now).AsNoTracking()
+				.Where(x => x.Coupon.CouponCode == couponCode)
+				.OrderByDescending(x => x.Wallet.CouponWalletId)
+				.Select(x => new { x.IsUsable, x.Wallet.Status, x.Wallet.UsedDate, x.Coupon.IsActive, CouponStatus = x.Coupon.Status, x.Coupon.StartDate })
+				.Take(MaxWalletCoupons)
+				.ToListAsync(ct);
 
-            if (dto.Subtotal < 0)
-                return new PromotionCalculateResponseDto { Success = false, Message = "商品小計不正確" };
+			if (owned.Count == 0) return "您的券夾裡沒有這張優惠券";
+			if (owned.Any(x => x.IsUsable)) return "這張優惠券設定有誤，請聯絡客服";
+			var unused = owned.Where(x => x.Status == "unuse" && x.UsedDate == null).ToList();
+			if (unused.Count == 0) return "這張優惠券已經使用過";
+			var first = unused[0];
+			if (!first.IsActive || first.CouponStatus != "pActive") return "這張優惠券已經停用";
+			return first.StartDate > now ? $"這張優惠券 {first.StartDate:yyyy/MM/dd HH:mm} 才開始" : "這張優惠券已經過期";
+		}
 
-            // 3️⃣ 嘗試以數字或字串查優惠券
-            var couponKey = dto.CouponId.Trim();
-            bool isNumeric = int.TryParse(couponKey, out int parsedId);
-            var couponQuery = _db.MktCoupons.AsNoTracking().AsQueryable();
+		// 沒填當作沒有門檻；不是數字或是負數代表設定錯誤，回傳 null
+		private static decimal? Threshold(string? condition)
+			=> string.IsNullOrWhiteSpace(condition) ? 0
+				: decimal.TryParse(condition.Trim(), out var value) && value >= 0 ? value : null;
 
-            if (isNumeric)
-                couponQuery = couponQuery.Where(c => c.CouponId == parsedId && c.IsActive);
-            else
-                couponQuery = couponQuery.Where(c => c.CouponCode == couponKey && c.IsActive);
-
-            var coupon = await couponQuery.FirstOrDefaultAsync();
-
-            if (coupon == null)
-                return new PromotionCalculateResponseDto { Success = false, Message = "優惠券不存在或已停用" };
-
-            if (DateTime.Now < coupon.StartDate || DateTime.Now > coupon.EndDate)
-                return new PromotionCalculateResponseDto { Success = false, Message = "優惠券不在有效期限內" };
-
-            // 會員錢包裡要有一張還沒用過的（結帳時也是這樣檢查）
-            var owns = await _db.UserCouponWallets
-                .AnyAsync(w => w.UserNumberId == dto.UserNumberId && w.CouponId == coupon.CouponId && w.Status == "unuse");
-            if (!owns)
-                return new PromotionCalculateResponseDto { Success = false, Message = "您沒有這張優惠券，或已經使用過" };
-
-            // 4️⃣ 取得規則資料
-            var rule = await _db.MktCouponRules.AsNoTracking().FirstOrDefaultAsync(r => r.RuleId == coupon.RuleId);
-
-            // 滿額門檻：沒填當作沒有門檻；填了但不是數字或是負數，代表規則設定錯誤，不給折扣
-            decimal condition = 0m;
-            if (!string.IsNullOrWhiteSpace(rule?.DefaultCondition))
-            {
-                if (!decimal.TryParse(rule.DefaultCondition.Trim(), out condition) || condition < 0)
-                    return new PromotionCalculateResponseDto { Success = false, Message = "優惠券規則設定有誤，請聯絡客服" };
-            }
-
-            if (dto.Subtotal < condition)
-                return new PromotionCalculateResponseDto
-                {
-                    Success = false,
-                    Message = $"未達滿額 {condition} 元"
-                };
-
-            // 5️⃣ 計算折扣：有折扣金額用金額；沒有就用折扣百分比（折掉小計的百分之幾），最多折到小計為止
-            decimal discount;
-            if (coupon.DiscountAmount is > 0)
-                discount = coupon.DiscountAmount.Value;
-            else if (coupon.DiscountPercent is > 0 and <= 100)
-                discount = Math.Round(dto.Subtotal * coupon.DiscountPercent.Value / 100m, 0, MidpointRounding.AwayFromZero);
-            else
-                return new PromotionCalculateResponseDto { Success = false, Message = "優惠券折扣設定有誤，請聯絡客服" };
-            discount = Math.Min(discount, dto.Subtotal);
-
-            var detail = new PromotionCalculateResponseDto.DiscountDetail
-            {
-                CouponId = coupon.CouponId,
-                CouponCode = coupon.CouponCode,
-                CouponType = rule?.CouponType ?? "pmd",
-                CouponName = coupon.CouponName,
-                DiscountAmount = discount,
-                DefaultCondition = condition,
-                Description = !string.IsNullOrEmpty(rule?.Description)
-                    ? rule.Description
-                    : coupon.DiscountAmount is > 0
-                        ? $"滿{condition}折{discount:F2}"
-                        : $"滿{condition}折{coupon.DiscountPercent:0.##}%"
-            };
-
-            response.Success = true;
-            response.Message = "折扣計算成功";
-            response.Data = new PromotionCalculateResponseDto.PromotionData
-            {
-                Discounts = new List<PromotionCalculateResponseDto.DiscountDetail> { detail }
-            };
-
-            return response;
-        }
-
-    }
-
+		/// <summary>有折扣金額用金額，沒有就用百分比（折掉小計的百分之幾），最多折到小計為止</summary>
+		private static decimal Discount(decimal? amount, decimal? percent, decimal subtotal)
+		{
+			var discount = amount is > 0 ? amount.Value
+				: percent is > 0 and <= 100 ? Math.Round(subtotal * percent.Value / 100m, 0, MidpointRounding.AwayFromZero)
+				: 0;
+			return Math.Min(discount, subtotal);
+		}
+	}
 }

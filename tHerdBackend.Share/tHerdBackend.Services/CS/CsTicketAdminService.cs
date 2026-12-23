@@ -141,7 +141,7 @@ namespace tHerdBackend.Services.CS
 				.Where(u => people.Contains(u.UserNumberId))
 				.Select(u => new { u.UserNumberId, Name = u.LastName + u.FirstName, u.Email })
 				.ToDictionaryAsync(u => u.UserNumberId, ct);
-			string NameOf(int number) => users.GetValueOrDefault(number)?.Name ?? (number == 0 ? Guest : $"編號 {number}");
+			string NameOf(int number) => users.GetValueOrDefault(number)?.Name ?? (number != 0 ? $"編號 {number}" : row.UserId == null ? Guest : AuditInfoDto.Person(AuditInfoDto.SystemUserId, null));
 
 			// 訊息本身沒有記是誰回的，回覆和處理紀錄是同時寫入的，用時間對得上
 			var repliers = histories.Where(h => h.Action == ActionReply).GroupBy(h => h.ChangedDate).ToDictionary(g => g.Key, g => NameOf(g.First().ChangedBy));
