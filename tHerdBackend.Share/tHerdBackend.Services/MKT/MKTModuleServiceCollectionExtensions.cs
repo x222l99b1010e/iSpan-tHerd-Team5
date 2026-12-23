@@ -1,6 +1,5 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
 using tHerdBackend.Core.Interfaces.MKT;
-using tHerdBackend.Infra.Repository.MKT;
 
 namespace tHerdBackend.Services.MKT
 {
@@ -15,8 +14,8 @@ namespace tHerdBackend.Services.MKT
             services.AddScoped<IAdAdminService, AdAdminService>();
 
             services.AddScoped<IMktCouponService, MktCouponService>();
-            services.AddScoped<MktGameRecordRepository>();
-            services.AddScoped<IMktGameRecordService, MktGameRecordService>();
+            services.AddMemoryCache();
+            services.AddScoped<IMktGameService, MktGameService>();
             services.AddScoped<IMktPromotionService, MktPromotionService>();
             return services;
         }

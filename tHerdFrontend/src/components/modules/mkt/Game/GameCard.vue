@@ -1,36 +1,32 @@
 <template>
-  <div
-    class="card"
-    :class="{ flipped: isFlipped || isMatched }"
-    @click="handleFlip"
-  >
-    <div class="inner">
-      <div class="front">
-        <img src="/images/Game/back.png" alt="back" />
-      </div>
-      <div class="back">
-        <img :src="image" alt="card" />
-      </div>
-    </div>
-  </div>
+  <button type="button" class="card" :class="{ flipped: isOpen }" :aria-label="isOpen ? '翻開的牌' : '蓋著的牌'" @click="isOpen || $emit('flip')">
+    <span class="inner">
+      <span class="front"><img src="/images/Game/back.png" alt="" /></span>
+      <span class="back"><img v-if="image" :src="image" alt="" /></span>
+    </span>
+  </button>
 </template>
 
 <script setup>
+import { computed } from 'vue'
+
 const props = defineProps({
-  image: String,
-  isFlipped: Boolean,
-  isMatched: Boolean
+  image: { type: String, default: null },
+  isFlipped: { type: Boolean, default: false },
+  isMatched: { type: Boolean, default: false },
 })
-const emit = defineEmits(['flip'])
-function handleFlip() {
-  if (!props.isFlipped && !props.isMatched) emit('flip')
-}
+defineEmits(['flip'])
+
+const isOpen = computed(() => props.isFlipped || props.isMatched)
 </script>
 
 <style scoped>
 .card {
+  padding: 0;
+  border: 0;
+  background: none;
   width: 100%;
-  aspect-ratio: 1 / 1.4; /* 固定比例 */
+  aspect-ratio: 1 / 1.4;
   perspective: 1000px;
   cursor: pointer;
   transition: transform 0.2s ease;
@@ -39,6 +35,7 @@ function handleFlip() {
   transform: scale(1.04);
 }
 .inner {
+  display: block;
   width: 100%;
   height: 100%;
   position: relative;
