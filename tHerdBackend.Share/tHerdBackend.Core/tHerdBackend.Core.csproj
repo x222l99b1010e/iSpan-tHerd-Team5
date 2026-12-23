@@ -12,6 +12,8 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.SqlClient" Version="5.1.6" />
+    <!-- SqlClient 帶進來的 5.0.0 有已知弱點，指定和網站實際使用的同一版 -->
+    <PackageReference Include="System.Formats.Asn1" Version="9.0.10" />
   </ItemGroup>
 
 </Project>
