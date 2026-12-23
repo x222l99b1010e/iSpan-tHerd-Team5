@@ -1,12 +1,12 @@
-<!-- 首頁輪播，內容由後台的廣告管理設定。滑鼠移上去或用鍵盤操作時暫停 -->
+<!-- 首頁輪播，內容由後台的廣告管理設定。滑鼠移到按鈕上或用鍵盤操作時先停住，也可以按暫停 -->
 <template>
-  <section v-if="slides.length" class="hero" aria-label="活動輪播" @mouseenter="stop" @mouseleave="play" @focusin="stop" @focusout="play">
-    <transition name="fade" mode="out-in">
-      <div :key="slide.id" class="row align-items-center g-0 slide">
+  <section v-if="slides.length" class="hero" aria-label="活動輪播" @focusin="stopOnKeyboard" @focusout="play">
+    <div class="slides">
+      <div v-for="(slide, i) in slides" :key="slide.id" class="row align-items-center g-0 slide" :class="{ active: i === index }" :inert="i !== index">
         <div class="col-lg-6 text px-4 px-lg-5" :style="{ '--accent': accentOf(slide.title) }">
           <h2 class="display-4 fw-bold mb-4">{{ slide.title }}</h2>
           <p class="lead mb-4">{{ slide.description }}</p>
-          <button v-if="slide.buttonText && parseLink(slide.link)" type="button" class="btn btn-lg px-4 action" @click="openLink(slide.link)">
+          <button v-if="slide.buttonText && parseLink(slide.link)" type="button" class="btn btn-lg px-4 action" @pointerenter="stop" @pointerleave="play" @click="openLink(slide.link)">
             <i class="bi bi-cart3 me-2"></i>{{ slide.buttonText }}
           </button>
         </div>
@@ -14,8 +14,11 @@
           <img v-if="slide.imageUrl" :src="slide.imageUrl" alt="" class="picture" />
         </div>
       </div>
-    </transition>
-    <div v-if="slides.length > 1" class="dots">
+    </div>
+    <div v-if="slides.length > 1" class="dots" @pointerenter="stop" @pointerleave="play">
+      <button v-if="canPlay" type="button" class="pause" :aria-label="paused ? '繼續播放' : '暫停播放'" @click="paused = !paused">
+        <i class="bi" :class="paused ? 'bi-play-fill' : 'bi-pause-fill'"></i>
+      </button>
       <button
         v-for="(item, i) in slides"
         :key="item.id"
@@ -31,12 +34,13 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { getAds } from '@/api/modules/mkt/ads'
 import { useOpenLink } from '@/composables/useOpenLink'
 import { parseLink } from '@/utils/safeLink'
 
-const INTERVAL = 4000
+/** 一則停多久（毫秒） */
+const INTERVAL = 3000
 /** 依標題的關鍵字換文字顏色，都沒有時用網站主色 */
 const ACCENTS = [
   { words: ['生日', '節慶', '聖誕'], color: 'rgb(178, 34, 34)' },
@@ -50,18 +54,23 @@ const accentOf = (title) => ACCENTS.find(({ words }) => words.some((word) => tit
 const openLink = useOpenLink()
 const slides = ref([])
 const index = ref(0)
-const slide = computed(() => slides.value[index.value])
 
 // 系統設定「減少動態效果」的人不自動輪播
 const canPlay = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+const paused = ref(false)
 let timer
 function stop() {
   clearInterval(timer)
 }
+/** 滑鼠點過的按鈕也會取得焦點，那時不用停 */
+function stopOnKeyboard({ target }) {
+  if (target.matches(':focus-visible')) stop()
+}
 function play() {
   stop()
-  if (canPlay) timer = setInterval(() => slides.value.length && (index.value = (index.value + 1) % slides.value.length), INTERVAL)
+  if (canPlay && !paused.value) timer = setInterval(() => slides.value.length && (index.value = (index.value + 1) % slides.value.length), INTERVAL)
 }
+watch(paused, play)
 onMounted(play)
 onBeforeUnmount(stop)
 
@@ -76,8 +85,21 @@ getAds('Carousel').then((list) => (slides.value = list), () => {})
   padding-bottom: 2.5rem;
   margin: 0 auto;
 }
+/* 每一則疊在同一格，換下一則時高度不會跳動，圖片也已經先載好 */
+.slides {
+  display: grid;
+}
 .slide {
-  min-height: 60vh;
+  grid-area: 1 / 1;
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 0.4s ease,
+    visibility 0.4s;
+}
+.slide.active {
+  visibility: visible;
+  opacity: 1;
 }
 .text {
   color: var(--accent);
@@ -94,8 +116,8 @@ getAds('Carousel').then((list) => (slides.value = list), () => {})
 .picture {
   display: block;
   width: 100%;
-  height: 60vh;
-  object-fit: cover;
+  aspect-ratio: 8 / 5; /* 廣告圖的比例，才不會切到圖上的字 */
+  object-fit: contain;
 }
 
 .dots {
@@ -103,7 +125,16 @@ getAds('Carousel').then((list) => (slides.value = list), () => {})
   bottom: 0;
   left: 50%;
   display: flex;
+  align-items: center;
   transform: translateX(-50%);
+}
+.pause {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: #5c636a;
+  background: none;
+  border: none;
 }
 .dot {
   width: 28px;
@@ -114,27 +145,12 @@ getAds('Carousel').then((list) => (slides.value = list), () => {})
   border-radius: 50%;
 }
 .dot.active {
-  background-color: #007083;
-}
-
-.fade-enter-active,
-.fade-leave-active {
-  transition: opacity 0.4s ease;
-}
-.fade-enter-from,
-.fade-leave-to {
-  opacity: 0;
+  background-color: var(--main-color);
 }
 
 @media (max-width: 991.98px) {
-  .slide {
-    min-height: 0;
-  }
   .text {
     padding: 1.5rem 0;
-  }
-  .picture {
-    height: 40vh;
   }
 }
 </style>
