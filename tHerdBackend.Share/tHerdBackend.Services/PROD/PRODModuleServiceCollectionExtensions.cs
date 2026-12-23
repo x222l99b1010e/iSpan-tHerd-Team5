@@ -16,6 +16,7 @@ namespace tHerdBackend.Services.PROD
 			services.AddScoped<ProductCatalogService>();
 			services.AddScoped<ProductReactionService>();
 			services.AddScoped<ProductReviewService>();
+			services.AddScoped<IProductReviewAdminService, ProductReviewAdminService>();
 
 			// 註冊 Repository (實作在 Infra)
 			services.AddScoped<IProdProductRepository, ProdProductRepository>();

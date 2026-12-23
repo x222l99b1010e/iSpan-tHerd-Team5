@@ -1,0 +1,49 @@
+@model tHerdBackend.Core.DTOs.PROD.ReviewDetailsDto
+<form asp-action="SetVisible" method="post">
+    <input type="hidden" name="ids" value="@Model.ReviewId" />
+    <input type="hidden" name="visible" value="@(Model.IsVisible ? "false" : "true")" />
+    <div class="modal-body">
+        <dl class="info-list">
+            <dt>狀態</dt>
+            <dd><span class="badge @(Model.IsVisible ? "bg-success" : "bg-secondary")">@(Model.IsVisible ? "公開中" : "已隱藏")</span></dd>
+            <dt>商品</dt>
+            <dd>
+                <a asp-controller="Products" asp-action="Upsert" asp-route-id="@Model.ProductId" data-return>@Model.ProductName</a>
+                <div class="small text-muted">編號 @Model.ProductId，目前平均 @Model.ProductAvgRating.ToString("0.0#") 分、@Model.ProductReviewCount 則評價</div>
+            </dd>
+            <dt>會員</dt>
+            <dd>@(Model.UserName ?? "找不到帳號")（編號 @Model.UserNumberId）</dd>
+            <dt>星等</dt>
+            <dd>
+                <span role="img" aria-label="@Model.Rating 顆星">
+                    @for (var i = 1; i <= 5; i++)
+                    {
+                        <i class="fa-star text-warning @(i <= Model.Rating ? "fa-solid" : "fa-regular")"></i>
+                    }
+                </span>
+            </dd>
+            <dt>標題</dt>
+            <dd>@Model.Title</dd>
+            <dt>內容</dt>
+            <dd class="text-prewrap">@Model.Content</dd>
+            <dt>評價時間</dt>
+            <dd>@Model.CreatedDate.ToString("yyyy/MM/dd HH:mm")</dd>
+            @if (Model.RevisedDate is { } revised)
+            {
+                <dt>@(Model.IsVisible ? "恢復時間" : "隱藏時間")</dt>
+                <dd>@revised.ToString("yyyy/MM/dd HH:mm")</dd>
+            }
+        </dl>
+    </div>
+    <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">關閉</button>
+        @if (Model.IsVisible)
+        {
+            <button type="submit" class="btn btn-danger"><i class="fa-solid fa-eye-slash me-1"></i>隱藏</button>
+        }
+        else
+        {
+            <button type="submit" class="btn btn-primary"><i class="fa-solid fa-eye me-1"></i>恢復</button>
+        }
+    </div>
+</form>

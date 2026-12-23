@@ -43,11 +43,9 @@ namespace tHerdBackend.Services.PROD
 
 			return _db.InTransactionAsync(async () =>
 			{
-				// 鎖住商品，同一個商品的評價一則一則處理，才不會重複送出或把平均分數算錯
-				var product = await _db.ProdProducts
-					.FromSql($"SELECT * FROM PROD_Product WITH (UPDLOCK, ROWLOCK) WHERE ProductId = {productId}")
-					.FirstOrDefaultAsync(ct);
-				if (product is not { IsPublished: true }) throw new UserFacingException("商品不存在或已經下架");
+				// 鎖住商品之後再檢查，同時送出兩次時後面那次才擋得下來
+				var products = await _db.LockForReviewAsync([productId], ct);
+				if (products is not [{ IsPublished: true }]) throw new UserFacingException("商品不存在或已經下架");
 				if (await WhyNotAsync(productId, userNumberId, ct) is { } reason) throw new UserFacingException(reason);
 
 				_db.ProdProductReviews.Add(new ProdProductReview
@@ -61,11 +59,7 @@ namespace tHerdBackend.Services.PROD
 					IsApproved = true
 				});
 				await _db.SaveChangesAsync(ct);
-
-				var approved = _db.ProdProductReviews.Where(r => r.ProductId == productId && r.IsApproved);
-				product.ReviewCount = await approved.CountAsync(ct);
-				product.AvgRating = Math.Round(await approved.AverageAsync(r => (decimal)r.Rating, ct), 2, MidpointRounding.AwayFromZero);
-				await _db.SaveChangesAsync(ct);
+				await _db.RecalculateRatingAsync(products, ct);
 				return true;
 			}, ct);
 		}
