@@ -15,12 +15,6 @@ namespace tHerdBackend.Services.CNT
 		private const int MaxPageSize = 100;
 		private const int MaxKeywordLength = 100;
 
-		private static readonly HashSet<string> CommonAnalytes =
-		[
-			"熱量", "總碳水化合物", "水分", "粗蛋白", "膳食纖維", "粗脂肪", "飽和脂肪",
-			"鉀", "磷", "鎂", "鈣", "鈉", "鐵", "鋅", "維生素B1", "維生素C", "α-維生素E當量(α-TE)", "維生素E總量"
-		];
-
 		private readonly tHerdDBContext _db;
 
 		public NutritionService(tHerdDBContext db) => _db = db;
@@ -35,13 +29,9 @@ namespace tHerdBackend.Services.CNT
 			var analytes = await _db.CntAnalytes.AsNoTracking()
 				.Where(a => a.CntMeasurements.Any(m => m.ValuePer100g != null))
 				.OrderBy(a => a.AnalyteCategoryId).ThenBy(a => a.AnalyteName)
-				.Select(a => new AnalyteDto { AnalyteId = a.AnalyteId, Name = a.AnalyteName, Category = a.AnalyteCategory.CategoryName, Unit = a.DefaultUnit })
+				.Select(a => new AnalyteDto { AnalyteId = a.AnalyteId, Name = a.AnalyteName, Category = a.AnalyteCategory.CategoryName, Unit = a.DefaultUnit, IsCommon = a.IsPopular })
 				.ToListAsync(ct);
-			foreach (var analyte in analytes)
-			{
-				analyte.Unit = ShownUnit(analyte.Unit);
-				analyte.IsCommon = CommonAnalytes.Contains(analyte.Name);
-			}
+			foreach (var analyte in analytes) analyte.Unit = ShownUnit(analyte.Unit);
 			return analytes;
 		}
 
@@ -130,7 +120,7 @@ namespace tHerdBackend.Services.CNT
 
 			var analytes = await _db.CntAnalytes.AsNoTracking().Where(a => nutrientIds.Contains(a.AnalyteId))
 				.OrderBy(a => a.AnalyteCategoryId).ThenBy(a => a.AnalyteName)
-				.Select(a => new ComparedAnalyteDto { AnalyteId = a.AnalyteId, Name = a.AnalyteName, Category = a.AnalyteCategory.CategoryName, Unit = a.DefaultUnit })
+				.Select(a => new ComparedAnalyteDto { AnalyteId = a.AnalyteId, Name = a.AnalyteName, Category = a.AnalyteCategory.CategoryName, Unit = a.DefaultUnit, IsCommon = a.IsPopular })
 				.ToListAsync(ct);
 			var measurements = await _db.CntMeasurements.AsNoTracking()
 				.Where(m => foods.Contains(m.SampleId) && nutrientIds.Contains(m.AnalyteId) && m.ValuePer100g != null)
@@ -141,7 +131,6 @@ namespace tHerdBackend.Services.CNT
 			foreach (var analyte in analytes)
 			{
 				analyte.Unit = ShownUnit(analyte.Unit);
-				analyte.IsCommon = CommonAnalytes.Contains(analyte.Name);
 				analyte.Values = foods.Select(id => values.GetValueOrDefault((id, analyte.AnalyteId))).ToList();
 			}
 			return new()

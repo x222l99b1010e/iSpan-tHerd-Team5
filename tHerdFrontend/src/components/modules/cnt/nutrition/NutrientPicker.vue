@@ -3,7 +3,7 @@
   <section class="picker p-4 rounded-3 bg-white">
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
       <h2 class="h4 main-color-green-text mb-0">選擇要比較的營養素</h2>
-      <div class="form-check form-switch mb-0">
+      <div v-if="hasCommon" class="form-check form-switch mb-0">
         <input :id="switchId" v-model="showAll" class="form-check-input" type="checkbox" role="switch" />
         <label class="form-check-label" :for="switchId">顯示全部營養素（關閉時只列常見的）</label>
       </div>
@@ -74,11 +74,13 @@ load()
 
 const showAll = ref(false)
 const keyword = ref('')
+/** 後台沒有標記任何常用的營養素時，全部列出來 */
+const hasCommon = computed(() => (analytes.value ?? []).some((analyte) => analyte.isCommon))
 /** 已經勾選的一定列出來，才能取消 */
 const shown = computed(() => {
   const text = keyword.value.toLowerCase()
   return (analytes.value ?? []).filter((analyte) =>
-    text ? `${analyte.name} ${analyte.category}`.toLowerCase().includes(text) : showAll.value || analyte.isCommon || picked.value.includes(analyte.analyteId),
+    text ? `${analyte.name} ${analyte.category}`.toLowerCase().includes(text) : showAll.value || !hasCommon.value || analyte.isCommon || picked.value.includes(analyte.analyteId),
   )
 })
 const groups = computed(() => Array.from(groupBy(shown.value, (analyte) => analyte.category), ([name, items]) => ({ name, items })))

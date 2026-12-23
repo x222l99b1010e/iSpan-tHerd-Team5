@@ -7,10 +7,6 @@
             <label asp-for="AnalyteName" class="form-label required" data-help="例如熱量、鈣、維生素C。同一分類、同一單位不能重複。"></label>
             <input asp-for="AnalyteName" class="form-control" />
             <span asp-validation-for="AnalyteName"></span>
-            @if (Model.AnalyteId != 0)
-            {
-                <div class="form-text">前台的常用營養素是照名稱比對的，改名可能讓它從前台的常用清單消失。</div>
-            }
         </div>
         <div class="mb-3">
             <label asp-for="AnalyteCategoryId" class="form-label required" data-help="食材的營養數值會按這個分類分組顯示。"></label>
@@ -36,7 +32,7 @@
         </div>
         <div class="form-check">
             <input asp-for="IsPopular" class="form-check-input" />
-            <label asp-for="IsPopular" class="form-check-label" data-help="清單會標示「常用」，可以用它篩選。前台目前還沒有使用這個標記。"></label>
+            <label asp-for="IsPopular" class="form-check-label" data-help="勾選後，前台的營養素選單會先列出它；沒勾選的要打開「顯示全部營養素」或搜尋才看得到。沒有食材數值的營養素不會出現在前台。"></label>
         </div>
     </div>
     <div class="modal-footer">
