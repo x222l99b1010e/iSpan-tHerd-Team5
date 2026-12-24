@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <defs>
+    <linearGradient id="pink" gradientUnits="userSpaceOnUse" x1="20.8" y1="36.7" x2="56.9" y2="100.5">
+      <stop stop-color="#fc01d8"/>
+      <stop offset=".62" stop-color="#ff0069"/>
+      <stop offset="1" stop-color="#fc03a0"/>
+    </linearGradient>
+    <radialGradient id="violet" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(16.8 4.6) rotate(-17.5) scale(79.7 26.7)">
+      <stop stop-color="#6a10ff"/>
+      <stop offset="1" stop-color="#fc01d8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="sunset" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(40.2 112.5) rotate(51.3) scale(92.6 70.2)">
+      <stop offset=".25" stop-color="#fc0"/>
+      <stop offset=".535" stop-color="#ff7a00"/>
+      <stop offset=".71" stop-color="#ff1438"/>
+      <stop offset="1" stop-color="#ff0069" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="tile">
+      <path d="M0 23.25C0 9.5 9.5 0 23.25 0H76.75C90.5 0 100 9.5 100 23.25V76.75C100 90.5 90.5 100 76.75 100H23.25C9.5 100 0 90.5 0 76.75Z"/>
+    </clipPath>
+  </defs>
+  <g clip-path="url(#tile)">
+    <path fill="url(#pink)" d="M0 0H100V100H0Z"/>
+    <path fill="url(#violet)" d="M0 0H100V100H0Z"/>
+    <path fill="url(#sunset)" d="M0 0H100V100H0Z"/>
+  </g>
+  <g fill="none" stroke="#fff" stroke-width="6.7">
+    <path d="M16.2 37.5C16.2 22.9 22.9 16.2 37.5 16.2H62.5C77.1 16.2 83.8 22.9 83.8 37.5V62.5C83.8 77.1 77.1 83.8 62.5 83.8H37.5C22.9 83.8 16.2 77.1 16.2 62.5Z"/>
+    <circle cx="50" cy="50" r="15.8"/>
+  </g>
+  <circle cx="69.95" cy="30.15" r="4.5" fill="#fff"/>
+</svg>
