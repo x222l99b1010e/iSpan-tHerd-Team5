@@ -559,6 +559,12 @@ body .card-body:has(> table.table-list)::-webkit-scrollbar-thumb:hover {
     }
 }
 
+/* 清單裡直接改的下拉：至少放得下選項的文字，同一欄一樣寬 */
+table.dataTable > tbody > tr > td > .form-select {
+    width: auto;
+    min-width: 100%;
+}
+
 /* 長文字允許換行 */
 table.dataTable > tbody > tr > td.cell-wrap,
 .table-list > tbody > tr > td.cell-wrap {
