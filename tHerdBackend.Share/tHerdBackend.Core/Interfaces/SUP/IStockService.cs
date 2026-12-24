@@ -18,6 +18,9 @@ namespace tHerdBackend.Core.Interfaces.SUP
 		/// <summary>銷售出庫，先到期的批號先扣，已過期的批號不出貨</summary>
 		Task<StockChangeDto> SellAsync(int orderItemId, int skuId, int qty, int userId, string? remark, CancellationToken ct = default);
 
+		/// <summary>補寄出庫，扣的方式和 SellAsync 相同</summary>
+		Task<StockChangeDto> ReshipAsync(int orderItemId, int skuId, int qty, int userId, string? remark, CancellationToken ct = default);
+
 		/// <summary>
 		/// 退貨入庫，數量是檢查過可以再賣的件數。加回的方式和 RestoreUnshippedAsync 相同，
 		/// 但當初出貨的批號已經過期時不能加回

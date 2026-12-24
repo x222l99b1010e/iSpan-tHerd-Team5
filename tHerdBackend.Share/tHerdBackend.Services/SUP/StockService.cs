@@ -50,6 +50,9 @@ namespace tHerdBackend.Services.SUP
 		public Task<StockChangeDto> SellAsync(int orderItemId, int skuId, int qty, int userId, string? remark, CancellationToken ct = default)
 			=> DeductAsync(skuId, qty, StockMovementTypes.Sale, userId, remark, orderItemId, ct);
 
+		public Task<StockChangeDto> ReshipAsync(int orderItemId, int skuId, int qty, int userId, string? remark, CancellationToken ct = default)
+			=> DeductAsync(skuId, qty, StockMovementTypes.Reship, userId, remark, orderItemId, ct);
+
 		private Task<StockChangeDto> DeductAsync(int skuId, int qty, string type, int userId, string? remark, int? orderItemId, CancellationToken ct)
 			=> _db.InTransactionAsync(async () =>
 			{
@@ -57,7 +60,7 @@ namespace tHerdBackend.Services.SUP
 				var sku = await LockSkuAsync(skuId, ct);
 				var batches = await LoadBatchesAsync(skuId, ct);
 				var today = TaiwanTime.Today;
-				var usable = type == StockMovementTypes.Sale ? batches.Where(b => !(b.ExpireDate < today)).ToList() : batches;
+				var usable = type is StockMovementTypes.Sale or StockMovementTypes.Reship ? batches.Where(b => !(b.ExpireDate < today)).ToList() : batches;
 
 				var available = Math.Min(usable.Sum(b => b.Qty), sku.StockQty);
 				if (available < qty)
@@ -115,7 +118,7 @@ namespace tHerdBackend.Services.SUP
 				return change;
 			}, ct);
 
-		/// <summary>這筆訂單明細從每個批號出庫、還沒退回的數量，依當初出庫的順序</summary>
+		/// <summary>這筆訂單明細賣出時從每個批號出庫、還沒退回的數量，依當初出庫的順序。補寄出庫的不算</summary>
 		private async Task<List<(SupStockBatch Batch, int Qty)>> ReturnableAsync(int orderItemId, int skuId, CancellationToken ct)
 		{
 			var movements = await _db.SupStockHistories.AsNoTracking()

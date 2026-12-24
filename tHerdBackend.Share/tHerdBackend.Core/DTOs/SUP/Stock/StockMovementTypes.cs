@@ -6,6 +6,7 @@ namespace tHerdBackend.Core.DTOs.SUP.Stock
 		public const string Purchase = "Purchase";
 		public const string Adjust = "Adjust";
 		public const string Sale = "Sale";
+		public const string Reship = "Reship";
 		public const string Return = "Return";
 		public const string Expire = "Expire";
 
@@ -14,6 +15,7 @@ namespace tHerdBackend.Core.DTOs.SUP.Stock
 			[Purchase] = "採購入庫",
 			[Adjust] = "手動調整",
 			[Sale] = "銷售出庫",
+			[Reship] = "補寄出庫",
 			[Return] = "退貨入庫",
 			[Expire] = "到期報廢"
 		};
