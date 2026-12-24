@@ -36,6 +36,8 @@ namespace tHerdBackend.Tests.Support
 			await using var scope = NewScope();
 			await scope.Db.Database.EnsureDeletedAsync();
 			await scope.Db.Database.EnsureCreatedAsync();
+			// EF 建立的資料庫會打開快照讀取，正式資料庫沒有。改成一樣，同時操作時互相等待的問題才測得出來
+			await scope.Db.Database.ExecuteSqlRawAsync($"ALTER DATABASE {DatabaseName} SET READ_COMMITTED_SNAPSHOT OFF WITH ROLLBACK IMMEDIATE");
 			// 登入憑證的資料表只在帳號的 DbContext 裡，用它自己的升級程式建立
 			await scope.Get<ApplicationDbContext>().Database.MigrateAsync();
 			await RunScriptsAsync(scope.Db);
