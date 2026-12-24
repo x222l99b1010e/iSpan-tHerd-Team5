@@ -121,8 +121,15 @@ namespace tHerdBackend.Services.USER
 		public Task ChangeRoleAsync(string? id, string? roleId, CancellationToken ct = default)
 			=> GuardedAsync(async () => await ReplaceRoleAsync(await FindAsync(id), await FindRoleAsync(roleId)), ct);
 
-		public async Task ChangePasswordAsync(string? id, string password, CancellationToken ct = default)
-			=> await _editor.SetPasswordAsync(await FindAsync(id), password);
+		/// <summary>幫別人改的，對方登入後要先換成自己的密碼</summary>
+		public Task ChangePasswordAsync(string? id, string password, CancellationToken ct = default)
+			=> _app.InTransactionAsync(async () =>
+			{
+				var user = await FindAsync(id);
+				await _editor.SetPasswordAsync(user, password);
+				if (user.Id != _me.Id) await _users.MarkHandedPasswordAsync(user);
+				return true;
+			}, ct);
 
 		public async Task ResetTwoFactorAsync(string? id, CancellationToken ct = default)
 		{

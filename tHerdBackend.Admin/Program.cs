@@ -123,6 +123,7 @@ namespace tHerdBackend.Admin
 					.RequireAssertion(ctx => RoleNames.IsStaff(ctx.User.FindAll(ClaimTypes.Role).Select(r => r.Value)))
 					.Build();
 				options.Filters.Add(new AuthorizeFilter(policy));
+				options.Filters.Add<HandedPasswordFilter>();
 				// 進模組要有該模組的權限（角色與權限頁的設定）；超級管理員不受限
 				options.Filters.Add<ModuleAccessFilter>();
 				options.Filters.Add<UserFacingExceptionFilter>();

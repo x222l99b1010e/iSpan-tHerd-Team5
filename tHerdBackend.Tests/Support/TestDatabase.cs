@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -64,7 +65,11 @@ namespace tHerdBackend.Tests.Support
 			services.AddIdentityCore<ApplicationUser>()
 				.AddRoles<ApplicationRole>()
 				.AddEntityFrameworkStores<ApplicationDbContext>()
+				.AddSignInManager()
+				.AddDefaultTokenProviders()
 				.AddErrorDescriber<ChineseIdentityErrorDescriber>();
+			services.AddAuthentication().AddIdentityCookies();
+			services.AddDataProtection().UseEphemeralDataProtectionProvider();
 			services.AddtHerdBackend(new ConfigurationBuilder().AddInMemoryCollection(EcpaySignature.Settings).Build());
 			services.AddUserAdmin();
 			services.AddScoped<IRefreshTokenService, RefreshTokenService>();

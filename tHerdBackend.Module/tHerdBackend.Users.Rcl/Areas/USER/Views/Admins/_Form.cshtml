@@ -24,7 +24,7 @@
             </div>
             @if (isNew)
             {
-                <div class="col-12 form-text">系統會產生一組隨機密碼，建立後顯示一次，請轉交給員工並請他登入後修改。</div>
+                <div class="col-12 form-text">系統會產生一組隨機密碼，建立後顯示一次，請轉交給員工。員工第一次登入時，要先換成自己的密碼才能使用後台。</div>
             }
             else
             {
@@ -53,7 +53,7 @@
             </div>
             <span data-valmsg-for="NewPassword" class="d-block"></span>
             <span data-valmsg-for="ConfirmPassword" class="d-block"></span>
-            <div class="form-text">@UserProfileRules.PasswordHint</div>
+            <div class="form-text">@UserProfileRules.PasswordHint 幫別人改的，對方登入後要先換成自己的密碼才能使用後台。</div>
 
             @if (Model.TwoFactorEnabled)
             {

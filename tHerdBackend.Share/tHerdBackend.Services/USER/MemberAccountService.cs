@@ -188,7 +188,7 @@ namespace tHerdBackend.Services.USER
 		{
 			await CheckPasswordRulesAsync(dto.NewPassword);
 			var user = await FindByLinkAsync(dto);
-			if (user is not { IsActive: true } || !(await _users.ResetPasswordAsync(user, Decode(dto.Token), dto.NewPassword!)).Succeeded)
+			if (user is not { IsActive: true } || !(await _users.ResetPasswordByLinkAsync(user, Decode(dto.Token), dto.NewPassword!)).Succeeded)
 				throw new UserFacingException("連結已經失效或用過了，請重新申請");
 
 			// 收得到信就證明信箱是本人的

@@ -55,7 +55,7 @@ namespace tHerdBackend.Admin.Infrastructure.Auth
 				: modules.Contains(area);
 			if (allowed) return;
 
-			var isPageRequest = HttpMethods.IsGet(http.Request.Method) && IsNavigation(http.Request);
+			var isPageRequest = http.Request.IsPage();
 
 			// 網站根網址原本落在 CS 儀表板：沒有客服權限的員工改導到自己有權限的第一個頁面
 			if (isPageRequest && http.Request.Path == "/" && modules.Count > 0)
@@ -74,19 +74,7 @@ namespace tHerdBackend.Admin.Infrastructure.Auth
 				return;
 			}
 
-			context.Result = new JsonResult(new { ok = false, message = "沒有這個模組的權限，請聯絡超級管理員" })
-			{
-				StatusCode = StatusCodes.Status403Forbidden
-			};
-		}
-
-		// 瀏覽器開頁面：Sec-Fetch-Mode 是 navigate；沒帶這個標頭的舊瀏覽器就看是不是要 HTML
-		private static bool IsNavigation(HttpRequest request)
-		{
-			var mode = request.Headers["Sec-Fetch-Mode"].ToString();
-			if (!string.IsNullOrEmpty(mode)) return mode.Equals("navigate", StringComparison.OrdinalIgnoreCase);
-			return request.Headers.Accept.ToString().Contains("text/html", StringComparison.OrdinalIgnoreCase)
-				&& !request.Headers.ContainsKey("X-Requested-With");
+			context.Result = AccessRequests.Refused("沒有這個模組的權限，請聯絡超級管理員");
 		}
 	}
 }

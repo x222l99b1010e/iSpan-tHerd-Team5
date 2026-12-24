@@ -62,5 +62,11 @@ namespace tHerdBackend.Core.Interfaces.USER
 		Task<MyProfileDto?> GetProfileAsync(CancellationToken ct = default);
 		Task UpdateProfileAsync(MyProfileDto form);
 		Task ChangePasswordAsync(MyPasswordDto form);
+
+		/// <summary>現在的密碼是不是管理員給的</summary>
+		Task<bool> HasHandedPasswordAsync();
+
+		/// <summary>把管理員給的密碼換成自己的；已經換過時不做任何事，回傳 false</summary>
+		Task<bool> ReplaceHandedPasswordAsync(string newPassword);
 	}
 }

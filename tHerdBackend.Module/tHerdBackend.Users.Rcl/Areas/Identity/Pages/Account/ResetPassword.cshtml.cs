@@ -13,6 +13,7 @@ using Microsoft.AspNetCore.WebUtilities;
 using tHerdBackend.Core.Abstractions.Security;
 using tHerdBackend.Core.DTOs.USER;
 using tHerdBackend.Core.Utilities;
+using tHerdBackend.Services.USER;
 
 namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account
 {
@@ -79,7 +80,7 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account
             var user = await _userManager.FindByEmailAsync(Input.Email);
             if (user == null) return RedirectToPage("./ResetPasswordConfirmation");
 
-            var result = await _userManager.ResetPasswordAsync(user, Input.Code, Input.Password);
+            var result = await _userManager.ResetPasswordByLinkAsync(user, Input.Code, Input.Password);
             if (!result.Succeeded)
             {
                 foreach (var error in result.Errors)
