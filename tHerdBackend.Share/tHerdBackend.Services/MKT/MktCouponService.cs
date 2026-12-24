@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using tHerdBackend.Core.DTOs.Common;
 using tHerdBackend.Core.DTOs.MKT;
+using tHerdBackend.Core.DTOs.ORD;
 using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Interfaces.MKT;
 using tHerdBackend.Core.Utilities;
@@ -16,6 +17,7 @@ namespace tHerdBackend.Services.MKT
 		private const string ActiveStatus = "pActive";
 
 		private const string BirthdayName = "會員生日禮優惠";
+		private const string NewCustomerName = "新客優惠";
 		private const string SilverName = "(白銀)會員分級優惠券";
 		private const string GoldName = "(黃金)會員分級優惠券";
 		private const string GameCodePrefix = "GAME";
@@ -33,12 +35,13 @@ namespace tHerdBackend.Services.MKT
 		#region 領取資格
 
 		/// <summary>有領取資格的券，靠名稱或優惠碼辨識</summary>
-		private enum CouponKind { Normal, Birthday, Silver, Gold, Game, Invite }
+		private enum CouponKind { Normal, Birthday, NewCustomer, Silver, Gold, Game, Invite }
 
 		private static CouponKind KindOf(string? name, string? code)
 		{
 			name = Normalize(name);
 			if (name == BirthdayName) return CouponKind.Birthday;
+			if (name == NewCustomerName) return CouponKind.NewCustomer;
 			if (name.Contains(SilverName)) return CouponKind.Silver;
 			if (name.Contains(GoldName)) return CouponKind.Gold;
 			if (code?.StartsWith(GameCodePrefix, StringComparison.OrdinalIgnoreCase) == true) return CouponKind.Game;
@@ -55,7 +58,7 @@ namespace tHerdBackend.Services.MKT
 		public static bool IsGameReward(string? name, string? code, int score)
 			=> KindOf(name, code) == CouponKind.Game && Normalize(name).Contains($"翻牌遊戲獎勵({score}分)");
 
-		private sealed record Member(DateTime? BirthDate, string? RankId, bool IsInvited, int? TodayScore);
+		private sealed record Member(DateTime? BirthDate, bool HasOrdered, string? RankId, bool IsInvited, int? TodayScore);
 
 		private async Task<Member> LoadMemberAsync(int userNumberId, CancellationToken ct)
 		{
@@ -63,6 +66,8 @@ namespace tHerdBackend.Services.MKT
 			return await _db.AspNetUsers.Where(u => u.UserNumberId == userNumberId)
 				.Select(u => new Member(
 					u.BirthDate,
+					// 還沒付款的訂單也算，取消的不算
+					_db.OrdOrders.Any(o => o.UserNumberId == userNumberId && o.OrderStatusId != OrderStatuses.Cancelled),
 					u.MemberRankId,
 					u.UsedReferralCode != null && u.UsedReferralCode != "" && _db.AspNetUsers.Any(i => i.ReferralCode == u.UsedReferralCode && i.Id != u.Id),
 					_db.MktGameRecords.Where(r => r.UserNumberId == userNumberId && r.PlayedDate == today).Select(r => (int?)r.Score).FirstOrDefault()))
@@ -74,6 +79,7 @@ namespace tHerdBackend.Services.MKT
 		private static string? WhyNotEligible(string name, string code, Member member) => KindOf(name, code) switch
 		{
 			CouponKind.Birthday when member.BirthDate?.Month != TaiwanTime.Today.Month => "生日券只限生日當月領取",
+			CouponKind.NewCustomer when member.HasOrdered => "新客優惠只給第一次購物的會員，您的帳號已經有訂單",
 			CouponKind.Silver when !SilverRanks.Contains(member.RankId) => "這張優惠券只給白銀會員",
 			CouponKind.Gold when !GoldRanks.Contains(member.RankId) => "這張優惠券只給黃金會員",
 			CouponKind.Invite when !member.IsInvited => "註冊時填過推薦碼的會員才能領這張券",

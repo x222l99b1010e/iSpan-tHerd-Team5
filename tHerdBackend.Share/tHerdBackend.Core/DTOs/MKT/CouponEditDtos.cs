@@ -71,7 +71,7 @@ namespace tHerdBackend.Core.DTOs.MKT
 	/// <summary>表單畫面要的選項與說明</summary>
 	public class CouponFormDto : CouponEditDto
 	{
-		/// <summary>生日禮、會員分級、翻牌遊戲券：系統靠名稱與優惠碼辨識，不能改</summary>
+		/// <summary>生日禮、新客優惠、會員分級、翻牌遊戲與推薦碼的券：系統靠名稱與優惠碼辨識，不能改</summary>
 		public bool IsReserved { get; set; }
 
 		public int LeftQty { get; set; }

@@ -5,11 +5,11 @@
         <input type="hidden" asp-for="Version" />
         @if (Model.IsReserved)
         {
-            <div class="alert alert-info">這是系統用名稱與優惠碼辨識的券（生日禮、會員分級、翻牌遊戲獎勵或推薦碼），名稱與優惠碼不能改。</div>
+            <div class="alert alert-info">這是系統用名稱與優惠碼辨識的券（生日禮、新客優惠、會員分級、翻牌遊戲獎勵或推薦碼），名稱與優惠碼不能改。</div>
         }
         <div class="row g-3 mb-3">
             <div class="col-md-6">
-                <label asp-for="CouponName" class="form-label required" data-help="名稱與優惠碼不能和其他優惠券一樣。「會員生日禮優惠」、「(白銀)會員分級優惠券」、「(黃金)會員分級優惠券」這幾個名稱是系統用來判斷領取資格的，一般優惠券不能用。"></label>
+                <label asp-for="CouponName" class="form-label required" data-help="名稱與優惠碼不能和其他優惠券一樣。「會員生日禮優惠」、「新客優惠」、「(白銀)會員分級優惠券」、「(黃金)會員分級優惠券」這幾個名稱是系統用來判斷領取資格的，一般優惠券不能用。"></label>
                 <input asp-for="CouponName" class="form-control" readonly="@Model.IsReserved" />
                 <span asp-validation-for="CouponName"></span>
             </div>

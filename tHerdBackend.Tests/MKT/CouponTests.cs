@@ -1,4 +1,5 @@
 using tHerdBackend.Core.DTOs.MKT;
+using tHerdBackend.Core.DTOs.ORD;
 using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Interfaces.MKT;
 using tHerdBackend.Core.Utilities;
@@ -103,6 +104,23 @@ namespace tHerdBackend.Tests.MKT
 
 			Assert.True(await IsReceivedAsync(member, coupon));
 			await AssertCannotClaimAsync(member, coupon, "已經領過");
+		}
+
+		[Fact]
+		public async Task 新客優惠只給還沒買過的會員領()
+		{
+			var sku = await _data.StockedSkuAsync();
+			var coupon = await _data.CouponAsync(change: c => c.CouponName = "新客優惠");
+			var (newcomer, unpaid, cancelled) = (await _data.MemberAsync(), await _data.MemberAsync(), await _data.MemberAsync());
+			await _data.OrderAsync(unpaid, (sku.SkuId, 1));
+			await _data.OrderAsync(cancelled, (sku.SkuId, 1), change: o => o.OrderStatusId = OrderStatuses.Cancelled);
+
+			await AssertClaimableAsync(newcomer, coupon, true);
+			await AssertClaimableAsync(unpaid, coupon, false);
+			await AssertClaimableAsync(cancelled, coupon, true);
+
+			await _data.OrderAsync(newcomer, (sku.SkuId, 1));
+			Assert.Single(await OffersAsync(newcomer, 1000));
 		}
 
 		[Fact]
