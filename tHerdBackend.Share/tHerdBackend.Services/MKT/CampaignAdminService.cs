@@ -6,6 +6,7 @@ using tHerdBackend.Core.Interfaces.MKT;
 using tHerdBackend.Core.Utilities;
 using tHerdBackend.Core.Web_Datatables;
 using tHerdBackend.Infra.DBSetting;
+using tHerdBackend.Infra.Helpers;
 using tHerdBackend.Infra.Models;
 
 namespace tHerdBackend.Services.MKT
@@ -51,7 +52,7 @@ namespace tHerdBackend.Services.MKT
 		public async Task<CampaignFormDto?> GetFormAsync(int? id, CancellationToken ct = default)
 		{
 			if (id == null) return new CampaignFormDto { StartDate = TaiwanTime.Today };
-			return await _db.MktCampaigns.AsNoTracking()
+			var form = await _db.MktCampaigns.AsNoTracking()
 				.Where(c => c.CampaignId == id)
 				.Select(c => new CampaignFormDto
 				{
@@ -74,7 +75,17 @@ namespace tHerdBackend.Services.MKT
 					}
 				})
 				.FirstOrDefaultAsync(ct);
+			if (form == null) return null;
+
+			var now = TaiwanTime.Now;
+			form.OpenCoupons = await OpenCoupons(id.Value, now).OrderBy(c => c.StartDate).ThenBy(c => c.CouponId).Select(c => c.CouponName).ToListAsync(ct);
+			form.UsableClaimedQty = await _db.AllWalletCoupons(now).CountAsync(x => x.Coupon.CampaignId == id && x.IsUsable, ct);
+			return form;
 		}
+
+		/// <summary>活動底下啟用中、還沒結束的優惠券</summary>
+		private IQueryable<MktCoupon> OpenCoupons(int campaignId, DateTime now)
+			=> _db.MktCoupons.Where(c => c.CampaignId == campaignId && c.IsActive && (c.EndDate == null || c.EndDate >= now));
 
 		#endregion
 
@@ -87,6 +98,7 @@ namespace tHerdBackend.Services.MKT
 				var start = form.StartDate!.Value.Date;
 				var end = form.EndDate?.Date;
 				var now = TaiwanTime.Now;
+				var stopCoupons = !form.IsActive && form.StopCoupons;
 				var errors = new List<FieldError>();
 				if (end < start) errors.Add(new FieldError(nameof(form.EndDate), "結束日期不能早於開始日期"));
 
@@ -102,7 +114,7 @@ namespace tHerdBackend.Services.MKT
 					if ((campaign.RevisedDate ?? campaign.CreatedDate).Ticks != form.Version)
 						throw new UserFacingException(UserFacingException.ChangedByOthers);
 					if (errors.Count == 0 && (start != campaign.StartDate || end != campaign.EndDate))
-						errors.AddRange(await CheckCouponsAsync(form.CampaignId, start, end, ct));
+						errors.AddRange(await CheckCouponsAsync(form.CampaignId, start, end, stopCoupons ? now : null, ct));
 					campaign.Reviser = userId;
 					campaign.RevisedDate = now;
 				}
@@ -112,7 +124,11 @@ namespace tHerdBackend.Services.MKT
 					return ("", errors);
 				}
 
-				var turnedOff = campaign.IsActive && !form.IsActive;
+				// 優惠券要在活動寫入之前處理：會員領券是先鎖券再讀活動，活動先寫入的話兩邊會互相等
+				var coupons = OpenCoupons(form.CampaignId, now);
+				var stopped = stopCoupons ? await StopAsync(coupons, ct) : 0;
+				var stillOn = campaign.IsActive && !form.IsActive ? await coupons.CountAsync(ct) : 0;
+
 				campaign.CampaignName = name;
 				campaign.CampaignDescription = string.IsNullOrWhiteSpace(form.CampaignDescription) ? null : form.CampaignDescription.Trim();
 				campaign.StartDate = start;
@@ -122,9 +138,16 @@ namespace tHerdBackend.Services.MKT
 				await _db.SaveChangesAsync(ct);
 
 				var message = $"活動「{name}」已儲存";
-				var stillOn = turnedOff ? await _db.MktCoupons.CountAsync(c => c.CampaignId == campaign.CampaignId && c.IsActive, ct) : 0;
-				return (stillOn == 0 ? message : $"{message}\n底下還有 {stillOn} 張優惠券是啟用的，會員照樣能領取與使用，不要的話請到優惠券管理停用", errors);
+				if (stopped > 0) message += $"，底下 {stopped} 張優惠券也停用了";
+				if (stillOn > 0) message += $"\n底下還有 {stillOn} 張優惠券是啟用的，會員照樣能領取與使用，不要的話請到優惠券管理停用";
+				return (message, errors);
 			}, ct);
+
+		private static Task<int> StopAsync(IQueryable<MktCoupon> coupons, CancellationToken ct)
+		{
+			var status = MktCodes.CouponStatus(false);
+			return coupons.ExecuteUpdateAsync(set => set.SetProperty(c => c.IsActive, false).SetProperty(c => c.Status, status), ct);
+		}
 
 		/// <summary>優惠券存檔時也鎖同一列，兩邊同時改期間才不會各自通過檢查</summary>
 		internal static async Task<MktCampaign?> LockAsync(tHerdDBContext db, int id, CancellationToken ct)
@@ -134,14 +157,16 @@ namespace tHerdBackend.Services.MKT
 
 		/// <summary>
 		/// 活動改期後，底下的優惠券要還在期間內。
-		/// 開始日連停用的券都要看：資料庫的觸發程序會擋下「比活動早開始的券」的任何修改，之後連停用、領取都會失敗
+		/// 開始日連停用的券都要看：資料庫的觸發程序會擋下「比活動早開始的券」的任何修改，之後連停用、領取都會失敗。
+		/// stopping 有值代表這次會一起停用這個時間還沒結束的券，結束日就不用看它們
 		/// </summary>
-		private async Task<List<FieldError>> CheckCouponsAsync(int campaignId, DateTime start, DateTime? end, CancellationToken ct)
+		private async Task<List<FieldError>> CheckCouponsAsync(int campaignId, DateTime start, DateTime? end, DateTime? stopping, CancellationToken ct)
 		{
 			var closed = end?.AddDays(1);
 			var outside = await _db.MktCoupons.AsNoTracking()
 				.Where(c => c.CampaignId == campaignId && (c.StartDate < start
-					|| (closed != null && c.IsActive && (c.StartDate >= closed || c.EndDate == null || c.EndDate >= closed))))
+					|| (closed != null && c.IsActive && (c.StartDate >= closed || c.EndDate == null || c.EndDate >= closed)
+						&& (stopping == null || c.EndDate < stopping))))
 				.OrderBy(c => c.StartDate).ThenBy(c => c.CouponId)
 				.Select(c => new { c.CouponName, TooEarly = c.StartDate < start })
 				.ToListAsync(ct);

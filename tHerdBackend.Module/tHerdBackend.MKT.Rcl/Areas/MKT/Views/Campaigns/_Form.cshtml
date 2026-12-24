@@ -27,8 +27,19 @@
         </div>
         <div class="form-check form-switch">
             <input asp-for="IsActive" class="form-check-input" role="switch" />
-            <label asp-for="IsActive" class="form-check-label" data-help="停用後前台不顯示這個活動，也不能再加新的優惠券。底下已經有的優惠券不會一起停用。"></label>
+            <label asp-for="IsActive" class="form-check-label" data-help="活動是用來把優惠券分組、限制優惠券期間的，前台不會顯示活動。停用後不能再加新的優惠券；底下還有啟用中的優惠券時，可以選擇要不要一起停用。"></label>
         </div>
+        @if (Model.OpenCoupons.Count > 0)
+        {
+            <div class="mt-3 @(Model.IsActive ? "d-none" : "")" id="stopCoupons">
+                <div class="form-check">
+                    <input asp-for="StopCoupons" class="form-check-input" />
+                    <label asp-for="StopCoupons" class="form-check-label" data-help="只想停止領取、讓已經領走的人繼續用，不要勾，到優惠券管理把總數量改成已經領走的張數。一起停用之後，重新啟用活動時優惠券不會跟著啟用，要到優惠券管理打開。"></label>
+                </div>
+                <div class="form-text">啟用中的 @Model.OpenCoupons.Count 張：@string.Join("、", Model.OpenCoupons)</div>
+                <div class="form-text">勾選後會員不能再領取@(Model.UsableClaimedQty > 0 ? $"，已經領走還沒用的 {Model.UsableClaimedQty:N0} 張也不能使用" : "")。不勾就照常領取與使用。</div>
+            </div>
+        }
         @if (Model.Audit != null)
         {
             <h6 class="dialog-section">建檔資訊</h6>

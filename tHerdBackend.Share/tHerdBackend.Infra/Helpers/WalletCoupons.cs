@@ -17,10 +17,14 @@ namespace tHerdBackend.Infra.Helpers
 		/// <summary>還沒用掉的券，資料庫存的值</summary>
 		public const string Unused = "unuse";
 
+		/// <summary>一位會員的券</summary>
 		public static IQueryable<WalletCoupon> WalletCouponsOf(this tHerdDBContext db, int userNumberId, DateTime now)
+			=> db.AllWalletCoupons(now).Where(x => x.Wallet.UserNumberId == userNumberId);
+
+		/// <summary>所有會員的券</summary>
+		public static IQueryable<WalletCoupon> AllWalletCoupons(this tHerdDBContext db, DateTime now)
 			=> from w in db.UserCouponWallets
 			   join c in db.MktCoupons on w.CouponId equals c.CouponId
-			   where w.UserNumberId == userNumberId
 			   select new WalletCoupon
 			   {
 				   Wallet = w,
