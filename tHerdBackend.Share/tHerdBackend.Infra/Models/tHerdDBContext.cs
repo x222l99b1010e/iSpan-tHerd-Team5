@@ -213,6 +213,8 @@ public partial class tHerdDBContext : DbContext
 
     public virtual DbSet<UserMemberRank> UserMemberRanks { get; set; }
 
+    public virtual DbSet<UserMemberRankHistory> UserMemberRankHistories { get; set; }
+
     public virtual DbSet<UserNotification> UserNotifications { get; set; }
 
     public virtual DbSet<UserNotificationHistory> UserNotificationHistories { get; set; }
@@ -266,6 +268,7 @@ public partial class tHerdDBContext : DbContext
             entity.Property(e => e.MemberRankId)
                 .IsRequired()
                 .HasMaxLength(10);
+            entity.Property(e => e.MemberRankExpireDate).HasComment("會員等級有效到哪一天；一般會員沒有期限");
             entity.Property(e => e.NormalizedEmail).HasMaxLength(256);
             entity.Property(e => e.NormalizedUserName).HasMaxLength(256);
             entity.Property(e => e.ReferralCode).HasMaxLength(20);
@@ -3899,6 +3902,52 @@ public partial class tHerdDBContext : DbContext
             entity.Property(e => e.TotalSpentForUpgrade)
                 .HasComment("升級所需總消費金額")
                 .HasColumnType("decimal(20, 2)");
+            entity.Property(e => e.TotalSpentForRenewal)
+                .HasComment("保級所需一年內消費金額")
+                .HasColumnType("decimal(20, 2)");
+        });
+
+        modelBuilder.Entity<UserMemberRankHistory>(entity =>
+        {
+            entity.HasKey(e => e.RankHistoryId);
+
+            entity.ToTable("USER_MemberRankHistory", tb => tb.HasComment("會員等級異動紀錄"));
+
+            entity.HasIndex(e => e.UserNumberId, "IX_USER_MemberRankHistory_UserNumberId");
+
+            entity.Property(e => e.RankHistoryId).HasComment("異動紀錄 ID");
+            entity.Property(e => e.Amount)
+                .HasComment("計算時採用的消費金額")
+                .HasColumnType("decimal(20, 2)");
+            entity.Property(e => e.CreatedDate).HasComment("異動時間");
+            entity.Property(e => e.ExpireDate).HasComment("新的有效期限");
+            entity.Property(e => e.FromExpireDate).HasComment("原本的有效期限");
+            entity.Property(e => e.FromRankId)
+                .IsRequired()
+                .HasMaxLength(10)
+                .IsUnicode(false)
+                .HasComment("原本的等級");
+            entity.Property(e => e.Reason)
+                .IsRequired()
+                .HasMaxLength(10)
+                .IsUnicode(false)
+                .HasComment("原因（initial 起始、upgrade 升級、renew 保級、downgrade 降級、revoke 收回）");
+            entity.Property(e => e.ToRankId)
+                .IsRequired()
+                .HasMaxLength(10)
+                .IsUnicode(false)
+                .HasComment("改成的等級");
+            entity.Property(e => e.UserNumberId).HasComment("會員 ID");
+
+            entity.HasOne(d => d.FromRank).WithMany()
+                .HasForeignKey(d => d.FromRankId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_USER_MemberRankHistory_FromRankId");
+
+            entity.HasOne(d => d.ToRank).WithMany()
+                .HasForeignKey(d => d.ToRankId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_USER_MemberRankHistory_ToRankId");
         });
 
         modelBuilder.Entity<UserNotification>(entity =>

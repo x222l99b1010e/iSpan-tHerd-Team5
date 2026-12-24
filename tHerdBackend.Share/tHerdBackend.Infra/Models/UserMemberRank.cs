@@ -26,6 +26,11 @@ public partial class UserMemberRank
     public decimal TotalSpentForUpgrade { get; set; }
 
     /// <summary>
+    /// 保級所需一年內消費金額
+    /// </summary>
+    public decimal TotalSpentForRenewal { get; set; }
+
+    /// <summary>
     /// 升級所需訂單數
     /// </summary>
     public int OrderCountForUpgrade { get; set; }

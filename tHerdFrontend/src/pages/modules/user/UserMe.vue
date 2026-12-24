@@ -34,14 +34,10 @@
           </div>
         </section>
 
-        <!-- 等級 / 使用推薦碼 & 領券卡 -->
+        <MemberRankCard />
+
+        <!-- 使用推薦碼 & 領券卡 -->
         <section class="referral-card">
-          <div class="referral-card__header">
-            <div class="title">會員等級</div>
-            <div class="desc">
-              <span class="rank-name">{{ memberRank?.rankName || '—' }}</span>
-            </div>
-          </div>
 
           <div class="referral-card__body">
             <div class="code-box">
@@ -72,6 +68,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import AccountLayout from '@/components/account/AccountLayout.vue'
+import MemberRankCard from '@/components/modules/user/MemberRankCard.vue'
 import { http, errorText, UPLOAD_TIMEOUT } from '@/api/http'
 import { useSignOut } from '@/composables/useSignOut'
 import { formatDate } from '@/utils/dateFormat'
@@ -89,7 +86,6 @@ const signOut = useSignOut()
 
 const me = computed(() => auth.user)
 const profile = ref(null)
-const memberRank = ref(null)
 const claiming = ref(false)
 
 const avatarUrl = ref('')
@@ -105,8 +101,6 @@ async function loadProfile() {
   try {
     const { data } = await http.get('/user/me/detail')
     profile.value = data.data
-    const rank = await http.get(`/user/member-ranks/${encodeURIComponent(data.data.memberRankId)}`)
-    memberRank.value = rank.data.data
   } catch (err) {
     errorToast(errorText(err, '會員資料沒有讀到，請重新整理'))
   }
@@ -216,11 +210,6 @@ onMounted(() => {
 
 /* 推薦卡：沿用淺青底與虛線邊 */
 .referral-card { margin-top:16px; padding:16px; }
-.referral-card__header { display:flex; align-items:baseline; gap:12px; margin-bottom:10px; }
-.referral-card .title { font-weight:700; color:#2c3e50; }
-.referral-card .desc { color:#333; }
-.rank-name { font-weight:600; }
-
 .referral-card__body { display:flex; justify-content:space-between; gap:16px; flex-wrap:wrap; }
 .code-box {
   background: rgba(77, 180, 193, 0.06);

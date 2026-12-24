@@ -51,9 +51,10 @@ namespace tHerdBackend.Admin
 
 			builder.Services.AddMemoryCache();
 
-			// 背景服務：執行到期的文章排程、取消超過期限沒有付款的訂單
+			// 背景服務：執行到期的文章排程、取消超過期限沒有付款的訂單、會員等級到期後重算
 			builder.Services.AddHostedService<tHerdBackend.Services.CNT.ArticleScheduleWorker>();
 			builder.Services.AddHostedService<tHerdBackend.Services.ORD.UnpaidOrderWorker>();
+			builder.Services.AddHostedService<tHerdBackend.Services.USER.MemberRankWorker>();
 
             // 註冊資料存取 (Infrastructure: Dapper + EF Core)
             builder.Services.AddFlexInfra(dataConnection);

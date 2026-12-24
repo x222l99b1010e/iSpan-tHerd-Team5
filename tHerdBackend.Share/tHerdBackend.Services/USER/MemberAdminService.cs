@@ -21,14 +21,16 @@ namespace tHerdBackend.Services.USER
 		private readonly ApplicationDbContext _app;
 		private readonly UserManager<ApplicationUser> _users;
 		private readonly AccountEditor _editor;
+		private readonly MemberRankService _ranks;
 		private readonly ICurrentUser _me;
 
-		public MemberAdminService(tHerdDBContext db, ApplicationDbContext app, UserManager<ApplicationUser> users, AccountEditor editor, ICurrentUser me)
+		public MemberAdminService(tHerdDBContext db, ApplicationDbContext app, UserManager<ApplicationUser> users, AccountEditor editor, MemberRankService ranks, ICurrentUser me)
 		{
 			_db = db;
 			_app = app;
 			_users = users;
 			_editor = editor;
+			_ranks = ranks;
 			_me = me;
 		}
 
@@ -61,10 +63,11 @@ namespace tHerdBackend.Services.USER
 			var user = await _db.AspNetUsers.AsNoTracking().Members().FirstOrDefaultAsync(u => u.Id == id, ct);
 			if (user == null) return null;
 			form.Fill(user);
-			form.RankName = await _db.UserMemberRanks.AsNoTracking()
-				.Where(r => r.MemberRankId == user.MemberRankId)
-				.Select(r => r.RankName)
-				.FirstOrDefaultAsync(ct) ?? user.MemberRankId;
+			var rank = await _ranks.GetMineAsync(user.UserNumberId, ct);
+			form.RankName = rank.Levels.Find(l => l.RankId == rank.RankId)!.Name;
+			form.RankExpireDate = rank.ExpireDate;
+			form.RankSpent = rank.Spent;
+			form.RankHistory = await _ranks.GetHistoryAsync(user.UserNumberId, ct);
 
 			// 還沒開始的紀錄也帶出來，勾選狀態才不會在存檔時把預定的紀錄結束掉
 			if (await CurrentBlockAsync(_db.UserBlockHistories.AsNoTracking(), user.UserNumberId, ct) is { } block)

@@ -12,9 +12,9 @@ namespace tHerdBackend.Tests.Support
 
 		public static readonly string[] Modules = ["CNT", "CS", "MKT", "ORD", "PROD", "SUP", "SYS", "USER"];
 
-		/// <summary>等級代碼、升級金額，和正式資料庫相同；名稱直接用代碼</summary>
-		private static readonly (string Id, decimal Upgrade)[] MemberRanks =
-			[("MR001", 0), ("MR006", 1000), ("MR002", 3000), ("MR003", 15000), ("MR005", 30000), ("MR004", 50000)];
+		/// <summary>等級代碼、升級金額、保級金額，和正式資料庫相同；名稱直接用代碼</summary>
+		private static readonly (string Id, decimal Upgrade, decimal Renewal)[] MemberRanks =
+			[("MR001", 0, 0), ("MR006", 1000, 700), ("MR002", 3000, 2000), ("MR003", 15000, 10000), ("MR005", 30000, 20000), ("MR004", 50000, 35000)];
 
 		private const string CreditCardCode = "01";
 
@@ -24,7 +24,7 @@ namespace tHerdBackend.Tests.Support
 			AddCodes(db, "ORD", PaymentStatuses.CodeId, PaymentStatuses.All);
 			AddCodes(db, "ORD", ShippingStatuses.CodeId, ShippingStatuses.All);
 			AddCodes(db, "ORD", OrderStatuses.CodeId, OrderStatuses.All);
-			db.UserMemberRanks.AddRange(MemberRanks.Select(r => new UserMemberRank { MemberRankId = r.Id, RankName = r.Id, TotalSpentForUpgrade = r.Upgrade, IsActive = true }));
+			db.UserMemberRanks.AddRange(MemberRanks.Select(r => new UserMemberRank { MemberRankId = r.Id, RankName = r.Id, TotalSpentForUpgrade = r.Upgrade, TotalSpentForRenewal = r.Renewal, IsActive = true }));
 			db.OrdPaymentConfigs.Add(new OrdPaymentConfig { PaymentCode = CreditCardCode, PaymentName = "信用卡" });
 			db.AspNetRoles.AddRange(new[] { RoleNames.SuperAdmin, RoleNames.Member }.Select(NewRole));
 			await db.SaveChangesAsync();

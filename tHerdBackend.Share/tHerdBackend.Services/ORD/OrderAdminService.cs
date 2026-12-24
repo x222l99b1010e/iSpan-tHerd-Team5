@@ -12,6 +12,7 @@ using tHerdBackend.Core.Web_Datatables;
 using tHerdBackend.Infra.DBSetting;
 using tHerdBackend.Infra.Helpers;
 using tHerdBackend.Infra.Models;
+using tHerdBackend.Services.USER;
 
 namespace tHerdBackend.Services.ORD
 {
@@ -22,14 +23,16 @@ namespace tHerdBackend.Services.ORD
 
 		private readonly tHerdDBContext _db;
 		private readonly IStockService _stock;
+		private readonly MemberRankService _ranks;
 		private readonly OrderSettings _settings;
 		private readonly ILogger<OrderAdminService> _logger;
 		private OrderCodeBook? _codes;
 
-		public OrderAdminService(tHerdDBContext db, IStockService stock, IOptions<OrderSettings> settings, ILogger<OrderAdminService> logger)
+		public OrderAdminService(tHerdDBContext db, IStockService stock, MemberRankService ranks, IOptions<OrderSettings> settings, ILogger<OrderAdminService> logger)
 		{
 			_db = db;
 			_stock = stock;
+			_ranks = ranks;
 			_settings = settings.Value;
 			_logger = logger;
 		}
@@ -182,6 +185,7 @@ namespace tHerdBackend.Services.ORD
 
 			return await _db.InTransactionAsync(async () =>
 			{
+				if (AffectsRank(change.Field)) await _ranks.LockMembersAsync([change.OrderId], ct);
 				var order = (await LockAsync([change.OrderId], ct)).FirstOrDefault() ?? throw new UserFacingException(NotFound);
 				var state = StateOf(order);
 				if (!OrderState.Is(state[change.Field], change.From))
@@ -190,6 +194,7 @@ namespace tHerdBackend.Services.ORD
 
 				var notes = await ApplyAsync(order, state, change.Field, to.Value, userId, ct);
 				await _db.SaveChangesAsync(ct);
+				if (AffectsRank(change.Field, state, order) && await _ranks.RefreshAsync(order.UserNumberId, ct) is { } rank) notes.Add(rank);
 				return string.Join('\n', notes.Prepend($"{name}已改成「{to.Text}」"));
 			}, ct);
 		}
@@ -209,6 +214,8 @@ namespace tHerdBackend.Services.ORD
 				var updated = 0;
 				var trackingNumbers = new List<string>();
 				var skipped = new List<string>();
+				var rankMembers = new HashSet<int>();
+				if (AffectsRank(change.Field)) await _ranks.LockMembersAsync(ids, ct);
 				var orders = await LockAsync(ids, ct);
 				if (orders.Count < ids.Count) skipped.Add($"{ids.Count - orders.Count} 張訂單已經不存在");
 				foreach (var order in orders)
@@ -222,9 +229,11 @@ namespace tHerdBackend.Services.ORD
 					var before = order.TrackingNumber;
 					await ApplyAsync(order, state, change.Field, to.Value, userId, ct);
 					updated++;
+					if (AffectsRank(change.Field, state, order)) rankMembers.Add(order.UserNumberId);
 					if (order.TrackingNumber != null && order.TrackingNumber != before) trackingNumbers.Add(order.TrackingNumber);
 				}
 				await _db.SaveChangesAsync(ct);
+				foreach (var member in rankMembers) await _ranks.RefreshAsync(member, ct);
 				return new OrderBulkResultDto(updated, trackingNumbers, skipped);
 			}, ct);
 		}
@@ -238,6 +247,12 @@ namespace tHerdBackend.Services.ORD
 
 		private static StatusOption TargetOf(OrderCodeBook codes, OrderStatusField field, string to)
 			=> codes.Find(OrderCodeBook.CodeIdOf(field), to) ?? throw new UserFacingException("沒有這個狀態，請重新整理再選一次");
+
+		private static bool AffectsRank(OrderStatusField field) => field is OrderStatusField.Order or OrderStatusField.Payment;
+
+		/// <summary>完成過的訂單才會影響會員等級：剛完成、改回未完成、退貨或退款</summary>
+		private static bool AffectsRank(OrderStatusField field, OrderState before, OrdOrder order)
+			=> AffectsRank(field) && (OrderState.Is(before.Order, OrderStatuses.Completed) || order.CompletedDate != null);
 
 		private static OrderState StateOf(OrdOrder order) => new(order.PaymentStatus, order.ShippingStatusId, order.OrderStatusId);
 
@@ -279,7 +294,8 @@ namespace tHerdBackend.Services.ORD
 
 				default:
 					order.OrderStatusId = to;
-					if (to == OrderStatuses.Completed) order.CompletedDate = now;
+					// 退換貨處理完改回已完成時保留原本的完成日，消費才會算在同一年
+					if (to == OrderStatuses.Completed && !(OrderState.Is(state.Order, OrderStatuses.Returning) && order.CompletedDate != null)) order.CompletedDate = now;
 					else if (to is OrderStatuses.Pending or OrderStatuses.Confirmed or OrderStatuses.Processing) order.CompletedDate = null;
 					if (to == OrderStatuses.Cancelled) notes.AddRange(await CancelAsync(order, state, userId, ct));
 					break;

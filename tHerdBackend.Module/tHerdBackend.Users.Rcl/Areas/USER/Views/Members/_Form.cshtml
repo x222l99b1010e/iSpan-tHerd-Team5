@@ -28,6 +28,30 @@
         @if (!isNew)
         {
             <hr class="my-3" />
+            <div class="form-label" data-help="等級依一年內已完成訂單的消費自動升降，不能手動修改。今年滿升級金額馬上升級，有效到隔年年底；到期那一年滿保級金額再延一年，沒有滿就降一級。">等級紀錄</div>
+            <p class="mb-2">@(Model.RankExpireDate is { } expire ? $"目前的等級有效到 {expire:yyyy/MM/dd}。" : "目前的等級沒有期限。")今年已完成的訂單共 @Model.RankSpent.ToMoney()（不含運費，扣掉退款）。</p>
+            @if (Model.RankHistory.Count > 0)
+            {
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead><tr><th>日期</th><th>等級</th><th>有效到</th><th>原因</th><th class="text-end">計算的消費</th></tr></thead>
+                        <tbody>
+                            @foreach (var row in Model.RankHistory)
+                            {
+                                <tr>
+                                    <td class="text-nowrap">@row.CreatedDate.ToString("yyyy/MM/dd")</td>
+                                    <td class="text-nowrap">@(row.From == row.To ? row.To : $"{row.From} → {row.To}")</td>
+                                    <td class="text-nowrap">@(row.ExpireDate?.ToString("yyyy/MM/dd") ?? "沒有期限")</td>
+                                    <td>@RankChangeReasons.Text(row.Reason)</td>
+                                    <td class="text-end text-nowrap">@row.Amount.ToMoney()</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+
+            <hr class="my-3" />
             <div class="form-check form-switch mb-2">
                 <input asp-for="IsBlacklisted" class="form-check-input" role="switch" />
                 <label asp-for="IsBlacklisted" class="form-check-label" data-help="內部註記，不會自動擋下登入或下單。關掉會結束目前的黑名單紀錄。"></label>

@@ -9,6 +9,7 @@ using tHerdBackend.Core.Utilities;
 using tHerdBackend.Core.Web_Datatables;
 using tHerdBackend.Infra.DBSetting;
 using tHerdBackend.Infra.Models;
+using tHerdBackend.Services.USER;
 
 namespace tHerdBackend.Services.ORD
 {
@@ -19,14 +20,16 @@ namespace tHerdBackend.Services.ORD
 		private readonly tHerdDBContext _db;
 		private readonly IOrderAdminService _orders;
 		private readonly IStockService _stock;
+		private readonly MemberRankService _ranks;
 		private readonly ILogger<ReturnAdminService> _logger;
 		private OrderCodeBook? _codes;
 
-		public ReturnAdminService(tHerdDBContext db, IOrderAdminService orders, IStockService stock, ILogger<ReturnAdminService> logger)
+		public ReturnAdminService(tHerdDBContext db, IOrderAdminService orders, IStockService stock, MemberRankService ranks, ILogger<ReturnAdminService> logger)
 		{
 			_db = db;
 			_orders = orders;
 			_stock = stock;
+			_ranks = ranks;
 			_logger = logger;
 		}
 
@@ -307,6 +310,7 @@ namespace tHerdBackend.Services.ORD
 		public Task<(string Message, List<FieldError> Errors)> CompleteAsync(ReturnCompleteDto form, int userId, CancellationToken ct = default)
 			=> _db.InTransactionAsync(async () =>
 			{
+				await _ranks.LockMembersAsync(await _db.OrdReturnRequests.Where(r => r.ReturnRequestId == form.ReturnRequestId).Select(r => r.OrderId).ToListAsync(ct), ct);
 				var request = await LockAsync(form.ReturnRequestId, ct);
 				var isRefund = OrderState.Is(request.Status, ReturnStatuses.Refunding);
 				if (!isRefund && !OrderState.Is(request.Status, ReturnStatuses.Reshipping)) throw await AlreadyHandledAsync(request, ct);
@@ -319,25 +323,27 @@ namespace tHerdBackend.Services.ORD
 				await _db.SaveChangesAsync(ct);
 
 				var message = "已結案";
-				if (isRefund && ReturnCodes.IsWholeOrder(request.RefundScope) && await MarkRefundedAsync(request.OrderId, userId, ct))
-					message += "，訂單付款狀態改成已退款";
+				if (isRefund && await AfterRefundAsync(request, userId, ct) is { } result) message += $"，{result.Replace("\n", "，")}";
 				if (restock.Count > 0) message += $"。已加回庫存 {await RestockAsync(request, restock, userId, ct)} 件";
 				return (message, errors);
 			}, ct);
 
-		// 整筆退款才能確定訂單的款項全部退了；只退部分品項時，付款狀態維持已付款
-		private async Task<bool> MarkRefundedAsync(int orderId, int userId, CancellationToken ct)
+		/// <summary>
+		/// 退款結案後，訂單付款狀態與會員等級的變動；都沒有變時是 null。
+		/// 整筆退款才能確定訂單的款項全部退了；只退部分品項時，付款狀態維持已付款
+		/// </summary>
+		private async Task<string?> AfterRefundAsync(OrdReturnRequest request, int userId, CancellationToken ct)
 		{
-			var payment = await _db.OrdOrders.Where(o => o.OrderId == orderId).Select(o => o.PaymentStatus).FirstAsync(ct);
-			if (!OrderState.Is(payment, PaymentStatuses.Paid) && !OrderState.Is(payment, PaymentStatuses.Refunding)) return false;
-			await _orders.ChangeStatusAsync(new OrderStatusChangeDto
+			var order = await _db.OrdOrders.Where(o => o.OrderId == request.OrderId).Select(o => new { o.UserNumberId, o.PaymentStatus }).FirstAsync(ct);
+			if (!ReturnCodes.IsWholeOrder(request.RefundScope)) return await _ranks.RefreshAsync(order.UserNumberId, ct);
+			if (!OrderState.Is(order.PaymentStatus, PaymentStatuses.Paid) && !OrderState.Is(order.PaymentStatus, PaymentStatuses.Refunding)) return null;
+			return await _orders.ChangeStatusAsync(new OrderStatusChangeDto
 			{
-				OrderId = orderId,
+				OrderId = request.OrderId,
 				Field = OrderStatusField.Payment,
-				From = payment,
+				From = order.PaymentStatus,
 				To = PaymentStatuses.Refunded
 			}, userId, ct);
-			return true;
 		}
 
 		private static (List<(ReturnRestockRowDto Row, int Qty)> Restock, List<FieldError> Errors) CheckRestock(List<ReturnRestockRowDto> rows, ReturnCompleteDto form)
