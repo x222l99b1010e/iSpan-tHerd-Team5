@@ -95,6 +95,25 @@ namespace tHerdBackend.Tests.CS
 			Assert.Contains("已經不在了", error.Message);
 		}
 
+		[Fact]
+		public async Task 客人與客服同時說話每一句都存得進去()
+		{
+			var room = await AskAsync();
+			await TakeAsync(room, _amy);
+			const int Count = 40;
+
+			// 每說一句，客服的畫面就會重讀一次對話
+			await Concurrently.RunAsync(database, Count, async (scope, i) =>
+			{
+				var chat = scope.Get<ChatSessionService>();
+				if (i % 2 == 0) await chat.AddFromCustomerAsync(room.SessionId, null, "請問");
+				else await chat.AddFromStaffAsync(room.SessionId, _amy, _amy, "您好");
+				await chat.GetRoomAsync(room.SessionId);
+			});
+
+			Assert.Equal(Count + 1, (await MessagesAsync(room)).Count);
+		}
+
 		private Task<int> StaffAsync(string name) => _data.MemberAsync(user => (user.LastName, user.FirstName) = (name[..1], name[1..]));
 
 		/// <summary>一位訪客說了第一句話，回傳客服畫面上看到的對話</summary>

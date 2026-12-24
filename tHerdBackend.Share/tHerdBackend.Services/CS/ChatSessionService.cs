@@ -53,14 +53,15 @@ namespace tHerdBackend.Services.CS
 					await _db.Database.ExecuteSqlAsync($"SELECT SessionId FROM CS_ChatSession WITH (UPDLOCK, HOLDLOCK) WHERE UserId = {member}", ct);
 					sessionId = await FindByMemberAsync(member, ct);
 				}
-				var session = sessionId == null ? null : await Sessions.FirstOrDefaultAsync(s => s.SessionId == sessionId, ct);
-				if (session == null)
+				if (sessionId is not { } id || !await TouchAsync(id, ct))
 				{
-					session = new CsChatSession { UserId = userId, Channel = ChatCodes.ChannelWeb, Status = ChatCodes.StatusLive, CreatedDate = TaiwanTime.Now };
+					var now = TaiwanTime.Now;
+					var session = new CsChatSession { UserId = userId, Channel = ChatCodes.ChannelWeb, Status = ChatCodes.StatusLive, CreatedDate = now, RevisedDate = now };
 					_db.CsChatSessions.Add(session);
+					await _db.SaveChangesAsync(ct);
+					id = session.SessionId;
 				}
-				var message = await AddAsync(session, null, text, ct);
-				return (session.SessionId, message);
+				return (id, await AddAsync(id, null, text, ct));
 			}, ct);
 
 		/// <summary>
@@ -82,23 +83,33 @@ namespace tHerdBackend.Services.CS
 			=> _db.InTransactionAsync(async () =>
 			{
 				await TakeAsync(sessionId, staffId, fromStaffId, ct);
-				var session = await Sessions.SingleAsync(s => s.SessionId == sessionId, ct);
-				return (session.UserId, await AddAsync(session, staffId, text, ct));
+				await TouchAsync(sessionId, ct);
+				var userId = await Sessions.Where(s => s.SessionId == sessionId).Select(s => s.UserId).SingleAsync(ct);
+				return (userId, await AddAsync(sessionId, staffId, text, ct));
 			}, ct);
 
+		/// <summary>
+		/// 更新對話最後說話的時間，回傳對話還在不在。要在存訊息之前做：
+		/// 客服的畫面也是先讀對話再讀訊息，順序相反時兩邊會互相卡住，其中一邊失敗
+		/// </summary>
+		private async Task<bool> TouchAsync(int sessionId, CancellationToken ct)
+		{
+			var now = TaiwanTime.Now;
+			return await Sessions.Where(s => s.SessionId == sessionId).ExecuteUpdateAsync(set => set.SetProperty(s => s.RevisedDate, now), ct) > 0;
+		}
+
 		/// <summary>staffId 是 null 代表客人說的</summary>
-		private async Task<ChatStaffMessageDto> AddAsync(CsChatSession session, int? staffId, string text, CancellationToken ct)
+		private async Task<ChatStaffMessageDto> AddAsync(int sessionId, int? staffId, string text, CancellationToken ct)
 		{
 			var isStaff = staffId != null;
 			var message = new CsChatMessage
 			{
-				Session = session,
+				SessionId = sessionId,
 				SenderType = isStaff ? ChatCodes.SenderStaff : ChatCodes.SenderCustomer,
 				StaffId = staffId,
 				Message = text,
 				CreatedDate = TaiwanTime.Now
 			};
-			session.RevisedDate = message.CreatedDate;
 			_db.CsChatMessages.Add(message);
 			await _db.SaveChangesAsync(ct);
 			var staffName = isStaff ? await _db.AspNetUsers.Where(u => u.UserNumberId == staffId).Select(u => u.LastName + u.FirstName).FirstOrDefaultAsync(ct) : null;
