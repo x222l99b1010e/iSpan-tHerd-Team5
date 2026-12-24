@@ -31,7 +31,7 @@
                 <span asp-validation-for="CampaignId"></span>
             </div>
             <div class="col-md-6">
-                <label asp-for="RuleId" class="form-label required" data-help="訂單的商品小計要達到多少才能用這張券。選項在清單右上角的「使用門檻」管理。"></label>
+                <label asp-for="RuleId" class="form-label required" data-help="訂單的商品小計要達到多少才能用這張券。選項在清單右上角的「使用門檻」管理。已經領走的券照領取當時的門檻，不受影響。"></label>
                 <select asp-for="RuleId" class="form-select">
                     <option value="">請選擇</option>
                     @foreach (var rule in Model.Rules)
@@ -52,7 +52,7 @@
                 <span asp-validation-for="EndDate"></span>
             </div>
             <div class="col-md-6">
-                <span class="form-label d-block" data-help="固定金額：每張訂單折同樣的錢。百分比：折掉商品小計的百分之幾，填 10 就是打九折。">折抵方式</span>
+                <span class="form-label d-block" data-help="固定金額：每張訂單折同樣的錢。百分比：折掉商品小計的百分之幾，填 10 就是打九折。已經領走的券照領取當時的折扣，不受影響。">折抵方式</span>
                 <div class="form-check form-check-inline">
                     <input type="radio" class="form-check-input" asp-for="DiscountType" id="discountAmount" value="@CouponEditDto.ByAmount" />
                     <label class="form-check-label" for="discountAmount">固定金額</label>
@@ -70,6 +70,10 @@
                 </div>
                 <span asp-validation-for="Discount"></span>
             </div>
+            @if (Model.ClaimedQty > 0)
+            {
+                <div class="col-12 form-text">會員已經領走的 @Model.ClaimedQty.ToString("N0") 張照領取當時的折扣與門檻計算，現在修改只影響之後領的人。</div>
+            }
             <div class="col-md-4">
                 <label asp-for="TotQty" class="form-label required" data-help="一共發幾張。已經有人領取後再改，剩餘數量會跟著增減，總數量不能少於已經領走的張數。"></label>
                 <input asp-for="TotQty" class="form-control" type="number" min="1" step="1" />

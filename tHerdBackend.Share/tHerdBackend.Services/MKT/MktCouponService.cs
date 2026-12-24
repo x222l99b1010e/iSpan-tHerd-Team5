@@ -110,7 +110,7 @@ namespace tHerdBackend.Services.MKT
 				.ToListAsync(ct);
 			return coupons
 				.Where(c => WhyNotEligible(c.Row, member) == null)
-				.Select(c => Fill(new MemberCouponDto(), c.Row, c.Condition, WhyLimitReached(c.Row, c.Claimed) != null))
+				.Select(c => Fill(new MemberCouponDto(), c.Row, MktPromotionService.Threshold(c.Condition), WhyLimitReached(c.Row, c.Claimed) != null))
 				.OrderBy(c => c.IsReceived)
 				.ToList();
 		}
@@ -122,17 +122,17 @@ namespace tHerdBackend.Services.MKT
 				.OrderBy(c => c.CouponId)
 				.Select(c => new { Row = c, Condition = c.Rule.DefaultCondition })
 				.ToListAsync(ct);
-			return coupons.ConvertAll(c => Fill(new RankOfferDto { RankIds = c.Row.MemberRanks.Select(r => r.MemberRankId).ToList() }, c.Row, c.Condition, false));
+			return coupons.ConvertAll(c => Fill(new RankOfferDto { RankIds = c.Row.MemberRanks.Select(r => r.MemberRankId).ToList() }, c.Row, MktPromotionService.Threshold(c.Condition), false));
 		}
 
-		private static T Fill<T>(T dto, MktCoupon coupon, string? condition, bool isReceived) where T : MemberCouponDto
+		private static T Fill<T>(T dto, MktCoupon coupon, decimal? threshold, bool isReceived) where T : MemberCouponDto
 		{
 			dto.CouponId = coupon.CouponId;
 			dto.CouponName = coupon.CouponName;
 			dto.CouponCode = coupon.CouponCode;
 			dto.DiscountAmount = coupon.DiscountAmount;
 			dto.DiscountPercent = coupon.DiscountPercent;
-			dto.Threshold = MktPromotionService.Threshold(condition) ?? 0;
+			dto.Threshold = threshold ?? 0;
 			dto.EndDate = coupon.EndDate;
 			dto.ValidHours = coupon.ValidHours;
 			dto.RankNames = RankNamesOf(coupon);
@@ -144,7 +144,7 @@ namespace tHerdBackend.Services.MKT
 			=> _db.InTransactionAsync(async () =>
 			{
 				// 鎖住這張券，同時有人領時依序檢查剩餘數量與領取上限
-				var coupon = await _db.MktCoupons.FromSql($"SELECT * FROM MKT_Coupon WITH (UPDLOCK) WHERE CouponId = {couponId}").Include(c => c.MemberRanks).AsNoTracking().FirstOrDefaultAsync(ct);
+				var coupon = await _db.MktCoupons.FromSql($"SELECT * FROM MKT_Coupon WITH (UPDLOCK) WHERE CouponId = {couponId}").Include(c => c.MemberRanks).Include(c => c.Rule).AsNoTracking().FirstOrDefaultAsync(ct);
 				var now = TaiwanTime.Now;
 				if (coupon is not { IsActive: true, Status: ActiveStatus }) throw new UserFacingException("這張優惠券已經停用");
 				if (coupon.StartDate > now) throw new UserFacingException("這張優惠券還沒開放領取");
@@ -153,9 +153,19 @@ namespace tHerdBackend.Services.MKT
 				var claimed = await _db.UserCouponWallets.Where(w => w.CouponId == couponId && w.UserNumberId == userNumberId).Select(w => w.ClaimedDate).ToListAsync(ct);
 				if (WhyLimitReached(coupon, claimed) is { } limit) throw new UserFacingException(limit);
 				if (coupon.LeftQty <= 0) throw new UserFacingException("這張優惠券已經被領完");
+				if (MktPromotionService.Threshold(coupon.Rule.DefaultCondition) is not { } threshold) throw new UserFacingException("這張優惠券設定有誤，請聯絡客服");
 
-				// 剩餘數量由資料庫觸發程序 TRG_CouponWallet_Insert 扣
-				_db.UserCouponWallets.Add(new UserCouponWallet { CouponId = couponId, UserNumberId = userNumberId, ClaimedDate = now, Status = WalletCoupons.Unused });
+				// 折扣與門檻記下領取當時的，後台之後再改不影響已經領走的。剩餘數量由資料庫觸發程序 TRG_CouponWallet_Insert 扣
+				_db.UserCouponWallets.Add(new UserCouponWallet
+				{
+					CouponId = couponId,
+					UserNumberId = userNumberId,
+					ClaimedDate = now,
+					Status = WalletCoupons.Unused,
+					DiscountAmount = coupon.DiscountAmount,
+					DiscountPercent = coupon.DiscountPercent,
+					Threshold = threshold
+				});
 				await _db.SaveChangesAsync(ct);
 				return coupon.CouponName;
 			}, ct);
@@ -194,12 +204,14 @@ namespace tHerdBackend.Services.MKT
 			page = Paging.Clamp(page, total, PageSize);
 			var items = await rows.OrderByDescending(x => x.Wallet.ClaimedDate).ThenByDescending(x => x.Wallet.CouponWalletId)
 				.Skip((page - 1) * PageSize).Take(PageSize)
-				.Select(x => new { x.Wallet, x.Coupon, x.IsUsable, Condition = x.Coupon.Rule.DefaultCondition })
+				.Select(x => new { x.Wallet, x.Coupon, x.IsUsable })
 				.ToListAsync(ct);
 
 			return new WalletPageDto(items.Select(x =>
 			{
-				var dto = Fill(new WalletCouponDto(), x.Coupon, x.Condition, true);
+				var dto = Fill(new WalletCouponDto(), x.Coupon, x.Wallet.Threshold, true);
+				dto.DiscountAmount = x.Wallet.DiscountAmount;
+				dto.DiscountPercent = x.Wallet.DiscountPercent;
 				dto.CouponWalletId = x.Wallet.CouponWalletId;
 				dto.UsedDate = x.Wallet.UsedDate;
 				dto.ExpireDate = ExpireDate(x.Coupon, x.Wallet.ClaimedDate);

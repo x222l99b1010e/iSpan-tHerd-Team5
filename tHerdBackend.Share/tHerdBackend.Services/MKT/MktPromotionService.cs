@@ -33,21 +33,19 @@ namespace tHerdBackend.Services.MKT
 					x.Coupon.CouponId,
 					x.Coupon.CouponCode,
 					x.Coupon.CouponName,
-					x.Coupon.DiscountAmount,
-					x.Coupon.DiscountPercent,
-					Condition = _db.MktCouponRules.Where(r => r.RuleId == x.Coupon.RuleId).Select(r => r.DefaultCondition).FirstOrDefault()
+					x.Wallet.DiscountAmount,
+					x.Wallet.DiscountPercent,
+					x.Wallet.Threshold
 				})
 				.ToListAsync(ct);
 
 			var offers = new List<CouponOfferDto>();
-			// 同一種券有好幾張時先用最早領的，它最先過期
-			foreach (var row in rows.DistinctBy(r => r.CouponId))
+			foreach (var row in rows)
 			{
-				var threshold = Threshold(row.Condition);
-				var discount = threshold == null ? 0 : Discount(row.DiscountAmount, row.DiscountPercent, Math.Max(subtotal, threshold.Value));
+				var discount = row.Threshold == null ? 0 : Discount(row.DiscountAmount, row.DiscountPercent, Math.Max(subtotal, row.Threshold.Value));
 				if (discount <= 0)
 				{
-					_logger.LogWarning("優惠券 {CouponId} 的門檻或折扣設定有誤，會員無法使用", row.CouponId);
+					_logger.LogWarning("會員的優惠券 {CouponWalletId} 門檻或折扣有誤，無法使用", row.CouponWalletId);
 					continue;
 				}
 				offers.Add(new CouponOfferDto
@@ -56,12 +54,13 @@ namespace tHerdBackend.Services.MKT
 					CouponId = row.CouponId,
 					CouponCode = row.CouponCode,
 					CouponName = row.CouponName,
-					Threshold = threshold!.Value,
-					Gap = Math.Max(threshold.Value - subtotal, 0),
+					Threshold = row.Threshold!.Value,
+					Gap = Math.Max(row.Threshold.Value - subtotal, 0),
 					DiscountAmount = discount
 				});
 			}
-			return offers.OrderBy(o => o.Gap).ThenByDescending(o => o.DiscountAmount).ThenBy(o => o.CouponWalletId).ToList();
+			// 同一種券有好幾張時，每一張的折扣可能不同，只留這次最划算的；一樣划算就留最早領的，它最先過期
+			return offers.OrderBy(o => o.Gap).ThenByDescending(o => o.DiscountAmount).DistinctBy(o => o.CouponId).ToList();
 		}
 
 		public async Task<string> ExplainAsync(int userNumberId, string couponCode, CancellationToken ct = default)

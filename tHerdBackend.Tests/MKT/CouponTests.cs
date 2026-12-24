@@ -75,20 +75,12 @@ namespace tHerdBackend.Tests.MKT
 		{
 			var coupon = await RankCouponAsync("MR002", "MR003");
 
-			await SaveAsync(form => form.RankIds = ["MR003", "MR004"]);
+			await EditAsync(coupon, form => form.RankIds = ["MR003", "MR004"]);
 			await AssertClaimableAsync(await _data.MemberAsync(m => m.MemberRankId = "MR002"), coupon, false);
 			await AssertClaimableAsync(await _data.MemberAsync(m => m.MemberRankId = "MR004"), coupon, true);
 
-			await SaveAsync(form => form.RankIds = []);
+			await EditAsync(coupon, form => form.RankIds = []);
 			await AssertClaimableAsync(await _data.MemberAsync(), coupon, true);
-
-			async Task SaveAsync(Action<CouponEditDto> change)
-			{
-				await using var scope = database.NewScope();
-				var form = (await scope.Get<ICouponAdminService>().GetFormAsync(coupon.CouponId))!;
-				change(form);
-				Assert.Empty((await scope.Get<ICouponAdminService>().SaveAsync(form, TestData.StaffId)).Errors);
-			}
 		}
 
 		[Fact]
@@ -236,12 +228,75 @@ namespace tHerdBackend.Tests.MKT
 		}
 
 		[Fact]
-		public async Task 門檻設定錯誤的優惠券不會變成沒有門檻()
+		public async Task 門檻設定錯誤的優惠券不能領()
+			=> await AssertCannotClaimAsync(await _data.MemberAsync(), await _data.CouponAsync(threshold: "滿八百"), "設定有誤");
+
+		[Fact]
+		public async Task 沒有記下門檻的券不會變成沒有門檻()
 		{
 			var member = await _data.MemberAsync();
-			await _data.OwnedCouponAsync(member, threshold: "滿八百");
+			await _data.OwnedCouponAsync(member);
+			await using (var scope = database.NewScope())
+			{
+				scope.Db.UserCouponWallets.Single(w => w.UserNumberId == member).Threshold = null;
+				await scope.Db.SaveChangesAsync();
+			}
 
 			Assert.Empty(await OffersAsync(member, 1000));
+		}
+
+		[Fact]
+		public async Task 後台改折扣與門檻只影響之後領的人()
+		{
+			var (before, after) = (await _data.MemberAsync(), await _data.MemberAsync());
+			var coupon = await _data.CouponAsync(threshold: "500");
+			await ClaimAsync(before, coupon);
+
+			await EditAsync(coupon, form => (form.DiscountType, form.Discount) = (CouponEditDto.ByPercent, 5));
+			await EditThresholdAsync(coupon, 800);
+			await ClaimAsync(after, coupon);
+
+			await AssertTermsAsync(before, amount: 100, percent: null, threshold: 500, discount: 100);
+			await AssertTermsAsync(after, amount: null, percent: 5, threshold: 800, discount: 50);
+
+			async Task AssertTermsAsync(int member, int? amount, int? percent, int threshold, int discount)
+			{
+				var offer = Assert.Single(await OffersAsync(member, 1000));
+				Assert.Equal((threshold, discount), (offer.Threshold, offer.DiscountAmount));
+
+				await using var scope = database.NewScope();
+				var owned = Assert.Single((await scope.Get<IMktCouponService>().GetWalletAsync(member, null, 1)).Items);
+				Assert.Equal((amount, percent, threshold), (owned.DiscountAmount, owned.DiscountPercent, owned.Threshold));
+			}
+		}
+
+		[Theory]
+		[InlineData(200, 50, 100)]
+		[InlineData(500, 50, 0)]
+		[InlineData(1000, 100, 0)]
+		public async Task 同一種券有兩張而且條件不同時用這次最划算的(int subtotal, int discount, int gap)
+		{
+			var member = await _data.MemberAsync();
+			var coupon = await _data.CouponAsync(threshold: "1000", change: c => c.UserLimit = 2);
+			await ClaimAsync(member, coupon);
+			await EditAsync(coupon, form => form.Discount = 50);
+			await EditThresholdAsync(coupon, 300);
+			await ClaimAsync(member, coupon);
+
+			var offer = Assert.Single(await OffersAsync(member, subtotal));
+			Assert.Equal((discount, gap), (offer.DiscountAmount, offer.Gap));
+		}
+
+		[Fact]
+		public async Task 同一種券有兩張而且一樣划算時先用最早領的()
+		{
+			var member = await _data.MemberAsync();
+			var coupon = await _data.CouponAsync(change: c => c.UserLimit = 2);
+			await _data.ClaimedAsync(member, coupon, TaiwanTime.Now);
+			await _data.ClaimedAsync(member, coupon, TaiwanTime.Now.AddHours(-1));
+
+			var earliest = (await _data.WalletAsync(coupon.CouponId)).MinBy(w => w.ClaimedDate)!;
+			Assert.Equal(earliest.CouponWalletId, Assert.Single(await OffersAsync(member, 1000)).CouponWalletId);
 		}
 
 		[Fact]
@@ -283,6 +338,24 @@ namespace tHerdBackend.Tests.MKT
 		{
 			await using var scope = database.NewScope();
 			return await scope.Get<IMktCouponService>().ClaimAsync(member, coupon.CouponId);
+		}
+
+		/// <summary>後台打開優惠券的表單，改完存檔</summary>
+		private async Task EditAsync(MktCoupon coupon, Action<CouponEditDto> change)
+		{
+			await using var scope = database.NewScope();
+			var form = (await scope.Get<ICouponAdminService>().GetFormAsync(coupon.CouponId))!;
+			change(form);
+			Assert.Empty((await scope.Get<ICouponAdminService>().SaveAsync(form, TestData.StaffId)).Errors);
+		}
+
+		/// <summary>後台改這張券用的使用門檻</summary>
+		private async Task EditThresholdAsync(MktCoupon coupon, int threshold)
+		{
+			await using var scope = database.NewScope();
+			var form = (await scope.Get<ICouponAdminService>().GetRuleFormAsync(coupon.RuleId))!;
+			form.Threshold = threshold;
+			await scope.Get<ICouponAdminService>().SaveRuleAsync(form, TestData.StaffId);
 		}
 
 		private async Task AssertCannotClaimAsync(int member, MktCoupon coupon, string reason)

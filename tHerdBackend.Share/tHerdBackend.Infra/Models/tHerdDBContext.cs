@@ -3770,11 +3770,20 @@ public partial class tHerdDBContext : DbContext
                 .HasDefaultValueSql("(sysdatetime())")
                 .HasComment("領取時間");
             entity.Property(e => e.CouponId).HasComment("優惠券id");
+            entity.Property(e => e.DiscountAmount)
+                .HasComment("領取當時的折扣金額")
+                .HasColumnType("decimal(10, 2)");
+            entity.Property(e => e.DiscountPercent)
+                .HasComment("領取當時的折扣百分比")
+                .HasColumnType("decimal(5, 2)");
             entity.Property(e => e.Status)
                 .IsRequired()
                 .HasMaxLength(10)
                 .IsUnicode(false)
                 .HasComment("使用狀態");
+            entity.Property(e => e.Threshold)
+                .HasComment("領取當時的使用門檻（滿多少元才能用），0 是沒有門檻")
+                .HasColumnType("decimal(10, 2)");
             entity.Property(e => e.UsedDate).HasComment("使用時間");
             entity.Property(e => e.UserNumberId).HasComment("會員 ID");
 

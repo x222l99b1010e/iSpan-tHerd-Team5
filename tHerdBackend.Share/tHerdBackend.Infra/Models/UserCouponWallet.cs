@@ -40,5 +40,20 @@ public partial class UserCouponWallet
     /// </summary>
     public string Status { get; set; }
 
+    /// <summary>
+    /// 領取當時的折扣金額
+    /// </summary>
+    public decimal? DiscountAmount { get; set; }
+
+    /// <summary>
+    /// 領取當時的折扣百分比
+    /// </summary>
+    public decimal? DiscountPercent { get; set; }
+
+    /// <summary>
+    /// 領取當時的使用門檻（滿多少元才能用），0 是沒有門檻
+    /// </summary>
+    public decimal? Threshold { get; set; }
+
     public virtual MktCoupon Coupon { get; set; }
 }

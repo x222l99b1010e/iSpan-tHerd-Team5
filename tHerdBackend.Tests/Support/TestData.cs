@@ -169,7 +169,16 @@ namespace tHerdBackend.Tests.Support
 
 		/// <summary>會員在這個時間領到一張，還沒用</summary>
 		public Task ClaimedAsync(int member, MktCoupon coupon, DateTime claimed)
-			=> SaveAsync(new UserCouponWallet { UserNumberId = member, CouponId = coupon.CouponId, ClaimedDate = claimed, Status = WalletCoupons.Unused });
+			=> SaveAsync(new UserCouponWallet
+			{
+				UserNumberId = member,
+				CouponId = coupon.CouponId,
+				ClaimedDate = claimed,
+				Status = WalletCoupons.Unused,
+				DiscountAmount = coupon.DiscountAmount,
+				DiscountPercent = coupon.DiscountPercent,
+				Threshold = decimal.Parse(coupon.Rule?.DefaultCondition ?? "0")
+			});
 
 		public async Task<int> LeftQtyAsync(int couponId)
 		{

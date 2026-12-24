@@ -4,7 +4,7 @@
         <input type="hidden" asp-for="RuleId" />
         @if (Model.CouponCount > 0)
         {
-            <div class="alert alert-warning">有 @Model.CouponCount 張優惠券在用這個門檻。改了金額，這些券馬上照新的門檻計算，包含會員已經領走的。</div>
+            <div class="alert alert-warning">有 @Model.CouponCount 張優惠券在用這個門檻。改了金額，之後領的人照新的門檻計算；會員已經領走的照領取當時的門檻，不受影響。</div>
         }
         <div class="mb-3">
             <label asp-for="Threshold" class="form-label required" data-help="照商品小計計算，不含運費。沒有門檻請填 0。"></label>
