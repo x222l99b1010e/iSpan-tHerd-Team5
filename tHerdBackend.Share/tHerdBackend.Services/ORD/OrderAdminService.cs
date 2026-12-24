@@ -136,7 +136,12 @@ namespace tHerdBackend.Services.ORD
 						Qty = i.Qty,
 						StockQty = i.Sku.StockQty
 					}).ToList(),
-					Returns = o.OrdReturnRequests.OrderBy(r => r.ReturnRequestId).Select(r => new { r.ReturnRequestId, r.Status }).ToList()
+					Returns = o.OrdReturnRequests.OrderBy(r => r.ReturnRequestId).Select(r => new { r.ReturnRequestId, r.Status }).ToList(),
+					PaymentChanges = o.OrdPaymentStatusHistories.OrderBy(h => h.PaymentHistoryId).Select(h => new
+					{
+						Row = h,
+						CreatorName = _db.AspNetUsers.Where(u => u.UserNumberId == h.Creator).Select(u => u.LastName + u.FirstName).FirstOrDefault()
+					}).ToList()
 				})
 				.ToListAsync(ct);
 
@@ -167,7 +172,9 @@ namespace tHerdBackend.Services.ORD
 					ShippingFee = o.Order.ShippingFee,
 					CouponName = o.CouponName,
 					Items = o.Items,
-					Returns = o.Returns.ConvertAll(r => new OrderReturnRefDto(r.ReturnRequestId, codes.Text(ReturnStatuses.CodeId, r.Status)))
+					Returns = o.Returns.ConvertAll(r => new OrderReturnRefDto(r.ReturnRequestId, codes.Text(ReturnStatuses.CodeId, r.Status))),
+					PaymentChanges = o.PaymentChanges.ConvertAll(h => new PaymentChangeRowDto(h.Row.CreatedDate, codes.Text(OrderStatusField.Payment, h.Row.FromStatus),
+						codes.Text(OrderStatusField.Payment, h.Row.ToStatus), AuditInfoDto.Person(h.Row.Creator, h.CreatorName), h.Row.Reason))
 				};
 			});
 			return orderIds.Distinct().Where(details.ContainsKey).Select(id => details[id]).ToList();
@@ -190,9 +197,11 @@ namespace tHerdBackend.Services.ORD
 				var state = StateOf(order);
 				if (!OrderState.Is(state[change.Field], change.From))
 					throw new UserFacingException($"訂單 {order.OrderNo} 的{name}剛被改成「{codes.Text(change.Field, state[change.Field])}」，請重新整理再處理");
-				if (OrderStatusRules.WhyNot(state, change.Field, to.Value) is { } reason) throw new UserFacingException(reason);
+				if (OrderStatusRules.WhyNot(state, change.Field, to.Value) is { } whyNot) throw new UserFacingException(whyNot);
+				if (change.Field == OrderStatusField.Payment && to.Value == PaymentStatuses.Paid && string.IsNullOrWhiteSpace(change.Reason))
+					throw new UserFacingException($"手動改成「{to.Text}」請寫下原因");
 
-				var notes = await ApplyAsync(order, state, change.Field, to.Value, userId, ct);
+				var notes = await ApplyAsync(order, state, change.Field, to.Value, change.Reason, userId, ct);
 				await _db.SaveChangesAsync(ct);
 				if (AffectsRank(change.Field, state, order) && await _ranks.RefreshAsync(order.UserNumberId, ct) is { } rank) notes.Add(rank);
 				return string.Join('\n', notes.Prepend($"{name}已改成「{to.Text}」"));
@@ -227,7 +236,7 @@ namespace tHerdBackend.Services.ORD
 						continue;
 					}
 					var before = order.TrackingNumber;
-					await ApplyAsync(order, state, change.Field, to.Value, userId, ct);
+					await ApplyAsync(order, state, change.Field, to.Value, null, userId, ct);
 					updated++;
 					if (AffectsRank(change.Field, state, order)) rankMembers.Add(order.UserNumberId);
 					if (order.TrackingNumber != null && order.TrackingNumber != before) trackingNumbers.Add(order.TrackingNumber);
@@ -264,7 +273,7 @@ namespace tHerdBackend.Services.ORD
 				.ToListAsync(ct);
 
 		/// <summary>寫入新狀態，連同跟著變的出貨單號、送達日、完成日、庫存與優惠券。回傳要告訴使用者的事</summary>
-		private async Task<List<string>> ApplyAsync(OrdOrder order, OrderState state, OrderStatusField field, string to, int userId, CancellationToken ct)
+		private async Task<List<string>> ApplyAsync(OrdOrder order, OrderState state, OrderStatusField field, string to, string? reason, int userId, CancellationToken ct)
 		{
 			var now = TaiwanTime.Now;
 			var notes = new List<string>();
@@ -273,7 +282,7 @@ namespace tHerdBackend.Services.ORD
 			switch (field)
 			{
 				case OrderStatusField.Payment:
-					order.PaymentStatus = to;
+					order.ChangePaymentStatus(to, userId, reason);
 					break;
 
 				case OrderStatusField.Shipping:
@@ -356,7 +365,7 @@ namespace tHerdBackend.Services.ORD
 						var order = (await LockAsync([id], ct)).FirstOrDefault();
 						// 列出來之後可能剛好付款或被改狀態，鎖住再確認一次
 						if (order == null || !await overdue.AnyAsync(o => o.OrderId == id, ct)) return 0;
-						await ApplyAsync(order, StateOf(order), OrderStatusField.Order, OrderStatuses.Cancelled, AuditInfoDto.SystemUserId, ct);
+						await ApplyAsync(order, StateOf(order), OrderStatusField.Order, OrderStatuses.Cancelled, null, AuditInfoDto.SystemUserId, ct);
 						await _db.SaveChangesAsync(ct);
 						return 1;
 					}, ct);

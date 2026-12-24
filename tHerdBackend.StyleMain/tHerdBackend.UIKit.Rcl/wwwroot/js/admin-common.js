@@ -87,10 +87,8 @@
         return message.indexOf('\n') === -1 ? tHerd.toast(message) : notify('info', '已完成', message);
     };
 
-    // tHerd.confirm({ title, text, confirmText, danger }) → Promise<boolean>
-    tHerd.confirm = function (options) {
-        var o = typeof options === 'string' ? { text: options } : (options || {});
-        return Swal.fire({
+    function ask(o, extra) {
+        return Swal.fire(Object.assign({
             target: popupTarget(),
             icon: 'warning',
             titleText: o.title || '請確認',
@@ -100,7 +98,24 @@
             cancelButtonText: '取消',
             focusCancel: !!o.danger,
             customClass: { htmlContainer: 'swal-pre', confirmButton: o.danger ? 'swal-danger' : '' }
-        }).then(function (result) { return result.isConfirmed; });
+        }, extra));
+    }
+
+    // tHerd.confirm({ title, text, confirmText, danger }) → Promise<boolean>
+    tHerd.confirm = function (options) {
+        return ask(typeof options === 'string' ? { text: options } : (options || {})).then(function (result) { return result.isConfirmed; });
+    };
+
+    // 確認的同時要寫原因，沒有寫不能送出
+    // tHerd.askReason({ title, text, label, placeholder, maxLength, confirmText, danger }) → Promise<string | null>，取消是 null
+    tHerd.askReason = function (options) {
+        return ask(options, {
+            input: 'textarea',
+            inputLabel: options.label || '原因',
+            inputPlaceholder: options.placeholder || '',
+            inputAttributes: options.maxLength ? { maxlength: options.maxLength } : {},
+            inputValidator: function (value) { return value.trim() ? null : '請寫下原因'; }
+        }).then(function (result) { return result.isConfirmed ? result.value.trim() : null; });
     };
 
     // 只顯示一次的密碼之類：放在唯讀欄位裡，按「複製」帶到剪貼簿

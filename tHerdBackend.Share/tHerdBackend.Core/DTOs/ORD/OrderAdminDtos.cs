@@ -65,6 +65,9 @@ namespace tHerdBackend.Core.DTOs.ORD
 		public List<OrderItemRowDto> Items { get; set; } = new();
 		public List<OrderReturnRefDto> Returns { get; set; } = new();
 
+		/// <summary>付款狀態的修改紀錄，舊的在前</summary>
+		public List<PaymentChangeRowDto> PaymentChanges { get; set; } = new();
+
 		/// <summary>早期匯入的訂單，明細加總可能和訂單小計不同</summary>
 		public bool ItemsMatchSubtotal => Items.Sum(i => i.Subtotal) == Subtotal;
 	}
@@ -81,6 +84,9 @@ namespace tHerdBackend.Core.DTOs.ORD
 
 	public record OrderReturnRefDto(int ReturnRequestId, string StatusText);
 
+	/// <summary>付款狀態改過一次。By 是修改人員，綠界通知改的是「系統自動」</summary>
+	public record PaymentChangeRowDto(DateTime CreatedDate, string FromText, string ToText, string By, string? Reason);
+
 	/// <summary>修改一張訂單的一個狀態。From 是畫面上看到的舊值，和資料庫不同代表已經被別人改過</summary>
 	public class OrderStatusChangeDto
 	{
@@ -91,6 +97,10 @@ namespace tHerdBackend.Core.DTOs.ORD
 		public string To { get; set; } = string.Empty;
 
 		public string From { get; set; } = string.Empty;
+
+		/// <summary>付款狀態改成已付款時一定要填，由服務檢查</summary>
+		[StringLength(200, ErrorMessage = "原因最多 200 字")]
+		public string? Reason { get; set; }
 	}
 
 	/// <summary>批次修改狀態</summary>

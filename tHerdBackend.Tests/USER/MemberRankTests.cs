@@ -135,6 +135,7 @@ namespace tHerdBackend.Tests.USER
 			var message = await CloseAsync(request);
 
 			Assert.Equal(PaymentStatuses.Refunded, (await _data.FindOrderAsync(order.OrderId)).PaymentStatus);
+			Assert.Contains($"RMA{order.OrderId}", Assert.Single(await _data.PaymentHistoryAsync(order.OrderId)).Reason);
 			Assert.Contains($"會員等級改為「{Basic}」", message);
 			Assert.Equal((Basic, null), await StandingAsync(member));
 		}

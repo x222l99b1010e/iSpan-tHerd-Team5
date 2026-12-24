@@ -394,7 +394,7 @@ namespace tHerdBackend.Services.ORD
 
 		private async Task<int> DeductReshipAsync(OrdReturnRequest request, List<ReshipItem> reship, int userId, CancellationToken ct)
 		{
-			var no = request.RmaId ?? request.ReturnRequestId.ToString();
+			var no = NoOf(request);
 			// 依 SKU 順序鎖，和下單、取消訂單一樣，同時進行時才不會互等
 			foreach (var item in reship.OrderBy(i => i.SkuId))
 			{
@@ -439,7 +439,8 @@ namespace tHerdBackend.Services.ORD
 				OrderId = request.OrderId,
 				Field = OrderStatusField.Payment,
 				From = order.PaymentStatus,
-				To = PaymentStatuses.Refunded
+				To = PaymentStatuses.Refunded,
+				Reason = $"退貨申請 {NoOf(request)} 整筆退款結案"
 			}, userId, ct);
 		}
 
@@ -463,7 +464,7 @@ namespace tHerdBackend.Services.ORD
 
 		private async Task<int> RestockAsync(OrdReturnRequest request, List<(ReturnRestockRowDto Row, int Qty)> restock, int userId, CancellationToken ct)
 		{
-			var no = request.RmaId ?? request.ReturnRequestId.ToString();
+			var no = NoOf(request);
 			// 依 SKU 順序鎖，和取消訂單一樣，兩邊同時進行時才不會互等
 			foreach (var (row, qty) in restock.OrderBy(r => r.Row.SkuId))
 			{
@@ -472,6 +473,9 @@ namespace tHerdBackend.Services.ORD
 			}
 			return restock.Sum(r => r.Qty);
 		}
+
+		/// <summary>早期的申請沒有申請編號，用流水號</summary>
+		private static string NoOf(OrdReturnRequest request) => request.RmaId ?? request.ReturnRequestId.ToString();
 
 		private async Task<OrdReturnRequest> LockAsync(int id, CancellationToken ct)
 			=> await _db.OrdReturnRequests

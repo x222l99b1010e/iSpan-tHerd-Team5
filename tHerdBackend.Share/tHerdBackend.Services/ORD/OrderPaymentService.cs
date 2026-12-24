@@ -104,18 +104,13 @@ namespace tHerdBackend.Services.ORD
 		{
 			if (OrderStatusRules.CanPay(order.PaymentStatus, order.OrderStatusId))
 			{
-				order.PaymentStatus = PaymentStatuses.Paid;
-				order.RevisedDate = TaiwanTime.Now;
+				order.ChangePaymentStatus(PaymentStatuses.Paid, AuditInfoDto.SystemUserId, $"綠界付款成功，交易編號 {notice.TradeNo}");
 				return;
 			}
 
 			// 商品可能已經賣給別人，不恢復訂單，交給客服退款
 			var cancelled = OrderState.Is(order.OrderStatusId, OrderStatuses.Cancelled);
-			if (cancelled)
-			{
-				order.PaymentStatus = PaymentStatuses.Refunding;
-				order.RevisedDate = TaiwanTime.Now;
-			}
+			if (cancelled) order.ChangePaymentStatus(PaymentStatuses.Refunding, AuditInfoDto.SystemUserId, $"訂單取消後收到款項，綠界交易編號 {notice.TradeNo}");
 			_logger.LogWarning("訂單 {OrderNo} 不需要付款卻收到款項 {TradeNo}，已開工單請客服退款", order.OrderNo, notice.MerchantTradeNo);
 			await OpenRefundTicketAsync(order, notice, cancelled ? "已經取消" : "已經付過款", ct);
 		}

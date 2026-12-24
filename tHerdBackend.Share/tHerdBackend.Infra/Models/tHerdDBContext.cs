@@ -113,6 +113,8 @@ public partial class tHerdDBContext : DbContext
 
     public virtual DbSet<OrdPaymentConfig> OrdPaymentConfigs { get; set; }
 
+    public virtual DbSet<OrdPaymentStatusHistory> OrdPaymentStatusHistories { get; set; }
+
     public virtual DbSet<OrdReturnItem> OrdReturnItems { get; set; }
 
     public virtual DbSet<OrdReturnRequest> OrdReturnRequests { get; set; }
@@ -2064,6 +2066,38 @@ public partial class tHerdDBContext : DbContext
                 .IsRequired()
                 .HasMaxLength(50)
                 .HasComment("付款方式名稱");
+        });
+
+        modelBuilder.Entity<OrdPaymentStatusHistory>(entity =>
+        {
+            entity.HasKey(e => e.PaymentHistoryId);
+
+            entity.ToTable("ORD_PaymentStatusHistory", tb => tb.HasComment("訂單付款狀態的修改紀錄"));
+
+            entity.HasIndex(e => e.OrderId, "IX_ORD_PaymentStatusHistory_OrderId");
+
+            entity.Property(e => e.PaymentHistoryId).HasComment("修改紀錄 ID");
+            entity.Property(e => e.CreatedDate).HasComment("修改時間");
+            entity.Property(e => e.Creator).HasComment("修改人員；0 是系統自動");
+            entity.Property(e => e.FromStatus)
+                .IsRequired()
+                .HasMaxLength(10)
+                .IsUnicode(false)
+                .HasComment("原本的付款狀態");
+            entity.Property(e => e.OrderId).HasComment("訂單 ID（FK）");
+            entity.Property(e => e.Reason)
+                .HasMaxLength(200)
+                .HasComment("原因；手動改成已付款時一定有");
+            entity.Property(e => e.ToStatus)
+                .IsRequired()
+                .HasMaxLength(10)
+                .IsUnicode(false)
+                .HasComment("改成的付款狀態");
+
+            entity.HasOne(d => d.Order).WithMany(p => p.OrdPaymentStatusHistories)
+                .HasForeignKey(d => d.OrderId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_ORD_PaymentStatusHistory_OrderId");
         });
 
         modelBuilder.Entity<OrdReturnItem>(entity =>

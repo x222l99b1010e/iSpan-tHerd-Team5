@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using System.Globalization;
+using tHerdBackend.Core.DTOs.Common;
 using tHerdBackend.Core.DTOs.ORD;
 using tHerdBackend.Core.Interfaces.ORD;
 using tHerdBackend.Infra.Models;
@@ -36,6 +37,8 @@ namespace tHerdBackend.Tests.ORD
 			await NotifyAsync(order);
 			Assert.Equal(Received, await NotifyAsync(order));
 
+			var change = Assert.Single(await _data.PaymentHistoryAsync(order.OrderId));
+			Assert.Equal((PaymentStatuses.Pending, PaymentStatuses.Paid, AuditInfoDto.SystemUserId), (change.FromStatus, change.ToStatus, change.Creator));
 			await using var scope = database.NewScope();
 			Assert.Equal(1, await scope.Db.OrdPayments.CountAsync(p => p.OrderId == order.OrderId));
 			Assert.False(await scope.Db.CsTickets.AnyAsync(t => t.UserId == order.UserNumberId));
@@ -105,6 +108,7 @@ namespace tHerdBackend.Tests.ORD
 			Assert.Equal(Received, await NotifyAsync(order));
 
 			Assert.Equal(PaymentStatuses.Refunding, await PaymentStatusOfAsync(order));
+			Assert.Contains("訂單取消後收到款項", Assert.Single(await _data.PaymentHistoryAsync(order.OrderId)).Reason);
 			await using var scope = database.NewScope();
 			Assert.Contains(order.OrderNo, (await scope.Db.CsTickets.SingleAsync(t => t.UserId == order.UserNumberId)).Subject);
 		}

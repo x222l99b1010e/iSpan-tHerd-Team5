@@ -233,6 +233,13 @@ namespace tHerdBackend.Tests.Support
 			return await scope.Db.OrdOrders.AsNoTracking().Include(o => o.OrdOrderAdjustments).SingleAsync(o => o.OrderId == orderId);
 		}
 
+		/// <summary>付款狀態的修改紀錄，舊的在前</summary>
+		public async Task<List<OrdPaymentStatusHistory>> PaymentHistoryAsync(int orderId)
+		{
+			await using var scope = _database.NewScope();
+			return await scope.Db.OrdPaymentStatusHistories.AsNoTracking().Where(h => h.OrderId == orderId).OrderBy(h => h.PaymentHistoryId).ToListAsync();
+		}
+
 		public async Task<int> OrderCountAsync(params int[] members)
 		{
 			await using var scope = _database.NewScope();

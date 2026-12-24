@@ -115,6 +115,39 @@ namespace tHerdBackend.Tests.ORD
 			Assert.Equal(ShippingStatuses.Unshipped, (await _data.FindOrderAsync(unpaid.OrderId)).ShippingStatusId);
 		}
 
+		[Theory]
+		[InlineData(PaymentStatuses.Pending)]
+		[InlineData(PaymentStatuses.Failed)]
+		[InlineData(PaymentStatuses.Refunding)]
+		public async Task 手動改成已付款要寫原因(string from)
+		{
+			var order = await PaidOrderAsync(change: o => o.PaymentStatus = from);
+
+			var error = await Assert.ThrowsAsync<UserFacingException>(() => ChangeAsync(order.OrderId, OrderStatusField.Payment, from, PaymentStatuses.Paid, reason: "  "));
+			Assert.Contains("請寫下原因", error.Message);
+			Assert.Equal(from, (await _data.FindOrderAsync(order.OrderId)).PaymentStatus);
+			Assert.Empty(await _data.PaymentHistoryAsync(order.OrderId));
+
+			await ChangeAsync(order.OrderId, OrderStatusField.Payment, from, PaymentStatuses.Paid, reason: " 綠界後台查得到款項 ");
+			Assert.Equal(PaymentStatuses.Paid, (await _data.FindOrderAsync(order.OrderId)).PaymentStatus);
+			var row = Assert.Single(await _data.PaymentHistoryAsync(order.OrderId));
+			Assert.Equal((from, PaymentStatuses.Paid, "綠界後台查得到款項", TestData.StaffId), (row.FromStatus, row.ToStatus, row.Reason, row.Creator));
+		}
+
+		[Fact]
+		public async Task 其他付款狀態不用寫原因但會記下來()
+		{
+			var order = await PaidOrderAsync();
+
+			await ChangeAsync(order.OrderId, OrderStatusField.Payment, PaymentStatuses.Paid, PaymentStatuses.Refunding);
+			await ChangeAsync(order.OrderId, OrderStatusField.Payment, PaymentStatuses.Refunding, PaymentStatuses.Refunded);
+
+			await using var scope = database.NewScope();
+			var details = Assert.Single(await scope.Get<IOrderAdminService>().GetDetailsAsync([order.OrderId]));
+			Assert.Equal([(PaymentStatuses.Paid, PaymentStatuses.Refunding, null), (PaymentStatuses.Refunding, PaymentStatuses.Refunded, null)],
+				details.PaymentChanges.Select(c => (c.FromText, c.ToText, c.Reason)));
+		}
+
 		[Fact]
 		public async Task 付款狀態不能批次修改()
 		{
@@ -185,10 +218,10 @@ namespace tHerdBackend.Tests.ORD
 			return scope.Db.OrdOrderItems.Single(i => i.OrderId == order.OrderId).SkuId;
 		}
 
-		private async Task ChangeAsync(int orderId, OrderStatusField field, string from, string to)
+		private async Task ChangeAsync(int orderId, OrderStatusField field, string from, string to, string? reason = null)
 		{
 			await using var scope = database.NewScope();
-			await scope.Get<IOrderAdminService>().ChangeStatusAsync(new OrderStatusChangeDto { OrderId = orderId, Field = field, From = from, To = to }, TestData.StaffId);
+			await scope.Get<IOrderAdminService>().ChangeStatusAsync(new OrderStatusChangeDto { OrderId = orderId, Field = field, From = from, To = to, Reason = reason }, TestData.StaffId);
 		}
 
 		private async Task CancelOverdueAsync()

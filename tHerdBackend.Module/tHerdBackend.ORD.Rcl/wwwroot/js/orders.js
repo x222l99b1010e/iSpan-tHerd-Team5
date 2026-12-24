@@ -61,11 +61,24 @@ function initOrders(url) {
         const field = select.dataset.status;
         const from = row[field].value;
         const to = select.value;
+        const change = { orderId: row.orderId, field: field, from: from, to: to };
+        const title = `訂單 ${row.orderNo} 改成「${textOf(field, to)}」？`;
         const warning = CONFIRM[`${field}:${to}`];
-        const ok = !warning || await tHerd.confirm({
-            title: `訂單 ${row.orderNo} 改成「${textOf(field, to)}」？`, text: warning, confirmText: '確定修改', danger: true
-        });
-        const result = ok && await tHerd.post(url.change, { orderId: row.orderId, field: field, from: from, to: to }, { button: select });
+        let ok = true;
+        if (field === 'payment' && to === 'paid') {
+            change.reason = await tHerd.askReason({
+                title: title,
+                text: from === 'refunding' ? '這樣會取消退款，請先確認款項沒有退給顧客' : '綠界付款成功時系統會自動修改。要手動修改，請先確認款項已經收到',
+                label: '原因（會記在訂單明細，會員看不到）',
+                placeholder: '例如：綠界後台查得到這筆款項，網站沒有收到通知',
+                maxLength: 200,
+                confirmText: '確定修改'
+            });
+            ok = change.reason !== null;
+        } else if (warning) {
+            ok = await tHerd.confirm({ title: title, text: warning, confirmText: '確定修改', danger: true });
+        }
+        const result = ok && await tHerd.post(url.change, change, { button: select });
         if (!result) {
             select.value = from;
             return;

@@ -13,7 +13,7 @@ namespace tHerdBackend.Core.Interfaces.ORD
 		/// <summary>照傳入的編號順序回傳；找不到的略過</summary>
 		Task<List<OrderDetailsDto>> GetDetailsAsync(IReadOnlyCollection<int> orderIds, CancellationToken ct = default);
 
-		/// <summary>改一張訂單的狀態；不合理的轉換丟 UserFacingException。回傳給使用者看的結果</summary>
+		/// <summary>改一張訂單的狀態；不合理的轉換、改成已付款沒有寫原因時丟 UserFacingException。回傳給使用者看的結果</summary>
 		Task<string> ChangeStatusAsync(OrderStatusChangeDto change, int userId, CancellationToken ct = default);
 
 		/// <summary>批次修改：能改的改掉，不能改的列出原因</summary>
