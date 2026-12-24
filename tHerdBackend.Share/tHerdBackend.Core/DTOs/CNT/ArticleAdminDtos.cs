@@ -50,6 +50,9 @@ namespace tHerdBackend.Core.DTOs.CNT
 	{
 		public const int MaxTags = 20;
 
+		/// <summary>沒有設定試閱字數的付費文章，試閱幾個字</summary>
+		public const int DefaultPreviewLength = 200;
+
 		/// <summary>0 是新增</summary>
 		public int PageId { get; set; }
 
@@ -69,6 +72,20 @@ namespace tHerdBackend.Core.DTOs.CNT
 
 		[Display(Name = "標籤")]
 		public List<int> TagIds { get; set; } = new();
+
+		/// <summary>付費設定只在編輯頁，新文章一律先是免費</summary>
+		[Display(Name = "閱讀權限")]
+		public bool IsPaid { get; set; }
+
+		/// <summary>付費才需要。LINE Pay 只收整數</summary>
+		[Display(Name = "價格")]
+		[Range(1, 100_000, ErrorMessage = "請填 1 到 100,000 的整數")]
+		public int? Price { get; set; }
+
+		/// <summary>付費才需要。空的是 <see cref="DefaultPreviewLength"/></summary>
+		[Display(Name = "試閱字數")]
+		[Range(0, 1000, ErrorMessage = "請填 0 到 1,000 的整數")]
+		public int? PreviewLength { get; set; }
 	}
 
 	/// <summary>新增視窗與編輯頁共用：基本資料、選項，加上只供查看的資訊</summary>
@@ -79,7 +96,6 @@ namespace tHerdBackend.Core.DTOs.CNT
 		/// <summary>啟用中的標籤，加上這篇文章已經選用的（可能已停用）</summary>
 		public List<ArticleTagOptionDto> Tags { get; set; } = new();
 
-		public decimal? Price { get; set; }
 		public int Buyers { get; set; }
 		public DateTime? PublishedDate { get; set; }
 		public DateTime CreatedDate { get; set; }

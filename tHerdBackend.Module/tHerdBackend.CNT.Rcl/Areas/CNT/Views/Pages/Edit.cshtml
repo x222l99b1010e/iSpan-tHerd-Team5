@@ -35,6 +35,33 @@
                 <span asp-validation-for="Status"></span>
             </div>
             <partial name="_TypeAndTags" />
+            <div class="col-md-3">
+                <span class="form-label d-block" data-help="免費：所有人都看得到全文。付費：會員用 LINE Pay 買一次就一直看得到，沒有買的人只看得到試閱。">閱讀權限</span>
+                <div class="form-check form-check-inline">
+                    <input type="radio" class="form-check-input" asp-for="IsPaid" id="readFree" value="false" />
+                    <label class="form-check-label" for="readFree">免費</label>
+                </div>
+                <div class="form-check form-check-inline">
+                    <input type="radio" class="form-check-input" asp-for="IsPaid" id="readPaid" value="true" />
+                    <label class="form-check-label" for="readPaid">付費</label>
+                </div>
+            </div>
+            <div class="col-md-3" data-paid>
+                <label asp-for="Price" class="form-label required" data-help="修改後只影響之後購買的人。已經買過的人照樣看得到，付款到一半的照原本的金額。"></label>
+                <div class="input-group">
+                    <input asp-for="Price" class="form-control" type="number" min="1" step="1" />
+                    <span class="input-group-text">元</span>
+                </div>
+                <span asp-validation-for="Price"></span>
+            </div>
+            <div class="col-md-3" data-paid>
+                <label asp-for="PreviewLength" class="form-label" data-help="沒有買的人在文章頁看得到開頭幾個字，最多到全文的一半。填 0 就不顯示試閱，不填是 @ArticleEditDto.DefaultPreviewLength 字。"></label>
+                <div class="input-group">
+                    <input asp-for="PreviewLength" class="form-control" type="number" min="0" step="1" placeholder="不填是 @ArticleEditDto.DefaultPreviewLength" />
+                    <span class="input-group-text">字</span>
+                </div>
+                <span asp-validation-for="PreviewLength"></span>
+            </div>
         </div>
     </div>
 </form>
@@ -57,8 +84,11 @@
                 <dl class="info-list mb-0">
                     <dt>編號</dt>
                     <dd>@Model.PageId</dd>
-                    <dt>閱讀權限</dt>
-                    <dd>@(Model.Price is { } price ? $"付費 {price.ToMoney()}，{Model.Buyers} 人已購買" : "免費")</dd>
+                    @if (Model.IsPaid || Model.Buyers > 0)
+                    {
+                        <dt>購買</dt>
+                        <dd>@(Model.Buyers > 0 ? $"{Model.Buyers:N0} 人已購買" : "還沒有人購買")</dd>
+                    }
                     <dt>發布</dt>
                     <dd>@(Model.PublishedDate?.ToString("yyyy/MM/dd HH:mm") ?? "還沒有發布過")</dd>
                     <dt>建立</dt>
@@ -94,6 +124,7 @@
     <script>
         initArticlePage({
             pageId: @Model.PageId,
+            paidReaders: @(Model.IsPaid ? Model.Buyers : 0),
             url: {
                 preview: '@Url.Action("Preview")',
                 blocks: { list: '@Url.Action("List", "PageBlocks")', form: '@Url.Action("Form", "PageBlocks")', remove: '@Url.Action("Delete", "PageBlocks")', reorder: '@Url.Action("Reorder", "PageBlocks")' },

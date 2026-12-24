@@ -10,10 +10,30 @@ function initArticlePage(page) {
   // ---------- 基本資料 ----------
   tHerd.searchSelect(form.querySelector('[name="TagIds"]'), { placeholder: '選擇標籤，可以打字搜尋' });
 
+  const isPaid = () => form.elements.IsPaid.value === 'true';
+
+  // 免費文章用不到價格與試閱字數
+  function showPaidFields() {
+    form.querySelectorAll('[data-paid]').forEach(field => {
+      field.classList.toggle('d-none', !isPaid());
+      field.querySelector('input').disabled = !isPaid();
+    });
+  }
+  form.querySelectorAll('[name="IsPaid"]').forEach(radio => radio.addEventListener('change', showPaidFields));
+  showPaidFields();
+
+  const confirmFree = () => isPaid() || page.paidReaders === 0 || tHerd.confirm({
+    title: '改成免費？',
+    text: `已經有 ${page.paidReaders} 人付費購買，改成免費不會自動退款`,
+    confirmText: '改成免費',
+    danger: true
+  });
+
   form.addEventListener('submit', async e => {
     e.preventDefault();
-    if (!window.jQuery(form).valid()) return;
-    const result = await tHerd.post(form.action, new FormData(form), { button: e.submitter, form });
+    const button = e.submitter;
+    if (!window.jQuery(form).valid() || !await confirmFree()) return;
+    const result = await tHerd.post(form.action, new FormData(form), { button, form });
     if (!result) return;
     form.dispatchEvent(new Event('form:saved'));
     location.reload();

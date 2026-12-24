@@ -16,7 +16,6 @@ namespace tHerdBackend.Services.CNT
 
 		// 清單只要開頭幾十個字，不用把整段內容讀出來；HTML 標籤很佔字數，所以多讀一些
 		private const int ExcerptSourceLength = 4000;
-		private const int DefaultPreviewLength = 200;
 
 		private readonly tHerdDBContext _db;
 
@@ -94,8 +93,8 @@ namespace tHerdBackend.Services.CNT
 			}
 			else
 			{
-				article.Preview = CntBlockContent.Excerpt(blocks.Where(b => b.Type == BlockCodes.RichText).Select(b => b.Content),
-					found.PreviewLength ?? DefaultPreviewLength);
+				article.Preview = CntBlockContent.Preview(blocks.Where(b => b.Type == BlockCodes.RichText).Select(b => b.Content),
+					found.PreviewLength ?? ArticleEditDto.DefaultPreviewLength);
 			}
 
 			article.Recommended = await RecommendAsync(pageId, found.PageTypeId, article.Tags.Select(t => t.TagId).ToList(), ct);

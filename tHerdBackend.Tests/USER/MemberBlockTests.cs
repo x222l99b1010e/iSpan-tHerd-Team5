@@ -75,7 +75,7 @@ namespace tHerdBackend.Tests.USER
 		public async Task 不能買新的付費文章但買過的照樣能看()
 		{
 			var member = await _data.MemberAsync();
-			var (bought, another) = (await PaidArticleAsync(buyer: member), await PaidArticleAsync());
+			var (bought, another) = (await _data.PaidArticleAsync(buyer: member), await _data.PaidArticleAsync());
 			await BlockAsync(member);
 
 			await using var scope = database.NewScope();
@@ -140,36 +140,6 @@ namespace tHerdBackend.Tests.USER
 			var form = (await scope.Get<IMemberAdminService>().GetFormAsync(id))!;
 			change(form);
 			await scope.Get<IMemberAdminService>().UpdateAsync(form);
-		}
-
-		/// <summary>已發布的付費文章；buyer 是已經買過的會員</summary>
-		private async Task<int> PaidArticleAsync(int? buyer = null)
-		{
-			await using var scope = database.NewScope();
-			var page = new CntPage
-			{
-				Title = "測試付費文章",
-				Status = ArticleCodes.Published,
-				IsPaidContent = true,
-				Price = 200,
-				CreatedDate = TaiwanTime.Now,
-				PublishedDate = TaiwanTime.Now,
-				PageType = new CntPageType { TypeName = $"測試分類{Guid.NewGuid():N}"[..20] }
-			};
-			if (buyer is { } member)
-				page.CntPurchases.Add(new CntPurchase
-				{
-					UserNumberId = member,
-					IsPaid = true,
-					UnitPrice = 200,
-					PaymentMethod = "LINEPAY",
-					PaymentStatus = PurchaseStatus.Paid,
-					Currency = "TWD",
-					CreatedDate = TaiwanTime.Now
-				});
-			scope.Db.CntPages.Add(page);
-			await scope.Db.SaveChangesAsync();
-			return page.PageId;
 		}
 	}
 }

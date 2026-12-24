@@ -4,6 +4,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Hosting.Internal;
 using System.Text.RegularExpressions;
 using tHerdBackend.Composition;
 using tHerdBackend.Core.Abstractions;
@@ -56,7 +58,10 @@ namespace tHerdBackend.Tests.Support
 
 		private static ServiceProvider BuildServices(string connectionString)
 		{
+			IConfiguration configuration = new ConfigurationBuilder().AddInMemoryCollection(EcpaySignature.Settings).Build();
 			var services = new ServiceCollection();
+			services.AddSingleton(configuration);
+			services.AddSingleton<IHostEnvironment>(new HostingEnvironment { EnvironmentName = Environments.Development });
 			services.AddLogging();
 			services.AddFlexInfra(connectionString);
 			services.AddDbContext<ApplicationDbContext>(options => options.UseSqlServer(connectionString)
@@ -70,7 +75,7 @@ namespace tHerdBackend.Tests.Support
 				.AddErrorDescriber<ChineseIdentityErrorDescriber>();
 			services.AddAuthentication().AddIdentityCookies();
 			services.AddDataProtection().UseEphemeralDataProtectionProvider();
-			services.AddtHerdBackend(new ConfigurationBuilder().AddInMemoryCollection(EcpaySignature.Settings).Build());
+			services.AddtHerdBackend(configuration);
 			services.AddUserAdmin();
 			services.AddScoped<IRefreshTokenService, RefreshTokenService>();
 			services.AddScoped<SignedInUser>();

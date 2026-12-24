@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 using tHerdBackend.Core.Abstractions.Security;
+using tHerdBackend.Core.DTOs.CNT;
 using tHerdBackend.Core.DTOs.Common;
 using tHerdBackend.Core.DTOs.ORD;
 using tHerdBackend.Core.DTOs.SUP.Stock;
@@ -284,6 +285,42 @@ namespace tHerdBackend.Tests.Support
 		{
 			await using var scope = _database.NewScope();
 			return await scope.Db.OrdOrders.CountAsync(o => members.Contains(o.UserNumberId));
+		}
+
+		#endregion
+
+		#region 文章
+
+		/// <summary>已發布、200 元的付費文章，文字有 text 這一段；buyer 是已經買過的會員</summary>
+		public async Task<int> PaidArticleAsync(int? buyer = null, string text = "測試內容", Action<CntPage>? change = null)
+		{
+			var number = Next();
+			var now = TaiwanTime.Now;
+			var page = new CntPage
+			{
+				Title = $"測試付費文章{number}",
+				Status = ArticleCodes.Published,
+				IsPaidContent = true,
+				Price = 200,
+				CreatedDate = now,
+				PublishedDate = now,
+				PageType = new CntPageType { TypeName = $"測試分類{number}" },
+				CntPageBlocks = [new CntPageBlock { BlockType = BlockCodes.RichText, Content = $"<p>{text}</p>", OrderSeq = 1, CreatedDate = now }],
+				CntPageTags = [new CntPageTag { CreatedDate = now, Tag = new CntTag { TagName = $"測試標籤{number}", IsActive = true } }]
+			};
+			if (buyer is { } member)
+				page.CntPurchases.Add(new CntPurchase
+				{
+					UserNumberId = member,
+					IsPaid = true,
+					UnitPrice = 200,
+					PaymentMethod = "LINEPAY",
+					PaymentStatus = PurchaseStatus.Paid,
+					Currency = "TWD",
+					CreatedDate = now
+				});
+			change?.Invoke(page);
+			return (await SaveAsync(page)).PageId;
 		}
 
 		#endregion

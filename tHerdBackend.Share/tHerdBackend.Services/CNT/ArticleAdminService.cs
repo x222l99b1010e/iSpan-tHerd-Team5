@@ -102,7 +102,9 @@ namespace tHerdBackend.Services.CNT
 					PageTypeId = page.PageTypeId,
 					Status = page.Status,
 					TagIds = page.CntPageTags.Select(t => t.TagId).ToList(),
-					Price = page.IsPaidContent ? page.Price ?? 0 : null,
+					IsPaid = page.IsPaidContent,
+					Price = page.Price is > 0 ? (int)page.Price : null,
+					PreviewLength = page.PreviewLength,
 					Buyers = await _db.CntPurchases.CountAsync(b => b.PageId == id && b.IsPaid, ct),
 					PublishedDate = page.PublishedDate,
 					CreatedDate = page.CreatedDate,
@@ -131,7 +133,7 @@ namespace tHerdBackend.Services.CNT
 
 		/// <summary>只算這張表單會寫入的欄位：別人同時改內容區塊或排程不算衝突，排程自動換了狀態就算</summary>
 		private static string VersionOf(CntPage page, IEnumerable<int> tagIds)
-			=> ContentVersion.Of(page.Title, page.PageTypeId, page.Status, string.Join(',', tagIds.Order()));
+			=> ContentVersion.Of(page.Title, page.PageTypeId, page.Status, string.Join(',', tagIds.Order()), page.IsPaidContent, page.Price, page.PreviewLength);
 
 		#endregion
 
@@ -177,6 +179,7 @@ namespace tHerdBackend.Services.CNT
 					errors.Add(new FieldError(nameof(form.Status), "請選擇狀態"));
 				else if (form.Status == ArticleCodes.Published && page.Status != ArticleCodes.Published && !await _db.HasContentAsync(page.PageId, ct))
 					errors.Add(new FieldError(nameof(form.Status), "文章還沒有內容，請先加入內容區塊再發布"));
+				if (form.IsPaid && form.Price == null) errors.Add(new FieldError(nameof(form.Price), "請填價格"));
 				if (errors.Count > 0) return ("", errors);
 
 				var now = TaiwanTime.Now;
@@ -188,6 +191,13 @@ namespace tHerdBackend.Services.CNT
 				}
 				page.Title = form.Title.Trim();
 				page.PageTypeId = form.PageTypeId!.Value;
+				page.IsPaidContent = form.IsPaid;
+				if (form.IsPaid)
+				{
+					// 改成免費時留著原本的價格與試閱字數，之後改回付費不用重填
+					page.Price = form.Price;
+					page.PreviewLength = form.PreviewLength;
+				}
 				page.SetStatus(form.Status, now);
 				_db.CntPageTags.RemoveRange(oldTags.Where(t => !tagIds.Contains(t.TagId)));
 				_db.CntPageTags.AddRange(added.Select(id => new CntPageTag { PageId = page.PageId, TagId = id, CreatedDate = now }));
