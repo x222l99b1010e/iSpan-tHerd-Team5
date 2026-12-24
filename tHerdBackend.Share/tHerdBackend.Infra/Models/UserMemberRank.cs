@@ -44,4 +44,6 @@ public partial class UserMemberRank
     /// 是否啟用
     /// </summary>
     public bool IsActive { get; set; }
+
+    public virtual ICollection<MktCoupon> Coupons { get; set; } = new List<MktCoupon>();
 }

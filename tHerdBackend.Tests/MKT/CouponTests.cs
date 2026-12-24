@@ -54,19 +54,53 @@ namespace tHerdBackend.Tests.MKT
 		}
 
 		[Theory]
-		[InlineData("(白銀)會員分級優惠券", "MR001", false)]
-		[InlineData("(白銀)會員分級優惠券", "MR002", true)]
-		[InlineData("（白銀）會員分級優惠券", "MR003", false)]
-		[InlineData("(白銀)會員分級優惠券", "MR004", true)]
-		[InlineData("(黃金)會員分級優惠券", "MR002", false)]
-		[InlineData("（黃金）會員分級優惠券", "MR003", true)]
-		[InlineData("(黃金)會員分級優惠券", "MR004", true)]
-		public async Task 分級優惠券只給符合等級的會員(string name, string rank, bool canClaim)
+		[InlineData("MR002", true)]
+		[InlineData("MR003", true)]
+		[InlineData("MR001", false)]
+		[InlineData("MR004", false)]
+		public async Task 限定等級的優惠券只給勾選的等級(string rank, bool canClaim)
 		{
 			var member = await _data.MemberAsync(m => m.MemberRankId = rank);
-			var coupon = await _data.CouponAsync(change: c => c.CouponName = name + c.CouponCode);
+			var coupon = await RankCouponAsync("MR002", "MR003");
 
 			await AssertClaimableAsync(member, coupon, canClaim);
+		}
+
+		[Fact]
+		public async Task 不能領的會員看得到是哪些等級限定()
+			=> await AssertCannotClaimAsync(await _data.MemberAsync(), await RankCouponAsync("MR003", "MR002"), "只給MR002、MR003");
+
+		[Fact]
+		public async Task 後台可以改優惠券限定的等級()
+		{
+			var coupon = await RankCouponAsync("MR002", "MR003");
+
+			await SaveAsync(form => form.RankIds = ["MR003", "MR004"]);
+			await AssertClaimableAsync(await _data.MemberAsync(m => m.MemberRankId = "MR002"), coupon, false);
+			await AssertClaimableAsync(await _data.MemberAsync(m => m.MemberRankId = "MR004"), coupon, true);
+
+			await SaveAsync(form => form.RankIds = []);
+			await AssertClaimableAsync(await _data.MemberAsync(), coupon, true);
+
+			async Task SaveAsync(Action<CouponEditDto> change)
+			{
+				await using var scope = database.NewScope();
+				var form = (await scope.Get<ICouponAdminService>().GetFormAsync(coupon.CouponId))!;
+				change(form);
+				Assert.Empty((await scope.Get<ICouponAdminService>().SaveAsync(form, TestData.StaffId)).Errors);
+			}
+		}
+
+		[Fact]
+		public async Task 打開表單後等級被別人改過就不能存檔()
+		{
+			var coupon = await RankCouponAsync("MR002");
+			await using var scope = database.NewScope();
+			var (mine, theirs) = ((await scope.Get<ICouponAdminService>().GetFormAsync(coupon.CouponId))!, (await scope.Get<ICouponAdminService>().GetFormAsync(coupon.CouponId))!);
+			theirs.RankIds = ["MR003"];
+			await scope.Get<ICouponAdminService>().SaveAsync(theirs, TestData.StaffId);
+
+			Assert.Equal(UserFacingException.ChangedByOthers, (await Assert.ThrowsAsync<UserFacingException>(() => scope.Get<ICouponAdminService>().SaveAsync(mine, TestData.StaffId))).Message);
 		}
 
 		[Fact]
@@ -91,7 +125,7 @@ namespace tHerdBackend.Tests.MKT
 			await ClaimAsync(member, coupon);
 
 			Assert.True(await IsReceivedAsync(member, coupon));
-			await AssertCannotClaimAsync(member, coupon, "今年的生日券");
+			await AssertCannotClaimAsync(member, coupon, "今年已經領過");
 			Assert.Equal(2, (await _data.WalletAsync(coupon.CouponId)).Count(w => w.UserNumberId == member));
 		}
 
@@ -271,7 +305,17 @@ namespace tHerdBackend.Tests.MKT
 		{
 			const string name = "會員生日禮優惠";
 			await using var scope = database.NewScope();
-			return scope.Db.MktCoupons.SingleOrDefault(c => c.CouponName == name) ?? await _data.CouponAsync(change: c => c.CouponName = name);
+			return scope.Db.MktCoupons.SingleOrDefault(c => c.CouponName == name) ?? await _data.CouponAsync(change: c => (c.CouponName, c.IsYearly) = (name, true));
+		}
+
+		private async Task<MktCoupon> RankCouponAsync(params string[] ranks)
+		{
+			var coupon = await _data.CouponAsync();
+			await using var scope = database.NewScope();
+			var saved = scope.Db.MktCoupons.Single(c => c.CouponId == coupon.CouponId);
+			foreach (var rank in scope.Db.UserMemberRanks.Where(r => ranks.Contains(r.MemberRankId))) saved.MemberRanks.Add(rank);
+			await scope.Db.SaveChangesAsync();
+			return coupon;
 		}
 
 		private async Task<bool> IsReceivedAsync(int member, MktCoupon coupon)

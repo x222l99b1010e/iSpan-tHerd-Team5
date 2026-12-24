@@ -12,6 +12,7 @@ function initCoupons(url) {
                 data: 'name', className: 'cell-wrap',
                 render: (name, type, row) => type !== 'display' ? name
                     : `${tHerd.escapeHtml(name)}<div class="small text-muted">${tHerd.escapeHtml(row.code)}｜${tHerd.escapeHtml(row.campaign)}</div>`
+                        + (row.ranks.length ? `<div class="small text-muted">限 ${tHerd.escapeHtml(row.ranks.join('、'))}</div>` : '')
             },
             {
                 data: null, orderable: false,

@@ -11,7 +11,11 @@ namespace tHerdBackend.Tests.Support
 		private const int Creator = 0;
 
 		public static readonly string[] Modules = ["CNT", "CS", "MKT", "ORD", "PROD", "SUP", "SYS", "USER"];
-		private static readonly string[] MemberRanks = ["MR001", "MR002", "MR003", "MR004"];
+
+		/// <summary>等級代碼、升級金額，和正式資料庫相同；名稱直接用代碼</summary>
+		private static readonly (string Id, decimal Upgrade)[] MemberRanks =
+			[("MR001", 0), ("MR006", 1000), ("MR002", 3000), ("MR003", 15000), ("MR005", 30000), ("MR004", 50000)];
+
 		private const string CreditCardCode = "01";
 
 		public static async Task AddAsync(tHerdDBContext db)
@@ -20,7 +24,7 @@ namespace tHerdBackend.Tests.Support
 			AddCodes(db, "ORD", PaymentStatuses.CodeId, PaymentStatuses.All);
 			AddCodes(db, "ORD", ShippingStatuses.CodeId, ShippingStatuses.All);
 			AddCodes(db, "ORD", OrderStatuses.CodeId, OrderStatuses.All);
-			db.UserMemberRanks.AddRange(MemberRanks.Select(id => new UserMemberRank { MemberRankId = id, RankName = id, RankDescription = "", IsActive = true }));
+			db.UserMemberRanks.AddRange(MemberRanks.Select(r => new UserMemberRank { MemberRankId = r.Id, RankName = r.Id, TotalSpentForUpgrade = r.Upgrade, IsActive = true }));
 			db.OrdPaymentConfigs.Add(new OrdPaymentConfig { PaymentCode = CreditCardCode, PaymentName = "信用卡" });
 			db.AspNetRoles.AddRange(new[] { RoleNames.SuperAdmin, RoleNames.Member }.Select(NewRole));
 			await db.SaveChangesAsync();

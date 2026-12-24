@@ -1492,6 +1492,7 @@ public partial class tHerdDBContext : DbContext
                 .IsUnicode(false)
                 .HasComment("狀態（有效、停用）");
             entity.Property(e => e.TotQty).HasComment("總發放數量");
+            entity.Property(e => e.IsYearly).HasComment("每人可領取上限是否每年重新計算");
             entity.Property(e => e.UserLimit).HasComment("每人可領取上限");
             entity.Property(e => e.ValidHours).HasComment("有效時長（小時）");
 
@@ -1504,6 +1505,26 @@ public partial class tHerdDBContext : DbContext
                 .HasForeignKey(d => d.RuleId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_MKT_Coupon_RuleId");
+
+            entity.HasMany(d => d.MemberRanks).WithMany(p => p.Coupons)
+                .UsingEntity<Dictionary<string, object>>(
+                    "MktCouponMemberRank",
+                    r => r.HasOne<UserMemberRank>().WithMany()
+                        .HasForeignKey("MemberRankId")
+                        .OnDelete(DeleteBehavior.ClientSetNull)
+                        .HasConstraintName("FK_MKT_CouponMemberRank_MemberRankId"),
+                    l => l.HasOne<MktCoupon>().WithMany()
+                        .HasForeignKey("CouponId")
+                        .HasConstraintName("FK_MKT_CouponMemberRank_CouponId"),
+                    j =>
+                    {
+                        j.HasKey("CouponId", "MemberRankId");
+                        j.ToTable("MKT_CouponMemberRank", tb => tb.HasComment("優惠券限定的會員等級；沒有設定就是所有會員"));
+                        j.HasIndex(new[] { "MemberRankId" }, "IX_MKT_CouponMemberRank_MemberRankId");
+                        j.IndexerProperty<string>("MemberRankId")
+                            .HasMaxLength(10)
+                            .IsUnicode(false);
+                    });
         });
 
         modelBuilder.Entity<MktCouponRule>(entity =>

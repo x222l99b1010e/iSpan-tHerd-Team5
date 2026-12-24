@@ -5,11 +5,11 @@
         <input type="hidden" asp-for="Version" />
         @if (Model.IsReserved)
         {
-            <div class="alert alert-info">這是系統用名稱與優惠碼辨識的券（生日禮、新客優惠、會員分級、翻牌遊戲獎勵或推薦碼），名稱與優惠碼不能改。</div>
+            <div class="alert alert-info">這是系統用名稱與優惠碼辨識的券（生日禮、新客優惠、翻牌遊戲獎勵或推薦碼），名稱與優惠碼不能改。</div>
         }
         <div class="row g-3 mb-3">
             <div class="col-md-6">
-                <label asp-for="CouponName" class="form-label required" data-help="名稱與優惠碼不能和其他優惠券一樣。「會員生日禮優惠」、「新客優惠」、「(白銀)會員分級優惠券」、「(黃金)會員分級優惠券」這幾個名稱是系統用來判斷領取資格的，一般優惠券不能用。"></label>
+                <label asp-for="CouponName" class="form-label required" data-help="名稱與優惠碼不能和其他優惠券一樣。「會員生日禮優惠」、「新客優惠」這兩個名稱是系統用來判斷領取資格的，一般優惠券不能用。"></label>
                 <input asp-for="CouponName" class="form-control" readonly="@Model.IsReserved" />
                 <span asp-validation-for="CouponName"></span>
             </div>
@@ -80,8 +80,12 @@
                 <span asp-validation-for="TotQty"></span>
             </div>
             <div class="col-md-4">
-                <label asp-for="UserLimit" class="form-label required" data-help="每位會員總共可以領幾張，用掉的也算。會員生日禮優惠每年重新算，生日當月可以再領。"></label>
+                <label asp-for="UserLimit" class="form-label required" data-help="每位會員可以領幾張，用掉的也算。"></label>
                 <input asp-for="UserLimit" class="form-control" type="number" min="1" step="1" />
+                <div class="form-check form-switch mt-2">
+                    <input asp-for="IsYearly" class="form-check-input" role="switch" />
+                    <label asp-for="IsYearly" class="form-check-label" data-help="打開：每年 1 月 1 日重新算，去年領過的今年可以再領，適合生日禮、會員等級這種每年送的券。關掉：領到上限之後就不能再領。"></label>
+                </div>
                 <span asp-validation-for="UserLimit"></span>
             </div>
             <div class="col-md-4">
@@ -91,6 +95,17 @@
                     <span class="input-group-text">小時</span>
                 </div>
                 <span asp-validation-for="ValidHours"></span>
+            </div>
+            <div class="col-12">
+                <span class="form-label d-block" data-help="勾選的等級才看得到、領得到這張券，可以勾好幾個。都不勾就是所有會員。會員中心的等級表也會列出各等級可以領的券。">限定會員等級</span>
+                @foreach (var rank in Model.Ranks)
+                {
+                    <div class="form-check form-check-inline">
+                        <input type="checkbox" class="form-check-input" name="RankIds" id="rank-@rank.RankId" value="@rank.RankId" checked="@Model.RankIds.Contains(rank.RankId)" />
+                        <label class="form-check-label" for="rank-@rank.RankId">@rank.Name</label>
+                    </div>
+                }
+                <div class="form-text">都不勾就是所有會員都可以領。</div>
             </div>
         </div>
         <div class="form-check form-switch">

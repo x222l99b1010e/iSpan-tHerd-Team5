@@ -32,6 +32,7 @@ namespace tHerdBackend.Services.MKT
 				EndDate = c.EndDate,
 				Code = c.CouponCode,
 				Campaign = c.Campaign.CampaignName,
+				Ranks = c.MemberRanks.OrderBy(r => r.TotalSpentForUpgrade).Select(r => r.RankName).ToList(),
 				Threshold = c.Rule.DefaultCondition,
 				Amount = c.DiscountAmount,
 				Percent = c.DiscountPercent,
@@ -61,7 +62,7 @@ namespace tHerdBackend.Services.MKT
 			var form = new CouponFormDto();
 			if (id != null)
 			{
-				var coupon = await _db.MktCoupons.AsNoTracking().FirstOrDefaultAsync(c => c.CouponId == id, ct);
+				var coupon = await _db.MktCoupons.AsNoTracking().Include(c => c.MemberRanks).FirstOrDefaultAsync(c => c.CouponId == id, ct);
 				if (coupon == null) return null;
 				form = new CouponFormDto
 				{
@@ -77,6 +78,8 @@ namespace tHerdBackend.Services.MKT
 					Discount = (int?)(coupon.DiscountAmount is > 0 ? coupon.DiscountAmount : coupon.DiscountPercent),
 					TotQty = coupon.TotQty,
 					UserLimit = coupon.UserLimit,
+					IsYearly = coupon.IsYearly,
+					RankIds = RankIdsOf(coupon),
 					ValidHours = coupon.ValidHours,
 					IsActive = coupon.IsActive,
 					IsReserved = MktCouponService.IsReserved(coupon.CouponName, coupon.CouponCode),
@@ -104,13 +107,20 @@ namespace tHerdBackend.Services.MKT
 					.Select(r => new CouponRuleOptionDto(r.RuleId, r.DefaultCondition, r.Description, r.IsActive))
 					.ToListAsync(ct))
 				.OrderBy(r => Amount(r.Threshold)).ThenBy(r => r.RuleId).ToList();
+			form.Ranks = await _db.UserMemberRanks.AsNoTracking()
+				.Where(r => r.IsActive || form.RankIds.Contains(r.MemberRankId))
+				.OrderBy(r => r.TotalSpentForUpgrade)
+				.Select(r => new RankOptionDto(r.MemberRankId, r.RankName))
+				.ToListAsync(ct);
 			return form;
 		}
+
+		private static List<string> RankIdsOf(MktCoupon coupon) => coupon.MemberRanks.Select(r => r.MemberRankId).Order(StringComparer.Ordinal).ToList();
 
 		// 優惠券沒有異動時間欄位。剩餘數量會因為會員領取一直變，不算在內
 		private static string VersionOf(MktCoupon c)
 			=> ContentVersion.Of(c.CampaignId, c.RuleId, c.CouponName, c.CouponCode, c.StartDate, c.EndDate,
-				c.DiscountAmount, c.DiscountPercent, c.TotQty, c.UserLimit, c.ValidHours, c.IsActive);
+				c.DiscountAmount, c.DiscountPercent, c.TotQty, c.UserLimit, c.IsYearly, string.Join(',', RankIdsOf(c)), c.ValidHours, c.IsActive);
 
 		private static decimal Amount(string? threshold) => decimal.TryParse(threshold, out var amount) ? amount : decimal.MaxValue;
 
@@ -129,7 +139,7 @@ namespace tHerdBackend.Services.MKT
 				MktCoupon? coupon = null;
 				if (form.CouponId != 0)
 				{
-					coupon = await _db.MktCoupons.FromSql($"SELECT * FROM MKT_Coupon WITH (UPDLOCK) WHERE CouponId = {form.CouponId}").FirstOrDefaultAsync(ct)
+					coupon = await _db.MktCoupons.FromSql($"SELECT * FROM MKT_Coupon WITH (UPDLOCK) WHERE CouponId = {form.CouponId}").Include(c => c.MemberRanks).FirstOrDefaultAsync(ct)
 						?? throw new UserFacingException(NotFound);
 					if (VersionOf(coupon) != form.Version) throw new UserFacingException(UserFacingException.ChangedByOthers);
 				}
@@ -162,6 +172,8 @@ namespace tHerdBackend.Services.MKT
 				coupon.DiscountPercent = byPercent ? form.Discount : null;
 				coupon.TotQty = form.TotQty!.Value;
 				coupon.UserLimit = form.UserLimit!.Value;
+				coupon.IsYearly = form.IsYearly;
+				coupon.MemberRanks = await _db.UserMemberRanks.Where(r => form.RankIds.Contains(r.MemberRankId)).ToListAsync(ct);
 				coupon.ValidHours = form.ValidHours!.Value;
 				coupon.IsActive = form.IsActive;
 				coupon.Status = MktCodes.CouponStatus(form.IsActive);
@@ -189,14 +201,14 @@ namespace tHerdBackend.Services.MKT
 			if (form.DiscountType is not (CouponEditDto.ByAmount or CouponEditDto.ByPercent)) Add(nameof(form.Discount), "請選擇折抵方式");
 			if (form.DiscountType == CouponEditDto.ByPercent && form.Discount > 100) Add(nameof(form.Discount), "百分比請填 1 到 100");
 
-			// 生日禮、新客優惠、會員分級、翻牌遊戲與推薦碼的券靠名稱與優惠碼辨識：這些券不能改，一般券也不能取成這樣
+			// 生日禮、新客優惠、翻牌遊戲與推薦碼的券靠名稱與優惠碼辨識：這些券不能改，一般券也不能取成這樣
 			if (original != null && MktCouponService.IsReserved(original.CouponName, original.CouponCode))
 			{
 				form.CouponName = original.CouponName;
 				form.CouponCode = original.CouponCode;
 				return errors;
 			}
-			if (MktCouponService.IsReserved(form.CouponName, null)) Add(nameof(form.CouponName), "這個名稱是系統保留給生日禮、新客優惠與會員分級券的，請換一個");
+			if (MktCouponService.IsReserved(form.CouponName, null)) Add(nameof(form.CouponName), "這個名稱是系統保留給生日禮與新客優惠券的，請換一個");
 			else if (await _db.MktCoupons.AnyAsync(c => c.CouponId != form.CouponId && c.CouponName == form.CouponName, ct))
 				Add(nameof(form.CouponName), "已經有同名的優惠券");
 			if (MktCouponService.IsReserved(null, form.CouponCode)) Add(nameof(form.CouponCode), "這個優惠碼是系統保留給翻牌遊戲與推薦碼券的，請換一個");

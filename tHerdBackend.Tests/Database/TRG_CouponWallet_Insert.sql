@@ -24,10 +24,10 @@ BEGIN
        OR c.Status <> 'pActive'
        OR c.StartDate > @now
        OR c.EndDate < @now
-       -- 生日券每年重新算，只算同一年領的
+       -- 每年重新計算的券，只算同一年領的
        OR (SELECT COUNT(*) FROM dbo.USER_CouponWallet w
            WHERE w.UserNumberId = i.UserNumberId AND w.CouponId = i.CouponId
-             AND (c.CouponName <> N'會員生日禮優惠' OR YEAR(w.ClaimedDate) = YEAR(i.ClaimedDate))) > c.UserLimit;
+             AND (c.IsYearly = 0 OR YEAR(w.ClaimedDate) = YEAR(i.ClaimedDate))) > c.UserLimit;
 
     IF @reason IS NOT NULL
     BEGIN

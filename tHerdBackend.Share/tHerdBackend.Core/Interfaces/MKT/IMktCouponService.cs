@@ -8,6 +8,9 @@ namespace tHerdBackend.Core.Interfaces.MKT
 		/// <summary>這位會員可以領的券。已經領到上限的也列出來，標成已領取</summary>
 		Task<List<MemberCouponDto>> GetClaimableAsync(int userNumberId, CancellationToken ct = default);
 
+		/// <summary>現在開放領取、有限定會員等級的券</summary>
+		Task<List<RankOfferDto>> GetRankOffersAsync(CancellationToken ct = default);
+
 		/// <summary>領券，回傳券的名稱</summary>
 		Task<string> ClaimAsync(int userNumberId, int couponId, CancellationToken ct = default);
 

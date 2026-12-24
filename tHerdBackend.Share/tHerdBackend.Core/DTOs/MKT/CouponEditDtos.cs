@@ -59,6 +59,12 @@ namespace tHerdBackend.Core.DTOs.MKT
 		[Range(1, 1000, ErrorMessage = "請填 1 到 1,000 的整數")]
 		public int? UserLimit { get; set; } = 1;
 
+		[Display(Name = "每年重新計算")]
+		public bool IsYearly { get; set; }
+
+		/// <summary>限定的會員等級；空的是所有會員</summary>
+		public List<string> RankIds { get; set; } = [];
+
 		[Display(Name = "領取後有效時數")]
 		[Required(ErrorMessage = "請填領取後有效時數，不限制請填 0")]
 		[Range(0, 87600, ErrorMessage = "請填 0 到 87,600 的整數，0 是不限制")]
@@ -71,13 +77,16 @@ namespace tHerdBackend.Core.DTOs.MKT
 	/// <summary>表單畫面要的選項與說明</summary>
 	public class CouponFormDto : CouponEditDto
 	{
-		/// <summary>生日禮、新客優惠、會員分級、翻牌遊戲與推薦碼的券：系統靠名稱與優惠碼辨識，不能改</summary>
+		/// <summary>生日禮、新客優惠、翻牌遊戲與推薦碼的券：系統靠名稱與優惠碼辨識，不能改</summary>
 		public bool IsReserved { get; set; }
 
 		public int LeftQty { get; set; }
 		public int ClaimedQty { get; set; }
 		public List<CampaignOptionDto> Campaigns { get; set; } = new();
 		public List<CouponRuleOptionDto> Rules { get; set; } = new();
+
+		/// <summary>可以限定的會員等級，由低到高</summary>
+		public List<RankOptionDto> Ranks { get; set; } = new();
 		public AuditInfoDto? Audit { get; set; }
 	}
 
@@ -86,6 +95,8 @@ namespace tHerdBackend.Core.DTOs.MKT
 	{
 		public string Period => EndDate is { } end ? $"{StartDate:yyyy/MM/dd} ～ {end:yyyy/MM/dd}" : $"{StartDate:yyyy/MM/dd} 起，沒有結束日";
 	}
+
+	public record RankOptionDto(string RankId, string Name);
 
 	public record CouponRuleOptionDto(int RuleId, string? Threshold, string? Description, bool IsActive)
 	{
