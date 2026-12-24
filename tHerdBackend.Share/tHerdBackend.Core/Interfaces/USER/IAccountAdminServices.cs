@@ -50,7 +50,11 @@ namespace tHerdBackend.Core.Interfaces.USER
 	public interface IRoleAdminService
 	{
 		Task<(int Total, int Filtered, List<RoleRowDto> Rows)> GetListAsync(ListQuery list, CancellationToken ct = default);
+		Task<RoleEditDto?> GetFormAsync(string? id, CancellationToken ct = default);
 		Task CreateAsync(RoleEditDto form);
+
+		/// <summary>建立後只能改描述，名稱不能改</summary>
+		Task UpdateDescriptionAsync(RoleEditDto form);
 		Task DeleteAsync(string? id, CancellationToken ct = default);
 		Task<RoleModulesDto?> GetModulesAsync(string? id, CancellationToken ct = default);
 		Task SaveModulesAsync(RoleModulesDto form, CancellationToken ct = default);

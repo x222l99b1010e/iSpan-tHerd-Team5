@@ -109,6 +109,43 @@ namespace tHerdBackend.Tests.USER
 		}
 
 		[Fact]
+		public async Task 建立後的角色只能改描述()
+		{
+			var superAdmin = await RoleFormAsync(RoleNames.SuperAdmin);
+			foreach (var form in new[] { (await RoleFormAsync(_staffRole.Name))!, superAdmin! })
+			{
+				var name = form.Name;
+				(form.Name, form.Description) = ("別的名稱", " 處理訂單 ");
+				await UpdateRoleAsync(form);
+
+				Assert.Equal("處理訂單", (await RoleFormAsync(name!))!.Description);
+			}
+			Assert.Null(await RoleFormAsync("別的名稱"));
+		}
+
+		[Fact]
+		public async Task 別人先改過角色時要重新打開再改()
+		{
+			var (first, second) = (await RoleFormAsync(_staffRole.Name), await RoleFormAsync(_staffRole.Name));
+			(first!.Description, second!.Description) = ("先存的", "後存的");
+			await UpdateRoleAsync(first);
+
+			await Assert.ThrowsAsync<UserFacingException>(() => UpdateRoleAsync(second));
+
+			Assert.Equal("先存的", (await RoleFormAsync(_staffRole.Name))!.Description);
+		}
+
+		[Fact]
+		public async Task 會員角色不在角色管理裡()
+		{
+			Assert.Null(await RoleFormAsync(RoleNames.Member));
+
+			await using var scope = database.NewScope();
+			var member = await scope.Db.AspNetRoles.SingleAsync(r => r.Name == RoleNames.Member);
+			await Assert.ThrowsAsync<UserFacingException>(() => UpdateRoleAsync(new RoleEditDto { Id = member.Id, Version = member.ConcurrencyStamp, Name = member.Name }));
+		}
+
+		[Fact]
 		public async Task 還有員工使用的角色不能刪除()
 		{
 			await StaffAsync(_staffRole.Name);
@@ -117,6 +154,20 @@ namespace tHerdBackend.Tests.USER
 			await Assert.ThrowsAsync<UserFacingException>(() => scope.Get<IRoleAdminService>().DeleteAsync(_staffRole.Id));
 
 			Assert.True(await scope.Db.AspNetRoles.AnyAsync(r => r.Id == _staffRole.Id));
+		}
+
+		/// <summary>打開角色的編輯視窗；找不到或不能編輯時是 null</summary>
+		private async Task<RoleEditDto?> RoleFormAsync(string name)
+		{
+			await using var scope = database.NewScope();
+			var id = await scope.Db.AspNetRoles.Where(r => r.Name == name).Select(r => r.Id).SingleOrDefaultAsync();
+			return id == null ? null : await scope.Get<IRoleAdminService>().GetFormAsync(id);
+		}
+
+		private async Task UpdateRoleAsync(RoleEditDto form)
+		{
+			await using var scope = database.NewScope();
+			await scope.Get<IRoleAdminService>().UpdateDescriptionAsync(form);
 		}
 
 		private async Task<ApplicationUser> StaffAsync(string role)

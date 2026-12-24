@@ -1,17 +1,25 @@
 @model RoleEditDto
+@{
+    var isNew = string.IsNullOrEmpty(Model.Id);
+}
 <form asp-action="Save" method="post" novalidate>
     <div class="modal-body">
+        <input type="hidden" asp-for="Id" />
+        <input type="hidden" asp-for="Version" />
         <div class="mb-3">
-            <label asp-for="Name" class="form-label required"></label>
-            <input asp-for="Name" class="form-control" />
+            <label asp-for="Name" class="form-label required" data-help="建立後不能修改，系統用名稱判斷這個角色能進哪些模組。要換名稱時，新增一個角色並設定模組，再到「員工管理」把員工換過去。"></label>
+            <input asp-for="Name" class="form-control" readonly="@(!isNew)" />
             <span asp-validation-for="Name"></span>
         </div>
         <div class="mb-3">
             <label asp-for="Description" class="form-label"></label>
-            <input asp-for="Description" class="form-control" />
+            <input asp-for="Description" class="form-control" placeholder="這個角色負責什麼，例如：處理訂單、出貨與退換貨" />
             <span asp-validation-for="Description"></span>
         </div>
-        <div class="form-text">建立後還要按「設定模組」，這個角色的員工才有東西可以用。</div>
+        @if (isNew)
+        {
+            <div class="form-text">建立後還要按「設定模組」，這個角色的員工才有東西可以用。</div>
+        }
     </div>
-    <partial name="_DialogButtons" model='"建立"' />
+    <partial name="_DialogButtons" model='isNew ? "建立" : "儲存"' />
 </form>
