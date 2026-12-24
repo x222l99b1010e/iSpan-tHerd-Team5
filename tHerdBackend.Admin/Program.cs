@@ -87,10 +87,9 @@ namespace tHerdBackend.Admin
 				options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
 				// 前台用 JWT、不會呼叫後台；用 Lax 讓別的網站送來的 POST 不會帶上後台登入狀態
 				options.Cookie.SameSite = SameSiteMode.Lax;
-				options.ExpireTimeSpan = TimeSpan.FromDays(14);
 				options.LoginPath = "/Identity/Account/AdminLogin";
 				options.AccessDeniedPath = "/Identity/Account/AccessDenied";
-				options.SlidingExpiration = true;
+				StaffSession.Apply(options);
 			});
 
 			// 停用、改角色、改密碼時會更新 SecurityStamp；每分鐘比對一次，讓已登入的 cookie 盡快失效（預設 30 分鐘）
