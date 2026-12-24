@@ -1,9 +1,8 @@
-using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
-using tHerdBackend.Core.Abstractions.Security;
 using tHerdBackend.Services.USER;
+using tHerdBackend.UIKit.Rcl.Infrastructure;
 
 namespace tHerdBackend.Admin.Infrastructure.Auth
 {
@@ -16,8 +15,8 @@ namespace tHerdBackend.Admin.Infrastructure.Auth
 		private static readonly HashSet<string> Modules = new(StringComparer.OrdinalIgnoreCase)
 			{ "CNT", "CS", "MKT", "ORD", "PROD", "SUP", "SYS", "USER" };
 
-		// SYS 裡被各模組頁面共用的圖片上傳、檔案清單：有任一模組就能用。沒列在這裡的（圖片管理的搬移、批次刪除等）
-		// 都要有 SYS 模組；新增端點預設也是要 SYS 模組，真的要共用才加進來
+		// SYS 裡被各模組頁面共用的選圖、上傳、圖片資訊：有任一模組就能用，能用哪些資料夾由 ImagesController 檢查。
+		// 沒列在這裡的（圖片管理的搬移、批次刪除等）都要有 SYS 模組；新增端點預設也是要 SYS 模組，真的要共用才加進來
 		private static readonly HashSet<string> SharedSysActions = new(StringComparer.OrdinalIgnoreCase)
 		{
 			"Images/Pick", "Images/Upload", "Images/Form", "Images/Save"
@@ -37,9 +36,6 @@ namespace tHerdBackend.Admin.Infrastructure.Auth
 			var area = values["area"] as string;
 			if (string.IsNullOrEmpty(area) || !Modules.Contains(area)) return;
 
-			var roles = http.User.FindAll(ClaimTypes.Role).Select(c => c.Value).ToList();
-			if (roles.Contains(RoleNames.SuperAdmin)) return;
-
 			var controller = values["controller"] as string ?? string.Empty;
 			var action = values["action"] as string ?? string.Empty;
 
@@ -47,7 +43,8 @@ namespace tHerdBackend.Admin.Infrastructure.Auth
 			if (area.Equals("USER", StringComparison.OrdinalIgnoreCase) && controller.Equals("Me", StringComparison.OrdinalIgnoreCase))
 				return;
 
-			var modules = await _access.GetModulesAsync(roles);
+			var modules = await _access.GetModulesAsync(http.User);
+			if (modules == null) return;
 
 			var allowed = area.Equals("SYS", StringComparison.OrdinalIgnoreCase)
 				&& SharedSysActions.Contains($"{controller}/{action}")
@@ -74,7 +71,7 @@ namespace tHerdBackend.Admin.Infrastructure.Auth
 				return;
 			}
 
-			context.Result = AccessRequests.Refused("沒有這個模組的權限，請聯絡超級管理員");
+			context.Result = AdminResults.Refused("沒有這個模組的權限，請聯絡超級管理員");
 		}
 	}
 }

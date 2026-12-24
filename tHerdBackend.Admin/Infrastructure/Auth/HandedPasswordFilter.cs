@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using tHerdBackend.Services.USER;
+using tHerdBackend.UIKit.Rcl.Infrastructure;
 
 namespace tHerdBackend.Admin.Infrastructure.Auth
 {
@@ -19,7 +20,7 @@ namespace tHerdBackend.Admin.Infrastructure.Auth
 			var request = context.HttpContext.Request;
 			context.Result = request.IsPage()
 				? new RedirectToPageResult(NewPasswordPage, new { area = "Identity", returnUrl = $"{request.PathBase}{request.Path}{request.QueryString}" })
-				: AccessRequests.Refused("請先設定新密碼，再使用後台");
+				: AdminResults.Refused("請先設定新密碼，再使用後台");
 		}
 	}
 }

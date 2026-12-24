@@ -1,9 +1,12 @@
 using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
 using tHerdBackend.Core.Abstractions.Security;
 using tHerdBackend.Core.DTOs.Common;
 using tHerdBackend.Core.DTOs.ORD;
 using tHerdBackend.Core.DTOs.SUP.Stock;
+using tHerdBackend.Core.DTOs.USER;
 using tHerdBackend.Core.Interfaces.SUP;
+using tHerdBackend.Core.Interfaces.USER;
 using tHerdBackend.Core.Utilities;
 using tHerdBackend.Infra.Helpers;
 using tHerdBackend.Infra.Models;
@@ -60,6 +63,19 @@ namespace tHerdBackend.Tests.Support
 			await scope.Db.SaveChangesAsync();
 			return member.UserNumberId;
 		}
+
+		/// <summary>新增一個勾選了這些模組的角色，回傳角色名稱</summary>
+		public async Task<string> RoleAsync(params string[] modules)
+		{
+			var role = await SaveAsync(SeedData.NewRole($"測試角色{Guid.NewGuid():N}"));
+			await using var scope = _database.NewScope();
+			await scope.Get<IRoleAdminService>().SaveModulesAsync(new RoleModulesDto { RoleId = role.Id, Modules = [.. modules] });
+			return role.Name;
+		}
+
+		/// <summary>登入後台、有這些角色的員工</summary>
+		public static ClaimsPrincipal StaffWith(params string[] roles)
+			=> new(new ClaimsIdentity(roles.Select(r => new Claim(ClaimTypes.Role, r)), "Test"));
 
 		#region 商品與庫存
 

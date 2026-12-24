@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Abstractions;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.AspNetCore.Routing;
-using System.Security.Claims;
 using tHerdBackend.Admin.Infrastructure.Auth;
 using tHerdBackend.Core.Abstractions.Security;
 using tHerdBackend.Core.DTOs.USER;
@@ -95,16 +94,7 @@ namespace tHerdBackend.Tests.USER
 			Assert.Null(await OpenAsync("CS", "Tickets", "Index", role));
 		}
 
-		/// <summary>新增一個勾選了這些模組的角色，回傳角色名稱</summary>
-		private async Task<string> RoleAsync(params string[] modules)
-		{
-			var role = SeedData.NewRole($"測試角色{Guid.NewGuid():N}");
-			await using var scope = database.NewScope();
-			scope.Db.AspNetRoles.Add(role);
-			await scope.Db.SaveChangesAsync();
-			await scope.Get<IRoleAdminService>().SaveModulesAsync(new RoleModulesDto { RoleId = role.Id, Modules = [.. modules] });
-			return role.Name;
-		}
+		private Task<string> RoleAsync(params string[] modules) => new TestData(database).RoleAsync(modules);
 
 		private Task<IActionResult?> OpenAsync(string area, string controller, string action, params string[] roles)
 			=> OpenAsync(area, controller, action, http => http.Request.Headers.Accept = "text/html", roles);
@@ -112,7 +102,7 @@ namespace tHerdBackend.Tests.USER
 		/// <summary>回傳 null 代表放行</summary>
 		private async Task<IActionResult?> OpenAsync(string area, string controller, string action, Action<HttpContext> request, params string[] roles)
 		{
-			var http = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity(roles.Select(r => new Claim(ClaimTypes.Role, r)), "Test")) };
+			var http = new DefaultHttpContext { User = TestData.StaffWith(roles) };
 			http.Request.Method = HttpMethods.Get;
 			http.Request.Path = $"/{area}/{controller}/{action}";
 			request(http);
