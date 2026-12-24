@@ -36,9 +36,12 @@ defineEmits(['claim'])
 const period = computed(() => {
   const { validHours, endDate } = props.coupon
   const end = endDate ? `領取到 ${formatDateTime(endDate)}` : ''
-  const hours = validHours > 0 ? `領取後 ${validHours} 小時內有效` : ''
-  return [end, hours].filter(Boolean).join('，') || '無期限'
+  const usable = validHours > 0 ? `領取後 ${durationText(validHours)}內有效` : ''
+  return [end, usable].filter(Boolean).join('，') || '無期限'
 })
+
+/** 滿兩天而且是整天的，用天數顯示 */
+const durationText = (hours) => (hours >= 48 && hours % 24 === 0 ? `${hours / 24} 天` : `${hours} 小時`)
 
 /** 折掉 15% 是 85 折，折掉 20% 是 8 折 */
 const percentText = computed(() => {
