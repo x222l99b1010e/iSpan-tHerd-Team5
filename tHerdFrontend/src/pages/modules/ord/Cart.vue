@@ -220,6 +220,9 @@
               <span class="h3 text-danger fw-bold mb-0">{{ formatPrice(amount.total) }}</span>
             </div>
 
+            <div v-if="cart.blockedMessage" class="alert alert-warning mt-4 mb-0" role="alert">
+              {{ cart.blockedMessage }}（<router-link :to="{ name: 'TicketCreate' }">客服表單</router-link>）。
+            </div>
             <form class="mt-4" @submit.prevent="checkout">
               <label for="logistics" class="fw-bold mb-2">配送方式</label>
               <select
@@ -288,7 +291,7 @@
               <button
                 type="submit"
                 class="btn btn-primary w-100 py-3 mt-3"
-                :disabled="locked || !!amount.shippingError"
+                :disabled="locked || !!amount.shippingError || !!cart.blockedMessage"
               >
                 <template v-if="checkingOut">
                   <span class="spinner-border spinner-border-sm me-2"></span>正在前往綠界付款

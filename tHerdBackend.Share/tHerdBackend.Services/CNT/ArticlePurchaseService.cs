@@ -5,6 +5,7 @@ using tHerdBackend.Core.DTOs.Common;
 using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Utilities;
 using tHerdBackend.Infra.DBSetting;
+using tHerdBackend.Infra.Helpers;
 using tHerdBackend.Infra.Models;
 using tHerdBackend.Services.CNT.Payments;
 
@@ -48,6 +49,8 @@ namespace tHerdBackend.Services.CNT
 				throw new UserFacingException("這篇文章還沒有設定售價，暫時不能購買");
 
 			if (await HasBoughtAsync(userNumberId, pageId, 0, ct)) return new() { IsPaid = true };
+			// 列入黑名單之前已經在付款的，由 ArticlePaymentWorker 確認結果，不會扣了錢卻沒有記錄
+			await _db.EnsureCanBuyAsync(userNumberId, ct);
 
 			var pending = await FindOrAddPendingAsync(pageId, userNumberId, article.Price.Value, ct);
 			try

@@ -54,16 +54,16 @@
             <hr class="my-3" />
             <div class="form-check form-switch mb-2">
                 <input asp-for="IsBlacklisted" class="form-check-input" role="switch" />
-                <label asp-for="IsBlacklisted" class="form-check-label" data-help="內部註記，不會自動擋下登入或下單。關掉會結束目前的黑名單紀錄。"></label>
+                <label asp-for="IsBlacklisted" class="form-check-label" data-help="生效期間會員不能下單、不能購買付費文章，畫面會請會員聯絡客服；登入、看訂單、付已經成立的訂單、退換貨與客服都照常。關掉會結束目前的黑名單紀錄。"></label>
             </div>
             <div id="blockFields" class="row g-3">
                 <div class="col-md-6">
-                    <label asp-for="BlockReason" class="form-label required"></label>
+                    <label asp-for="BlockReason" class="form-label required" data-help="只有員工看得到，不會顯示給會員。"></label>
                     <input asp-for="BlockReason" class="form-control" maxlength="@MemberEditDto.MaxBlockReasonLength" />
                     <span asp-validation-for="BlockReason"></span>
                 </div>
                 <div class="col-md-6">
-                    <label asp-for="BlockScope" class="form-label"></label>
+                    <label asp-for="BlockScope" class="form-label" data-help="給員工看的備註。不管填什麼，生效期間都不能下單。"></label>
                     <input asp-for="BlockScope" class="form-control" maxlength="@MemberEditDto.MaxBlockScopeLength" placeholder="例如：門市、線上" />
                     <span asp-validation-for="BlockScope"></span>
                 </div>

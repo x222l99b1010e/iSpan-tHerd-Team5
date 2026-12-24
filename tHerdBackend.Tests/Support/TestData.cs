@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using tHerdBackend.Core.Abstractions.Security;
 using tHerdBackend.Core.DTOs.Common;
 using tHerdBackend.Core.DTOs.ORD;
 using tHerdBackend.Core.DTOs.SUP.Stock;
@@ -35,8 +36,10 @@ namespace tHerdBackend.Tests.Support
 			return entity;
 		}
 
+		/// <summary>跟註冊的會員一樣有會員角色，後台的會員管理找得到</summary>
 		public async Task<int> MemberAsync(Action<AspNetUser>? change = null)
 		{
+			await using var scope = _database.NewScope();
 			var number = Next();
 			var member = new AspNetUser
 			{
@@ -47,11 +50,15 @@ namespace tHerdBackend.Tests.Support
 				MemberRankId = "MR001",
 				Email = $"member{number}@example.com",
 				UserName = $"member{number}@example.com",
+				SecurityStamp = Guid.NewGuid().ToString(),
 				IsActive = true,
-				CreatedDate = TaiwanTime.Now
+				CreatedDate = TaiwanTime.Now,
+				Roles = [await scope.Db.AspNetRoles.SingleAsync(r => r.Name == RoleNames.Member)]
 			};
 			change?.Invoke(member);
-			return (await SaveAsync(member)).UserNumberId;
+			scope.Db.AspNetUsers.Add(member);
+			await scope.Db.SaveChangesAsync();
+			return member.UserNumberId;
 		}
 
 		#region 商品與庫存

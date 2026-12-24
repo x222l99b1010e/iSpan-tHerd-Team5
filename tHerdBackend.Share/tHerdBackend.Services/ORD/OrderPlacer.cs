@@ -30,6 +30,7 @@ namespace tHerdBackend.Services.ORD
 			=> _db.InTransactionAsync(async () =>
 			{
 				if (draft.Items.Count == 0) throw new UserFacingException("購物車是空的");
+				await _db.EnsureCanBuyAsync(draft.UserNumberId, ct);
 
 				var amount = await _calculation.CalculateAsync(draft.UserNumberId, draft.Items, draft.CouponCode, draft.LogisticsId, ct);
 				Check(amount, draft.ExpectedTotal);

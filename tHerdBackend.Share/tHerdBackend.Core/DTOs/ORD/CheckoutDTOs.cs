@@ -26,6 +26,9 @@ namespace tHerdBackend.Core.DTOs.ORD
 		public CartAmountDto Amount { get; set; } = new();
 		public List<CartLogisticsDto> Logistics { get; set; } = [];
 		public int LogisticsId { get; set; }
+
+		/// <summary>會員在黑名單裡、不能結帳時的說明；可以結帳時是 null</summary>
+		public string? BlockedMessage { get; set; }
 	}
 
 	/// <param name="CanShip">能不能寄購物車現在的總重</param>

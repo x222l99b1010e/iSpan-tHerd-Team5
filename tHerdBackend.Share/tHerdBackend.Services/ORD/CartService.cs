@@ -35,7 +35,7 @@ namespace tHerdBackend.Services.ORD
 
 		public async Task<CartDto> GetAsync(int userNumberId, string? couponCode, int? logisticsId, CancellationToken ct = default)
 		{
-			var cart = new CartDto();
+			var cart = new CartDto { BlockedMessage = await _db.IsBlockedAsync(userNumberId, ct) ? MemberBlocks.CannotBuy : null };
 			var rows = await ItemsOf(userNumberId).AsNoTracking()
 				.OrderBy(i => i.CartItemId)
 				.Select(i => new { i.CartItemId, SkuId = i.SkuId!.Value, i.Qty })

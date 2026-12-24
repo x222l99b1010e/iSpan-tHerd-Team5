@@ -8,15 +8,13 @@ using tHerdBackend.Core.Interfaces.USER;
 using tHerdBackend.Core.Utilities;
 using tHerdBackend.Core.Web_Datatables;
 using tHerdBackend.Infra.DBSetting;
+using tHerdBackend.Infra.Helpers;
 using tHerdBackend.Infra.Models;
 
 namespace tHerdBackend.Services.USER
 {
 	public class MemberAdminService : IMemberAdminService
 	{
-		private const string BlockActive = "Active";
-		private const string BlockClosed = "Closed";
-
 		private readonly tHerdDBContext _db;
 		private readonly ApplicationDbContext _app;
 		private readonly UserManager<ApplicationUser> _users;
@@ -41,9 +39,7 @@ namespace tHerdBackend.Services.USER
 			members = members.Search(list.Keyword);
 			var filtered = await members.CountAsync(ct);
 
-			// 黑名單只算今天生效中的紀錄；已結束或還沒開始的不算
-			var today = Today();
-			var blocks = OpenBlocks(_db.UserBlockHistories.AsNoTracking(), today).Where(b => b.StartDate <= today);
+			var blocks = _db.UserBlockHistories.AsNoTracking().InEffect();
 			var sorted = list.SortBy == "isBlocked"
 				? members.Sort(u => blocks.Any(b => b.UserNumberId == u.UserNumberId), list.Descending)
 				: members.SortBy(list);
@@ -130,16 +126,9 @@ namespace tHerdBackend.Services.USER
 				?? throw new UserFacingException("找不到這位會員，請重新整理");
 		}
 
-		// 黑名單的開始、結束日是台灣日期
-		private static DateOnly Today() => DateOnly.FromDateTime(TaiwanTime.Today);
-
-		/// <summary>還沒結束的黑名單紀錄（包含還沒開始的）</summary>
-		private static IQueryable<UserBlockHistory> OpenBlocks(IQueryable<UserBlockHistory> blocks, DateOnly today)
-			=> blocks.Where(b => b.Status == BlockActive && (b.EndDate == null || b.EndDate >= today));
-
-		/// <summary>一次只會編輯最新的那一筆</summary>
+		/// <summary>還沒結束的黑名單，一次只會編輯最新的那一筆</summary>
 		private static Task<UserBlockHistory?> CurrentBlockAsync(IQueryable<UserBlockHistory> blocks, int userNumberId, CancellationToken ct)
-			=> OpenBlocks(blocks, Today())
+			=> blocks.NotEnded()
 				.Where(b => b.UserNumberId == userNumberId)
 				.OrderByDescending(b => b.StartDate).ThenByDescending(b => b.BlockHistoryId)
 				.FirstOrDefaultAsync(ct);
@@ -149,7 +138,7 @@ namespace tHerdBackend.Services.USER
 			var block = await CurrentBlockAsync(_db.UserBlockHistories, userNumberId, ct);
 			if (block == null)
 			{
-				block = new UserBlockHistory { UserNumberId = userNumberId, Status = BlockActive, Creator = _me.UserNumberId };
+				block = new UserBlockHistory { UserNumberId = userNumberId, Status = MemberBlocks.Active, Creator = _me.UserNumberId };
 				_db.UserBlockHistories.Add(block);
 			}
 			else
@@ -158,7 +147,7 @@ namespace tHerdBackend.Services.USER
 			}
 			block.Reason = form.BlockReason!.Trim();
 			block.Scope = string.IsNullOrWhiteSpace(form.BlockScope) ? null : form.BlockScope.Trim();
-			block.StartDate = form.BlockStartDate ?? Today();
+			block.StartDate = form.BlockStartDate ?? MemberBlocks.Today;
 			block.EndDate = form.BlockEndDate;
 			block.RevisedDate = TaiwanTime.Now;
 		}
@@ -166,15 +155,15 @@ namespace tHerdBackend.Services.USER
 		/// <summary>取消黑名單：到今天為止；還沒開始的結束日不能早於開始日，就停在開始日那天</summary>
 		private async Task CloseBlocksAsync(int userNumberId, CancellationToken ct)
 		{
-			var today = Today();
+			var today = MemberBlocks.Today;
 			var active = await _db.UserBlockHistories
-				.Where(b => b.UserNumberId == userNumberId && b.Status == BlockActive)
+				.Where(b => b.UserNumberId == userNumberId && b.Status == MemberBlocks.Active)
 				.ToListAsync(ct);
 			foreach (var block in active)
 			{
 				var lastDay = block.StartDate > today ? block.StartDate : today;
 				if (block.EndDate == null || block.EndDate > lastDay) block.EndDate = lastDay;
-				block.Status = BlockClosed;
+				block.Status = MemberBlocks.Closed;
 				block.Reviser = _me.UserNumberId;
 				block.RevisedDate = TaiwanTime.Now;
 			}
