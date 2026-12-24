@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using tHerdBackend.Core.DTOs.ORD;
 using tHerdBackend.Core.DTOs.SUP.Logistics;
 using tHerdBackend.Infra.Models;
+using tHerdBackend.Services.SUP;
 
 namespace tHerdBackend.Services.ORD
 {
@@ -19,23 +20,21 @@ namespace tHerdBackend.Services.ORD
 			_settings = settings.Value;
 		}
 
-		public Task<List<ShippingOptionDto>> ListAsync(CancellationToken ct = default)
+		public async Task<List<ShippingOptionDto>> ListAsync(CancellationToken ct = default)
 		{
 			var ids = _settings.CheckoutLogisticsIds.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
 				.Select(id => int.Parse(id, CultureInfo.InvariantCulture)).ToList();
-			return _db.SupLogistics.AsNoTracking()
+			var logistics = await _db.SupLogistics.AsNoTracking().Include(l => l.SupLogisticsRates)
 				.Where(l => ids.Contains(l.LogisticsId) && l.IsActive)
 				.OrderBy(l => l.LogisticsId)
-				.Select(l => new ShippingOptionDto
-				{
-					LogisticsId = l.LogisticsId,
-					LogisticsName = l.LogisticsName,
-					ShippingMethod = l.ShippingMethod,
-					Rates = l.SupLogisticsRates.Where(r => r.IsActive)
-						.OrderBy(r => r.WeightMin)
-						.Select(r => new ShippingRateDto(r.WeightMin, r.WeightMax, r.ShippingFee)).ToList()
-				})
 				.ToListAsync(ct);
+			return logistics.ConvertAll(l => new ShippingOptionDto
+			{
+				LogisticsId = l.LogisticsId,
+				LogisticsName = l.LogisticsName,
+				ShippingMethod = l.ShippingMethod,
+				Rates = l.SupLogisticsRates.ToShippingRates()
+			});
 		}
 	}
 }

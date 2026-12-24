@@ -197,21 +197,29 @@ namespace tHerdBackend.Tests.Support
 		#region 訂單
 
 		/// <summary>運費固定的配送方式</summary>
-		public async Task<int> LogisticsAsync()
-		{
-			var logistics = new SupLogistic { ShippingMethod = "宅配", LogisticsName = $"測試物流{Next()}", IsActive = true, CreatedDate = TaiwanTime.Now };
-			logistics.SupLogisticsRates.Add(new SupLogisticsRate { WeightMin = 0, ShippingFee = ShippingFee, IsActive = true });
-			return (await SaveAsync(logistics)).LogisticsId;
-		}
+		public Task<int> LogisticsAsync() => LogisticsAsync((0, null, ShippingFee, true));
 
-		public async Task<OrderDraft> DraftAsync(int member, string? couponCode = null, decimal? expectedTotal = null, params (int SkuId, int Qty)[] items) => new()
+		public async Task<int> LogisticsAsync(params (decimal Min, decimal? Max, decimal Fee, bool IsActive)[] rates)
+			=> (await SaveAsync(new SupLogistic
+			{
+				ShippingMethod = "宅配",
+				LogisticsName = $"測試物流{Next()}",
+				IsActive = true,
+				CreatedDate = TaiwanTime.Now,
+				SupLogisticsRates = rates.Select(r => new SupLogisticsRate { WeightMin = r.Min, WeightMax = r.Max, ShippingFee = r.Fee, IsActive = r.IsActive }).ToList()
+			})).LogisticsId;
+
+		public async Task<OrderDraft> DraftAsync(int member, string? couponCode = null, decimal? expectedTotal = null, params (int SkuId, int Qty)[] items)
+			=> Draft(member, await LogisticsAsync(), couponCode, expectedTotal, items);
+
+		public OrderDraft Draft(int member, int logisticsId, string? couponCode = null, decimal? expectedTotal = null, params (int SkuId, int Qty)[] items) => new()
 		{
 			UserNumberId = member,
 			Items = items.Select(i => new OrderItemDto { SkuId = i.SkuId, Quantity = i.Qty }).ToList(),
 			ReceiverName = "測試收件人",
 			ReceiverPhone = "0900000000",
 			ReceiverAddress = "測試地址",
-			LogisticsId = await LogisticsAsync(),
+			LogisticsId = logisticsId,
 			CouponCode = couponCode,
 			ExpectedTotal = expectedTotal,
 			StockUserId = AuditInfoDto.SystemUserId

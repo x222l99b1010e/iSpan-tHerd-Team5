@@ -195,12 +195,9 @@
             </div>
             <div class="summary-row mb-0">
               <span>運費</span>
-              <span v-if="amount.shippingError" class="text-danger">無法計算</span>
+              <span v-if="amount.shippingError" class="text-danger">不能寄送</span>
               <span v-else-if="amount.shippingFee === 0" class="text-success">免運</span>
               <span v-else>{{ formatPrice(amount.shippingFee) }}</span>
-            </div>
-            <div v-if="amount.shippingError" class="text-danger small mt-1" role="alert">
-              {{ amount.shippingError }}
             </div>
 
             <div v-if="amount.needMoreForFreeShipping > 0" class="free-shipping-hint mt-2 mb-3">
@@ -227,17 +224,22 @@
               <label for="logistics" class="fw-bold mb-2">配送方式</label>
               <select
                 id="logistics"
-                class="form-select mb-3"
+                class="form-select"
+                :class="{ 'is-invalid': amount.shippingError }"
+                aria-describedby="logistics-error"
                 :value="cart.logisticsId"
                 :disabled="locked"
                 @change="load({ logistics: Number($event.target.value) })"
               >
-                <option v-for="l in cart.logistics" :key="l.logisticsId" :value="l.logisticsId">
-                  {{ l.name }}
+                <option v-for="l in cart.logistics" :key="l.logisticsId" :value="l.logisticsId" :disabled="!l.canShip">
+                  {{ l.name }}{{ l.canShip ? '' : '｜不能寄這個重量' }}
                 </option>
               </select>
+              <div v-if="amount.shippingError" id="logistics-error" class="text-danger small mt-1" role="alert">
+                {{ amount.shippingError }}
+              </div>
 
-              <div class="d-flex justify-content-between align-items-center mb-2">
+              <div class="d-flex justify-content-between align-items-center mt-3 mb-2">
                 <span class="fw-bold">收件人資訊</span>
                 <button
                   v-if="isDev"

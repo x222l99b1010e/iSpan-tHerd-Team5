@@ -32,7 +32,7 @@
             <tbody>
               <tr v-for="rate in option.rates" :key="rate.weightMin">
                 <td>{{ rate.weightMax == null ? `${rate.weightMin} 公斤以上` : `${rate.weightMin}～${rate.weightMax} 公斤` }}</td>
-                <td class="text-end">{{ formatPrice(rate.fee) }}</td>
+                <td class="text-end">{{ rate.fee == null ? '不能寄送' : formatPrice(rate.fee) }}</td>
               </tr>
             </tbody>
           </table>
@@ -64,7 +64,7 @@
         </div>
         <p class="result" aria-live="polite">
           <template v-if="fee != null">運費 <strong>{{ formatPrice(fee) }}</strong></template>
-          <span v-else class="text-muted">{{ weight > 0 ? '這種配送方式送不了這麼重的包裹' : '輸入重量就會算出運費' }}</span>
+          <span v-else class="text-muted">{{ weight > 0 ? '這種配送方式不能寄這個重量的包裹' : '輸入重量就會算出運費' }}</span>
         </p>
         <p class="text-muted small mb-0">結帳時會用購物車裡商品的重量計算，不用自己填。</p>
       </section>
@@ -104,7 +104,7 @@ load()
 
 const nameOf = (option) => `${option.logisticsName}（${option.shippingMethod}）`
 
-/** 和結帳一樣，取裝得下的最小一級；各級之間有空隙（例如 5～5.1 公斤），所以不看下限 */
+/** 和結帳一樣，取裝得下的最小一級；各級之間有空隙（例如 5～5.1 公斤），所以不看下限。那一級停用時沒有運費，就是不能寄 */
 const fee = computed(() => {
   if (!selected.value || !(weight.value > 0)) return null
   const limitOf = (rate) => rate.weightMax ?? Infinity

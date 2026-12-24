@@ -26,7 +26,6 @@ namespace tHerdBackend.Services.SUP
 			services.AddScoped<IBrandLayoutService, BrandLayoutService>();
 
 			// 註冊 Repository
-			services.AddScoped<IShippingFeeRepository, ShippingFeeRepository>();
 			services.AddScoped<IBrandCatalogRepository, BrandCatalogRepository>();
 
 			services.AddScoped<ISysAssetFileService, SysAssetFileService>();

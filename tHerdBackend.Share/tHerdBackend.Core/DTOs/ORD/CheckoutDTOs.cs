@@ -28,7 +28,8 @@ namespace tHerdBackend.Core.DTOs.ORD
 		public int LogisticsId { get; set; }
 	}
 
-	public record CartLogisticsDto(int LogisticsId, string Name);
+	/// <param name="CanShip">能不能寄購物車現在的總重</param>
+	public record CartLogisticsDto(int LogisticsId, string Name, bool CanShip);
 
 	/// <summary>購物車的金額。結帳時用同一支計算，兩邊不會不一樣</summary>
 	public class CartAmountDto

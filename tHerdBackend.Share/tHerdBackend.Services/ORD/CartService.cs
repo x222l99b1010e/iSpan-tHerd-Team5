@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using tHerdBackend.Core.DTOs.Common;
 using tHerdBackend.Core.DTOs.ORD;
+using tHerdBackend.Core.DTOs.SUP.Logistics;
 using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Interfaces.ORD;
 using tHerdBackend.Core.Utilities;
@@ -34,13 +35,7 @@ namespace tHerdBackend.Services.ORD
 
 		public async Task<CartDto> GetAsync(int userNumberId, string? couponCode, int? logisticsId, CancellationToken ct = default)
 		{
-			var logistics = await LogisticsAsync(ct);
-			var cart = new CartDto
-			{
-				Logistics = logistics,
-				LogisticsId = logistics.Find(l => l.LogisticsId == logisticsId)?.LogisticsId ?? logistics.FirstOrDefault()?.LogisticsId ?? 0
-			};
-
+			var cart = new CartDto();
 			var rows = await ItemsOf(userNumberId).AsNoTracking()
 				.OrderBy(i => i.CartItemId)
 				.Select(i => new { i.CartItemId, SkuId = i.SkuId!.Value, i.Qty })
@@ -69,6 +64,12 @@ namespace tHerdBackend.Services.ORD
 					DisabledReason = sku.WhyNot(r.Qty)
 				};
 			});
+
+			var sellable = rows.Select(r => (Sku: skus[r.SkuId], r.Qty)).Where(x => x.Sku.WhyNot(x.Qty) == null);
+			cart.Logistics = await LogisticsAsync(SkuSale.Kilograms(sellable), ct);
+			// 會員選過的就照選的，不能寄也留著並說明原因；還沒選過時挑第一個能寄的
+			var chosen = cart.Logistics.Find(l => l.LogisticsId == logisticsId) ?? cart.Logistics.Find(l => l.CanShip) ?? cart.Logistics.FirstOrDefault();
+			cart.LogisticsId = chosen?.LogisticsId ?? 0;
 
 			var amount = await _calculation.CalculateAsync(userNumberId,
 				rows.ConvertAll(r => new OrderItemDto { SkuId = r.SkuId, Quantity = r.Qty }), couponCode, cart.LogisticsId, ct);
@@ -118,8 +119,8 @@ namespace tHerdBackend.Services.ORD
 		private IQueryable<OrdShoppingCartItem> ItemsOf(int userNumberId)
 			=> _db.OrdShoppingCartItems.Where(i => i.Cart.UserNumberId == userNumberId && i.SkuId != null);
 
-		private async Task<List<CartLogisticsDto>> LogisticsAsync(CancellationToken ct)
-			=> (await _shipping.ListAsync(ct)).ConvertAll(l => new CartLogisticsDto(l.LogisticsId, $"{l.ShippingMethod}（{l.LogisticsName}）"));
+		private async Task<List<CartLogisticsDto>> LogisticsAsync(decimal kilograms, CancellationToken ct)
+			=> (await _shipping.ListAsync(ct)).ConvertAll(l => new CartLogisticsDto(l.LogisticsId, $"{l.ShippingMethod}（{l.LogisticsName}）", ShippingRateDto.FeeFor(l.Rates, kilograms) != null));
 
 		#endregion
 
@@ -129,7 +130,7 @@ namespace tHerdBackend.Services.ORD
 		{
 			if (request.CartItems is not { Count: > 0 } seen) throw new UserFacingException("購物車是空的");
 			var (name, phone, address) = CheckReceiver(request);
-			if ((await LogisticsAsync(ct)).All(l => l.LogisticsId != request.LogisticsId)) throw new UserFacingException("請選擇配送方式");
+			if ((await _shipping.ListAsync(ct)).All(l => l.LogisticsId != request.LogisticsId)) throw new UserFacingException("請選擇配送方式");
 
 			return await _db.InTransactionAsync(async () =>
 			{

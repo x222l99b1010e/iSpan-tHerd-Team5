@@ -78,6 +78,7 @@
                 if (!response.ok) return tHerd.error('運費讀取失敗，請稍後再試');
                 row.child(await response.text()).show();
                 row.child().attr('data-logistics-id', id);
+                tHerd.help(row.child()[0]);
             }
 
             function refresh(result) {

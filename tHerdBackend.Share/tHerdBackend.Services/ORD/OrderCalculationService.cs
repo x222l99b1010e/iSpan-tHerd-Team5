@@ -63,14 +63,10 @@ namespace tHerdBackend.Services.ORD
 			result.Subtotal = sellable.Sum(x => x.Sku.Price * x.Qty);
 			await ApplyDiscountAsync(result, sellable, userNumberId, couponCode?.Trim(), ct);
 
-			// 滿額免運看折扣前的小計
-			if (result.Subtotal < FreeShippingThreshold)
-			{
-				var grams = sellable.Sum(x => x.Sku.WeightGrams * x.Qty);
-				var (fee, error) = await _rates.GetFeeAsync(grams / 1000m, logisticsId ?? DefaultLogisticsId, ct);
-				result.ShippingFee = fee;
-				result.ShippingError = error;
-			}
+			// 滿額免運看折扣前的小計。免運的訂單也要檢查這家物流能不能寄
+			var (fee, error) = await _rates.GetFeeAsync(SkuSale.Kilograms(sellable), logisticsId ?? DefaultLogisticsId, ct);
+			result.ShippingFee = result.Subtotal < FreeShippingThreshold ? fee : 0;
+			result.ShippingError = error;
 			return result;
 		}
 

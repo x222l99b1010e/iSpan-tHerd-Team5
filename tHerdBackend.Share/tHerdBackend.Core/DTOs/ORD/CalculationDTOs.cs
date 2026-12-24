@@ -33,7 +33,7 @@ namespace tHerdBackend.Core.DTOs.ORD
 
 		public decimal ShippingFee { get; set; }
 
-		/// <summary>算不出運費的原因，這時不能結帳</summary>
+		/// <summary>這種配送方式不能寄的原因，這時不能結帳。滿額免運的訂單也會有</summary>
 		public string? ShippingError { get; set; }
 
 		public decimal Total => Subtotal - Discount + ShippingFee;
