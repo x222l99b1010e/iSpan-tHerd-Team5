@@ -34,13 +34,12 @@
           </div>
         </section>
 
-        <!-- 等級 / 回饋率 / 使用推薦碼 & 領券卡 -->
+        <!-- 等級 / 使用推薦碼 & 領券卡 -->
         <section class="referral-card">
           <div class="referral-card__header">
             <div class="title">會員等級</div>
             <div class="desc">
               <span class="rank-name">{{ memberRank?.rankName || '—' }}</span>
-              <span v-if="memberRank" class="rebate">（回饋 {{ rebatePercent }}%）</span>
             </div>
           </div>
 
@@ -99,8 +98,6 @@ const removing  = ref(false)
 const fileInput = ref(null)
 
 const joinedAt = computed(() => formatDate(profile.value?.createdDate))
-// 後端給的是每消費 1 元回饋幾元，0.01 就是 1%
-const rebatePercent = computed(() => Number((memberRank.value.rebateRate * 100).toFixed(2)))
 // 一般會員不用標，員工才顯示
 const staffRoles = computed(() => me.value.roles.filter((role) => role !== 'Member').join('、'))
 
@@ -223,7 +220,6 @@ onMounted(() => {
 .referral-card .title { font-weight:700; color:#2c3e50; }
 .referral-card .desc { color:#333; }
 .rank-name { font-weight:600; }
-.rebate { color:#2f7a2a; }
 
 .referral-card__body { display:flex; justify-content:space-between; gap:16px; flex-wrap:wrap; }
 .code-box {
