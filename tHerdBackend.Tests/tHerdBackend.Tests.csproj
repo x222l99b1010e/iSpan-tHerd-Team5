@@ -20,6 +20,11 @@
 	</ItemGroup>
 
 	<ItemGroup>
+		<!-- LocalDB 只能走具名管道，預設的連線方式偶爾會被 Windows 中斷，測試就會隨機失敗 -->
+		<RuntimeHostConfigurationOption Include="Switch.Microsoft.Data.SqlClient.UseManagedNetworkingOnWindows" Value="true" />
+	</ItemGroup>
+
+	<ItemGroup>
 		<EmbeddedResource Include="Database\*.sql" />
 		<Using Include="Xunit" />
 	</ItemGroup>
