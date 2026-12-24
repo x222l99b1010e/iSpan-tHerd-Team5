@@ -80,7 +80,7 @@
                 <span asp-validation-for="TotQty"></span>
             </div>
             <div class="col-md-4">
-                <label asp-for="UserLimit" class="form-label required"></label>
+                <label asp-for="UserLimit" class="form-label required" data-help="每位會員總共可以領幾張，用掉的也算。會員生日禮優惠每年重新算，生日當月可以再領。"></label>
                 <input asp-for="UserLimit" class="form-control" type="number" min="1" step="1" />
                 <span asp-validation-for="UserLimit"></span>
             </div>

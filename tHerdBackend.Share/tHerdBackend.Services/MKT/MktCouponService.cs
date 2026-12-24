@@ -82,6 +82,14 @@ namespace tHerdBackend.Services.MKT
 			_ => null
 		};
 
+		/// <summary>已經領到上限的原因；還可以領時是 null。生日券每年重新算，其他的券領過就算。觸發程序 TRG_CouponWallet_Insert 有同樣的規則</summary>
+		private static string? WhyLimitReached(MktCoupon coupon, IReadOnlyCollection<DateTime> claimed)
+		{
+			if (KindOf(coupon.CouponName, coupon.CouponCode) == CouponKind.Birthday)
+				return claimed.Count(d => d.Year == TaiwanTime.Today.Year) >= coupon.UserLimit ? "今年的生日券您已經領過了" : null;
+			return claimed.Count >= coupon.UserLimit ? "這張優惠券您已經領過了" : null;
+		}
+
 		#endregion
 
 		#region 領券
@@ -97,12 +105,12 @@ namespace tHerdBackend.Services.MKT
 				{
 					Row = c,
 					Condition = c.Rule.DefaultCondition,
-					IsReceived = _db.UserCouponWallets.Count(w => w.CouponId == c.CouponId && w.UserNumberId == userNumberId) >= c.UserLimit
+					Claimed = _db.UserCouponWallets.Where(w => w.CouponId == c.CouponId && w.UserNumberId == userNumberId).Select(w => w.ClaimedDate).ToList()
 				})
 				.ToListAsync(ct);
 			return coupons
 				.Where(c => WhyNotEligible(c.Row.CouponName, c.Row.CouponCode, member) == null)
-				.Select(c => Fill(new MemberCouponDto(), c.Row, c.Condition, c.IsReceived))
+				.Select(c => Fill(new MemberCouponDto(), c.Row, c.Condition, WhyLimitReached(c.Row, c.Claimed) != null))
 				.OrderBy(c => c.IsReceived)
 				.ToList();
 		}
@@ -131,8 +139,8 @@ namespace tHerdBackend.Services.MKT
 				if (coupon.StartDate > now) throw new UserFacingException("這張優惠券還沒開放領取");
 				if (coupon.EndDate < now) throw new UserFacingException("這張優惠券已經過期");
 				if (WhyNotEligible(coupon.CouponName, coupon.CouponCode, await LoadMemberAsync(userNumberId, ct)) is { } reason) throw new UserFacingException(reason);
-				if (await _db.UserCouponWallets.CountAsync(w => w.CouponId == couponId && w.UserNumberId == userNumberId, ct) >= coupon.UserLimit)
-					throw new UserFacingException("這張優惠券您已經領過了");
+				var claimed = await _db.UserCouponWallets.Where(w => w.CouponId == couponId && w.UserNumberId == userNumberId).Select(w => w.ClaimedDate).ToListAsync(ct);
+				if (WhyLimitReached(coupon, claimed) is { } limit) throw new UserFacingException(limit);
 				if (coupon.LeftQty <= 0) throw new UserFacingException("這張優惠券已經被領完");
 
 				// 剩餘數量由資料庫觸發程序 TRG_CouponWallet_Insert 扣

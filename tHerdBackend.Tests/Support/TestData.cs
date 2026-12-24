@@ -163,9 +163,13 @@ namespace tHerdBackend.Tests.Support
 		public async Task<MktCoupon> OwnedCouponAsync(int member, string? threshold = null, Action<MktCoupon>? change = null)
 		{
 			var coupon = await CouponAsync(threshold, change);
-			await SaveAsync(new UserCouponWallet { UserNumberId = member, CouponId = coupon.CouponId, ClaimedDate = TaiwanTime.Now, Status = WalletCoupons.Unused });
+			await ClaimedAsync(member, coupon, TaiwanTime.Now);
 			return coupon;
 		}
+
+		/// <summary>會員在這個時間領到一張，還沒用</summary>
+		public Task ClaimedAsync(int member, MktCoupon coupon, DateTime claimed)
+			=> SaveAsync(new UserCouponWallet { UserNumberId = member, CouponId = coupon.CouponId, ClaimedDate = claimed, Status = WalletCoupons.Unused });
 
 		public async Task<int> LeftQtyAsync(int couponId)
 		{

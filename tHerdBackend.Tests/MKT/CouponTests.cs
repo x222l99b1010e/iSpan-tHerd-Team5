@@ -72,11 +72,37 @@ namespace tHerdBackend.Tests.MKT
 		public async Task 生日券只限生日當月領取()
 		{
 			var today = TaiwanTime.Today;
-			var coupon = await _data.CouponAsync(change: c => c.CouponName = "會員生日禮優惠");
+			var coupon = await BirthdayCouponAsync();
 
 			await AssertClaimableAsync(await _data.MemberAsync(m => m.BirthDate = new DateTime(1990, today.Month, 1)), coupon, true);
 			await AssertClaimableAsync(await _data.MemberAsync(m => m.BirthDate = new DateTime(1990, today.AddMonths(1).Month, 1)), coupon, false);
 			await AssertClaimableAsync(await _data.MemberAsync(), coupon, false);
+		}
+
+		[Fact]
+		public async Task 生日券每年可以再領一張()
+		{
+			var member = await _data.MemberAsync(m => m.BirthDate = new DateTime(1990, TaiwanTime.Today.Month, 1));
+			var coupon = await BirthdayCouponAsync();
+			await _data.ClaimedAsync(member, coupon, TaiwanTime.Now.AddYears(-1));
+
+			Assert.False(await IsReceivedAsync(member, coupon));
+			await ClaimAsync(member, coupon);
+
+			Assert.True(await IsReceivedAsync(member, coupon));
+			await AssertCannotClaimAsync(member, coupon, "今年的生日券");
+			Assert.Equal(2, (await _data.WalletAsync(coupon.CouponId)).Count(w => w.UserNumberId == member));
+		}
+
+		[Fact]
+		public async Task 一般的券去年領過今年也不能再領()
+		{
+			var member = await _data.MemberAsync();
+			var coupon = await _data.CouponAsync();
+			await _data.ClaimedAsync(member, coupon, TaiwanTime.Now.AddYears(-1));
+
+			Assert.True(await IsReceivedAsync(member, coupon));
+			await AssertCannotClaimAsync(member, coupon, "已經領過");
 		}
 
 		[Fact]
@@ -220,6 +246,20 @@ namespace tHerdBackend.Tests.MKT
 			}
 			if (canClaim) await ClaimAsync(member, coupon);
 			else await Assert.ThrowsAsync<UserFacingException>(() => ClaimAsync(member, coupon));
+		}
+
+		/// <summary>優惠券名稱不能重複，生日券整個測試只有一張</summary>
+		private async Task<MktCoupon> BirthdayCouponAsync()
+		{
+			const string name = "會員生日禮優惠";
+			await using var scope = database.NewScope();
+			return scope.Db.MktCoupons.SingleOrDefault(c => c.CouponName == name) ?? await _data.CouponAsync(change: c => c.CouponName = name);
+		}
+
+		private async Task<bool> IsReceivedAsync(int member, MktCoupon coupon)
+		{
+			await using var scope = database.NewScope();
+			return (await scope.Get<IMktCouponService>().GetClaimableAsync(member)).Single(c => c.CouponId == coupon.CouponId).IsReceived;
 		}
 
 		private async Task<int> PlayedAsync(int score, int daysAgo)
