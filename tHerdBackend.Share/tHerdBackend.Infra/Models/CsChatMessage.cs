@@ -45,6 +45,11 @@ public partial class CsChatMessage
     /// </summary>
     public DateTime CreatedDate { get; set; }
 
+    /// <summary>
+    /// 回這句話的客服（員工編號），客人說的話是空白
+    /// </summary>
+    public int? StaffId { get; set; }
+
     public virtual CsFaq Faq { get; set; }
 
     public virtual CsAutoReplyRule Rule { get; set; }

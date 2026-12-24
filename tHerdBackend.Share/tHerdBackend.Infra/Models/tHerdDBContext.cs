@@ -1047,6 +1047,7 @@ public partial class tHerdDBContext : DbContext
             entity.Property(e => e.RuleId).HasComment("套用的規則（可空）");
             entity.Property(e => e.SenderType).HasComment("0=使用者、1=機器人、2=客服");
             entity.Property(e => e.SessionId).HasComment("所屬會話");
+            entity.Property(e => e.StaffId).HasComment("回這句話的客服（員工編號），客人說的話是空白");
 
             entity.HasOne(d => d.Faq).WithMany(p => p.CsChatMessages)
                 .HasForeignKey(d => d.FaqId)
@@ -1081,6 +1082,7 @@ public partial class tHerdDBContext : DbContext
                 .HasComment("建立時間");
             entity.Property(e => e.LastFaqId).HasComment("最近推送的 FAQ（可空）");
             entity.Property(e => e.RevisedDate).HasComment("異動時間");
+            entity.Property(e => e.StaffId).HasComment("處理這段對話的客服（員工編號），空白是還沒有人接");
             entity.Property(e => e.Status).HasComment("1=機器人、2=已轉人工、3=已關閉");
             entity.Property(e => e.UserId).HasComment("會員ID（可空）");
 

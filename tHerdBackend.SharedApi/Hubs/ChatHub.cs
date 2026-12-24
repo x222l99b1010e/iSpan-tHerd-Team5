@@ -19,11 +19,14 @@ namespace tHerdBackend.SharedApi.Hubs
 		/// <summary>給客人：有沒有客服在線上</summary>
 		Task StaffOnlineChanged(bool isOnline);
 
-		/// <summary>給客服：某段對話有新訊息</summary>
-		Task RoomChanged(ChatRoomDto room, ChatMessageDto message);
+		/// <summary>給客服：某段對話有新訊息，或是換人處理（沒有訊息）</summary>
+		Task RoomChanged(ChatRoomDto room, ChatStaffMessageDto? message);
 
 		/// <summary>給客服：客人上線或離線</summary>
 		Task RoomOnlineChanged(int sessionId, bool isOnline);
+
+		/// <summary>給客服：某位客服上線或離線</summary>
+		Task ColleagueOnlineChanged(int staffId, bool isOnline);
 	}
 
 	/// <summary>
@@ -49,12 +52,13 @@ namespace tHerdBackend.SharedApi.Hubs
 
 		private sealed class Connection
 		{
-			public bool IsStaff { get; init; }
+			/// <summary>客服的員工編號；客人是 null</summary>
+			public int? StaffId { get; init; }
 			public int? UserId { get; init; }
 			public int? SessionId { get; set; }
 
 			/// <summary>這位客人所有分頁共用的代號；訪客還沒說話時沒有</summary>
-			public string? Customer => IsStaff ? null : CustomerKey(UserId, SessionId);
+			public string? Customer => StaffId != null ? null : CustomerKey(UserId, SessionId);
 		}
 
 		private readonly ChatSessionService _sessions;
@@ -90,12 +94,13 @@ namespace tHerdBackend.SharedApi.Hubs
 
 			await Groups.AddToGroupAsync(Context.ConnectionId, CustomerGroup);
 			await JoinAsync(state);
-			return new ChatOpenedDto(_presence.IsStaffOnline, sessionId is { } id ? await _sessions.GetMessagesAsync(id, Context.ConnectionAborted) : []);
+			var messages = sessionId is { } id ? await _sessions.GetMessagesAsync(id, Context.ConnectionAborted) : [];
+			return new ChatOpenedDto(_presence.Staff.Any, messages.ConvertAll(m => m.ForCustomer()));
 		});
 
 		public Task<ApiResponse<ChatSentDto>> Send(string? text) => RunAsync(async () =>
 		{
-			if (State is not { IsStaff: false } state) throw new UserFacingException("聊天室還沒準備好，請重新整理");
+			if (State is not { StaffId: null } state) throw new UserFacingException("聊天室還沒準備好，請重新整理");
 			var message = CheckText(text);
 			var source = state.UserId is { } member ? $"member-{member}" : Context.GetHttpContext()?.Connection.RemoteIpAddress?.ToString() ?? "";
 			using var lease = SendLimit.AttemptAcquire(source);
@@ -107,16 +112,16 @@ namespace tHerdBackend.SharedApi.Hubs
 			state.SessionId = sessionId;
 			if (isNewCustomer) await JoinAsync(state);
 
-			await Clients.OthersInGroup(state.Customer!).ReceiveMessage(saved);
+			await Clients.OthersInGroup(state.Customer!).ReceiveMessage(saved.ForCustomer());
 			await Clients.Group(StaffGroup).RoomChanged(await GetRoomAsync(sessionId), saved);
-			return new ChatSentDto(saved, state.UserId == null ? _tickets.Protect(sessionId.ToString()) : null);
+			return new ChatSentDto(saved.ForCustomer(), state.UserId == null ? _tickets.Protect(sessionId.ToString()) : null);
 		});
 
 		private async Task JoinAsync(Connection state)
 		{
 			if (state.Customer is not { } customer) return;
 			await Groups.AddToGroupAsync(Context.ConnectionId, customer);
-			if (_presence.AddCustomer(customer) && state.SessionId is { } sessionId) await Clients.Group(StaffGroup).RoomOnlineChanged(sessionId, true);
+			if (_presence.Customers.Add(customer) && state.SessionId is { } sessionId) await Clients.Group(StaffGroup).RoomOnlineChanged(sessionId, true);
 		}
 
 		private async Task<int?> ReadTicketAsync(string? ticket)
@@ -139,38 +144,52 @@ namespace tHerdBackend.SharedApi.Hubs
 		#region 客服
 
 		/// <summary>進入客服模式，拿到最近的對話</summary>
-		public Task<ApiResponse<List<ChatRoomDto>>> OpenStaff() => RunAsync(async () =>
+		public Task<ApiResponse<ChatStaffOpenedDto>> OpenStaff() => RunAsync(async () =>
 		{
 			if (State != null) throw new UserFacingException("聊天室已經開了");
-			if (Context.User?.HasClaim(c => c.Type == ChatCodes.StaffClaim) != true) throw new UserFacingException("聊天室沒有認出客服身分，請從後台的「即時客服」進入");
+			if (Context.User?.HasClaim(c => c.Type == ChatCodes.StaffClaim) != true || CurrentUserId is not { } staffId) throw new UserFacingException("聊天室沒有認出客服身分，請從後台的「即時客服」進入");
 
-			Context.Items[StateKey] = new Connection { IsStaff = true };
+			Context.Items[StateKey] = new Connection { StaffId = staffId };
 			await Groups.AddToGroupAsync(Context.ConnectionId, StaffGroup);
-			if (_presence.AddStaff(Context.ConnectionId)) await Clients.Group(CustomerGroup).StaffOnlineChanged(true);
+			if (_presence.Staff.Add(staffId)) await TellStaffOnlineAsync(staffId, true);
 
 			var rooms = await _sessions.GetRoomsAsync(Context.ConnectionAborted);
 			rooms.ForEach(MarkOnline);
-			return rooms;
+			return new ChatStaffOpenedDto(staffId, rooms);
 		});
 
-		public Task<ApiResponse<List<ChatMessageDto>>> Read(int sessionId) => RunAsync(() =>
+		public Task<ApiResponse<List<ChatStaffMessageDto>>> Read(int sessionId) => RunAsync(() =>
 		{
 			RequireStaff();
 			return _sessions.GetMessagesAsync(sessionId, Context.ConnectionAborted);
 		});
 
-		public Task<ApiResponse<ChatMessageDto>> Reply(int sessionId, string? text) => RunAsync(async () =>
+		/// <summary>接手一段對話。fromStaffId 是畫面上顯示的處理人，還沒有人接是 null</summary>
+		public Task<ApiResponse<ChatRoomDto>> Take(int sessionId, int? fromStaffId) => RunAsync(async () =>
 		{
-			RequireStaff();
-			var (userId, message) = await _sessions.AddFromStaffAsync(sessionId, CheckText(text), CancellationToken.None);
-			await Clients.Group(CustomerKey(userId, sessionId)!).ReceiveMessage(message);
-			await Clients.OthersInGroup(StaffGroup).RoomChanged(await GetRoomAsync(sessionId), message);
-			return message;
+			await _sessions.TakeAsync(sessionId, RequireStaff(), fromStaffId, CancellationToken.None);
+			var room = await GetRoomAsync(sessionId);
+			await Clients.OthersInGroup(StaffGroup).RoomChanged(room, null);
+			return room;
 		});
 
-		private void RequireStaff()
+		/// <summary>回覆，同時接手這段對話</summary>
+		public Task<ApiResponse<ChatRepliedDto>> Reply(int sessionId, int? fromStaffId, string? text) => RunAsync(async () =>
 		{
-			if (State is not { IsStaff: true }) throw new UserFacingException("聊天室沒有認出客服身分，請重新整理");
+			var (userId, message) = await _sessions.AddFromStaffAsync(sessionId, RequireStaff(), fromStaffId, CheckText(text), CancellationToken.None);
+			await Clients.Group(CustomerKey(userId, sessionId)!).ReceiveMessage(message.ForCustomer());
+			var room = await GetRoomAsync(sessionId);
+			await Clients.OthersInGroup(StaffGroup).RoomChanged(room, message);
+			return new ChatRepliedDto(room, message);
+		});
+
+		/// <summary>回傳自己的員工編號</summary>
+		private int RequireStaff() => State?.StaffId ?? throw new UserFacingException("聊天室沒有認出客服身分，請重新整理");
+
+		private async Task TellStaffOnlineAsync(int staffId, bool isOnline)
+		{
+			await Clients.Group(StaffGroup).ColleagueOnlineChanged(staffId, isOnline);
+			await Clients.Group(CustomerGroup).StaffOnlineChanged(_presence.Staff.Any);
 		}
 
 		private async Task<ChatRoomDto> GetRoomAsync(int sessionId)
@@ -180,7 +199,11 @@ namespace tHerdBackend.SharedApi.Hubs
 			return room;
 		}
 
-		private void MarkOnline(ChatRoomDto room) => room.IsOnline = _presence.IsOnline(CustomerKey(room.UserId, room.SessionId)!);
+		private void MarkOnline(ChatRoomDto room)
+		{
+			room.IsOnline = _presence.Customers.Contains(CustomerKey(room.UserId, room.SessionId)!);
+			room.IsStaffOnline = room.StaffId is { } staffId && _presence.Staff.Contains(staffId);
+		}
 
 		#endregion
 
@@ -188,11 +211,11 @@ namespace tHerdBackend.SharedApi.Hubs
 		{
 			if (State is { } state)
 			{
-				if (state.IsStaff)
+				if (state.StaffId is { } staffId)
 				{
-					if (_presence.RemoveStaff(Context.ConnectionId)) await Clients.Group(CustomerGroup).StaffOnlineChanged(false);
+					if (_presence.Staff.Remove(staffId)) await TellStaffOnlineAsync(staffId, false);
 				}
-				else if (state.Customer is { } customer && _presence.RemoveCustomer(customer))
+				else if (state.Customer is { } customer && _presence.Customers.Remove(customer))
 				{
 					// 會員可能是在別的分頁說的話，這個連線不知道是哪一段對話
 					var sessionId = state.SessionId ?? (state.UserId is { } member ? await _sessions.FindByMemberAsync(member) : null);

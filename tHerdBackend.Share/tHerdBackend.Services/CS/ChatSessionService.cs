@@ -9,12 +9,13 @@ namespace tHerdBackend.Services.CS
 {
 	/// <summary>
 	/// 即時客服的對話紀錄。會員固定同一段對話；訪客一次一段，第一句話送出時才建立。
-	/// 資料庫只有「會話」與「訊息」兩張表，沒有記是哪位客服回的
+	/// 一段對話由一位客服處理：按了接手或回覆的人就是。每句回覆都記下是誰回的
 	/// </summary>
 	public class ChatSessionService
 	{
 		private const int MaxMessages = 200;
 		private const int MaxRooms = 100;
+		private const string SessionGone = "這段對話已經不在了，請重新整理";
 
 		private readonly tHerdDBContext _db;
 
@@ -30,19 +31,20 @@ namespace tHerdBackend.Services.CS
 			=> Sessions.AnyAsync(s => s.SessionId == sessionId && s.UserId == null, ct);
 
 		/// <summary>最近的訊息，舊的在前面</summary>
-		public async Task<List<ChatMessageDto>> GetMessagesAsync(int sessionId, CancellationToken ct = default)
+		public async Task<List<ChatStaffMessageDto>> GetMessagesAsync(int sessionId, CancellationToken ct = default)
 		{
 			var messages = await _db.CsChatMessages.AsNoTracking()
 				.Where(m => m.SessionId == sessionId && m.Session.Status == ChatCodes.StatusLive)
 				.OrderByDescending(m => m.MessageId).Take(MaxMessages)
-				.Select(m => new ChatMessageDto(m.MessageId, m.SenderType == ChatCodes.SenderStaff, m.Message, m.CreatedDate))
+				.Select(m => new ChatStaffMessageDto(m.MessageId, m.SenderType == ChatCodes.SenderStaff,
+					_db.AspNetUsers.Where(u => u.UserNumberId == m.StaffId).Select(u => u.LastName + u.FirstName).FirstOrDefault(), m.Message, m.CreatedDate))
 				.ToListAsync(ct);
 			messages.Reverse();
 			return messages;
 		}
 
 		/// <summary>客人說一句話；還沒有對話就建立一段。回傳是哪一段對話</summary>
-		public async Task<(int SessionId, ChatMessageDto Message)> AddFromCustomerAsync(int? sessionId, int? userId, string text, CancellationToken ct = default)
+		public async Task<(int SessionId, ChatStaffMessageDto Message)> AddFromCustomerAsync(int? sessionId, int? userId, string text, CancellationToken ct = default)
 			=> await _db.InTransactionAsync(async () =>
 			{
 				if (sessionId == null && userId is { } member)
@@ -57,24 +59,50 @@ namespace tHerdBackend.Services.CS
 					session = new CsChatSession { UserId = userId, Channel = ChatCodes.ChannelWeb, Status = ChatCodes.StatusLive, CreatedDate = TaiwanTime.Now };
 					_db.CsChatSessions.Add(session);
 				}
-				var message = await AddAsync(session, ChatCodes.SenderCustomer, text, ct);
+				var message = await AddAsync(session, null, text, ct);
 				return (session.SessionId, message);
 			}, ct);
 
-		/// <summary>客服回一句話。回傳這段對話是哪個會員，訪客是 null</summary>
-		public async Task<(int? UserId, ChatMessageDto Message)> AddFromStaffAsync(int sessionId, string text, CancellationToken ct = default)
+		/// <summary>
+		/// 接手一段對話。fromStaffId 是畫面上看到的處理人（還沒有人接是 null）；
+		/// 按下去之前已經換成別人時不會搶過來，請對方看過再決定
+		/// </summary>
+		public async Task TakeAsync(int sessionId, int staffId, int? fromStaffId, CancellationToken ct = default)
 		{
-			var session = await Sessions.FirstOrDefaultAsync(s => s.SessionId == sessionId, ct) ?? throw new UserFacingException("這段對話已經不在了，請重新整理");
-			return (session.UserId, await AddAsync(session, ChatCodes.SenderStaff, text, ct));
+			var session = Sessions.Where(s => s.SessionId == sessionId);
+			var taken = await session.Where(s => s.StaffId == staffId || s.StaffId == fromStaffId).ExecuteUpdateAsync(set => set.SetProperty(s => s.StaffId, staffId), ct);
+			if (taken > 0) return;
+
+			if (!await session.AnyAsync(ct)) throw new UserFacingException(SessionGone);
+			throw new UserFacingException($"這段對話剛由{(await GetRoomAsync(sessionId, ct)).StaffName}接手，請再確認一次");
 		}
 
-		private async Task<ChatMessageDto> AddAsync(CsChatSession session, int sender, string text, CancellationToken ct)
+		/// <summary>客服回一句話，同時接手這段對話。回傳這段對話是哪個會員，訪客是 null</summary>
+		public Task<(int? UserId, ChatStaffMessageDto Message)> AddFromStaffAsync(int sessionId, int staffId, int? fromStaffId, string text, CancellationToken ct = default)
+			=> _db.InTransactionAsync(async () =>
+			{
+				await TakeAsync(sessionId, staffId, fromStaffId, ct);
+				var session = await Sessions.SingleAsync(s => s.SessionId == sessionId, ct);
+				return (session.UserId, await AddAsync(session, staffId, text, ct));
+			}, ct);
+
+		/// <summary>staffId 是 null 代表客人說的</summary>
+		private async Task<ChatStaffMessageDto> AddAsync(CsChatSession session, int? staffId, string text, CancellationToken ct)
 		{
-			var message = new CsChatMessage { Session = session, SenderType = sender, Message = text, CreatedDate = TaiwanTime.Now };
+			var isStaff = staffId != null;
+			var message = new CsChatMessage
+			{
+				Session = session,
+				SenderType = isStaff ? ChatCodes.SenderStaff : ChatCodes.SenderCustomer,
+				StaffId = staffId,
+				Message = text,
+				CreatedDate = TaiwanTime.Now
+			};
 			session.RevisedDate = message.CreatedDate;
 			_db.CsChatMessages.Add(message);
 			await _db.SaveChangesAsync(ct);
-			return new ChatMessageDto(message.MessageId, sender == ChatCodes.SenderStaff, text, message.CreatedDate);
+			var staffName = isStaff ? await _db.AspNetUsers.Where(u => u.UserNumberId == staffId).Select(u => u.LastName + u.FirstName).FirstOrDefaultAsync(ct) : null;
+			return new ChatStaffMessageDto(message.MessageId, isStaff, staffName, text, message.CreatedDate);
 		}
 
 		/// <summary>最近有說話的對話，最新的在前面</summary>
@@ -95,7 +123,9 @@ namespace tHerdBackend.Services.CS
 					Waiting = s.CsChatMessages.Count(m => m.SenderType == ChatCodes.SenderCustomer
 						&& m.MessageId > (s.CsChatMessages.Where(x => x.SenderType == ChatCodes.SenderStaff).Max(x => (int?)x.MessageId) ?? 0)),
 					LastMessage = s.CsChatMessages.OrderByDescending(m => m.MessageId).Select(m => m.Message).FirstOrDefault(),
-					LastTime = s.RevisedDate ?? s.CreatedDate
+					LastTime = s.RevisedDate ?? s.CreatedDate,
+					s.StaffId,
+					StaffName = _db.AspNetUsers.Where(u => u.UserNumberId == s.StaffId).Select(u => u.LastName + u.FirstName).FirstOrDefault()
 				})
 				.ToListAsync(ct);
 			return rows.ConvertAll(s => new ChatRoomDto
@@ -105,7 +135,9 @@ namespace tHerdBackend.Services.CS
 				Name = s.UserId is not { } userId ? $"訪客 {s.SessionId}" : string.IsNullOrWhiteSpace(s.Name) ? $"會員 {userId}" : s.Name,
 				WaitingCount = s.Waiting,
 				LastMessage = s.LastMessage,
-				LastTime = s.LastTime
+				LastTime = s.LastTime,
+				StaffId = s.StaffId,
+				StaffName = s.StaffName
 			});
 		}
 

@@ -45,6 +45,11 @@ public partial class CsChatSession
     /// </summary>
     public DateTime? RevisedDate { get; set; }
 
+    /// <summary>
+    /// 處理這段對話的客服（員工編號），空白是還沒有人接
+    /// </summary>
+    public int? StaffId { get; set; }
+
     public virtual ICollection<CsChatMessage> CsChatMessages { get; set; } = new List<CsChatMessage>();
 
     public virtual CsFaq LastFaq { get; set; }
