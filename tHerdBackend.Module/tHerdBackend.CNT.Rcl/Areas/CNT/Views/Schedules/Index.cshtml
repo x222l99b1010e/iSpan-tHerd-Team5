@@ -48,7 +48,7 @@
                     <th>動作</th>
                     <th>文章</th>
                     <th>文章狀態</th>
-                    <th data-help="失敗：時間到的時候文章在回收桶、沒有任何內容，或系統連續 10 分鐘無法處理。改個時間就會重新排入。">執行狀態</th>
+                    <th data-help="失敗的會在下面寫原因。處理好之後改個時間，就會重新排入。">執行狀態</th>
                     <th>操作</th>
                 </tr>
             </thead>
@@ -80,7 +80,10 @@
                             : `<a class="cell-link" data-return href="${EDIT_ARTICLE}/${row.pageId}">${tHerd.escapeHtml(title)}</a>`
                     },
                     { data: 'pageStatus', orderable: false, render: status => ARTICLE[status] },
-                    { data: 'status', render: status => STATUS[status] || badge('danger', '失敗') },
+                    {
+                        data: 'status',
+                        render: (status, type, row) => (STATUS[status] || badge('danger', '失敗')) + (type === 'display' && row.failReason ? `<div class="small text-muted text-wrap">${tHerd.escapeHtml(row.failReason)}</div>` : '')
+                    },
                     { data: 'canEdit', orderable: false, render: (canEdit, type) => tHerd.cell.buttons(canEdit ? ['edit', 'remove'] : ['remove'])(canEdit, type) }
                 ]
             });

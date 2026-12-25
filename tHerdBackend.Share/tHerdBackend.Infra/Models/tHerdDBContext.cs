@@ -912,6 +912,9 @@ public partial class tHerdDBContext : DbContext
                 .IsRequired()
                 .HasMaxLength(50)
                 .HasComment("排程動作");
+            entity.Property(e => e.FailReason)
+                .HasMaxLength(200)
+                .HasComment("排程失敗的原因，其他狀態是空白");
             entity.Property(e => e.PageId).HasComment("頁面 ID");
             entity.Property(e => e.ScheduledDate).HasComment("排程時間");
             entity.Property(e => e.Status)

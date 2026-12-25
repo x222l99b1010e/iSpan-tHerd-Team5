@@ -92,7 +92,8 @@ namespace tHerdBackend.Services.CNT
 			PageStatus = s.Page.Status,
 			ActionType = s.ActionType,
 			ScheduledDate = s.ScheduledDate,
-			Status = s.Status
+			Status = s.Status,
+			FailReason = s.FailReason
 		});
 
 		public async Task<ScheduleFormDto?> GetFormAsync(int? id, int? pageId, CancellationToken ct = default)
@@ -172,6 +173,7 @@ namespace tHerdBackend.Services.CNT
 				schedule.ActionType = form.ActionType;
 				schedule.ScheduledDate = at;
 				schedule.Status = ScheduleCodes.Pending;
+				schedule.FailReason = null;
 				await _db.SaveChangesAsync(ct);
 
 				var message = $"{at:yyyy/MM/dd HH:mm} 會自動{ScheduleCodes.ActionText(form.ActionType)}這篇文章";
@@ -212,7 +214,7 @@ namespace tHerdBackend.Services.CNT
 			foreach (var item in due)
 			{
 				// 待執行換成執行中只有一個人會成功，兩台主機不會同時處理同一筆
-				if (await SetStatusAsync(item.ScheduleId, ScheduleCodes.Pending, ScheduleCodes.Running, ct) == 0) continue;
+				if (await StartAsync(item.ScheduleId, ct) == 0) continue;
 				_db.ChangeTracker.Clear();
 				try
 				{
@@ -221,14 +223,18 @@ namespace tHerdBackend.Services.CNT
 				catch (Exception ex) when (ex is not OperationCanceledException)
 				{
 					_logger.LogError(ex, "文章排程 {ScheduleId} 執行失敗", item.ScheduleId);
-					var next = now - item.ScheduledDate > RetryWindow ? ScheduleCodes.Failed : ScheduleCodes.Pending;
-					await SetStatusAsync(item.ScheduleId, ScheduleCodes.Running, next, CancellationToken.None);
+					var reason = now - item.ScheduledDate > RetryWindow ? $"執行時系統出錯，過了預定時間 {RetryWindow.TotalMinutes:0} 分鐘仍沒有成功" : null;
+					await _db.CntSchedules.Where(s => s.ScheduleId == item.ScheduleId && s.Status == ScheduleCodes.Running)
+						.ExecuteUpdateAsync(set => set
+							.SetProperty(s => s.Status, reason == null ? ScheduleCodes.Pending : ScheduleCodes.Failed)
+							.SetProperty(s => s.FailReason, reason), CancellationToken.None);
 				}
 			}
 		}
 
-		private Task<int> SetStatusAsync(int id, string from, string to, CancellationToken ct)
-			=> _db.CntSchedules.Where(s => s.ScheduleId == id && s.Status == from).ExecuteUpdateAsync(set => set.SetProperty(s => s.Status, to), ct);
+		private Task<int> StartAsync(int id, CancellationToken ct)
+			=> _db.CntSchedules.Where(s => s.ScheduleId == id && s.Status == ScheduleCodes.Pending)
+				.ExecuteUpdateAsync(set => set.SetProperty(s => s.Status, ScheduleCodes.Running), ct);
 
 		private Task<bool> RunAsync(int id, CancellationToken ct)
 			=> _db.InTransactionAsync(async () =>
@@ -237,6 +243,7 @@ namespace tHerdBackend.Services.CNT
 				var page = await _db.CntPages.FromSql($"SELECT * FROM CNT_Page WITH (UPDLOCK) WHERE PageId = {schedule.PageId}").FirstAsync(ct);
 				var problem = await ApplyAsync(page, schedule.ActionType, ct);
 				schedule.Status = problem == null ? ScheduleCodes.Done : ScheduleCodes.Failed;
+				schedule.FailReason = problem;
 				await _db.SaveChangesAsync(ct);
 				if (problem == null) _logger.LogInformation("文章 {PageId} 已照排程{Action}", page.PageId, ScheduleCodes.ActionText(schedule.ActionType));
 				else _logger.LogWarning("文章 {PageId} 的排程 {ScheduleId} 沒有執行：{Problem}", page.PageId, id, problem);
@@ -246,19 +253,19 @@ namespace tHerdBackend.Services.CNT
 		/// <summary>換文章狀態；不能執行時回傳原因。已經是目標狀態就不用做事</summary>
 		private async Task<string?> ApplyAsync(CntPage page, string action, CancellationToken ct)
 		{
-			if (page.IsDeleted || page.Status == ArticleCodes.Trashed) return "文章在回收桶";
+			if (page.IsDeleted || page.Status == ArticleCodes.Trashed) return "執行時文章在回收桶";
 			switch (action)
 			{
 				case ScheduleCodes.Publish:
 					if (page.Status == ArticleCodes.Published) return null;
-					if (!await _db.HasContentAsync(page.PageId, ct)) return "文章沒有內容";
+					if (!await _db.HasContentAsync(page.PageId, ct)) return "執行時文章沒有內容";
 					page.SetStatus(ArticleCodes.Published, TaiwanTime.Now);
 					return null;
 				case ScheduleCodes.Unpublish:
 					if (page.Status == ArticleCodes.Published) page.SetStatus(ArticleCodes.Archived, TaiwanTime.Now);
 					return null;
 				default:
-					return "不支援的動作";
+					return "不支援的動作，請改選發布或下架";
 			}
 		}
 
