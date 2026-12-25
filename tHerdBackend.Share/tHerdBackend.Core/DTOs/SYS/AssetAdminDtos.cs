@@ -8,9 +8,11 @@ namespace tHerdBackend.Core.DTOs.SYS
 		public const string All = "all";
 		public const string Active = "active";
 		public const string Inactive = "inactive";
+		public const string Trash = "trash";
 
+		/// <summary>「全部」不含回收桶</summary>
 		public static readonly IReadOnlyList<(string Value, string Text)> Tabs =
-			[(All, "全部"), (Active, "啟用"), (Inactive, "停用")];
+			[(All, "全部"), (Active, "啟用"), (Inactive, "停用"), (Trash, "回收桶")];
 
 		public string? Tab { get; set; }
 		public string? Keyword { get; set; }
@@ -27,9 +29,13 @@ namespace tHerdBackend.Core.DTOs.SYS
 		public string? MimeType { get; set; }
 		public string? Caption { get; set; }
 		public string Size { get; set; } = string.Empty;
+
+		/// <summary>所在的資料夾；空白是資料夾已經不在了</summary>
 		public string Folder { get; set; } = string.Empty;
 		public DateTime CreatedDate { get; set; }
+		public DateTime? RevisedDate { get; set; }
 		public bool IsActive { get; set; }
+		public bool IsDeleted { get; set; }
 
 		/// <summary>正在使用這個檔案的地方，例如「商品 2」</summary>
 		public List<string> Usages { get; set; } = new();

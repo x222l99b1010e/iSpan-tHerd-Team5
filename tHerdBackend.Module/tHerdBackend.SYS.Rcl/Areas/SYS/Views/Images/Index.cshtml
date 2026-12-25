@@ -26,11 +26,12 @@
     <div class="card">
         <div class="card-header list-head">
             <h6 class="m-0" id="folderTitle">全部檔案</h6>
-            <div class="list-actions">
+            <div id="fileActions" class="list-actions">
                 <button type="button" id="btnEnable" class="btn btn-outline-secondary"><i class="fa-solid fa-check me-1"></i>啟用勾選</button>
                 <button type="button" id="btnDisable" class="btn btn-outline-secondary"><i class="fa-solid fa-ban me-1"></i>停用勾選</button>
                 <button type="button" id="btnMove" class="btn btn-outline-secondary"><i class="fa-solid fa-folder-open me-1"></i>移動勾選</button>
                 <button type="button" id="btnBulkRemove" class="btn btn-outline-danger"><i class="fa-solid fa-trash-can me-1"></i>刪除勾選</button>
+                <button type="button" id="btnRestore" class="btn btn-outline-primary d-none"><i class="fa-solid fa-rotate-left me-1"></i>還原勾選</button>
                 <button type="button" id="btnUpload" class="btn btn-primary"><i class="fa-solid fa-upload me-1"></i>上傳檔案</button>
             </div>
         </div>
@@ -43,6 +44,7 @@
                 <button type="button" id="btnSearch" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass me-1"></i>查詢</button>
             </div>
             <partial name="_ListTabs" model='("tab", AssetFilter.All, AssetFilter.Tabs.AsEnumerable())' />
+            <p id="trashNote" class="text-muted small d-none">刪除的檔案在這裡，還原後就能再選用。會員大頭貼是個人資料，刪掉後不會列在這裡，也不能還原。</p>
 
             <table id="fileTable" class="grid-select w-100">
                 <thead>
@@ -60,15 +62,18 @@
     </div>
 </div>
 
-<template id="moveTemplate">
-    <form action="@Url.Action("Move")" method="post" novalidate>
+<template id="folderTemplate">
+    <form method="post" novalidate>
         <div class="modal-body">
-            <label class="form-label" for="moveTarget">移到哪個資料夾</label>
-            <select id="moveTarget" name="folderId" class="form-select"></select>
+            <label class="form-label required" for="targetFolder"></label>
+            <select id="targetFolder" name="folderId" class="form-select" data-val="true" data-val-required="請選擇資料夾">
+                <option value="">請選擇</option>
+            </select>
+            <span class="field-validation-valid" data-valmsg-for="folderId" data-valmsg-replace="true"></span>
         </div>
         <div class="modal-footer">
             <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
-            <button type="submit" class="btn btn-primary">移動</button>
+            <button type="submit" class="btn btn-primary"></button>
         </div>
     </form>
 </template>
@@ -78,8 +83,10 @@
     <script src="~/_content/tHerdBackend.SYS.Rcl/js/sys-images.js" asp-append-version="true"></script>
     <script>
         initImagePage({
+            avatarFolder: '@AssetFolders.Avatar',
             url: {
                 list: '@Url.Action("List")', folders: '@Url.Action("Folders")', setActive: '@Url.Action("SetActive")', remove: '@Url.Action("Delete")',
+                move: '@Url.Action("Move")', restore: '@Url.Action("Restore")',
                 folderForm: '@Url.Action("FolderForm")', removeFolder: '@Url.Action("DeleteFolder")'
             }
         });

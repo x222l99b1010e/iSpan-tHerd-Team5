@@ -11,27 +11,40 @@ function initImagePage(page) {
     order: [],
     columns: [
       { data: null, orderable: false, render: tHerd.cell.check('name') },
-      { data: null, orderable: false, render: (row, type) => type === 'display' ? thumbButton(row) : '' },
+      { data: null, orderable: false, render: (row, type) => type === 'display' ? thumbCell(row) : '' },
       { data: 'name', className: 'cell-wrap', render: (name, type, row) => type === 'display' ? nameCell(row) : name },
       { data: 'usages', orderable: false, className: 'cell-tags', render: tHerd.cell.tags('沒有使用') },
-      { data: 'isActive', orderable: false, className: 'text-center', render: tHerd.cell.toggle('name') },
-      { data: null, orderable: false, render: tHerd.cell.buttons(['edit', 'remove']) }
+      { data: 'isActive', orderable: false, className: 'text-center', render: (on, type, row) => row.isDeleted ? '－' : tHerd.cell.toggle('name')(on, type, row) },
+      {
+        data: 'isDeleted', orderable: false,
+        render: (isDeleted, type) => tHerd.cell.buttons(isDeleted ? [{ action: 'restore', text: '還原', icon: 'rotate-left', kind: 'primary' }] : ['edit', 'remove'])(isDeleted, type)
+      }
     ]
   });
   const picked = tHerd.rowSelect('#fileTable');
 
-  function thumbButton(row) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'image-cell';
-    button.dataset.action = 'edit';
-    button.setAttribute('aria-label', `「${row.name}」的圖片資訊`);
-    button.append(tHerd.images.thumb(row));
-    return button;
+  // 回收桶裡只能還原
+  table.on('draw.dt', () => {
+    const inTrash = byId('tab').value === 'trash';
+    byId('trashNote').classList.toggle('d-none', !inTrash);
+    [...byId('fileActions').children].forEach(button => button.classList.toggle('d-none', (button.id === 'btnRestore') !== inTrash));
+  });
+
+  function thumbCell(row) {
+    const cell = document.createElement(row.isDeleted ? 'div' : 'button');
+    cell.className = 'image-cell';
+    cell.append(tHerd.images.thumb(row));
+    if (row.isDeleted) return cell;
+    cell.type = 'button';
+    cell.dataset.action = 'edit';
+    cell.setAttribute('aria-label', `「${row.name}」的圖片資訊`);
+    return cell;
   }
 
   function nameCell(row) {
-    const facts = [row.folder, row.size, tHerd.cell.dateTime(row.createdDate, 'display')].filter(Boolean)
+    // 以前刪除的沒有記時間
+    const [label, date] = !row.isDeleted ? ['', row.createdDate] : row.revisedDate ? ['刪除於 ', row.revisedDate] : ['上傳於 ', row.createdDate];
+    const facts = [row.folder || '原本的資料夾已經刪除', row.size, label + tHerd.cell.dateTime(date, 'display')].filter(Boolean)
       .map(fact => `<span class="d-inline-block me-2">${tHerd.escapeHtml(fact)}</span>`).join(' ');
     return `<div class="fw-semibold text-break">${tHerd.escapeHtml(row.name)}</div>`
       + (row.caption ? `<div class="small text-break">${tHerd.escapeHtml(row.caption)}</div>` : '')
@@ -124,9 +137,12 @@ function initImagePage(page) {
 
   async function remove(rows, button) {
     const names = rows.map(row => `「${row.name}」`).join('');
+    const avatars = rows.filter(row => row.folder === page.avatarFolder).length;
+    const undo = !avatars ? '之後可以從回收桶還原'
+      : avatars === rows.length ? '會員大頭貼不會放進回收桶，不能還原' : `之後可以從回收桶還原，但其中 ${avatars} 個會員大頭貼不行`;
     const ok = await tHerd.confirm({
       title: rows.length === 1 ? `刪除${names}？` : `刪除勾選的 ${rows.length} 個檔案？`,
-      text: (rows.length === 1 ? '' : names + '\n') + '刪除後圖庫就看不到，不能復原。正在使用的檔案不會被刪除',
+      text: (rows.length === 1 ? '' : names + '\n') + `刪除後就不能再選用，${undo}。正在使用的檔案不會被刪除`,
       confirmText: '刪除',
       danger: true
     });
@@ -141,12 +157,28 @@ function initImagePage(page) {
     if (result) saved(result);
   }
 
-  function move(rows) {
+  const move = rows => pickFolder(rows, { title: `移動 ${rows.length} 個檔案`, url: page.url.move, label: '移到哪個資料夾', confirmText: '移動' });
+
+  async function restore(rows, button) {
+    const homeless = rows.filter(row => !row.folder);
+    if (homeless.length) {
+      const rest = rows.length === homeless.length ? '' : `有 ${homeless.length} 個檔案`;
+      pickFolder(rows, { title: `還原 ${rows.length} 個檔案`, url: page.url.restore, label: `${rest}原本的資料夾已經刪除，要放到哪個資料夾`, confirmText: '還原' });
+      return;
+    }
+    const result = await tHerd.post(page.url.restore, { ids: idsOf(rows) }, { button });
+    if (result) saved(result);
+  }
+
+  function pickFolder(rows, { title, url, label, confirmText }) {
     tHerd.dialog({
-      title: `移動 ${rows.length} 個檔案`,
-      template: '#moveTemplate',
+      title,
+      template: '#folderTemplate',
       onReady: modal => {
         const form = modal.querySelector('form');
+        form.action = url;
+        form.querySelector('label').textContent = label;
+        form.querySelector('[type="submit"]').textContent = confirmText;
         form.elements.folderId.append(...folders.map(folder => new Option(folder.path, folder.folderId)));
         tHerd.selectValue(form.elements.folderId, folderField.value);
         idsOf(rows).forEach(id => {
@@ -169,10 +201,12 @@ function initImagePage(page) {
   withPicked('btnDisable', '停用', (rows, button) => setActive(rows, false, button));
   withPicked('btnMove', '移動', move);
   withPicked('btnBulkRemove', '刪除', remove);
+  withPicked('btnRestore', '還原', restore);
 
   tHerd.rowActions('#fileTable', {
     edit: async row => { if (await tHerd.images.edit(row.fileId)) table.ajax.reload(null, false); },
     remove: (row, button) => remove([row], button),
+    restore: (row, button) => restore([row], button),
     toggle: (row, input) => tHerd.toggleActive(input, {
       url: page.url.setActive,
       data: { ids: [row.fileId] },

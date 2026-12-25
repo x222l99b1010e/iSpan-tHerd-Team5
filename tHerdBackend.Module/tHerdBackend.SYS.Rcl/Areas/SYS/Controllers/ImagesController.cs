@@ -94,6 +94,10 @@ namespace tHerdBackend.SYS.Rcl.Areas.SYS.Controllers
 		[ValidateAntiForgeryToken]
 		public async Task<IActionResult> Delete(int[] ids, CancellationToken ct) => this.Saved(await _files.DeleteAsync(ids, ct));
 
+		[HttpPost]
+		[ValidateAntiForgeryToken]
+		public async Task<IActionResult> Restore(int[] ids, int? folderId, CancellationToken ct) => this.Saved(await _files.RestoreAsync(ids, folderId, ct));
+
 		// ---------- 資料夾 ----------
 
 		[HttpGet]

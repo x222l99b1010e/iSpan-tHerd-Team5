@@ -28,31 +28,48 @@ namespace tHerdBackend.Services.Common.SYS
 
 		private IQueryable<SysAssetFile> Files => _db.SysAssetFiles.Where(f => !f.IsDeleted);
 
+		/// <summary>回收桶：刪掉後可以還原的檔案。會員大頭貼是個人資料，不列也不能還原；沒有網址的還原了也沒有圖</summary>
+		private IQueryable<SysAssetFile> Trash(List<AssetFolderDto> folders)
+		{
+			var avatars = folders.FirstOrDefault(f => f.Path.Equals(AssetFolders.Avatar, StringComparison.OrdinalIgnoreCase))?.FolderId;
+			return _db.SysAssetFiles.Where(f => f.IsDeleted && !string.IsNullOrEmpty(f.FileUrl) && (f.FolderId == null || f.FolderId != avatars));
+		}
+
 		// ---------- 檔案 ----------
 
 		public async Task<(int Total, int Filtered, List<AssetRowDto> Rows, Dictionary<string, int> Counts)> GetListAsync(AssetFilter filter, ListQuery list, CancellationToken ct = default)
 		{
 			var folders = await GetFoldersAsync(ct);
-			var files = Files.AsNoTracking();
-			var total = await files.CountAsync(ct);
+			var inTrash = filter.Tab == AssetFilter.Trash;
+			var total = await (inTrash ? Trash(folders) : Files).CountAsync(ct);
 
-			if (filter.FolderId != null)
+			IQueryable<SysAssetFile> Matching(IQueryable<SysAssetFile> files)
 			{
-				var within = WithDescendants(folders, filter.FolderId.Value).Select(f => f.FolderId).ToList();
-				files = files.Where(f => f.FolderId != null && within.Contains(f.FolderId.Value));
+				if (filter.FolderId != null)
+				{
+					var within = WithDescendants(folders, filter.FolderId.Value).Select(f => f.FolderId).ToList();
+					files = files.Where(f => f.FolderId != null && within.Contains(f.FolderId.Value));
+				}
+				return Search(files.AsNoTracking(), filter.Keyword);
 			}
-			files = Search(files, filter.Keyword);
 
+			var files = Matching(Files);
+			var trash = Matching(Trash(folders));
 			var all = await files.CountAsync(ct);
 			var active = await files.CountAsync(f => f.IsActive, ct);
-			var counts = new Dictionary<string, int> { [AssetFilter.All] = all, [AssetFilter.Active] = active, [AssetFilter.Inactive] = all - active };
+			var counts = new Dictionary<string, int>
+			{
+				[AssetFilter.All] = all, [AssetFilter.Active] = active, [AssetFilter.Inactive] = all - active, [AssetFilter.Trash] = await trash.CountAsync(ct)
+			};
 			var current = counts.ContainsKey(filter.Tab ?? "") ? filter.Tab! : AssetFilter.All;
-			if (current != AssetFilter.All) files = files.Where(f => f.IsActive == (current == AssetFilter.Active));
+			if (inTrash) files = trash;
+			else if (current != AssetFilter.All) files = files.Where(f => f.IsActive == (current == AssetFilter.Active));
 
 			var sorted = list.SortBy switch
 			{
 				"name" => files.Sort(f => f.AltText, list.Descending),
 				"createdDate" => files.Sort(f => f.CreatedDate, list.Descending),
+				_ when inTrash => files.Sort(f => f.RevisedDate, true),
 				_ => files.Sort(f => f.FileId, true)
 			};
 			var page = await ReadPageAsync(sorted.ThenByDescending(f => f.FileId), list.Start, list.Length, ct);
@@ -68,7 +85,9 @@ namespace tHerdBackend.Services.Common.SYS
 				Size = SizeText(f.FileSizeBytes),
 				Folder = paths.GetValueOrDefault(f.FolderId ?? 0, ""),
 				CreatedDate = f.CreatedDate,
+				RevisedDate = f.RevisedDate,
 				IsActive = f.IsActive,
+				IsDeleted = f.IsDeleted,
 				Usages = usages[f.FileId]
 			}).ToList();
 			return (total, counts[current], rows, counts);
@@ -216,6 +235,24 @@ namespace tHerdBackend.Services.Common.SYS
 			var count = await Files.Where(f => removable.Contains(f.FileId))
 				.ExecuteUpdateAsync(set => set.SetProperty(f => f.IsDeleted, true).SetProperty(f => f.IsActive, false).SetProperty(f => f.RevisedDate, now), ct);
 			return $"已刪除 {count} 個檔案" + (reason.Length == 0 ? "" : "\n" + reason);
+		}
+
+		public async Task<string> RestoreAsync(IReadOnlyCollection<int> ids, int? folderId, CancellationToken ct = default)
+		{
+			var folders = await GetFoldersAsync(ct);
+			var files = Trash(folders).Where(f => ids.Contains(f.FileId));
+			var from = await files.Select(f => f.FolderId).ToListAsync(ct);
+			if (from.Count == 0) throw new UserFacingException("這些檔案已經不在回收桶，請重新整理");
+
+			// 沒有資料夾的檔案其他頁面選不到
+			var existing = folders.Select(f => f.FolderId).ToList();
+			if (from.Any(f => f == null || !existing.Contains(f.Value)) && (folderId == null || !existing.Contains(folderId.Value)))
+				throw new UserFacingException("原本的資料夾已經刪除，請選擇要還原到哪個資料夾");
+
+			var now = TaiwanTime.Now;
+			var count = await files.ExecuteUpdateAsync(set => set.SetProperty(f => f.IsDeleted, false).SetProperty(f => f.IsActive, true).SetProperty(f => f.RevisedDate, now)
+				.SetProperty(f => f.FolderId, f => f.FolderId != null && existing.Contains(f.FolderId.Value) ? f.FolderId : folderId), ct);
+			return $"已還原 {count} 個檔案";
 		}
 
 		/// <summary>檔案用在哪裡，例如「商品 2」</summary>

@@ -72,6 +72,6 @@
     border-radius: .375rem;
 }
 
-.image-cell:is(:hover, :focus-visible) {
+button.image-cell:is(:hover, :focus-visible) {
     border-color: var(--admin-primary);
 }

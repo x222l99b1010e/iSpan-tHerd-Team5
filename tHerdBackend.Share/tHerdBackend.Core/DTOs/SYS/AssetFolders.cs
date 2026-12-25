@@ -6,9 +6,11 @@ namespace tHerdBackend.Core.DTOs.SYS
 	/// </summary>
 	public static class AssetFolders
 	{
+		public const string Avatar = "USER/Avatar";
+
 		private static readonly string[] InUse =
 		[
-			"CNT/PageBlocks", "CS/Ticket", "MKT/Ad", "PROD/Products", "SUP/Accordion", "SUP/Article", "SUP/Banner", "SUP/Logo", "USER/Avatar"
+			"CNT/PageBlocks", "CS/Ticket", "MKT/Ad", "PROD/Products", "SUP/Accordion", "SUP/Article", "SUP/Banner", "SUP/Logo", Avatar
 		];
 
 		public static bool IsInUse(string path)
