@@ -329,7 +329,7 @@ body .form-check-input {
 }
 
 body .form-check-input:checked,
-body .form-check-input:indeterminate {
+body .form-check-input[type="checkbox"]:indeterminate {
     background-color: var(--admin-primary);
     border-color: var(--admin-primary);
 }
