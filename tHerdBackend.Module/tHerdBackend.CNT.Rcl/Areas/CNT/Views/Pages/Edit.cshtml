@@ -25,7 +25,7 @@
                 <span asp-validation-for="Title"></span>
             </div>
             <div class="col-md-3">
-                <label asp-for="Status" class="form-label required" data-help="草稿：只有後台看得到。已發布：前台看得到，要先有內容。已下架：前台不顯示，再發布時沿用原本的發布時間。"></label>
+                <label asp-for="Status" class="form-label required" data-help="草稿：只有後台看得到。已發布：前台看得到，要先有內容。已下架：前台不顯示，買過的會員還可以繼續看，再發布時沿用原本的發布時間。內容有問題、要連買過的人都看不到時，改成草稿。"></label>
                 <select asp-for="Status" class="form-select">
                     @foreach (var (value, text) in ArticleCodes.EditableStatuses)
                     {
@@ -124,7 +124,9 @@
     <script>
         initArticlePage({
             pageId: @Model.PageId,
-            paidReaders: @(Model.IsPaid ? Model.Buyers : 0),
+            buyers: @Model.Buyers,
+            isPaid: @(Model.IsPaid ? "true" : "false"),
+            isDraft: @(Model.Status == ArticleCodes.Draft ? "true" : "false"),
             url: {
                 preview: '@Url.Action("Preview")',
                 blocks: { list: '@Url.Action("List", "PageBlocks")', form: '@Url.Action("Form", "PageBlocks")', remove: '@Url.Action("Delete", "PageBlocks")', reorder: '@Url.Action("Reorder", "PageBlocks")' },

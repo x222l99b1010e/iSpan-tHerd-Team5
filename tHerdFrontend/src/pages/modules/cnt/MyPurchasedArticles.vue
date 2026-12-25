@@ -20,10 +20,13 @@
             </div>
             <h2 class="h5 main-color-green-text">{{ article.title }}</h2>
             <p>售價：<strong class="text-danger">{{ formatPrice(article.unitPrice) }}</strong></p>
-            <router-link v-if="article.isAvailable" :to="{ name: 'cnt-article-detail', params: { id: article.pageId } }" class="btn btn-sm btn-primary mt-auto ms-auto">
-              前往閱讀 →
-            </router-link>
-            <span v-else class="text-muted mt-auto ms-auto">這篇文章已經下架</span>
+            <div class="d-flex align-items-center justify-content-end gap-2 mt-auto">
+              <template v-if="article.isAvailable">
+                <small v-if="article.isArchived" class="text-muted">已下架，您可以繼續看</small>
+                <router-link :to="{ name: 'cnt-article-detail', params: { id: article.pageId } }" class="btn btn-sm btn-primary">前往閱讀 →</router-link>
+              </template>
+              <span v-else class="text-muted">這篇文章目前不能閱讀</span>
+            </div>
           </div>
         </div>
       </div>

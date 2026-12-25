@@ -22,17 +22,25 @@ function initArticlePage(page) {
   form.querySelectorAll('[name="IsPaid"]').forEach(radio => radio.addEventListener('change', showPaidFields));
   showPaidFields();
 
-  const confirmFree = () => isPaid() || page.paidReaders === 0 || tHerd.confirm({
+  const confirmFree = () => isPaid() || !page.isPaid || page.buyers === 0 || tHerd.confirm({
     title: '改成免費？',
-    text: `已經有 ${page.paidReaders} 人付費購買，改成免費不會自動退款`,
+    text: `已經有 ${page.buyers} 人付費購買，改成免費不會自動退款`,
     confirmText: '改成免費',
+    danger: true
+  });
+
+  const DRAFT = '0';
+  const confirmDraft = () => form.elements.Status.value !== DRAFT || page.isDraft || page.buyers === 0 || tHerd.confirm({
+    title: '改成草稿？',
+    text: `有 ${page.buyers} 位會員買過這篇文章，改成草稿後他們也看不到。\n只是不想再公開，請選「已下架」，他們可以繼續看。`,
+    confirmText: '改成草稿',
     danger: true
   });
 
   form.addEventListener('submit', async e => {
     e.preventDefault();
     const button = e.submitter;
-    if (!window.jQuery(form).valid() || !await confirmFree()) return;
+    if (!window.jQuery(form).valid() || !await confirmFree() || !await confirmDraft()) return;
     const result = await tHerd.post(form.action, new FormData(form), { button, form });
     if (!result) return;
     form.dispatchEvent(new Event('form:saved'));

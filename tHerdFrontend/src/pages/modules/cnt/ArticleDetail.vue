@@ -5,7 +5,7 @@
     <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
       <button type="button" class="btn btn-sm btn-primary" @click="backToList">← 返回文章列表</button>
       <router-link v-if="auth.isAuthenticated" :to="{ name: 'cnt-my-articles' }" class="btn btn-sm btn-primary">我買過的文章 →</router-link>
-      <div v-if="article" class="d-flex align-items-center gap-2 ms-auto">
+      <div v-if="article && !article.isArchived" class="d-flex align-items-center gap-2 ms-auto">
         <span class="text-muted small d-none d-sm-inline">分享：</span>
         <a v-for="target in shareTargets" :key="target.name" :href="target.href" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-secondary" :title="`分享到 ${target.name}`" :aria-label="`分享到 ${target.name}`">
           <i class="bi" :class="target.icon"></i>
@@ -20,6 +20,7 @@
     <p v-else-if="!article" class="text-center text-muted py-5">文章載入中…</p>
 
     <article v-else>
+      <p v-if="article.isArchived" class="alert alert-secondary">這篇文章已經下架，不再公開。您買過這篇文章，可以繼續看。</p>
       <header class="title-block rounded-3 p-4 mb-3">
         <h1 class="h2 main-color-green-text">{{ article.title }}</h1>
         <p class="text-muted mb-0">{{ article.categoryName }}　{{ formatDate(article.publishedDate) }}</p>

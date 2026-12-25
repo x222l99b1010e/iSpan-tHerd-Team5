@@ -105,7 +105,7 @@ namespace tHerdBackend.Services.CNT
 					IsPaid = page.IsPaidContent,
 					Price = page.Price is > 0 ? (int)page.Price : null,
 					PreviewLength = page.PreviewLength,
-					Buyers = await _db.CntPurchases.CountAsync(b => b.PageId == id && b.IsPaid, ct),
+					Buyers = await BuyerCountAsync(id.Value, ct),
 					PublishedDate = page.PublishedDate,
 					CreatedDate = page.CreatedDate,
 					RevisedDate = page.RevisedDate
@@ -130,6 +130,8 @@ namespace tHerdBackend.Services.CNT
 			if (preview != null) preview.Blocks = await _blocks.GetListAsync(id, ct);
 			return preview;
 		}
+
+		private Task<int> BuyerCountAsync(int pageId, CancellationToken ct) => _db.CntPurchases.CountAsync(b => b.PageId == pageId && b.IsPaid, ct);
 
 		/// <summary>只算這張表單會寫入的欄位：別人同時改內容區塊或排程不算衝突，排程自動換了狀態就算</summary>
 		private static string VersionOf(CntPage page, IEnumerable<int> tagIds)
@@ -188,6 +190,8 @@ namespace tHerdBackend.Services.CNT
 				{
 					message += form.Status == ArticleCodes.Published ? "，前台現在看得到這篇文章"
 						: page.Status == ArticleCodes.Published ? "，前台不再顯示這篇文章" : "";
+					if (form.Status == ArticleCodes.Archived && await BuyerCountAsync(page.PageId, ct) is > 0 and var buyers)
+						message += $"，買過的 {buyers:N0} 位會員可以繼續看";
 				}
 				page.Title = form.Title.Trim();
 				page.PageTypeId = form.PageTypeId!.Value;

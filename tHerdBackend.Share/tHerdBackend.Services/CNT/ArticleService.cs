@@ -23,6 +23,11 @@ namespace tHerdBackend.Services.CNT
 
 		private IQueryable<CntPage> Published => _db.CntPages.AsNoTracking().Where(p => !p.IsDeleted && p.Status == ArticleCodes.Published);
 
+		/// <summary>這位會員打得開的文章：發布中的，加上他買過而已經下架的</summary>
+		private IQueryable<CntPage> ReadableBy(int? userNumberId) => _db.CntPages.AsNoTracking().Where(p => !p.IsDeleted
+			&& (p.Status == ArticleCodes.Published
+				|| (p.Status == ArticleCodes.Archived && userNumberId != null && p.CntPurchases.Any(b => b.UserNumberId == userNumberId && b.IsPaid))));
+
 		/// <summary>有文章的分類與篇數</summary>
 		public Task<List<ArticleCategoryDto>> GetCategoriesAsync(CancellationToken ct = default)
 			=> _db.CntPageTypes.AsNoTracking()
@@ -56,10 +61,10 @@ namespace tHerdBackend.Services.CNT
 			return new(rows.Select(ToCard), total, page, pageSize);
 		}
 
-		/// <summary>一篇文章與三篇推薦文章；沒有發布或不存在是 null</summary>
+		/// <summary>一篇文章與三篇推薦文章；不存在或這位會員不能看是 null</summary>
 		public async Task<ArticleViewDto?> FindAsync(int pageId, int? userNumberId, CancellationToken ct = default)
 		{
-			var found = await Published.Where(p => p.PageId == pageId).Select(p => new
+			var found = await ReadableBy(userNumberId).Where(p => p.PageId == pageId).Select(p => new
 			{
 				p.PageTypeId,
 				p.PreviewLength,
@@ -72,6 +77,7 @@ namespace tHerdBackend.Services.CNT
 					PublishedDate = p.PublishedDate,
 					IsPaidContent = p.IsPaidContent,
 					Price = p.Price,
+					IsArchived = p.Status == ArticleCodes.Archived,
 					Tags = p.CntPageTags.Where(t => t.Tag.IsActive).OrderBy(t => t.Tag.TagName)
 						.Select(t => new ArticleTagDto
 						{

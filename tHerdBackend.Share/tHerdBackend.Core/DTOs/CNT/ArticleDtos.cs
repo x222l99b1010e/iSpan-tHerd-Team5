@@ -34,6 +34,9 @@ namespace tHerdBackend.Core.DTOs.CNT
 		public bool IsPaidContent { get; set; }
 		public decimal? Price { get; set; }
 
+		/// <summary>已經下架，只有買過的會員看得到</summary>
+		public bool IsArchived { get; set; }
+
 		/// <summary>免費文章，或這位會員買過了</summary>
 		public bool CanView { get; set; }
 

@@ -119,7 +119,8 @@ namespace tHerdBackend.Services.CNT
 					CategoryName = p.Page.PageType.TypeName,
 					UnitPrice = p.UnitPrice,
 					PurchasedDate = p.CreatedDate,
-					IsAvailable = !p.Page.IsDeleted && p.Page.Status == ArticleCodes.Published
+					IsAvailable = !p.Page.IsDeleted && (p.Page.Status == ArticleCodes.Published || p.Page.Status == ArticleCodes.Archived),
+					IsArchived = p.Page.Status == ArticleCodes.Archived
 				}).ToListAsync(ct);
 			return new(items, total, page, pageSize);
 		}
