@@ -148,7 +148,9 @@ namespace tHerdBackend.Services.CNT
 				var page = await _db.LockArticleAsync(form.PageId!.Value, ct);
 				if (form.ScheduleId != 0)
 				{
-					schedule = await _db.CntSchedules.FirstOrDefaultAsync(s => s.ScheduleId == form.ScheduleId, ct) ?? throw new UserFacingException(ScheduleNotFound);
+					// 鎖住這一筆，存檔時背景服務不能剛好開始執行
+					schedule = await _db.CntSchedules.FromSql($"SELECT * FROM CNT_Schedule WITH (UPDLOCK) WHERE ScheduleId = {form.ScheduleId}").FirstOrDefaultAsync(ct)
+						?? throw new UserFacingException(ScheduleNotFound);
 					if (schedule.Status is not (ScheduleCodes.Pending or ScheduleCodes.Failed))
 						throw new UserFacingException("這筆排程已經執行，不能再改。需要的話請另外新增一筆");
 					if (VersionOf(schedule) != form.Version) throw new UserFacingException(UserFacingException.ChangedByOthers);
@@ -213,8 +215,7 @@ namespace tHerdBackend.Services.CNT
 
 			foreach (var item in due)
 			{
-				// 待執行換成執行中只有一個人會成功，兩台主機不會同時處理同一筆
-				if (await StartAsync(item.ScheduleId, ct) == 0) continue;
+				if (await StartAsync(item.ScheduleId, now, ct) == 0) continue;
 				_db.ChangeTracker.Clear();
 				try
 				{
@@ -232,8 +233,12 @@ namespace tHerdBackend.Services.CNT
 			}
 		}
 
-		private Task<int> StartAsync(int id, CancellationToken ct)
-			=> _db.CntSchedules.Where(s => s.ScheduleId == id && s.Status == ScheduleCodes.Pending)
+		/// <summary>
+		/// 待執行換成執行中只有一個人會成功，兩台主機不會同時處理同一筆。
+		/// 處理前面幾筆的時候可能有人改了時間，所以再確認一次時間到了沒
+		/// </summary>
+		private Task<int> StartAsync(int id, DateTime now, CancellationToken ct)
+			=> _db.CntSchedules.Where(s => s.ScheduleId == id && s.Status == ScheduleCodes.Pending && s.ScheduledDate <= now)
 				.ExecuteUpdateAsync(set => set.SetProperty(s => s.Status, ScheduleCodes.Running), ct);
 
 		private Task<bool> RunAsync(int id, CancellationToken ct)
