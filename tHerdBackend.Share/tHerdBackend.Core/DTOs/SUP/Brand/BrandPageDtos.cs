@@ -38,10 +38,10 @@ namespace tHerdBackend.Core.DTOs.SUP.Brand
 
 		public List<BrandButtonDto> Buttons { get; set; } = new();
 
-		/// <summary>啟用中的版面；還沒有啟用任何版本的品牌是空的，改看 Highlights 與 SideImages</summary>
+		/// <summary>啟用中的版面；還沒有啟用任何版本的品牌是空的，改看 Highlights 與 SideImageUrl</summary>
 		public List<BrandBlockDto> Blocks { get; set; } = new();
 		public List<BrandHighlightDto> Highlights { get; set; } = new();
-		public List<string> SideImages { get; set; } = new();
+		public string? SideImageUrl { get; set; }
 	}
 
 	/// <summary>品牌頁的分類按鈕，只有這個品牌有商品的分類</summary>

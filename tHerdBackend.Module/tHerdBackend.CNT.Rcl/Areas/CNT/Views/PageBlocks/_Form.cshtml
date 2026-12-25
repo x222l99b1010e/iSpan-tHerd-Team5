@@ -12,7 +12,7 @@
                 <span asp-validation-for="Html"></span>
                 break;
             case BlockCodes.Image:
-                <partial name="_ImageField" model='(nameof(Model.ImgId), Model.ImgId, Model.ImageUrl, "CNT", "PageBlocks")' />
+                <partial name="_ImageField" model='(nameof(Model.ImgId), Model.ImgId, Model.ImageUrl, "CNT", "PageBlocks", false)' />
                 <div class="form-text">替代文字在選圖片的視窗裡設定。</div>
                 break;
             case BlockCodes.Link:

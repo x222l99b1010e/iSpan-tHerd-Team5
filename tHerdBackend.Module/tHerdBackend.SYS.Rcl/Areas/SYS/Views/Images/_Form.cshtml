@@ -30,10 +30,6 @@
                     <label asp-for="AltText" class="form-label" data-help="圖片無法顯示時代替圖片的文字，也會唸給使用螢幕報讀的顧客聽，搜尋引擎同樣看這裡。"></label>
                     <input asp-for="AltText" class="form-control" maxlength="@AssetUploadRules.MaxAltTextLength" />
                     <span asp-validation-for="AltText"></span>
-                    @if (Model.BrandName != null)
-                    {
-                        <div class="form-text">前台用這段文字找「@Model.BrandName」的品牌圖片，要和品牌名稱一樣，改掉就不會顯示。</div>
-                    }
                 </div>
                 <div class="mb-3">
                     <label asp-for="Caption" class="form-label"></label>

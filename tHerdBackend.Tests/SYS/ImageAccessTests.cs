@@ -4,9 +4,6 @@ using Microsoft.EntityFrameworkCore;
 using tHerdBackend.Core.Abstractions.Security;
 using tHerdBackend.Core.DTOs;
 using tHerdBackend.Core.DTOs.SYS;
-using tHerdBackend.Core.Interfaces.SYS;
-using tHerdBackend.Core.Utilities;
-using tHerdBackend.Infra.Models;
 using tHerdBackend.Services.Common.SYS;
 using tHerdBackend.Services.USER;
 using tHerdBackend.SYS.Rcl.Areas.SYS.Controllers;
@@ -76,7 +73,7 @@ namespace tHerdBackend.Tests.SYS
 		public async Task 已經不在的圖片回報找不到()
 		{
 			var role = await _data.RoleAsync("PROD");
-			var image = await ImageAsync("SUP/Logo", isDeleted: true);
+			var image = (await _data.ImageAsync("SUP/Logo", f => f.IsDeleted = true)).FileId;
 
 			Assert.IsType<NotFoundResult>(await AsAsync(role, images => images.Form(image, default)));
 		}
@@ -84,7 +81,7 @@ namespace tHerdBackend.Tests.SYS
 		/// <summary>打開圖片資訊把替代文字改掉再存檔，回傳最後存著的文字。打不開時確認直接送出也存不進去</summary>
 		private async Task<string> EditAsync(string? folder, string role)
 		{
-			var id = await ImageAsync(folder);
+			var id = (await _data.ImageAsync(folder, f => f.AltText = OldText)).FileId;
 			var opened = await AsAsync(role, images => images.Form(id, default));
 			var version = (await AsAsync(RoleNames.SuperAdmin, async images => ((PartialViewResult)await images.Form(id, default)).Model) as AssetFormDto)!.Version;
 			var saved = await AsAsync(role, images => images.Save(new AssetEditDto { FileId = id, Version = version, AltText = NewText, IsActive = true }, default));
@@ -120,53 +117,6 @@ namespace tHerdBackend.Tests.SYS
 			{
 				ControllerContext = new() { HttpContext = new DefaultHttpContext { User = TestData.StaffWith(role) } }
 			});
-		}
-
-		/// <summary>在這個路徑的資料夾放一張圖片，回傳編號；沒有給路徑時不放在資料夾裡</summary>
-		private async Task<int> ImageAsync(string? folder, bool isDeleted = false)
-		{
-			await using var scope = database.NewScope();
-			int? folderId = null;
-			foreach (var name in folder?.Split('/') ?? [])
-			{
-				var current = await scope.Db.SysFolders.FirstOrDefaultAsync(f => f.ParentId == folderId && f.FolderName == name);
-				if (current == null)
-				{
-					current = new SysFolder { FolderName = name, ParentId = folderId, IsActive = true };
-					scope.Db.SysFolders.Add(current);
-					await scope.Db.SaveChangesAsync();
-				}
-				folderId = current.FolderId;
-			}
-			var image = new SysAssetFile
-			{
-				FileKey = Guid.NewGuid().ToString("N"),
-				FileUrl = "/test.png",
-				FileExt = "png",
-				MimeType = "image/png",
-				AltText = OldText,
-				CreatedDate = TaiwanTime.Now,
-				IsActive = true,
-				IsDeleted = isDeleted,
-				FolderId = folderId
-			};
-			scope.Db.SysAssetFiles.Add(image);
-			await scope.Db.SaveChangesAsync();
-			return image.FileId;
-		}
-
-		/// <summary>代替真的上傳，只記下要放在哪個資料夾</summary>
-		private sealed class FakeUploads : ISysAssetFileRepository
-		{
-			public List<string> Folders { get; } = [];
-
-			public Task<AssetUploadResult> AddFilesAsync(AssetFileUploadDto upload, CancellationToken ct = default)
-			{
-				Folders.Add($"{upload.ModuleId}/{upload.ProgId}");
-				return Task.FromResult(new AssetUploadResult([new UploadedAsset(1, "/test.png")], []));
-			}
-
-			public Task DeleteImage(int fileId, CancellationToken ct = default) => throw new NotSupportedException();
 		}
 	}
 }

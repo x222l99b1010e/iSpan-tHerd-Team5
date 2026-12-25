@@ -1,7 +1,7 @@
 <!-- 還沒有設定版面的品牌：重點說明在左，圖片在右 -->
 <template>
   <section class="highlights row g-4 mx-0">
-    <div :class="images.length ? 'col-lg-8' : 'col-12'">
+    <div :class="imageUrl ? 'col-lg-8' : 'col-12'">
       <div v-for="highlight in highlights" :key="highlight.title" class="mb-3">
         <h2 class="h4">{{ highlight.title }}</h2>
         <ul class="mb-0">
@@ -10,8 +10,8 @@
         </ul>
       </div>
     </div>
-    <div v-if="images.length" class="col-lg-4">
-      <img v-for="url in images" :key="url" :src="url" :alt="brandName" class="image rounded" loading="lazy" />
+    <div v-if="imageUrl" class="col-lg-4">
+      <img :src="imageUrl" :alt="brandName" class="image rounded" loading="lazy" />
     </div>
   </section>
 </template>
@@ -21,7 +21,7 @@ import { safeHtml } from '@/utils/safeHtml'
 
 defineProps({
   highlights: { type: Array, required: true },
-  images: { type: Array, required: true },
+  imageUrl: { type: String, default: null },
   brandName: { type: String, required: true },
 })
 </script>

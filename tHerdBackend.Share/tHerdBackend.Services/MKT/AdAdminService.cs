@@ -7,6 +7,7 @@ using tHerdBackend.Core.Utilities;
 using tHerdBackend.Core.Web_Datatables;
 using tHerdBackend.Infra.DBSetting;
 using tHerdBackend.Infra.Models;
+using tHerdBackend.Services.Common.SYS;
 
 namespace tHerdBackend.Services.MKT
 {
@@ -148,9 +149,8 @@ namespace tHerdBackend.Services.MKT
 
 			if (AdTypes.HasImage(form.AdType) && (form.ImgId == null || form.ImgId != original?.ImgId))
 			{
-				var isImage = form.ImgId != null
-					&& await _db.SysAssetFiles.AnyAsync(f => f.FileId == form.ImgId && !f.IsDeleted && f.MimeType.StartsWith("image/"), ct);
-				if (!isImage) errors.Add(new FieldError(nameof(form.ImgId), form.ImgId == null ? "請選擇圖片" : "這個檔案不是圖片，或已經從系統檔案刪除，請換一張"));
+				if (form.ImgId is not { } imgId) errors.Add(new FieldError(nameof(form.ImgId), "請選擇圖片"));
+				else if (!await _db.SysAssetFiles.IsImageAsync(imgId, ct)) errors.Add(new FieldError(nameof(form.ImgId), AssetImages.NotImage));
 			}
 			return errors;
 		}

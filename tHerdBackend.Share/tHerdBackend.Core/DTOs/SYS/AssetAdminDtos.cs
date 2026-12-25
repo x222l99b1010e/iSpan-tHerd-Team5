@@ -76,9 +76,6 @@ namespace tHerdBackend.Core.DTOs.SYS
 		public DateTime CreatedDate { get; set; }
 		public DateTime? RevisedDate { get; set; }
 		public List<string> Usages { get; set; } = new();
-
-		/// <summary>前台靠替代文字找到這張圖時，對應到的品牌名稱</summary>
-		public string? BrandName { get; set; }
 	}
 
 	/// <summary>資料夾樹的一個節點，依畫面顯示的順序排好</summary>

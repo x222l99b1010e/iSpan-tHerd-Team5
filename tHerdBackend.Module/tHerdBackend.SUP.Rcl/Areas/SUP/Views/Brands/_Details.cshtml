@@ -23,17 +23,20 @@
         <dd>@Model.FavoriteCount</dd>
         <dt>版面</dt>
         <dd>@(Model.LayoutVersion ?? "預設")</dd>
-        <dt>橫幅</dt>
-        <dd>
-            @if (string.IsNullOrEmpty(Model.BannerUrl))
-            {
-                <text>沒有設定</text>
-            }
-            else
-            {
-                <img src="@Model.BannerUrl" alt="@(Model.BrandName)的橫幅" class="img-fluid rounded" loading="lazy" />
-            }
-        </dd>
+        @foreach (var (name, url) in new[] { ("Logo", Model.LogoUrl), ("橫幅", Model.BannerUrl), ("重點說明旁的圖片", Model.SideImageUrl) })
+        {
+            <dt>@name</dt>
+            <dd>
+                @if (string.IsNullOrEmpty(url))
+                {
+                    <text>沒有設定</text>
+                }
+                else
+                {
+                    <img src="@url" alt="@(Model.BrandName)的@(name)" class="img-fluid rounded" loading="lazy" />
+                }
+            </dd>
+        }
         <partial name="_AuditInfo" model="Model.Audit" />
     </dl>
 </div>

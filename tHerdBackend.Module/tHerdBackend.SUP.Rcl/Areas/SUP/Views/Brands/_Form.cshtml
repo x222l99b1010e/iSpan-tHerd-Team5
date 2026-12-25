@@ -27,6 +27,16 @@
             </select>
             <span asp-validation-for="SupplierId"></span>
         </div>
+        <div class="row g-3 mb-3">
+            <div class="col-sm-6">
+                <span class="form-label d-block" data-help="顯示在前台首頁與品牌 A-Z 頁的品牌輪播。沒有選的話，前台顯示網站自己的標誌。">Logo</span>
+                <partial name="_ImageField" model='(nameof(Model.LogoImgId), Model.LogoImgId, Model.LogoUrl, "SUP", "Logo", true)' />
+            </div>
+            <div class="col-sm-6">
+                <span class="form-label d-block" data-help="品牌頁沒有啟用任何版面版本時，顯示在重點說明的右邊。啟用版面版本後不會顯示，圖片請放在版面的內容裡。">重點說明旁的圖片</span>
+                <partial name="_ImageField" model='(nameof(Model.SideImgId), Model.SideImgId, Model.SideImageUrl, "SUP", "Accordion", true)' />
+            </div>
+        </div>
         <div class="form-check form-switch mb-2">
             <input asp-for="IsFeatured" class="form-check-input" role="switch" />
             <label asp-for="IsFeatured" class="form-check-label" data-help="精選品牌會出現在前台的精選品牌區。"></label>

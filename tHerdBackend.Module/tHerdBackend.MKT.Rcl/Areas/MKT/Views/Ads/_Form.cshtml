@@ -59,7 +59,7 @@
         </div>
         <div class="mb-3" data-for="@AdTypes.Carousel @AdTypes.Popup">
             <span class="form-label required">圖片</span>
-            <partial name="_ImageField" model='("ImgId", Model.ImgId, Model.ImageUrl, "MKT", "Ad")' />
+            <partial name="_ImageField" model='("ImgId", Model.ImgId, Model.ImageUrl, "MKT", "Ad", false)' />
         </div>
         <div class="form-check form-switch">
             <input asp-for="IsActive" class="form-check-input" role="switch" />

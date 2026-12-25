@@ -289,6 +289,33 @@ namespace tHerdBackend.Tests.Support
 
 		#endregion
 
+		/// <summary>在這個路徑的資料夾放一張圖片；沒有給路徑時不放在資料夾裡</summary>
+		public async Task<SysAssetFile> ImageAsync(string? folder, Action<SysAssetFile>? change = null)
+		{
+			int? folderId = null;
+			foreach (var name in folder?.Split('/') ?? [])
+			{
+				await using var scope = _database.NewScope();
+				var current = await scope.Db.SysFolders.FirstOrDefaultAsync(f => f.ParentId == folderId && f.FolderName == name)
+					?? await SaveAsync(new SysFolder { FolderName = name, ParentId = folderId, IsActive = true });
+				folderId = current.FolderId;
+			}
+			var key = Guid.NewGuid().ToString("N");
+			var image = new SysAssetFile
+			{
+				FileKey = key,
+				FileUrl = $"/{key}.png",
+				FileExt = "png",
+				MimeType = "image/png",
+				AltText = "測試圖片",
+				CreatedDate = TaiwanTime.Now,
+				IsActive = true,
+				FolderId = folderId
+			};
+			change?.Invoke(image);
+			return await SaveAsync(image);
+		}
+
 		#region 文章
 
 		/// <summary>已發布、200 元的付費文章，文字有 text 這一段；buyer 是已經買過的會員</summary>

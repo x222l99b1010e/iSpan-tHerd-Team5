@@ -347,16 +347,25 @@
     }
 
     // 單張圖片欄位（_ImageField）：對話框是後來才載入的，所以在 document 上接
+    function setField(field, file) {
+        var input = field.querySelector('input');
+        input.value = file ? file.fileId : '';
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+        field.querySelector('.image-field-preview').replaceChildren(file ? thumb(file) : element('div', 'image-empty', '還沒有選圖片'));
+        var remove = field.querySelector('[data-image-remove]');
+        if (remove) remove.classList.toggle('d-none', !file);
+    }
+
     document.addEventListener('click', function (e) {
-        var button = e.target.closest('[data-image-pick]');
+        var button = e.target.closest('[data-image-pick], [data-image-remove]');
         if (!button) return;
         var field = button.closest('.image-field');
+        if (button.hasAttribute('data-image-remove')) {
+            setField(field, null);
+            return;
+        }
         pick({ moduleId: field.dataset.moduleId, progId: field.dataset.progId, single: true }).then(function (files) {
-            if (!files.length) return;
-            var input = field.querySelector('input');
-            input.value = files[0].fileId;
-            input.dispatchEvent(new Event('change', { bubbles: true }));
-            field.querySelector('.image-field-preview').replaceChildren(thumb(files[0]));
+            if (files.length) setField(field, files[0]);
         });
     });
 

@@ -3081,15 +3081,25 @@ public partial class tHerdDBContext : DbContext
                 .HasComment("折扣狀態，1=有效、0=結束（排程更新）");
             entity.Property(e => e.IsFeatured).HasComment("是否為重點展示品牌");
             entity.Property(e => e.LikeCount).HasComment("按讚數（快取）");
+            entity.Property(e => e.LogoImgId).HasComment("品牌 Logo");
             entity.Property(e => e.RevisedDate).HasComment("異動時間");
             entity.Property(e => e.Reviser).HasComment("異動人員");
             entity.Property(e => e.SeoId).HasComment("Seo 設定");
+            entity.Property(e => e.SideImgId).HasComment("品牌頁重點說明旁的圖片");
             entity.Property(e => e.StartDate).HasComment("折扣開始日期");
             entity.Property(e => e.SupplierId).HasComment("關聯供應商");
 
             entity.HasOne(d => d.Img).WithMany(p => p.SupBrands)
                 .HasForeignKey(d => d.ImgId)
                 .HasConstraintName("FK_SUP_Brand_ImgId");
+
+            entity.HasOne(d => d.LogoImg).WithMany()
+                .HasForeignKey(d => d.LogoImgId)
+                .HasConstraintName("FK_SUP_Brand_LogoImgId");
+
+            entity.HasOne(d => d.SideImg).WithMany()
+                .HasForeignKey(d => d.SideImgId)
+                .HasConstraintName("FK_SUP_Brand_SideImgId");
 
             entity.HasOne(d => d.Seo).WithMany(p => p.SupBrands)
                 .HasForeignKey(d => d.SeoId)
