@@ -20,6 +20,15 @@ namespace tHerdBackend.Services.CNT
 		private const decimal MaxValue = 999_999_999_999m;
 		private const int ValueDecimals = 6;
 
+		/// <summary>每 100 克食材最多能有多少。熱量最高的是純油脂，1 克 9 大卡</summary>
+		private static readonly Dictionary<string, decimal> LimitsPer100g = new(StringComparer.OrdinalIgnoreCase)
+		{
+			["g"] = 100,
+			["mg"] = 100_000,
+			["ug"] = 100_000_000,
+			["kcal"] = 900
+		};
+
 		/// <summary>匯入的資料用這個字代表沒有重量</summary>
 		private const string NoWeight = "0.0克";
 
@@ -238,45 +247,61 @@ namespace tHerdBackend.Services.CNT
 
 		#region 營養數值
 
-		public Task<int> SaveValuesAsync(int id, IReadOnlyCollection<FoodValueEditDto> values, CancellationToken ct = default)
-			=> _db.InTransactionAsync(async () =>
+		public Task<(int Changed, List<string> Warnings)> SaveValuesAsync(int id, IReadOnlyCollection<FoodValueEditDto> values, bool confirmed, CancellationToken ct = default)
+			=> _db.InTransactionAsync<(int, List<string>)>(async () =>
 			{
 				if (values.Count == 0) throw new UserFacingException("沒有要儲存的修改");
 				if (values.Count > FoodValueEditDto.MaxPerSave) throw new UserFacingException($"一次最多儲存 {FoodValueEditDto.MaxPerSave} 筆");
 
 				var food = await LockFoodAsync(id, ct);
 				var rows = await _db.CntMeasurements.Include(m => m.Analyte).Where(m => m.SampleId == id).ToDictionaryAsync(m => m.MeasurementId, ct);
-				var (user, now, changed) = (_user.UserNumberId, TaiwanTime.Now, 0);
 				foreach (var value in values)
 				{
 					if (!rows.TryGetValue(value.MeasurementId, out var row)) throw new UserFacingException(ValueNotFound);
 					if (VersionOf(row) != value.Version) throw new UserFacingException($"「{row.Analyte.AnalyteName}」剛被別人修改過，這次沒有存檔。請先記下您改的數字，重新整理頁面再修改");
 					Apply(value, row);
-					if (!_db.Entry(row).Properties.Any(p => p.IsModified)) continue;
+				}
+				var changed = rows.Values.Where(r => _db.Entry(r).Properties.Any(p => p.IsModified)).ToList();
+				if (changed.Count == 0) return (0, []);
+
+				if (!confirmed)
+				{
+					var warnings = await FindUnusualAsync(id, changed.Where(r => _db.Entry(r).Property(m => m.ValuePer100g).IsModified), ct);
+					if (warnings.Count > 0)
+					{
+						_db.ChangeTracker.Clear();
+						return (0, warnings);
+					}
+				}
+
+				var (user, now) = (_user.UserNumberId, TaiwanTime.Now);
+				foreach (var row in changed)
+				{
 					row.Reviser = user;
 					row.RevisedDate = now;
-					changed++;
 				}
-				if (changed == 0) return 0;
 				Touch(food);
 				await _db.SaveChangesAsync(ct);
-				return changed;
+				return (changed.Count, []);
 			}, ct);
 
-		public Task AddValueAsync(int id, FoodValueEditDto value, CancellationToken ct = default)
+		public Task<List<string>> AddValueAsync(int id, FoodValueEditDto value, bool confirmed, CancellationToken ct = default)
 			=> _db.InTransactionAsync(async () =>
 			{
 				var food = await LockFoodAsync(id, ct);
-				var analyte = await _db.CntAnalytes.AsNoTracking().FirstOrDefaultAsync(a => a.AnalyteId == value.AnalyteId, ct) ?? throw new UserFacingException("請選擇營養素");
+				var analyte = await _db.CntAnalytes.FirstOrDefaultAsync(a => a.AnalyteId == value.AnalyteId, ct) ?? throw new UserFacingException("請選擇營養素");
 				if (await _db.CntMeasurements.AnyAsync(m => m.SampleId == id && m.AnalyteId == value.AnalyteId, ct))
 					throw new UserFacingException($"這個食材已經有「{analyte.AnalyteName}」，請直接修改");
 
-				var row = new CntMeasurement { SampleId = id, AnalyteId = analyte.AnalyteId, Unit = analyte.DefaultUnit, Creator = _user.UserNumberId, CreatedDate = TaiwanTime.Now };
+				var row = new CntMeasurement { SampleId = id, AnalyteId = analyte.AnalyteId, Analyte = analyte, Unit = analyte.DefaultUnit, Creator = _user.UserNumberId, CreatedDate = TaiwanTime.Now };
 				Apply(value, row);
+				var warnings = confirmed ? [] : await FindUnusualAsync(id, [row], ct);
+				if (warnings.Count > 0) return warnings;
+
 				_db.CntMeasurements.Add(row);
 				Touch(food);
 				await _db.SaveChangesAsync(ct);
-				return true;
+				return warnings;
 			}, ct);
 
 		public Task DeleteValueAsync(int id, long measurementId, CancellationToken ct = default)
@@ -288,6 +313,37 @@ namespace tHerdBackend.Services.CNT
 				await _db.SaveChangesAsync(ct);
 				return true;
 			}, ct);
+
+		/// <summary>可能是打錯字的含量：超過每 100 克食材的上限，或比其他食材的最高值還高</summary>
+		private async Task<List<string>> FindUnusualAsync(int id, IEnumerable<CntMeasurement> rows, CancellationToken ct)
+		{
+			var filled = rows.Where(r => r.ValuePer100g != null).ToList();
+			if (filled.Count == 0) return [];
+
+			var analytes = filled.Select(r => r.AnalyteId).ToList();
+			var others = await _db.CntMeasurements.AsNoTracking()
+				.Where(m => analytes.Contains(m.AnalyteId) && m.SampleId != id && m.ValuePer100g != null)
+				.GroupBy(m => new { m.AnalyteId, Unit = m.Unit == null || m.Unit == "" ? m.Analyte.DefaultUnit : m.Unit })
+				.Select(g => new { g.Key.AnalyteId, g.Key.Unit, Highest = g.Max(m => m.ValuePer100g) })
+				.ToListAsync(ct);
+
+			var warnings = new List<string>();
+			foreach (var row in filled)
+			{
+				var unit = (string.IsNullOrEmpty(row.Unit) ? row.Analyte.DefaultUnit : row.Unit) ?? "";
+				var highest = others.FirstOrDefault(o => o.AnalyteId == row.AnalyteId && string.Equals(o.Unit ?? "", unit, StringComparison.OrdinalIgnoreCase))?.Highest;
+				var overLimit = LimitsPer100g.TryGetValue(unit, out var limit) && row.ValuePer100g > limit;
+				if (!overLimit && !(row.ValuePer100g > highest)) continue;
+
+				var warning = $"{row.Analyte.AnalyteName}：您填 {Amount(row.ValuePer100g, unit)}";
+				if (overLimit) warning += $"，每 100 克食材不會超過 {Amount(limit, unit)}";
+				if (highest != null) warning += $"，其他食材最高是 {Amount(highest, unit)}";
+				warnings.Add(warning);
+			}
+			return warnings;
+		}
+
+		private static string Amount(decimal? value, string unit) => $"{value:#,##0.######} {unit}".TrimEnd();
 
 		private static void Apply(FoodValueEditDto value, CntMeasurement row)
 		{

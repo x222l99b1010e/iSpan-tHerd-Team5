@@ -68,17 +68,24 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 
 		[HttpPost]
 		[ValidateAntiForgeryToken]
-		public async Task<IActionResult> SaveValues(int id, List<FoodValueEditDto> values, CancellationToken ct)
-			=> ModelState.IsValid ? this.Saved($"已儲存 {await _foods.SaveValuesAsync(id, values, ct)} 筆") : BadRequest(new { success = false, message = BadNumber });
+		public async Task<IActionResult> SaveValues(int id, List<FoodValueEditDto> values, bool confirmed, CancellationToken ct)
+		{
+			if (!ModelState.IsValid) return BadRequest(new { success = false, message = BadNumber });
+			var (changed, warnings) = await _foods.SaveValuesAsync(id, values, confirmed, ct);
+			return SavedOrWarned($"已儲存 {changed} 筆", warnings);
+		}
 
 		[HttpPost]
 		[ValidateAntiForgeryToken]
-		public async Task<IActionResult> AddValue(int id, FoodValueEditDto value, CancellationToken ct)
+		public async Task<IActionResult> AddValue(int id, FoodValueEditDto value, bool confirmed, CancellationToken ct)
 		{
 			if (!ModelState.IsValid) return BadRequest(new { success = false, message = BadNumber });
-			await _foods.AddValueAsync(id, value, ct);
-			return this.Saved("已加入");
+			return SavedOrWarned("已加入", await _foods.AddValueAsync(id, value, confirmed, ct));
 		}
+
+		/// <summary>有提醒時還沒有存檔，前端問過管理者後帶 confirmed 再送一次</summary>
+		private JsonResult SavedOrWarned(string message, List<string> warnings)
+			=> warnings.Count > 0 ? Json(new { success = true, warning = string.Join('\n', warnings) }) : this.Saved(message);
 
 		[HttpPost]
 		[ValidateAntiForgeryToken]

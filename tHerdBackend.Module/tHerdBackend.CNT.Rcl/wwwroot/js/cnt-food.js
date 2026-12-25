@@ -55,8 +55,16 @@ function initFoodPage(page) {
     return true;
   }
 
+  // 含量高得不尋常時後端先不存，回傳提醒；確認沒有填錯才再送一次，取消就留在畫面上讓人修改
   async function send(url, data, button) {
-    const result = await tHerd.post(`${url}/${page.id}`, data, { button });
+    const post = () => tHerd.post(`${url}/${page.id}`, data, { button });
+    let result = await post();
+    if (result && result.warning) {
+      const ok = await tHerd.confirm({ title: '含量特別高，要照樣儲存嗎？', text: result.warning, confirmText: '照樣儲存' });
+      if (!ok) return;
+      data.append('confirmed', 'true');
+      result = await post();
+    }
     if (!result) return;
     tHerd.done(result.message);
     await load();

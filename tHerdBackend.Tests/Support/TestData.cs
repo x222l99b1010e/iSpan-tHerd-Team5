@@ -324,6 +324,40 @@ namespace tHerdBackend.Tests.Support
 		}
 
 		#endregion
+
+		#region 營養
+
+		public Task<CntAnalyte> AnalyteAsync(string? unit)
+		{
+			var number = Next();
+			return SaveAsync(new CntAnalyte
+			{
+				AnalyteName = $"測試營養素{number}",
+				DefaultUnit = unit,
+				AnalyteCategory = new CntAnalyteCategory { CategoryName = $"測試營養素分類{number}" },
+				Creator = StaffId,
+				CreatedDate = TaiwanTime.Now
+			});
+		}
+
+		/// <summary>有這些營養數值的食材，單位是營養素的預設單位</summary>
+		public async Task<CntSample> FoodAsync(params (CntAnalyte Analyte, decimal? Per100g)[] values)
+		{
+			var number = Next();
+			var now = TaiwanTime.Now;
+			return await SaveAsync(new CntSample
+			{
+				IntegrationCode = $"F{number}",
+				SampleName = $"測試食材{number}",
+				Category = new CntFoodCategory { CategoryName = $"測試食品分類{number}" },
+				DataType = new CntDataType { TypeName = $"測試資料類別{number}" },
+				Creator = StaffId,
+				CreatedDate = now,
+				CntMeasurements = [.. values.Select(v => new CntMeasurement { AnalyteId = v.Analyte.AnalyteId, Unit = v.Analyte.DefaultUnit, ValuePer100g = v.Per100g, Creator = StaffId, CreatedDate = now })]
+			});
+		}
+
+		#endregion
 	}
 
 	public record Stock(int Total, Dictionary<string, int> Batches)
