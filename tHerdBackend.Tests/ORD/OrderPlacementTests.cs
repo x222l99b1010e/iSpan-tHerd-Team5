@@ -58,13 +58,15 @@ namespace tHerdBackend.Tests.ORD
 		public async Task 優惠券折比較多時用優惠券()
 		{
 			var member = await _data.MemberAsync();
-			var sku = await _data.StockedSkuAsync(price: 500, change: s => Discount(s, 0.9m));
+			var sku = await _data.StockedSkuAsync(price: 500, change: s => TestData.Discount(s, 0.9m));
 			var coupon = await _data.OwnedCouponAsync(member);
 
 			var (order, amount) = await _data.PlaceAsync(await _data.DraftAsync(member, coupon.CouponCode, null, (sku.SkuId, 1)));
 
 			Assert.Equal(100, amount.Discount);
-			var adjustment = Assert.Single((await _data.FindOrderAsync(order.OrderId)).OrdOrderAdjustments);
+			var saved = await _data.FindOrderAsync(order.OrderId);
+			Assert.Empty(saved.OrdOrderItemAdjustments);
+			var adjustment = Assert.Single(saved.OrdOrderAdjustments);
 			Assert.Equal((AdjustmentKinds.Coupon, -100, coupon.CouponId), (adjustment.Kind, adjustment.AdjustmentAmount, adjustment.CouponId));
 			var used = Assert.Single(await _data.WalletAsync(coupon.CouponId));
 			Assert.NotEqual(WalletCoupons.Unused, used.Status);
@@ -75,7 +77,7 @@ namespace tHerdBackend.Tests.ORD
 		public async Task 品牌折扣折比較多時留著優惠券()
 		{
 			var member = await _data.MemberAsync();
-			var sku = await _data.StockedSkuAsync(price: 500, change: s => Discount(s, 0.7m));
+			var sku = await _data.StockedSkuAsync(price: 500, change: s => TestData.Discount(s, 0.7m));
 			var coupon = await _data.OwnedCouponAsync(member);
 
 			var (order, amount) = await _data.PlaceAsync(await _data.DraftAsync(member, coupon.CouponCode, null, (sku.SkuId, 2)));
@@ -84,6 +86,23 @@ namespace tHerdBackend.Tests.ORD
 			var adjustment = Assert.Single((await _data.FindOrderAsync(order.OrderId)).OrdOrderAdjustments);
 			Assert.Equal((AdjustmentKinds.Brand, -300), (adjustment.Kind, adjustment.AdjustmentAmount));
 			Assert.Equal(WalletCoupons.Unused, Assert.Single(await _data.WalletAsync(coupon.CouponId)).Status);
+		}
+
+		[Fact]
+		public async Task 每項商品各自記下品牌折扣()
+		{
+			var member = await _data.MemberAsync();
+			var discounted = await _data.StockedSkuAsync(price: 335, change: s => TestData.Discount(s, 0.7m));
+			var full = await _data.StockedSkuAsync(price: 500);
+
+			var (order, amount) = await _data.PlaceAsync(await _data.DraftAsync(member, items: [(discounted.SkuId, 2), (full.SkuId, 1)]));
+
+			var saved = await _data.FindOrderAsync(order.OrderId);
+			var item = Assert.Single(saved.OrdOrderItemAdjustments);
+			Assert.Equal(order.OrdOrderItems.Single(i => i.SkuId == discounted.SkuId).OrderItemId, item.OrderItemId);
+			// 335 元打 7 折是 234.5 元，一件收 235 元
+			Assert.Equal((AdjustmentKinds.Brand, 0.7m, -200), (item.Kind, item.DiscountRate, item.Amount));
+			Assert.Equal((200, -200), (amount.Discount, saved.OrdOrderAdjustments.Sum(a => a.AdjustmentAmount)));
 		}
 
 		[Fact]
@@ -178,13 +197,6 @@ namespace tHerdBackend.Tests.ORD
 			Assert.Equal(1, succeeded);
 			Assert.Equal(1, await _data.OrderCountAsync(member));
 			Assert.Equal(8, (await _data.StockOfAsync(sku.SkuId)).Total);
-		}
-
-		private static void Discount(ProdProductSku sku, decimal rate)
-		{
-			var today = DateOnly.FromDateTime(TaiwanTime.Today);
-			var brand = sku.Product.Brand;
-			(brand.DiscountRate, brand.IsDiscountActive, brand.StartDate, brand.EndDate) = (rate, true, today, today);
 		}
 
 		/// <summary>擋下來的原因對，而且沒有留下訂單、庫存也沒有變</summary>

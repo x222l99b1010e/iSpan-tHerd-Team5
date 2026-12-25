@@ -9,9 +9,9 @@ using tHerdBackend.Tests.Support;
 
 namespace tHerdBackend.Tests.ORD
 {
-	/// <summary>核准補寄時扣庫存</summary>
+	/// <summary>核准退換貨：補寄時扣庫存，退款照實付的金額算</summary>
 	[Collection(DatabaseCollection.Name)]
-	public class ReturnReshipTests(TestDatabase database)
+	public class ReturnReviewTests(TestDatabase database)
 	{
 		private readonly TestData _data = new(database);
 
@@ -150,6 +150,47 @@ namespace tHerdBackend.Tests.ORD
 			Assert.Equal(2, await check.Db.OrdReturnRequests.CountAsync(r => requests.Contains(r.ReturnRequestId) && r.Status == ReturnStatuses.Reshipping));
 		}
 
+		[Fact]
+		public async Task 下單後商品換了品牌仍照實付退款()
+		{
+			var discounted = await _data.StockedSkuAsync(price: 335, change: s => TestData.Discount(s, 0.7m));
+			var full = await _data.StockedSkuAsync(price: 500);
+			var order = await DeliveredAsync((discounted.SkuId, 2), (full.SkuId, 2));
+			var request = await AddAsync(order, r => r.OrdReturnItems = order.OrdOrderItems.Select(i => Item(i, i.Qty)).ToList());
+			// 兩個商品互換品牌：打過折的改到沒折扣的品牌，原價買的改到打折中的品牌
+			await MoveToBrandAsync(discounted, full.Product.BrandId);
+			await MoveToBrandAsync(full, discounted.Product.BrandId);
+
+			var (message, errors) = await ApproveAsync(request, approvedQty: 2, ReturnCodes.Refund);
+
+			Assert.Empty(errors);
+			var refunds = (await DetailsAsync(request)).Items.ToDictionary(i => i.ProductName, i => i.RefundUnitAmount);
+			Assert.Equal((235, 500), (refunds[discounted.Product.ProductName], refunds[full.Product.ProductName]));
+			Assert.Equal(1470, order.Subtotal - order.DiscountTotal);
+			Assert.Contains("應退 NT$1,470", message);
+		}
+
+		[Fact]
+		public async Task 用優惠券的訂單按比例退款()
+		{
+			var member = await _data.MemberAsync();
+			var sku = await _data.StockedSkuAsync(price: 300, change: s => TestData.Discount(s, 0.9m));
+			var coupon = await _data.OwnedCouponAsync(member);
+			var order = await DeliveredAsync(await _data.DraftAsync(member, coupon.CouponCode, null, (sku.SkuId, 2)));
+			var request = await AddAsync(order, r => r.OrdReturnItems.Add(Item(order.OrdOrderItems.Single(), 1)));
+
+			await ApproveAsync(request, approvedQty: 1, ReturnCodes.Refund);
+
+			// 600 元折 100 元，每件實付 250 元；優惠券折得比較多，品牌的 9 折沒有用到
+			Assert.Equal(250, Assert.Single((await DetailsAsync(request)).Items).RefundUnitAmount);
+		}
+
+		private async Task MoveToBrandAsync(ProdProductSku sku, int brandId)
+		{
+			await using var scope = database.NewScope();
+			await scope.Db.ProdProducts.Where(p => p.ProductId == sku.ProductId).ExecuteUpdateAsync(set => set.SetProperty(p => p.BrandId, brandId));
+		}
+
 		/// <summary>已送達的訂單，和其中一項商品的補寄申請</summary>
 		private async Task<int> RequestAsync((int SkuId, int Qty) bought, int qty)
 		{
@@ -158,8 +199,11 @@ namespace tHerdBackend.Tests.ORD
 		}
 
 		private async Task<OrdOrder> DeliveredAsync(params (int SkuId, int Qty)[] items)
+			=> await DeliveredAsync(await _data.DraftAsync(await _data.MemberAsync(), items: items));
+
+		private async Task<OrdOrder> DeliveredAsync(OrderDraft draft)
 		{
-			var (order, _) = await _data.PlaceAsync(await _data.DraftAsync(await _data.MemberAsync(), items: items));
+			var (order, _) = await _data.PlaceAsync(draft);
 			await using var scope = database.NewScope();
 			var saved = await scope.Db.OrdOrders.Include(o => o.OrdOrderItems).SingleAsync(o => o.OrderId == order.OrderId);
 			(saved.PaymentStatus, saved.ShippingStatusId, saved.DeliveredDate) = (PaymentStatuses.Paid, ShippingStatuses.Delivered, TaiwanTime.Now);

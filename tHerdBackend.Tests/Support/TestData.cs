@@ -114,6 +114,14 @@ namespace tHerdBackend.Tests.Support
 			return await SaveAsync(sku);
 		}
 
+		/// <summary>讓這個商品的品牌今天打折，rate 是 0.8 代表 8 折</summary>
+		public static void Discount(ProdProductSku sku, decimal rate)
+		{
+			var today = DateOnly.FromDateTime(TaiwanTime.Today);
+			var brand = sku.Product.Brand;
+			(brand.DiscountRate, brand.IsDiscountActive, brand.StartDate, brand.EndDate) = (rate, true, today, today);
+		}
+
 		/// <summary>有庫存的商品；expireInDays 是幾天後到期，null 是沒有到期日</summary>
 		public async Task<ProdProductSku> StockedSkuAsync(decimal price = 100, int qty = 10, int? expireInDays = null, Action<ProdProductSku>? change = null)
 		{
@@ -271,7 +279,7 @@ namespace tHerdBackend.Tests.Support
 		public async Task<OrdOrder> FindOrderAsync(int orderId)
 		{
 			await using var scope = _database.NewScope();
-			return await scope.Db.OrdOrders.AsNoTracking().Include(o => o.OrdOrderAdjustments).SingleAsync(o => o.OrderId == orderId);
+			return await scope.Db.OrdOrders.AsNoTracking().Include(o => o.OrdOrderAdjustments).Include(o => o.OrdOrderItemAdjustments).SingleAsync(o => o.OrderId == orderId);
 		}
 
 		/// <summary>付款狀態的修改紀錄，舊的在前</summary>

@@ -50,11 +50,11 @@ namespace tHerdBackend.Services.ORD
 			{
 				if (!skus.TryGetValue(item.SkuId, out var sku))
 				{
-					result.Items.Add(new PricedItem(item.SkuId, 0, "", item.Quantity, 0, "商品不存在"));
+					result.Items.Add(new PricedItem(item.SkuId, 0, "", 0, item.Quantity, 0, "商品不存在"));
 					continue;
 				}
 				var problem = sku.WhyNot(item.Quantity);
-				result.Items.Add(new PricedItem(sku.SkuId, sku.ProductId, sku.ProductName, item.Quantity, sku.Price, problem));
+				result.Items.Add(new PricedItem(sku.SkuId, sku.ProductId, sku.ProductName, sku.BrandId, item.Quantity, sku.Price, problem));
 				if (problem == null) sellable.Add((sku, item.Quantity));
 			}
 			// 不能買的商品不算錢，和畫面上灰掉的項目一致

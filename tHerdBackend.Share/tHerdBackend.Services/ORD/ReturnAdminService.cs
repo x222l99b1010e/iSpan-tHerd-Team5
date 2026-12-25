@@ -216,7 +216,7 @@ namespace tHerdBackend.Services.ORD
 
 		/// <summary>
 		/// 訂單的每項商品退一件該退多少，四捨五入到元。
-		/// 品牌折扣只扣有打折的品牌，和結帳同一個算法；優惠券折在整張訂單上，按比例扣
+		/// 品牌折扣照結帳時記在每項商品上的折扣算；優惠券折在整張訂單上，按比例扣
 		/// </summary>
 		private async Task<Dictionary<int, decimal>> RefundUnitsAsync(int orderId, CancellationToken ct)
 		{
@@ -225,14 +225,18 @@ namespace tHerdBackend.Services.ORD
 				{
 					o.Subtotal,
 					o.DiscountTotal,
-					Brands = o.OrdOrderAdjustments.Where(a => a.BrandId != null && a.DiscountRate != null).Select(a => new { a.BrandId, a.DiscountRate }).ToList(),
-					Items = o.OrdOrderItems.Select(i => new { i.OrderItemId, i.UnitPrice, i.Product.BrandId }).ToList()
+					Items = o.OrdOrderItems.Select(i => new
+					{
+						i.OrderItemId,
+						i.UnitPrice,
+						BrandRate = i.OrdOrderItemAdjustments.Where(a => a.Kind == AdjustmentKinds.Brand).Select(a => a.DiscountRate).FirstOrDefault()
+					}).ToList()
 				})
 				.FirstAsync(ct);
-			var rates = order.Brands.ToDictionary(b => b.BrandId!.Value, b => b.DiscountRate!.Value);
+			var hasBrandDiscount = order.Items.Exists(i => i.BrandRate != null);
 			var paidRate = order.Subtotal > 0 ? 1 - Math.Clamp(order.DiscountTotal / order.Subtotal, 0, 1) : 1;
-			return order.Items.ToDictionary(i => i.OrderItemId, i => rates.Count > 0
-				? BrandPricing.UnitPrice(i.UnitPrice, rates.GetValueOrDefault(i.BrandId, 1))
+			return order.Items.ToDictionary(i => i.OrderItemId, i => hasBrandDiscount
+				? BrandPricing.UnitPrice(i.UnitPrice, i.BrandRate ?? 1)
 				: Math.Round(i.UnitPrice * paidRate, 0, MidpointRounding.AwayFromZero));
 		}
 

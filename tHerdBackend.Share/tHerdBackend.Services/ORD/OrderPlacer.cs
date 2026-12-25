@@ -95,6 +95,18 @@ namespace tHerdBackend.Services.ORD
 					AdjustmentAmount = -brand.Amount,
 					CreatedDate = now
 				});
+				// 商品之後可能換品牌，所以每項商品各記一筆，單件退款照這裡算
+				var skuIds = amount.Items.Where(i => i.BrandId == brand.BrandId).Select(i => i.SkuId).ToHashSet();
+				_db.OrdOrderItemAdjustments.AddRange(order.OrdOrderItems.Where(i => skuIds.Contains(i.SkuId)).Select(i => new OrdOrderItemAdjustment
+				{
+					OrderId = order.OrderId,
+					OrderItemId = i.OrderItemId,
+					Kind = AdjustmentKinds.Brand,
+					Method = "percentage",
+					DiscountRate = brand.Rate,
+					Amount = (BrandPricing.UnitPrice(i.UnitPrice, brand.Rate) - i.UnitPrice) * i.Qty,
+					CreatedDate = now
+				}));
 			}
 			if (amount.Coupon is { } coupon)
 			{
@@ -137,7 +149,7 @@ namespace tHerdBackend.Services.ORD
 		}
 	}
 
-	/// <summary>訂單折扣的來源（ORD_OrderAdjustment.Kind）</summary>
+	/// <summary>折扣的來源（ORD_OrderAdjustment 與 ORD_OrderItemAdjustment 的 Kind）</summary>
 	public static class AdjustmentKinds
 	{
 		public const string Brand = "brand";
