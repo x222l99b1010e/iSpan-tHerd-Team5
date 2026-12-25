@@ -3,7 +3,7 @@
     var isImage = Model.MimeType?.StartsWith("image/") == true;
     var isVideo = Model.MimeType?.StartsWith("video/") == true;
 }
-<form asp-action="Save" method="post" novalidate>
+<form asp-action="Save" method="post" novalidate data-usages="@System.Text.Json.JsonSerializer.Serialize(Model.Usages)">
     <div class="modal-body">
         <input type="hidden" asp-for="FileId" />
         <input type="hidden" asp-for="Version" />
@@ -38,7 +38,7 @@
                 </div>
                 <div class="form-check form-switch">
                     <input asp-for="IsActive" class="form-check-input" role="switch" />
-                    <label asp-for="IsActive" class="form-check-label" data-help="停用後不能再被選用。已經用在商品、廣告、文章的照樣顯示；品牌的橫幅、標誌與說明圖片，前台會不再顯示。"></label>
+                    <label asp-for="IsActive" class="form-check-label" data-help="@AssetEditDto.IsActiveHelp"></label>
                 </div>
             </div>
         </div>

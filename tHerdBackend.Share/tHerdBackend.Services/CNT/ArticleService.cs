@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using tHerdBackend.Core.DTOs.CNT;
 using tHerdBackend.Core.DTOs.Common;
 using tHerdBackend.Infra.Models;
+using tHerdBackend.Services.Common.SYS;
 
 namespace tHerdBackend.Services.CNT
 {
@@ -93,13 +94,16 @@ namespace tHerdBackend.Services.CNT
 			article.CanView = !article.IsPaidContent || found.HasPurchased;
 
 			var blocks = await _db.CntPageBlocks.AsNoTracking()
-				.Where(b => b.PageId == pageId && b.Content != null && b.Content != "")
+				.Where(b => b.PageId == pageId && b.Content != null && b.Content != "" && (b.Img == null || (b.Img.IsActive && !b.Img.IsDeleted)))
 				.OrderBy(b => b.OrderSeq).ThenBy(b => b.PageBlockId)
 				.Select(b => new ArticleContentDto { Type = b.BlockType, Content = b.Content })
 				.ToListAsync(ct);
 			if (article.CanView)
 			{
 				foreach (var block in blocks) block.Content = CntBlockContent.ToSafeContent(block.Type, block.Content);
+				var texts = blocks.Where(b => b.Type == BlockCodes.RichText).ToList();
+				var hidden = await _db.SysAssetFiles.HiddenInAsync(texts.Select(b => b.Content), ct);
+				foreach (var text in texts) text.Content = AssetImages.Without(text.Content, hidden);
 				article.Blocks = blocks.Where(b => b.Content.Length > 0).ToList();
 			}
 			else
@@ -131,7 +135,7 @@ namespace tHerdBackend.Services.CNT
 			p.PageId, p.Title, p.PageType.TypeName, p.PublishedDate, p.IsPaidContent,
 			p.CntPageBlocks.Where(b => b.BlockType == BlockCodes.RichText && b.Content != null && b.Content != "")
 				.OrderBy(b => b.OrderSeq).Select(b => b.Content.Substring(0, ExcerptSourceLength)).FirstOrDefault(),
-			p.CntPageBlocks.Where(b => b.BlockType == BlockCodes.Image && b.Content != null && b.Content != "")
+			p.CntPageBlocks.Where(b => b.BlockType == BlockCodes.Image && b.Content != null && b.Content != "" && (b.Img == null || (b.Img.IsActive && !b.Img.IsDeleted)))
 				.OrderBy(b => b.OrderSeq).Select(b => b.Content).FirstOrDefault());
 
 		private static ArticleCardDto ToCard(Row row) => new()

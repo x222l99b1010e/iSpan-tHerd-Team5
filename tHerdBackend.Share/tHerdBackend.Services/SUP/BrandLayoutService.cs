@@ -9,6 +9,7 @@ using tHerdBackend.Core.Interfaces.SUP;
 using tHerdBackend.Core.Utilities;
 using tHerdBackend.Infra.Models;
 using tHerdBackend.Services.Common;
+using tHerdBackend.Services.Common.SYS;
 
 namespace tHerdBackend.Services.SUP
 {
@@ -43,6 +44,9 @@ namespace tHerdBackend.Services.SUP
 		private static List<LayoutItem> Parse(string? json)
 			=> string.IsNullOrWhiteSpace(json) ? new() : JsonSerializer.Deserialize<List<LayoutItem>>(json, JsonOptions) ?? new();
 
+		/// <summary>版面內容裡橫幅的圖片編號</summary>
+		internal static List<int> BannerIdsIn(string? layoutJson) => IdsOf(Parse(layoutJson), BrandBlockTypes.Banner);
+
 		private static List<int> IdsOf(IEnumerable<LayoutItem> items, string type)
 			=> items.Where(i => i.Is(type)).Select(i => i.ContentId).Distinct().ToList();
 
@@ -55,20 +59,23 @@ namespace tHerdBackend.Services.SUP
 			if (active == null)
 			{
 				// 舊資料存檔時沒有過濾，顯示前再過濾一次
-				var legacy = await LegacyAccordionsAsync(brandId, ct);
+				var legacy = (await LegacyAccordionsAsync(brandId, ct))
+					.ConvertAll(c => new { c.ContentId, Title = c.ContentTitle ?? "", Text = HtmlWhitelist.Sanitize(c.Content) });
+				var hiddenImages = await _db.SysAssetFiles.HiddenInAsync(legacy.Select(c => c.Text), ct);
 				return new BrandPageLayoutDto(null, new(), legacy
-					.GroupBy(c => c.ContentTitle ?? "")
+					.GroupBy(c => c.Title)
 					.OrderBy(g => g.Min(c => c.ContentId))
-					.Select(g => new BrandHighlightDto(g.Key, g.Select(c => HtmlWhitelist.Sanitize(c.Content)).ToList()))
+					.Select(g => new BrandHighlightDto(g.Key, g.Select(c => AssetImages.Without(c.Text, hiddenImages)).ToList()))
 					.ToList());
 			}
 
 			var blocks = await ReadBlocksAsync(brandId, Parse(active), ct);
 			var link = blocks.Find(b => b.Type == BrandBlockTypes.Banner)?.LinkUrl?.Trim();
+			var contents = blocks.Where(b => b.Type != BrandBlockTypes.Banner && b.IsActive).ToList();
+			var hidden = await _db.SysAssetFiles.HiddenInAsync(contents.Select(b => b.Content ?? ""), ct);
 			return new BrandPageLayoutDto(
 				!string.IsNullOrEmpty(link) && SafeLink.IsAllowed(link) ? link : null,
-				blocks.Where(b => b.Type != BrandBlockTypes.Banner && b.IsActive)
-					.Select(b => new BrandBlockDto(b.Type, b.ContentId, b.Title ?? "", b.Content ?? "")).ToList(),
+				contents.ConvertAll(b => new BrandBlockDto(b.Type, b.ContentId, b.Title ?? "", AssetImages.Without(b.Content ?? "", hidden))),
 				new());
 		}
 

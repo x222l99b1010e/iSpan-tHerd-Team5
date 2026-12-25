@@ -10,6 +10,7 @@ using tHerdBackend.Core.Utilities;
 using tHerdBackend.Infra.DBSetting;
 using tHerdBackend.Infra.Models;
 using tHerdBackend.Services.Common;
+using tHerdBackend.Services.Common.SYS;
 
 namespace tHerdBackend.Services.CNT
 {
@@ -34,13 +35,13 @@ namespace tHerdBackend.Services.CNT
 			var blocks = await _db.CntPageBlocks.AsNoTracking()
 				.Where(b => b.PageId == pageId)
 				.OrderBy(b => b.OrderSeq).ThenBy(b => b.PageBlockId)
-				.Select(b => new { b.PageBlockId, b.BlockType, b.Content, b.Img.AltText })
+				.Select(b => new { b.PageBlockId, b.BlockType, b.Content, b.Img.AltText, IsHidden = b.Img != null && (!b.Img.IsActive || b.Img.IsDeleted) })
 				.ToListAsync(ct);
-			return blocks.Select(b =>
+			var list = blocks.ConvertAll(b =>
 			{
 				var type = b.BlockType.Trim().ToLowerInvariant();
 				var content = CntBlockContent.ToSafeContent(type, b.Content);
-				var block = new ArticleBlockDto { PageBlockId = b.PageBlockId, BlockType = type };
+				var block = new ArticleBlockDto { PageBlockId = b.PageBlockId, BlockType = type, HasHiddenImage = type == BlockCodes.Image && b.IsHidden };
 				if (type == BlockCodes.RichText) block.Html = content;
 				if (type == BlockCodes.Image) (block.ImageUrl, block.ImageAlt) = (content, b.AltText);
 				if (type == BlockCodes.Link)
@@ -50,7 +51,12 @@ namespace tHerdBackend.Services.CNT
 					block.LinkHref = block.LinkUrl?.StartsWith('/') != true ? block.LinkUrl : _frontUrl == null ? null : _frontUrl + block.LinkUrl;
 				}
 				return block;
-			}).ToList();
+			});
+
+			var texts = list.Where(b => b.BlockType == BlockCodes.RichText).ToList();
+			var hidden = await _db.SysAssetFiles.HiddenInAsync(texts.Select(b => b.Html ?? ""), ct);
+			foreach (var text in texts) text.HasHiddenImage = AssetImages.UrlsIn(text.Html ?? "").Any(hidden.Contains);
+			return list;
 		}
 
 		public async Task<ArticleBlockFormDto?> GetFormAsync(int id, int pageId, string? blockType, CancellationToken ct = default)

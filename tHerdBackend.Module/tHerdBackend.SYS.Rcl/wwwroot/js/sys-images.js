@@ -135,6 +135,8 @@ function initImagePage(page) {
   }
 
   async function setActive(rows, isActive, button) {
+    const warning = !isActive && tHerd.images.disableWarning(rows.filter(row => row.isActive));
+    if (warning && !await tHerd.confirm({ title: `停用勾選的 ${rows.length} 個檔案？`, text: warning, confirmText: '停用', danger: true })) return;
     const result = await tHerd.post(page.url.setActive, { ids: idsOf(rows), isActive }, { button });
     if (result) saved(result);
   }
@@ -171,7 +173,12 @@ function initImagePage(page) {
   tHerd.rowActions('#fileTable', {
     edit: async row => { if (await tHerd.images.edit(row.fileId)) table.ajax.reload(null, false); },
     remove: (row, button) => remove([row], button),
-    toggle: (row, input) => tHerd.toggleActive(input, { url: page.url.setActive, data: { ids: [row.fileId] }, done: () => table.ajax.reload(null, false) })
+    toggle: (row, input) => tHerd.toggleActive(input, {
+      url: page.url.setActive,
+      data: { ids: [row.fileId] },
+      confirm: on => !on && tHerd.images.disableWarning([row]),
+      done: () => table.ajax.reload(null, false)
+    })
   });
 
   byId('btnUpload').addEventListener('click', async () => {

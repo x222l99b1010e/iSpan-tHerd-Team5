@@ -48,6 +48,8 @@ namespace tHerdBackend.Core.DTOs.SYS
 
 	public class AssetEditDto
 	{
+		public const string IsActiveHelp = "停用後不能再被選用，前台的商品、評價、廣告、文章與品牌頁也不再顯示。客服附件、退貨照片與會員大頭貼不受影響。";
+
 		public int FileId { get; set; }
 		public string? Version { get; set; }
 

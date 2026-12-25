@@ -8,6 +8,7 @@ using tHerdBackend.Core.Utilities;
 using tHerdBackend.Core.Web_Datatables;
 using tHerdBackend.Infra.DBSetting;
 using tHerdBackend.Infra.Models;
+using tHerdBackend.Services.SUP;
 
 namespace tHerdBackend.Services.Common.SYS
 {
@@ -241,13 +242,38 @@ namespace tHerdBackend.Services.Common.SYS
 				})
 				.ToDictionaryAsync(f => f.FileId, ct);
 
-			return links.ToDictionary(l => l.Key, l => new List<(string Text, int Count)>
+			var articles = await ReadTextImagesAsync(_db.CntPageBlocks.Select(b => new ContentText { ImgId = b.ImgId, Html = b.Content }), ct);
+			var brandContents = await ReadTextImagesAsync(_db.SupBrandArticles.Select(c => new ContentText { ImgId = c.ImgId, Html = c.Content })
+				.Concat(_db.SupBrandAccordionContents.Select(c => new ContentText { ImgId = c.ImgId, Html = c.Content })), ct);
+			// 啟用中的版面，橫幅記在品牌上；沒啟用的只寫在版面內容裡
+			var otherBanners = (await _db.SupBrandLayoutConfigs.Where(l => !l.IsActive).Select(l => l.LayoutJson).ToListAsync(ct))
+				.SelectMany(BrandLayoutService.BannerIdsIn).ToLookup(id => id);
+
+			return files.ToDictionary(f => f.FileId, f =>
 			{
-				("商品", l.Value.Products), ("商品評價", l.Value.Reviews), ("品牌 Logo", l.Value.Logos), ("品牌橫幅", l.Value.Banners),
-				("品牌重點說明旁的圖片", l.Value.SideImages), ("品牌內容", l.Value.BrandContents), ("廣告", l.Value.Ads), ("活動", l.Value.Campaigns),
-				("文章", l.Value.Articles), ("客服工單", l.Value.Tickets), ("退貨申請", l.Value.Returns), ("SEO", l.Value.Seo), ("會員頭像", l.Value.Avatars)
-			}.Where(u => u.Count > 0).Select(u => $"{u.Text} {u.Count}").ToList());
+				var link = links[f.FileId];
+				int InTexts(List<(int? ImgId, HashSet<string> Urls)> texts) => texts.Count(t => t.ImgId != f.FileId && t.Urls.Contains(f.FileUrl));
+				return new List<(string Text, int Count)>
+				{
+					("商品", link.Products), ("商品評價", link.Reviews), ("品牌 Logo", link.Logos), ("品牌橫幅", link.Banners),
+					("品牌重點說明旁的圖片", link.SideImages), ("品牌內容", link.BrandContents + InTexts(brandContents)), ("沒啟用的品牌版面", otherBanners[f.FileId].Count()),
+					("廣告", link.Ads), ("活動", link.Campaigns), ("文章", link.Articles + InTexts(articles)), ("客服工單", link.Tickets),
+					("退貨申請", link.Returns), ("SEO", link.Seo), ("會員頭像", link.Avatars)
+				}.Where(u => u.Count > 0).Select(u => $"{u.Text} {u.Count}").ToList();
+			});
 		}
+
+		/// <summary>一筆內容的文字；ImgId 是它另外選的圖片，已經用編號算過</summary>
+		private sealed class ContentText
+		{
+			public int? ImgId { get; init; }
+			public string? Html { get; init; }
+		}
+
+		/// <summary>有放圖片的文字，各自用到哪些圖片網址</summary>
+		private static async Task<List<(int? ImgId, HashSet<string> Urls)>> ReadTextImagesAsync(IQueryable<ContentText> texts, CancellationToken ct)
+			=> (await texts.Where(t => t.Html!.Contains("<img")).ToListAsync(ct))
+				.ConvertAll(t => (t.ImgId, AssetImages.UrlsIn(HtmlWhitelist.SanitizeRichForDisplay(t.Html)).ToHashSet(StringComparer.OrdinalIgnoreCase)));
 
 		// ---------- 資料夾 ----------
 

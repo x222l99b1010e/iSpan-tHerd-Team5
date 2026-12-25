@@ -110,6 +110,9 @@ namespace tHerdBackend.Core.DTOs.CNT
 		public string? Html { get; set; }
 		public string? ImageUrl { get; set; }
 		public string? ImageAlt { get; set; }
+
+		/// <summary>用到的圖片有停用或刪除的，前台不會顯示那一張</summary>
+		public bool HasHiddenImage { get; set; }
 		public string? LinkText { get; set; }
 		public string? LinkUrl { get; set; }
 
