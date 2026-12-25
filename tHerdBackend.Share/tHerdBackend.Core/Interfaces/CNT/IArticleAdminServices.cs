@@ -80,5 +80,15 @@ namespace tHerdBackend.Core.Interfaces.CNT
 
 		/// <summary>還有文章或商品在用的不刪，訊息會說明原因</summary>
 		Task<string> DeleteAsync(IReadOnlyCollection<int> ids, CancellationToken ct = default);
+
+		/// <summary>找不到標籤回傳 null</summary>
+		Task<TagProductsPageDto?> GetProductsPageAsync(int id, CancellationToken ct = default);
+
+		/// <summary>已經加入與還沒加入這個標籤的商品</summary>
+		Task<(int Total, int Filtered, List<TagProductRowDto> Rows, Dictionary<string, int> Counts)> GetProductsAsync(TagProductFilter filter, ListQuery list, CancellationToken ct = default);
+
+		/// <summary>原本就在標籤裡的商品會略過，訊息會說明</summary>
+		Task<string> AddProductsAsync(int id, IReadOnlyCollection<int> productIds, CancellationToken ct = default);
+		Task<string> RemoveProductsAsync(int id, IReadOnlyCollection<int> productIds, CancellationToken ct = default);
 	}
 }

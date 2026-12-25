@@ -51,4 +51,32 @@ namespace tHerdBackend.Core.DTOs.CNT
 	}
 
 	public record TagArticleDto(int PageId, string Title, string Status);
+
+	/// <summary>標籤的商品管理頁</summary>
+	public record TagProductsPageDto(int TagId, string TagName, bool IsActive, bool HasProducts);
+
+	/// <summary>標籤商品管理頁的查詢條件</summary>
+	public class TagProductFilter
+	{
+		public const string Added = "added";
+		public const string NotAdded = "notAdded";
+
+		public static readonly IReadOnlyList<(string Value, string Text)> Tabs = [(Added, "已加入"), (NotAdded, "還沒加入")];
+
+		public int TagId { get; set; }
+		public string? Tab { get; set; }
+		public string? Keyword { get; set; }
+		public int? BrandId { get; set; }
+		public int? ProductTypeId { get; set; }
+		public bool? IsPublished { get; set; }
+	}
+
+	public class TagProductRowDto
+	{
+		public int ProductId { get; set; }
+		public string ProductName { get; set; } = string.Empty;
+		public string BrandName { get; set; } = string.Empty;
+		public bool IsPublished { get; set; }
+		public bool IsAdded { get; set; }
+	}
 }

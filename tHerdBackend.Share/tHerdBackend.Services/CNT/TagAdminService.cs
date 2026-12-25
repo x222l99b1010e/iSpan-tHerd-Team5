@@ -17,6 +17,9 @@ namespace tHerdBackend.Services.CNT
 		private const int MaxArticlesShown = 50;
 		private const int MaxReviserLength = 50;
 
+		/// <summary>清單一頁最多 100 筆，一次最多就是勾選一整頁</summary>
+		private const int MaxProductsPerSave = 100;
+
 		private readonly tHerdDBContext _db;
 		private readonly ICurrentUser _user;
 
@@ -149,5 +152,99 @@ namespace tHerdBackend.Services.CNT
 			var deleted = await _db.CntTags.Where(t => removable.Contains(t.TagId) && !t.CntPageTags.Any() && !t.CntProductTags.Any()).ExecuteDeleteAsync(ct);
 			return $"已刪除 {deleted} 個標籤" + (reason.Length == 0 ? "" : "\n" + reason);
 		}
+
+		#region 標籤的商品
+
+		public Task<TagProductsPageDto?> GetProductsPageAsync(int id, CancellationToken ct = default)
+			=> _db.CntTags.AsNoTracking().Where(t => t.TagId == id)
+				.Select(t => new TagProductsPageDto(t.TagId, t.TagName, t.IsActive, t.CntProductTags.Any())).FirstOrDefaultAsync(ct);
+
+		public async Task<(int Total, int Filtered, List<TagProductRowDto> Rows, Dictionary<string, int> Counts)> GetProductsAsync(TagProductFilter filter, ListQuery list, CancellationToken ct = default)
+		{
+			var products = _db.ProdProducts.AsNoTracking();
+			var total = await products.CountAsync(ct);
+			var keyword = filter.Keyword?.Trim();
+			if (!string.IsNullOrEmpty(keyword))
+			{
+				var productId = int.TryParse(keyword, out var number) ? number : 0;
+				products = products.Where(p => p.ProductName.Contains(keyword) || p.ProductId == productId);
+			}
+			if (filter.BrandId is { } brandId) products = products.Where(p => p.BrandId == brandId);
+			if (filter.ProductTypeId is { } typeId) products = products.Where(p => p.ProdProductTypes.Any(t => t.ProductTypeId == typeId));
+			if (filter.IsPublished is { } isPublished) products = products.Where(p => p.IsPublished == isPublished);
+
+			var all = await products.CountAsync(ct);
+			var added = await products.CountAsync(p => p.CntProductTags.Any(t => t.TagId == filter.TagId), ct);
+			var counts = new Dictionary<string, int> { [TagProductFilter.Added] = added, [TagProductFilter.NotAdded] = all - added };
+			var isAdded = filter.Tab != TagProductFilter.NotAdded;
+			products = products.Where(p => p.CntProductTags.Any(t => t.TagId == filter.TagId) == isAdded);
+
+			var sorted = list.SortBy switch
+			{
+				"productId" => products.Sort(p => p.ProductId, list.Descending),
+				"brandName" => products.Sort(p => p.Brand.BrandName, list.Descending),
+				"isPublished" => products.Sort(p => p.IsPublished, list.Descending),
+				_ => products.Sort(p => p.ProductName, list.Descending)
+			};
+			var rows = await sorted.ThenByDescending(p => p.ProductId)
+				.Skip(list.Start).Take(list.Length)
+				.Select(p => new TagProductRowDto
+				{
+					ProductId = p.ProductId,
+					ProductName = p.ProductName,
+					BrandName = p.Brand.BrandName,
+					IsPublished = p.IsPublished,
+					IsAdded = isAdded
+				})
+				.ToListAsync(ct);
+			return (total, isAdded ? added : all - added, rows, counts);
+		}
+
+		public Task<string> AddProductsAsync(int id, IReadOnlyCollection<int> productIds, CancellationToken ct = default)
+			=> ChangeProductsAsync(id, productIds, async ids =>
+			{
+				var found = await _db.ProdProducts.Where(p => ids.Contains(p.ProductId))
+					.Select(p => new { p.ProductId, IsAdded = p.CntProductTags.Any(t => t.TagId == id) }).ToListAsync(ct);
+				var now = TaiwanTime.Now;
+				var added = found.Where(p => !p.IsAdded).Select(p => new CntProductTag
+				{
+					TagId = id,
+					ProductId = p.ProductId,
+					IsVisible = true,
+					Creator = _user.UserNumberId,
+					CreatedDate = now
+				}).ToList();
+				_db.CntProductTags.AddRange(added);
+
+				var message = added.Count == 0 ? "沒有加入新的商品" : $"已加入 {added.Count} 個商品";
+				if (found.Count > added.Count) message += $"\n{found.Count - added.Count} 個原本就在這個標籤裡";
+				if (ids.Count > found.Count) message += $"\n{ids.Count - found.Count} 個找不到，可能已經被刪除";
+				return (added.Count, message);
+			}, ct);
+
+		public Task<string> RemoveProductsAsync(int id, IReadOnlyCollection<int> productIds, CancellationToken ct = default)
+			=> ChangeProductsAsync(id, productIds, async ids =>
+			{
+				var removed = await _db.CntProductTags.Where(t => t.TagId == id && ids.Contains(t.ProductId)).ExecuteDeleteAsync(ct);
+				return (removed, removed == 0 ? "這些商品已經不在這個標籤裡" : $"已移除 {removed} 個商品");
+			}, ct);
+
+		/// <summary>鎖住標籤再改它的商品：兩個人同時加入同一個商品、或剛好有人在刪除標籤時，才不會互相衝突</summary>
+		private Task<string> ChangeProductsAsync(int id, IReadOnlyCollection<int> productIds, Func<List<int>, Task<(int Count, string Message)>> change, CancellationToken ct)
+			=> _db.InTransactionAsync(async () =>
+			{
+				var ids = productIds.Distinct().ToList();
+				if (ids.Count == 0) throw new UserFacingException("請先勾選商品");
+				if (ids.Count > MaxProductsPerSave) throw new UserFacingException($"一次最多 {MaxProductsPerSave} 個商品");
+
+				var tag = await _db.CntTags.FromSql($"SELECT * FROM CNT_Tag WITH (UPDLOCK) WHERE TagId = {id}").FirstOrDefaultAsync(ct)
+					?? throw new UserFacingException(NotFound);
+				var (count, message) = await change(ids);
+				if (count > 0) (tag.Revisor, tag.RevisedDate) = (Reviser, TaiwanTime.Now);
+				await _db.SaveChangesAsync(ct);
+				return message;
+			}, ct);
+
+		#endregion
 	}
 }

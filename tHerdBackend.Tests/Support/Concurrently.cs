@@ -1,8 +1,9 @@
+using Microsoft.EntityFrameworkCore;
 using tHerdBackend.Core.Exceptions;
 
 namespace tHerdBackend.Tests.Support
 {
-	/// <summary>模擬好幾個人同時按下同一個按鈕</summary>
+	/// <summary>模擬好幾個人同時操作</summary>
 	public static class Concurrently
 	{
 		/// <summary>
@@ -25,6 +26,27 @@ namespace tHerdBackend.Tests.Support
 				}
 			})));
 			return results.Count(succeeded => succeeded);
+		}
+
+		/// <summary>執行這句 SQL 並鎖住碰到的資料，讓別的操作停在這裡；釋放時復原</summary>
+		public static async Task<TestScope> LockAsync(TestDatabase database, string sql)
+		{
+			var scope = database.NewScope();
+			await scope.Db.Database.BeginTransactionAsync();
+			await scope.Db.Database.ExecuteSqlRawAsync(sql);
+			return scope;
+		}
+
+		/// <summary>等到剛好有 count 個連線在等別人放開資料</summary>
+		public static async Task WaitForBlockedAsync(TestDatabase database, int count)
+		{
+			await using var scope = database.NewScope();
+			for (var i = 0; i < 100; i++)
+			{
+				await Task.Delay(50);
+				if (await scope.Db.Database.SqlQueryRaw<int>("SELECT COUNT(*) AS Value FROM sys.dm_exec_requests WHERE database_id = DB_ID() AND blocking_session_id <> 0").SingleAsync() == count) return;
+			}
+			Assert.Fail($"沒有等到 {count} 個連線互相等待");
 		}
 	}
 }

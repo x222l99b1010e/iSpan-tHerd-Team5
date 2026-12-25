@@ -100,9 +100,9 @@ namespace tHerdBackend.Tests.CNT
 			var id = await AddScheduleAsync(second, minutesLate: 1);
 			var tomorrow = TaiwanTime.Now.Date.AddDays(1);
 
-			await using var firstLocked = await LockedAsync($"SELECT 1 FROM CNT_Page WITH (UPDLOCK) WHERE PageId = {first}");
+			await using var firstLocked = await Concurrently.LockAsync(database, $"SELECT 1 FROM CNT_Page WITH (UPDLOCK) WHERE PageId = {first}");
 			var running = RunDueAsync();
-			await WaitForBlockedAsync(1);
+			await Concurrently.WaitForBlockedAsync(database, 1);
 			await RescheduleAsync(id, tomorrow);
 			await firstLocked.DisposeAsync();
 			await running;
@@ -123,14 +123,14 @@ namespace tHerdBackend.Tests.CNT
 			var tomorrow = TaiwanTime.Now.Date.AddDays(1);
 
 			// 執行停在第一篇、存檔停在讀這篇文章的其他排程，讓第二篇的執行和存檔剛好重疊
-			await using var firstLocked = await LockedAsync($"SELECT 1 FROM CNT_Page WITH (UPDLOCK) WHERE PageId = {first}");
+			await using var firstLocked = await Concurrently.LockAsync(database, $"SELECT 1 FROM CNT_Page WITH (UPDLOCK) WHERE PageId = {first}");
 			var running = RunDueAsync();
-			await WaitForBlockedAsync(1);
-			await using var laterLocked = await LockedAsync($"UPDATE CNT_Schedule SET ActionType = ActionType WHERE ScheduleId = {later}");
+			await Concurrently.WaitForBlockedAsync(database, 1);
+			await using var laterLocked = await Concurrently.LockAsync(database, $"UPDATE CNT_Schedule SET ActionType = ActionType WHERE ScheduleId = {later}");
 			var saving = RescheduleAsync(id, tomorrow);
-			await WaitForBlockedAsync(2);
+			await Concurrently.WaitForBlockedAsync(database, 2);
 			await firstLocked.DisposeAsync();
-			await WaitForBlockedAsync(2);
+			await Concurrently.WaitForBlockedAsync(database, 2);
 			await laterLocked.DisposeAsync();
 			await Task.WhenAll(running, saving);
 
@@ -190,27 +190,6 @@ namespace tHerdBackend.Tests.CNT
 			await using var scope = database.NewScope();
 			var filter = new ScheduleFilter { Tab = ScheduleCodes.Failed, Keyword = page.ToString() };
 			return Assert.Single((await scope.Get<IArticleScheduleAdminService>().GetListAsync(filter, new ListQuery(0, 0, 10, null, null, false))).Rows, r => r.PageId == page);
-		}
-
-		/// <summary>執行這句 SQL 並鎖住碰到的資料，釋放時復原</summary>
-		private async Task<TestScope> LockedAsync(string sql)
-		{
-			var scope = database.NewScope();
-			await scope.Db.Database.BeginTransactionAsync();
-			await scope.Db.Database.ExecuteSqlRawAsync(sql);
-			return scope;
-		}
-
-		/// <summary>等到剛好有 count 個連線在等別人放開資料</summary>
-		private async Task WaitForBlockedAsync(int count)
-		{
-			await using var scope = database.NewScope();
-			for (var i = 0; i < 100; i++)
-			{
-				await Task.Delay(50);
-				if (await scope.Db.Database.SqlQueryRaw<int>("SELECT COUNT(*) AS Value FROM sys.dm_exec_requests WHERE database_id = DB_ID() AND blocking_session_id <> 0").SingleAsync() == count) return;
-			}
-			Assert.Fail($"沒有等到 {count} 個連線互相等待");
 		}
 
 		private async Task SqlAsync(string sql)

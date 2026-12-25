@@ -73,7 +73,12 @@ namespace tHerdBackend.Services.CNT
 					IsPaidContent = p.IsPaidContent,
 					Price = p.Price,
 					Tags = p.CntPageTags.Where(t => t.Tag.IsActive).OrderBy(t => t.Tag.TagName)
-						.Select(t => new TagInfoDto { TagId = t.TagId, TagName = t.Tag.TagName }).ToList()
+						.Select(t => new ArticleTagDto
+						{
+							TagId = t.TagId,
+							TagName = t.Tag.TagName,
+							HasProducts = t.Tag.CntProductTags.Any(x => x.IsVisible && !x.IsDeleted && x.Product.IsPublished)
+						}).ToList()
 				}
 			}).FirstOrDefaultAsync(ct);
 			if (found == null) return null;

@@ -1,0 +1,133 @@
+@using tHerdBackend.Core.DTOs.PROD
+@model TagProductsPageDto
+@{
+    ViewData["Title"] = "標籤的商品";
+    var options = (ProductOptionsDto)ViewData["Options"]!;
+}
+
+<div class="page-actions sticky-top">
+    <a href="@ViewData["ReturnUrl"]" class="btn btn-outline-secondary"><i class="fa-solid fa-arrow-left me-1"></i>返回清單</a>
+</div>
+
+@if (!Model.IsActive)
+{
+    <div class="alert alert-warning">這個標籤已停用，前台不會顯示。商品可以先整理好，重新啟用後就會出現。</div>
+}
+
+<div class="card mb-4">
+    <div class="card-header list-head">
+        <h6 class="m-0" data-help="客人在文章裡按這個標籤，會看到已加入的商品裡上架中的。一個上架中的都沒有時，前台的標籤不能按。">「@Model.TagName」的商品</h6>
+        <div class="list-actions">
+            <button type="button" id="btnRemove" class="btn btn-outline-danger d-none"><i class="fa-solid fa-xmark me-1"></i>移除勾選</button>
+            <button type="button" id="btnAdd" class="btn btn-primary d-none"><i class="fa-solid fa-plus me-1"></i>加入勾選</button>
+        </div>
+    </div>
+    <div class="card-body list-wait">
+        <div class="list-toolbar list-filter">
+            <div class="list-fields">
+                <div class="list-field list-field-wide">
+                    <label for="keyword">關鍵字</label>
+                    <input type="text" id="keyword" class="form-control" placeholder="商品名稱、編號" maxlength="100">
+                </div>
+                <div class="list-field">
+                    <label for="brandId">品牌</label>
+                    <select id="brandId" class="form-select">
+                        <option value="">全部</option>
+                        @foreach (var brand in options.Brands)
+                        {
+                            <option value="@brand.BrandId">@brand.BrandName</option>
+                        }
+                    </select>
+                </div>
+                <div class="list-field">
+                    <label for="productTypeId">分類</label>
+                    <select id="productTypeId" class="form-select">
+                        <option value="">全部</option>
+                        @foreach (var type in options.Types)
+                        {
+                            <option value="@type.ProductTypeId">@type.Label</option>
+                        }
+                    </select>
+                </div>
+                <div class="list-field">
+                    <label for="isPublished">上架狀態</label>
+                    <select id="isPublished" class="form-select">
+                        <option value="">全部</option>
+                        <option value="true">上架</option>
+                        <option value="false">下架</option>
+                    </select>
+                </div>
+            </div>
+            <div class="list-buttons">
+                <button type="button" id="btnSearch" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass me-1"></i>查詢</button>
+            </div>
+        </div>
+        <partial name="_ListTabs" model='("tab", Model.HasProducts ? TagProductFilter.Added : TagProductFilter.NotAdded, TagProductFilter.Tabs.AsEnumerable())' />
+
+        <table id="productTable" class="grid-select w-100">
+            <thead>
+                <tr>
+                    <th><input type="checkbox" data-check-all class="form-check-input" aria-label="全選這一頁" /></th>
+                    <th>編號</th>
+                    <th>商品名稱</th>
+                    <th>品牌</th>
+                    <th>狀態</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        $(function () {
+            const TAG_NAME = @Json.Serialize(Model.TagName);
+            const ADD = tHerd.cell.buttons([{ action: 'add', text: '加入', icon: 'plus', kind: 'primary' }]);
+            const REMOVE = tHerd.cell.buttons([{ action: 'remove', text: '移除', icon: 'xmark', kind: 'danger' }]);
+
+            const table = tHerd.queryTable('#productTable', '@Url.Action("ProductList", new { id = "", tagId = Model.TagId })', {
+                tab: '#tab', keyword: '#keyword', brandId: '#brandId', productTypeId: '#productTypeId', isPublished: '#isPublished'
+            }, {
+                order: [[2, 'asc']],
+                columns: [
+                    { data: null, orderable: false, render: tHerd.cell.check('productName') },
+                    { data: 'productId' },
+                    { data: 'productName', className: 'cell-truncate cell-wide', render: tHerd.cell.text },
+                    { data: 'brandName', render: tHerd.cell.text },
+                    { data: 'isPublished', render: on => on ? '<span class="badge bg-success">上架</span>' : '<span class="badge bg-secondary">下架</span>' },
+                    { data: 'isAdded', orderable: false, render: (isAdded, type) => (isAdded ? REMOVE : ADD)(isAdded, type) }
+                ]
+            });
+            const picked = tHerd.rowSelect('#productTable');
+            const btnAdd = document.getElementById('btnAdd');
+            const btnRemove = document.getElementById('btnRemove');
+            table.on('draw', () => {
+                const isAdded = document.getElementById('tab').value === '@TagProductFilter.Added';
+                btnAdd.classList.toggle('d-none', isAdded);
+                btnRemove.classList.toggle('d-none', !isAdded);
+            });
+
+            async function send(url, rows, button) {
+                const result = await tHerd.post(url, { id: @Model.TagId, productIds: rows.map(row => row.productId) }, { button });
+                if (!result) return;
+                tHerd.done(result.message);
+                table.ajax.reload(null, false);
+            }
+            const add = (rows, button) => send('@Url.Action("AddProducts", new { id = "" })', rows, button);
+            async function remove(rows, button) {
+                const ok = await tHerd.confirm({
+                    title: rows.length === 1 ? `從「${TAG_NAME}」移除這個商品？` : `從「${TAG_NAME}」移除勾選的 ${rows.length} 個商品？`,
+                    text: (rows.length === 1 ? rows[0].productName + '\n' : '') + '商品本身不會刪除，之後可以再加入',
+                    confirmText: '移除',
+                    danger: true
+                });
+                if (ok) send('@Url.Action("RemoveProducts", new { id = "" })', rows, button);
+            }
+
+            tHerd.rowActions('#productTable', { add: (row, button) => add([row], button), remove: (row, button) => remove([row], button) });
+            btnAdd.addEventListener('click', () => { if (picked().length) add(picked(), btnAdd); else tHerd.warn('請先勾選要加入的商品'); });
+            btnRemove.addEventListener('click', () => { if (picked().length) remove(picked(), btnRemove); else tHerd.warn('請先勾選要移除的商品'); });
+        });
+    </script>
+}

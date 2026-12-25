@@ -43,9 +43,12 @@
       <section v-if="article.tags.length" class="mt-5 pt-4 border-top">
         <h2 class="h4 main-color-green-text">相關標籤</h2>
         <div class="d-flex flex-wrap gap-2">
-          <router-link v-for="tag in article.tags" :key="tag.tagId" :to="{ name: 'cnt-tag-products', params: { tagId: tag.tagId } }" class="tag main-color-green-text">
-            # {{ tag.tagName }}
-          </router-link>
+          <template v-for="tag in article.tags" :key="tag.tagId">
+            <router-link v-if="tag.hasProducts" :to="{ name: 'cnt-tag-products', params: { tagId: tag.tagId } }" class="tag main-color-green-text">
+              # {{ tag.tagName }}
+            </router-link>
+            <span v-else class="tag"># {{ tag.tagName }}</span>
+          </template>
         </div>
       </section>
 
@@ -161,7 +164,10 @@ function hideBrokenImage({ target }) {
   background-color: #d1f0e5;
   border-radius: 6px;
 }
-.tag:hover {
+a.tag:hover {
   background-color: #b6e4d4;
+}
+span.tag {
+  background-color: #eef1f0;
 }
 </style>

@@ -10,7 +10,7 @@
         </div>
         <div class="form-check form-switch">
             <input asp-for="IsActive" class="form-check-input" role="switch" />
-            <label asp-for="IsActive" class="form-check-label" data-help="停用後，編輯文章時不能再選用；已經用在文章和商品上的不受影響，前台仍會顯示。"></label>
+            <label asp-for="IsActive" class="form-check-label" data-help="停用後，編輯文章時不能再選用，前台也不顯示這個標籤。用過這個標籤的文章和商品會留著紀錄，重新啟用就恢復。"></label>
         </div>
         @if (Model.TagId != 0)
         {
