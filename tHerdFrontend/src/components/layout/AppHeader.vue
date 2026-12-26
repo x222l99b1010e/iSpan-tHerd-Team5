@@ -13,7 +13,7 @@
 
       <div class="actions">
         <div class="dropdown d-none d-md-block">
-          <button type="button" class="btn btn-outline-primary dropdown-toggle" data-bs-toggle="dropdown" data-bs-display="static" aria-expanded="false">
+          <button type="button" class="btn btn-primary dropdown-toggle" data-bs-toggle="dropdown" data-bs-display="static" aria-expanded="false">
             <i class="bi bi-person me-1"></i>{{ auth.isAuthenticated ? '已登入' : '登入' }}
           </button>
           <ul class="dropdown-menu dropdown-menu-end">
@@ -28,12 +28,12 @@
             </template>
           </ul>
         </div>
-        <router-link to="/orders" class="btn btn-outline-primary d-none d-md-block"><i class="bi bi-bag me-1"></i>訂單</router-link>
-        <router-link to="/cart" class="btn btn-primary position-relative" :aria-label="`購物車，${cart.totalCount} 件商品`">
+        <router-link to="/orders" class="btn btn-primary orders d-none d-md-block"><i class="bi bi-bag me-1"></i>訂單</router-link>
+        <router-link to="/cart" class="btn btn-cart position-relative" :aria-label="`購物車，${cart.totalCount} 件商品`">
           <i class="bi bi-cart3"></i><span class="d-none d-md-inline ms-1">購物車</span>
           <span v-if="cart.totalCount" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">{{ cart.totalCount }}</span>
         </router-link>
-        <button type="button" class="btn btn-outline-primary d-lg-none" data-bs-toggle="offcanvas" data-bs-target="#mobile-menu" aria-label="打開選單">
+        <button type="button" class="btn btn-primary d-lg-none" data-bs-toggle="offcanvas" data-bs-target="#mobile-menu" aria-label="打開選單">
           <i class="bi bi-list"></i>
         </button>
       </div>
@@ -94,6 +94,15 @@ const search = () => router.push({ name: SEARCH_PAGE, query: { q: keyword.value.
 .actions .btn {
   white-space: nowrap;
 }
+.orders {
+  --metal: linear-gradient(135deg, #12826c 0%, #0f7561 25%, #0c6151 50%, #12826c 75%, #0f7561 100%);
+  --bs-btn-border-color: #0f7561;
+  --bs-btn-hover-border-color: #0c6151;
+  --bs-btn-active-border-color: #0c6151;
+}
+.badge {
+  border: 1px solid #fff;
+}
 
 .search {
   position: relative;
@@ -111,15 +120,14 @@ const search = () => router.push({ name: SEARCH_PAGE, query: { q: keyword.value.
   transform: translateY(-50%);
   width: 36px;
   height: 34px;
-  color: var(--main-color);
-  background: none;
+  color: #fff;
+  background: var(--main-color);
   border: none;
   border-radius: var(--radius-sm);
-  transition: all 0.3s ease;
+  transition: background-color 0.2s ease;
 }
 .search-btn:hover {
-  color: #fff;
-  background-color: var(--main-color);
+  background: var(--main-color-dark);
 }
 
 /* 小螢幕搜尋欄換到第二行 */

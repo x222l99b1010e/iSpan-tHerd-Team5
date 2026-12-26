@@ -1,6 +1,6 @@
 <!-- 桌機的主選單。手機與平板用 MobileMenu -->
 <template>
-  <nav class="main-navigation bg-white border-bottom d-none d-lg-block" aria-label="主選單" @keydown.esc="open = null" @mouseleave="closeSoon" @mouseenter="keepOpen">
+  <nav class="main-navigation d-none d-lg-block" aria-label="主選單" @keydown.esc="open = null" @mouseleave="closeSoon" @mouseenter="keepOpen">
     <ul class="nav justify-content-center align-items-stretch flex-nowrap">
       <li v-for="item in CATEGORIES" :key="item.productTypeId" class="nav-item">
         <button
@@ -28,7 +28,7 @@
       <div v-if="open" id="mega-menu" class="mega-menu">
         <div v-if="failed" class="text-center text-danger p-3">
           選單讀取失敗
-          <button type="button" class="btn btn-link btn-sm" @click="load">重新載入</button>
+          <button type="button" class="btn btn-sm btn-primary ms-2" @click="load">重新載入</button>
         </div>
         <div v-else-if="!content" class="text-center text-muted p-3">載入中…</div>
 
@@ -145,6 +145,8 @@ function isActive({ to }) {
 <style scoped>
 .main-navigation {
   position: relative;
+  background: linear-gradient(#e2f3f6, #cbe9ee);
+  border-bottom: 1px solid #a9d3da;
 }
 /* 全部排在同一行：字、圖示與間距跟著視窗寬度縮放，不換行 */
 .nav-link {
@@ -174,6 +176,9 @@ function isActive({ to }) {
   transform: scaleX(0);
   transition: transform 0.25s ease;
 }
+.nav-link:hover {
+  background: rgba(255, 255, 255, 0.55);
+}
 .nav-link:hover::after,
 .nav-link.active::after {
   transform: none;
@@ -183,7 +188,7 @@ function isActive({ to }) {
   font-weight: 700;
 }
 .nav-link.highlight:not(.active) {
-  color: #dc3545;
+  color: #c21f30;
   font-weight: 700;
 }
 .nav-icon {
@@ -256,13 +261,13 @@ function isActive({ to }) {
   padding: 0.6rem 1rem;
   color: var(--bs-body-color);
   text-decoration: none;
-  background: #fff;
-  border: 1px solid var(--hair);
+  background: var(--soft);
+  border: 1px solid var(--button-line);
   border-radius: var(--radius-sm);
   transition: all 0.2s ease;
 }
 .recommended-brand:hover {
-  color: var(--main-color);
+  background: var(--button-tint);
   border-color: var(--main-color);
   transform: translateX(4px);
 }

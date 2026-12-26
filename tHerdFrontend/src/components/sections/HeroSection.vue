@@ -16,6 +16,10 @@
       </div>
     </div>
     <div class="ruler" aria-hidden="true"></div>
+    <template v-if="slides.length > 1">
+      <button type="button" class="arrow-button turn prev" aria-label="上一則" @pointerenter="stop" @pointerleave="play" @click="turn(-1)"><i class="bi bi-caret-left-fill"></i></button>
+      <button type="button" class="arrow-button turn next" aria-label="下一則" @pointerenter="stop" @pointerleave="play" @click="turn(1)"><i class="bi bi-caret-right-fill"></i></button>
+    </template>
     <div v-if="slides.length > 1" class="dots" @pointerenter="stop" @pointerleave="play">
       <button v-if="canPlay" type="button" class="pause" :aria-label="paused ? '繼續播放' : '暫停播放'" @click="paused = !paused">
         <i class="bi" :class="paused ? 'bi-play-fill' : 'bi-pause-fill'"></i>
@@ -55,6 +59,8 @@ const accentOf = (title) => ACCENTS.find(({ words }) => words.some((word) => tit
 const openLink = useOpenLink()
 const slides = ref([])
 const index = ref(0)
+/** 換到前一則（-1）或後一則（1），到底之後回到另一頭 */
+const turn = (step) => (index.value = (index.value + step + slides.value.length) % slides.value.length)
 
 // 系統設定「減少動態效果」的人不自動輪播
 const canPlay = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -69,7 +75,7 @@ function stopOnKeyboard({ target }) {
 }
 function play() {
   stop()
-  if (canPlay && !paused.value) timer = setInterval(() => slides.value.length && (index.value = (index.value + 1) % slides.value.length), INTERVAL)
+  if (canPlay && !paused.value) timer = setInterval(() => slides.value.length && turn(1), INTERVAL)
 }
 watch(paused, play)
 onMounted(play)
@@ -161,6 +167,24 @@ getAds('Carousel').then((list) => (slides.value = list), () => {})
   left: 0;
   color: rgba(95, 211, 224, 0.5);
 }
+.turn {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  width: 48px;
+  height: 64px;
+  font-size: 1.5rem;
+  color: var(--ink);
+  background: linear-gradient(135deg, #b8edf3, var(--glow));
+  transform: translateY(-50%);
+}
+/* 螢幕很寬時靠在內容的兩側，不會跑到畫面最邊邊 */
+.prev {
+  left: max(0.75rem, 50% - 725px);
+}
+.next {
+  right: max(0.75rem, 50% - 725px);
+}
 .dots {
   position: absolute;
   bottom: 18px;
@@ -173,9 +197,11 @@ getAds('Carousel').then((list) => (slides.value = list), () => {})
   width: 28px;
   height: 28px;
   padding: 0;
-  color: #9fd3da;
-  background: none;
+  margin-right: 6px;
+  color: var(--ink);
+  background: var(--glow);
   border: none;
+  border-radius: 50%;
 }
 .dot {
   width: 40px;
@@ -188,9 +214,25 @@ getAds('Carousel').then((list) => (slides.value = list), () => {})
   background-color: var(--glow);
 }
 
+/* 兩側沒有空位時，內容往內縮，才不會被按鈕蓋住 */
+@media (min-width: 992px) and (max-width: 1459.98px) {
+  .slides {
+    padding-right: 4.5rem;
+    padding-left: 4.5rem;
+  }
+}
+/* 小螢幕放在圓點的兩邊 */
 @media (max-width: 991.98px) {
   .hero {
     padding-top: 1.5rem;
+  }
+  .turn {
+    top: auto;
+    bottom: 12px;
+    width: 44px;
+    height: 40px;
+    font-size: 1.2rem;
+    transform: none;
   }
 }
 </style>
