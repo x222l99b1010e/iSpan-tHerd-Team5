@@ -41,8 +41,8 @@ tHerd 是一個以「健康資訊 × 營養分析 × 電商導購」為核心的
 | 部分 | 使用 |
 |---|---|
 | 前台 | Vue 3、Vite、Vue Router、Pinia、Bootstrap 5、ECharts、SignalR |
-| 前台 API | ASP.NET Core 8 Web API、JWT、SignalR |
-| 後台 | ASP.NET Core 8 MVC、Razor Class Library（一個模組一個）、Cookie 登入 |
+| 前台 API | ASP.NET Core 10 Web API、JWT、SignalR |
+| 後台 | ASP.NET Core 10 MVC、Razor Class Library（一個模組一個）、Cookie 登入 |
 | 資料 | SQL Server、EF Core、Dapper |
 | 外部服務 | 綠界（信用卡、超商電子地圖）、LINE Pay、Cloudinary、Google 登入、reCAPTCHA、SMTP |
 
@@ -62,7 +62,7 @@ tHerd 是一個以「健康資訊 × 營養分析 × 電商導購」為核心的
 
 需要：
 
-- .NET SDK 8 以上，以及 ASP.NET Core 8 執行環境
+- .NET SDK 10 以上，以及 ASP.NET Core 10 執行環境
 - Node.js 20.19 以上，或 22.12 以上
 - SQL Server 或 LocalDB，還原專案的資料庫備份（備份不在這裡，請向組員索取）
 

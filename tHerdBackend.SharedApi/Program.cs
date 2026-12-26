@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
-using Microsoft.OpenApi.Models;
+using Microsoft.OpenApi;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
@@ -258,9 +258,9 @@ namespace tHerdBackend.SharedApi
 					Type = SecuritySchemeType.ApiKey,
 					Scheme = "Bearer"
 				});
-				options.AddSecurityRequirement(new OpenApiSecurityRequirement
+				options.AddSecurityRequirement(document => new OpenApiSecurityRequirement
 				{
-					[new OpenApiSecurityScheme { Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "Bearer" } }] = []
+					[new OpenApiSecuritySchemeReference("Bearer", document)] = []
 				});
 			});
 		}
