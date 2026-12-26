@@ -2,14 +2,12 @@
   <section class="py-5">
     <div class="container">
       <SectionHeading title="在 tHerd 購物" />
-      <div class="row g-4">
-        <div v-for="feature in FEATURES" :key="feature.title" class="col-6 col-lg-3">
-          <router-link :to="feature.to" class="feature">
-            <i class="bi icon" :class="feature.icon"></i>
-            <h3 class="h5">{{ feature.title }}</h3>
-            <p class="mb-0">{{ feature.text }}</p>
-          </router-link>
-        </div>
+      <div class="features">
+        <router-link v-for="feature in FEATURES" :key="feature.title" :to="feature.to" class="feature">
+          <i class="bi icon" :class="feature.icon"></i>
+          <h3 class="h5 fw-bold mt-2">{{ feature.title }}</h3>
+          <p class="mb-0">{{ feature.text }}</p>
+        </router-link>
       </div>
     </div>
   </section>
@@ -27,21 +25,43 @@ const FEATURES = [
 </script>
 
 <style scoped>
+/* 四格之間只用細線分開 */
+.features {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border: solid var(--hair);
+  border-width: 1px 0;
+}
 .feature {
-  display: block;
-  height: 100%;
-  padding: 1.5rem 0.75rem;
-  color: #212529;
-  text-align: center;
+  padding: 1.5rem;
+  color: var(--bs-body-color);
   text-decoration: none;
-  border-radius: 1rem;
+  border-left: 1px solid var(--hair);
   transition: background-color 0.2s ease;
 }
+.feature:first-child {
+  border-left: 0;
+}
 .feature:hover {
-  background: #f2f9fa;
+  background: rgba(255, 255, 255, 0.75);
 }
 .icon {
-  font-size: 3rem;
+  font-size: 1.9rem;
   color: var(--main-color);
+}
+
+@media (max-width: 991.98px) {
+  .features {
+    grid-template-columns: 1fr 1fr;
+  }
+  .feature {
+    padding: 1.1rem 0.9rem;
+  }
+  .feature:nth-child(odd) {
+    border-left: 0;
+  }
+  .feature:nth-child(n + 3) {
+    border-top: 1px solid var(--hair);
+  }
 }
 </style>

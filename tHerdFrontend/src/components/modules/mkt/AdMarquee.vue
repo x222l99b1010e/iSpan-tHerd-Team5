@@ -26,11 +26,13 @@ getAds('Marquee').then((list) => (ads.value = list), () => {})
 
 <style scoped>
 .marquee {
-  padding: 0.5rem 0;
+  padding: 0.4rem 0;
   overflow: hidden;
-  color: #fff;
+  font-size: 0.9rem;
+  color: #c8eef3;
   white-space: nowrap;
-  background: linear-gradient(135deg, #0f7285, #11806a);
+  background: var(--ink);
+  border-bottom: 1px solid rgba(95, 211, 224, 0.22);
 }
 .content {
   display: inline-block;

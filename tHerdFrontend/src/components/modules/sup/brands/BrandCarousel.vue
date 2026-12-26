@@ -4,8 +4,8 @@
     <button type="button" class="arrow-button" aria-label="往前" @click="step(-1)"><i class="bi bi-chevron-left"></i></button>
     <ul ref="track" class="track list-unstyled mb-0">
       <li v-for="(brand, index) in brands" :key="brand.brandId" class="item">
-        <router-link :to="toBrandSlug(brand.brandName, brand.brandId)" class="brand-link">
-          <span v-if="ranked" class="rank" :class="RANKS[index]?.color">
+        <router-link :to="toBrandSlug(brand.brandName, brand.brandId)" class="panel panel-link brand-link">
+          <span v-if="ranked" class="rank number" :class="RANKS[index]?.color">
             <i v-if="RANKS[index]" class="bi" :class="RANKS[index].icon"></i>
             <template v-else>{{ index + 1 }}</template>
           </span>
@@ -92,19 +92,8 @@ onBeforeUnmount(stop)
   display: block;
   height: 100%;
   padding: 12px;
-  color: #2c3e50;
+  color: var(--title-color);
   text-align: center;
-  text-decoration: none;
-  background: #fff;
-  border: 1px solid #e5e9ef;
-  border-radius: 12px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
-  transition: all 0.3s ease;
-}
-.brand-link:hover {
-  border-color: var(--main-color);
-  box-shadow: 0 4px 12px rgba(0, 112, 131, 0.25);
-  transform: translateY(-3px);
 }
 .brand-link img {
   width: 100%;
@@ -124,23 +113,15 @@ onBeforeUnmount(stop)
 .rank {
   position: absolute;
   top: 6px;
-  right: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  font-size: 0.8rem;
+  left: 12px;
+  font-size: 1.15rem;
   font-weight: 700;
   color: var(--main-color);
-  background: #d3f0f3;
-  border-radius: 50%;
 }
 .rank.gold,
 .rank.silver,
 .rank.bronze {
   font-size: 1.3rem;
-  background: none;
 }
 .rank.gold {
   color: #eab308;

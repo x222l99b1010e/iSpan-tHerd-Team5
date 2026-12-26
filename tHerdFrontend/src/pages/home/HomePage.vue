@@ -12,6 +12,8 @@
     <CategorySection />
     <ProductShowcase />
 
+    <NutritionSection />
+
     <section v-if="topBrands.length" class="container py-5">
       <SectionHeading title="銷量 Top 10 品牌" />
       <BrandCarousel :brands="topBrands" ranked />
@@ -31,6 +33,7 @@ import BrandCarousel from '@/components/modules/sup/brands/BrandCarousel.vue'
 import CategorySection from '@/components/sections/CategorySection.vue'
 import FeatureSection from '@/components/sections/FeatureSection.vue'
 import HeroSection from '@/components/sections/HeroSection.vue'
+import NutritionSection from '@/components/sections/NutritionSection.vue'
 import SectionHeading from '@/components/ui/SectionHeading.vue'
 
 const topBrands = ref([])

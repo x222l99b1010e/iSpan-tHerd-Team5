@@ -1,6 +1,6 @@
 <!-- 首頁的熱銷商品，只放前幾名 -->
 <template>
-  <section class="py-5 bg-light">
+  <section class="py-5">
     <div class="container">
       <SectionHeading :title="title">
         <router-link :to="{ name: 'product-hot-rank' }" class="btn btn-sm btn-outline-primary">查看全部</router-link>

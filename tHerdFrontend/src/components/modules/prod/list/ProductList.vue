@@ -82,17 +82,16 @@ function go(page) {
   padding: 0.4rem 0.75rem;
 }
 .page-link:hover {
-  background-color: rgb(77, 180, 193);
-  color: #212529;
+  background-color: #d5eef1;
+  color: var(--main-color-dark);
 }
 .page-item.disabled .page-link {
-  color: #767676;
-  background-color: #f8f9fa;
+  color: #6a7376;
+  background-color: var(--pale);
 }
 .page-item.active .page-link {
-  background-color: var(--main-color);
-  border-color: var(--main-color);
   color: #fff;
+  background-color: var(--main-color);
 }
 .jump-input {
   width: 80px;
