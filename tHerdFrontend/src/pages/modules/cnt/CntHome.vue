@@ -50,7 +50,7 @@ import { getLatestArticles } from '@/api/modules/cnt/articles'
 import ArticleCard from '@/components/modules/cnt/ArticleCard.vue'
 import { randomCovers } from '@/utils/articleCovers'
 
-const LATEST_COUNT = 3
+const LATEST_COUNT = 6
 const NUTRITION_TOOLS = [
   { title: '單項食材分析', text: '查一種食材每 100 公克的營養成分，看看哪些營養素最多。', icon: 'bi-search-heart', to: { name: 'cnt-nutrition' } },
   { title: '多項食材比較', text: '一次比較 2 到 8 種食材，用長條圖、雷達圖等圖表看出差異。', icon: 'bi-bar-chart-line', to: { name: 'cnt-nutrition-compare' } },
