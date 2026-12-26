@@ -54,19 +54,12 @@
           </button>
         </div>
         <p v-if="!groups.length" class="text-center text-muted py-4 mb-0">找不到符合的營養素</p>
-        <div v-for="group in groups" :key="group.name" class="border rounded-3 mb-2 overflow-hidden">
-          <button type="button" class="btn group-button w-100 text-start d-flex align-items-center gap-2" :aria-expanded="isOpen(group.name)" @click="toggle(group.name)">
-            <i class="bi" :class="isOpen(group.name) ? 'bi-chevron-down' : 'bi-chevron-right'"></i>
-            <span class="fw-semibold">{{ group.name }}</span>
-            <span class="badge rounded-pill bg-light text-dark border ms-auto">{{ group.items.length }} 項</span>
-          </button>
-          <ul v-show="isOpen(group.name)" class="nutrients list-unstyled p-3 mb-0">
-            <li v-for="nutrient in group.items" :key="nutrient.analyteId" class="d-flex justify-content-between gap-3 px-3 py-2 border rounded-pill">
-              <span>{{ nutrient.name }}</span>
-              <span class="fw-semibold text-nowrap" :class="nutrient.value === null ? 'text-muted' : 'main-color-green-text'">{{ formatAmount(nutrient.value, nutrient.unit) }}</span>
-            </li>
-          </ul>
-        </div>
+        <NutrientGroup v-for="(group, i) in groups" :key="group.name" :name="group.name" :note="`${group.items.length} 項`" :index="i" :open="isOpen(group.name)" @toggle="toggle(group.name)">
+          <div v-for="nutrient in group.items" :key="nutrient.analyteId" class="item">
+            <span>{{ nutrient.name }}</span>
+            <strong class="ms-auto text-nowrap" :class="{ 'fw-normal text-muted': nutrient.value === null }">{{ formatAmount(nutrient.value, nutrient.unit) }}</strong>
+          </div>
+        </NutrientGroup>
       </section>
     </template>
   </div>
@@ -76,6 +69,7 @@
 import { computed, ref, watch } from 'vue'
 import { errorText } from '@/api/http'
 import { getFood } from '@/api/modules/cnt/nutrition'
+import NutrientGroup from '@/components/modules/cnt/nutrition/NutrientGroup.vue'
 import EChart from '@/components/ui/EChart.vue'
 import { usePageTitle } from '@/composables/usePageTitle'
 import { chartsToPng } from '@/utils/chartImage'
@@ -180,14 +174,5 @@ watch(
 <style scoped>
 .search {
   max-width: 240px;
-}
-.group-button {
-  background: var(--pale);
-  border-radius: 0;
-}
-.nutrients {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
-  gap: 0.5rem;
 }
 </style>

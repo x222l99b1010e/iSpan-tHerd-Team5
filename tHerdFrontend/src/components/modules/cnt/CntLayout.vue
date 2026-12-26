@@ -96,11 +96,12 @@ watch(
   background: rgba(255, 255, 255, 0.7);
 }
 .group-button {
-  color: var(--title-color);
-  background: #e6f2f4;
+  color: var(--ink);
+  background: var(--button-tint);
+  border-color: var(--button-line);
 }
 .group-button:hover {
-  background: #d8edf0;
+  background: #7fc9d5;
 }
 .arrow {
   transition: transform 0.2s ease;

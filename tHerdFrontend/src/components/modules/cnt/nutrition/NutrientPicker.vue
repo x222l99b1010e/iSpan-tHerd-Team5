@@ -22,28 +22,24 @@
       <button type="button" class="btn btn-sm btn-primary" @click="load">重試</button>
     </p>
     <p v-else-if="!groups.length" class="text-center text-muted py-3 mb-0">{{ analytes ? '找不到符合的營養素' : '載入中…' }}</p>
-    <div v-for="group in groups" v-else :key="group.name" class="mb-3">
-      <button
-        type="button"
-        class="btn w-100 text-start d-flex align-items-center gap-2 group-button"
-        :style="{ '--group-color': colorOf(group.name) }"
-        :aria-expanded="isOpen(group.name)"
-        @click="toggle(group.name)"
+    <template v-else>
+      <NutrientGroup
+        v-for="group in groups"
+        :key="group.name"
+        :name="group.name"
+        :note="noteOf(group)"
+        :index="allNames.indexOf(group.name)"
+        :open="isOpen(group.name)"
+        @toggle="toggle(group.name)"
       >
-        <span class="dot rounded-circle"></span>
-        <span class="fw-semibold">{{ group.name }}</span>
-        <span v-if="countIn(group)" class="badge rounded-pill count">已勾 {{ countIn(group) }}</span>
-        <i class="bi ms-auto" :class="isOpen(group.name) ? 'bi-chevron-down' : 'bi-chevron-right'"></i>
-      </button>
-      <div v-if="isOpen(group.name)" class="d-flex flex-wrap gap-2 mt-2">
-        <label v-for="analyte in group.items" :key="analyte.analyteId" class="item border rounded-pill px-3 py-1" :class="{ picked: picked.includes(analyte.analyteId) }">
-          <input v-model="picked" type="checkbox" class="form-check-input me-1" :value="analyte.analyteId" :disabled="picked.length >= max && !picked.includes(analyte.analyteId)" />
-          {{ analyte.name }}
-          <small class="text-muted">{{ analyte.unit ?? '比值' }}</small>
+        <label v-for="analyte in group.items" :key="analyte.analyteId" class="item" :class="{ picked: picked.includes(analyte.analyteId) }">
+          <input v-model="picked" type="checkbox" class="form-check-input" :value="analyte.analyteId" :disabled="picked.length >= max && !picked.includes(analyte.analyteId)" />
+          <span>{{ analyte.name }}</span>
+          <small>{{ analyte.unit ?? '比值' }}</small>
         </label>
-      </div>
-    </div>
-    <p class="small text-muted mb-0">已勾選 {{ picked.length }} / {{ max }} 種。單位不同的營養素會分成不同的圖，建議選 5 到 10 種。</p>
+      </NutrientGroup>
+    </template>
+    <p class="mb-0"><strong>已勾選 {{ picked.length }} / {{ max }} 種。</strong>單位不同的營養素會分成不同的圖，建議選 5 到 10 種。</p>
   </section>
 </template>
 
@@ -51,9 +47,9 @@
 import { computed, ref, useId } from 'vue'
 import { errorText } from '@/api/http'
 import { getAnalytes } from '@/api/modules/cnt/nutrition'
+import NutrientGroup from '@/components/modules/cnt/nutrition/NutrientGroup.vue'
 import { groupBy } from '@/utils/nutrition'
 
-const COLORS = ['#007083', '#005bbb', '#b35c00', '#9a3fa8', '#5f6b6d']
 const OPEN_BY_DEFAULT = ['一般成分', '礦物質', '維生素B群 & C', '維生素E']
 
 const picked = defineModel({ type: Array, required: true })
@@ -85,8 +81,10 @@ const shown = computed(() => {
 })
 const groups = computed(() => Array.from(groupBy(shown.value, (analyte) => analyte.category), ([name, items]) => ({ name, items })))
 const allNames = computed(() => [...new Set((analytes.value ?? []).map((analyte) => analyte.category))])
-const colorOf = (name) => COLORS[allNames.value.indexOf(name) % COLORS.length]
-const countIn = (group) => group.items.filter((analyte) => picked.value.includes(analyte.analyteId)).length
+function noteOf({ items }) {
+  const count = items.filter((analyte) => picked.value.includes(analyte.analyteId)).length
+  return `${items.length} 種${count ? `，已勾 ${count} 種` : ''}`
+}
 
 const openGroups = ref(OPEN_BY_DEFAULT)
 /** 搜尋時一律展開，才看得到找到的營養素 */
@@ -103,36 +101,29 @@ const pickShown = () => (picked.value = [...new Set([...picked.value, ...shown.v
 .search {
   max-width: 260px;
 }
-.group-button,
-.group-button:hover {
-  color: color-mix(in srgb, var(--group-color) 65%, #000);
-}
-.group-button {
-  background: color-mix(in srgb, var(--group-color) 8%, #fff);
-}
-.group-button:hover {
-  background: color-mix(in srgb, var(--group-color) 15%, #fff);
-}
-.dot {
-  width: 10px;
-  height: 10px;
-  background: var(--group-color);
-}
-.count {
-  background: var(--group-color);
-}
 .item {
   cursor: pointer;
-  background: #fff;
   transition:
-    background 0.2s ease,
+    background-color 0.2s ease,
     border-color 0.2s ease;
 }
+.item .form-check-input {
+  flex: 0 0 auto;
+  width: 1.35rem;
+  height: 1.35rem;
+  margin: 0;
+}
+.item small {
+  margin-left: auto;
+  font-size: 0.95rem;
+  color: var(--bs-secondary-color);
+}
 .item:hover {
-  border-color: var(--main-color) !important;
+  border-color: var(--group-color);
 }
 .item.picked {
-  background: #d9eff2;
-  border-color: var(--main-color) !important;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--group-color) 24%, #fff);
+  border-color: var(--group-color);
 }
 </style>

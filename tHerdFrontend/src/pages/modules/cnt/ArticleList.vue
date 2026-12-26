@@ -20,7 +20,7 @@
         :key="tab.id"
         type="button"
         class="btn"
-        :class="tab.id === categoryId ? 'btn-primary' : 'btn-outline-secondary bg-light main-color-green-text'"
+        :class="tab.id === categoryId ? 'btn-primary' : 'btn-outline-primary'"
         :aria-pressed="tab.id === categoryId"
         @click="go({ categoryId: tab.id })"
       >

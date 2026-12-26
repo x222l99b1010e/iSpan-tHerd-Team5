@@ -22,7 +22,7 @@
     </div>
 
     <details>
-      <summary class="main-color-green-text fw-semibold">用表格看數據</summary>
+      <summary class="btn btn-outline-primary btn-sm">用表格看數據</summary>
       <div class="table-responsive mt-2">
         <table class="table table-sm table-striped mb-0">
           <thead>

@@ -2,9 +2,9 @@
 <template>
   <details ref="panel" class="toc rounded-3 mb-4">
     <summary ref="bar" class="d-flex align-items-center gap-2 px-3 py-2">
-      <i class="bi bi-list-ul main-color-green-text"></i>
-      <span class="main-color-green-text fw-semibold text-nowrap">文章目錄（共 {{ headings.length }} 節）</span>
-      <span class="text-muted small text-truncate">{{ current?.text }}</span>
+      <i class="bi bi-list-ul"></i>
+      <span class="fw-semibold text-nowrap">文章目錄（共 {{ headings.length }} 節）</span>
+      <span class="small text-truncate">{{ current?.text }}</span>
       <i class="bi bi-chevron-down small ms-auto arrow"></i>
     </summary>
     <ul class="list-unstyled px-3 pb-2 mb-0">
@@ -49,10 +49,11 @@ function jump({ id }) {
   position: sticky;
   top: calc(var(--header-height) + 8px);
   z-index: 5;
-  background: var(--pale);
-  border: 1px solid var(--hair);
+  background: var(--soft);
+  border: 1px solid var(--button-line);
 }
 summary {
+  color: var(--ink);
   cursor: pointer;
   list-style: none;
 }
@@ -71,13 +72,14 @@ ul {
 }
 a {
   display: block;
+  color: var(--ink);
   padding: 4px 10px;
   text-decoration: none;
   border-left: 3px solid transparent;
 }
 a.active {
   font-weight: 600;
-  background: #d2ecef;
+  background: var(--button-tint);
   border-left-color: var(--main-color);
 }
 </style>

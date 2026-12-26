@@ -7,9 +7,7 @@
       <router-link v-if="auth.isAuthenticated" :to="{ name: 'cnt-my-articles' }" class="btn btn-sm btn-primary">我買過的文章 →</router-link>
       <div v-if="article && !article.isArchived" class="d-flex align-items-center gap-2 ms-auto">
         <span class="text-muted small d-none d-sm-inline">分享：</span>
-        <a v-for="target in shareTargets" :key="target.name" :href="target.href" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-secondary" :title="`分享到 ${target.name}`" :aria-label="`分享到 ${target.name}`">
-          <i class="bi" :class="target.icon"></i>
-        </a>
+        <ShareLinks :path="router.resolve({ name: 'cnt-article-detail', params: { id } }).href" />
       </div>
     </div>
 
@@ -78,6 +76,7 @@ import ArticlePaywall from '@/components/modules/cnt/ArticlePaywall.vue'
 import ArticleToc from '@/components/modules/cnt/ArticleToc.vue'
 import PaymentNotice from '@/components/modules/cnt/PaymentNotice.vue'
 import SectionHeading from '@/components/ui/SectionHeading.vue'
+import ShareLinks from '@/components/ui/ShareLinks.vue'
 import { usePageTitle } from '@/composables/usePageTitle'
 import { useAuthStore } from '@/stores/auth'
 import { parseArticle } from '@/utils/articleContent'
@@ -123,14 +122,6 @@ function backToList() {
   else router.push(list)
 }
 
-const shareTargets = computed(() => {
-  const url = encodeURIComponent(window.location.origin + router.resolve({ name: 'cnt-article-detail', params: { id: props.id } }).href)
-  return [
-    { name: 'Facebook', icon: 'bi-facebook', href: `https://www.facebook.com/sharer/sharer.php?u=${url}` },
-    { name: 'LINE', icon: 'bi-line', href: `https://social-plugins.line.me/lineit/share?url=${url}` },
-  ]
-})
-
 function hideBrokenImage({ target }) {
   if (target.tagName === 'IMG') target.style.display = 'none'
 }
@@ -157,6 +148,25 @@ function hideBrokenImage({ target }) {
 .article-content :deep(iframe),
 .article-content :deep(table) {
   max-width: 100%;
+}
+.article-content :deep(.table thead th) {
+  color: var(--title-color);
+  background: #d2ecef;
+}
+/* 標題列與第一欄不要從詞的中間斷開 */
+.article-content :deep(.table :is(th, td:first-child)) {
+  overflow-wrap: normal;
+  word-break: keep-all;
+}
+/* 欄位多的表格在小螢幕左右捲動 */
+@media (max-width: 767.98px) {
+  .article-content :deep(.table:has(th:nth-child(3))) {
+    display: block;
+    overflow-x: auto;
+  }
+  .article-content :deep(.table:has(th:nth-child(4)) td:not(:first-child)) {
+    min-width: 8.5rem;
+  }
 }
 .tag {
   padding: 0.35rem 0.6rem;

@@ -33,7 +33,7 @@
           <button v-else type="button" class="btn btn-sm btn-outline-primary px-3 text-nowrap" :disabled="picked.length >= max" @click="add(food)">加入</button>
         </div>
         <p v-if="!foods.length" class="text-center text-muted py-3 mb-0">{{ loading ? '載入中…' : '找不到符合的食材' }}</p>
-        <button v-else-if="foods.length < total" type="button" class="btn btn-sm btn-link w-100 my-2" :disabled="loading" @click="search(page + 1)">
+        <button v-else-if="foods.length < total" type="button" class="btn btn-sm btn-outline-primary w-100 my-2" :disabled="loading" @click="search(page + 1)">
           {{ loading ? '載入中…' : `載入更多（已列出 ${foods.length} / ${total.toLocaleString()} 種）` }}
         </button>
       </template>
