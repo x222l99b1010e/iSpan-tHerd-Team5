@@ -153,7 +153,10 @@ function hideBrokenImage({ target }) {
   color: var(--title-color);
   background: #d2ecef;
 }
-/* 標題列與第一欄不要從詞的中間斷開 */
+/* 英文單字不要從中間斷開，標題列與第一欄的中文也不要 */
+.article-content :deep(.table td) {
+  overflow-wrap: break-word;
+}
 .article-content :deep(.table :is(th, td:first-child)) {
   overflow-wrap: normal;
   word-break: keep-all;
@@ -163,6 +166,9 @@ function hideBrokenImage({ target }) {
   .article-content :deep(.table:has(th:nth-child(3))) {
     display: block;
     overflow-x: auto;
+  }
+  .article-content :deep(.table:has(th:nth-child(3)) td:last-child) {
+    min-width: 7.5rem;
   }
   .article-content :deep(.table:has(th:nth-child(4)) td:not(:first-child)) {
     min-width: 8.5rem;
