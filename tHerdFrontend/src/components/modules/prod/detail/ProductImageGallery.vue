@@ -65,7 +65,7 @@ a.main-image {
   height: 80px;
   padding: 5px;
   background: #fff;
-  border: 2px solid var(--hair);
+  border: 2px solid var(--button-line);
   border-radius: var(--radius);
   transition: all 0.3s ease;
 }

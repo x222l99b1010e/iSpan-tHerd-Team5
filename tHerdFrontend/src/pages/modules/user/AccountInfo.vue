@@ -62,7 +62,7 @@
       <button class="btn btn-primary mt-3" :disabled="changing">{{ changing ? '變更中…' : '變更密碼' }}</button>
     </form>
 
-    <button type="button" class="btn btn-link text-danger px-0" @click="deleteDialog.open()">刪除帳戶</button>
+    <button type="button" class="btn btn-outline-danger mt-4" @click="deleteDialog.open()">刪除帳戶</button>
     <DeleteAccountDialog ref="deleteDialog" />
   </AccountLayout>
 </template>

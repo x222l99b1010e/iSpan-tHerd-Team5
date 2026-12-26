@@ -150,18 +150,20 @@ watch(() => route.query.id, openFromLink)
   background: linear-gradient(145deg, #f1fafb, #cdebef);
   border-radius: var(--radius);
 }
-.group + .group {
-  border-top: 1px solid var(--hair);
-}
 .category {
   display: flex;
   justify-content: space-between;
   align-items: center;
   width: 100%;
-  padding: 16px 4px;
-  color: inherit;
+  padding: 12px 16px;
+  margin: 0.5rem 0;
+  color: var(--ink);
   text-align: left;
-  background: none;
-  border: 0;
+  background: var(--soft);
+  border: 1px solid var(--button-line);
+  border-radius: var(--radius-sm);
+}
+.category:hover {
+  background: var(--button-tint);
 }
 </style>

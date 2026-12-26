@@ -23,7 +23,7 @@
         <button class="btn btn-primary" :disabled="!mail.canSend.value || !email">
           <span class="main-color-white-text">{{ mail.buttonText(mail.sentTo.value ? '再寄一次' : '寄送連結') }}</span>
         </button>
-        <router-link class="btn btn-link" :to="{ name: 'userlogin' }">回到登入</router-link>
+        <router-link class="btn btn-outline-secondary" :to="{ name: 'userlogin' }">回到登入</router-link>
       </div>
     </form>
   </AuthCard>

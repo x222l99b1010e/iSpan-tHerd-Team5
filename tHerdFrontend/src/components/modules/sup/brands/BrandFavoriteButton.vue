@@ -19,18 +19,18 @@ defineProps({
   justify-content: center;
   width: 32px;
   height: 32px;
-  color: #dc2626;
-  background: #fff;
-  border: 1px solid var(--hair);
+  color: #b91c1c;
+  background: #fbd5d8;
+  border: 1px solid #eda3aa;
   border-radius: 50%;
   transition: all 0.15s ease;
 }
 .fav-btn:hover {
-  background: #fff1f2;
-  border-color: #fecaca;
+  background: #f6b8be;
 }
 .fav-btn[aria-pressed='true'] {
-  background: #fee2e2;
-  border-color: #fca5a5;
+  color: #fff;
+  background: #dc2626;
+  border-color: #dc2626;
 }
 </style>

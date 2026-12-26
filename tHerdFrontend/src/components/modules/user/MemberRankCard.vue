@@ -4,7 +4,7 @@
     <h2 class="rank-title">會員等級</h2>
     <p v-if="failed" class="text-muted mb-0">
       會員等級沒有讀到
-      <button type="button" class="btn btn-link p-0 align-baseline" @click="load">再試一次</button>
+      <button type="button" class="btn btn-sm btn-primary ms-2" @click="load">再試一次</button>
     </p>
     <template v-else-if="rank">
       <div class="d-flex flex-wrap align-items-center gap-2 mb-3">

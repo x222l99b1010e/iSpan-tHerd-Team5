@@ -94,24 +94,10 @@ const tab = defineModel('tab', { type: String, default: 'description' })
   overflow: hidden;
 }
 .nav-tabs {
-  border-bottom: 2px solid var(--hair);
-  padding: 0 20px;
+  padding: 12px 20px 0;
 }
 .nav-link {
-  border: none;
-  border-bottom: 3px solid transparent;
-  color: var(--bs-secondary-color);
-  font-weight: 500;
-  padding: 1rem 1.5rem;
-  margin-bottom: -2px;
-}
-.nav-link:hover,
-.nav-link.active {
-  color: #b45309;
-  background: transparent;
-}
-.nav-link.active {
-  border-bottom-color: #f68b1e;
+  padding: 0.75rem 1.5rem;
 }
 .tab-body {
   min-height: 300px;
@@ -135,7 +121,7 @@ const tab = defineModel('tab', { type: String, default: 'description' })
     flex-wrap: nowrap;
     overflow-x: auto;
     overflow-y: hidden;
-    padding: 0;
+    padding: 8px 8px 0;
   }
   .nav-link {
     padding: 0.75rem 1rem;

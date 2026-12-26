@@ -5,7 +5,7 @@
     <p class="text-center" role="status">
       <template v-if="state === 'connected'"><i class="bi bi-circle-fill status" :class="isStaffOnline ? 'text-success' : 'text-secondary'" aria-hidden="true"></i> {{ isStaffOnline ? '客服人員在線上' : '目前沒有客服人員在線上' }}</template>
       <template v-else-if="state === 'connecting'">連線中…</template>
-      <template v-else><span class="text-danger">連不上客服，10 秒後自動再試。</span><button type="button" class="btn btn-link btn-sm" @click="connect">現在就試</button></template>
+      <template v-else><span class="text-danger">連不上客服，10 秒後自動再試。</span><button type="button" class="btn btn-sm btn-primary ms-2" @click="connect">現在就試</button></template>
     </p>
     <div v-if="state === 'connected' && !isStaffOnline" class="alert alert-warning">
       可以先留言，客服上線後會看到。想用信箱收到回覆，請改填<router-link :to="{ name: 'TicketCreate' }">客服表單</router-link>。

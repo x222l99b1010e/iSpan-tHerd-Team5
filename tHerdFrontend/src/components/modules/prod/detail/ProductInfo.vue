@@ -23,7 +23,7 @@
     <div class="d-flex align-items-center gap-2 mb-3">
       <span class="fw-semibold">{{ product.avgRating }}</span>
       <StarRating :rating="product.avgRating" />
-      <button type="button" class="btn btn-link p-0 text-decoration-none" @click="$emit('show-reviews')">{{ product.reviewCount }} 則評價</button>
+      <button type="button" class="btn btn-link p-0" @click="$emit('show-reviews')">{{ product.reviewCount }} 則評價</button>
     </div>
 
     <div class="mb-3">
@@ -114,18 +114,18 @@ const promotion = computed(() => {
   display: flex;
   flex-direction: column;
   padding: 0;
-  border: 2px solid var(--hair);
+  border: 2px solid #e3bf55;
   border-radius: var(--radius);
-  background: #fff;
+  background: #ffedb8;
   overflow: hidden;
   transition: all 0.3s ease;
 }
 .spec-button:hover:not(:disabled) {
-  border-color: #f5c542;
+  border-color: #c98a06;
 }
 .spec-button.active {
-  border-color: #f5c542;
-  box-shadow: 0 0 0 3px rgba(245, 197, 66, 0.3);
+  border-color: #c98a06;
+  box-shadow: 0 0 0 3px rgba(201, 138, 6, 0.3);
 }
 .spec-button:disabled {
   background-color: var(--pale);
@@ -138,7 +138,7 @@ const promotion = computed(() => {
   font-size: 0.9rem;
   font-weight: 600;
   color: var(--bs-body-color);
-  background-color: #fff8e1;
+  background-color: #ffe08a;
 }
 .spec-price {
   display: flex;
@@ -156,7 +156,7 @@ const promotion = computed(() => {
 }
 .now.sale {
   font-weight: 700;
-  color: #d32f2f;
+  color: #b71c1c;
 }
 
 .brand-promo-marquee {

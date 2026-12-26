@@ -26,7 +26,7 @@
             <option v-for="category in categories" :key="category.categoryId" :value="category.categoryId">{{ category.categoryName }}</option>
           </select>
           <div class="invalid-feedback">{{ errors.categoryId }}</div>
-          <div v-if="categoryError" class="text-danger small mt-1">{{ categoryError }} <button type="button" class="btn btn-link btn-sm p-0" @click="loadCategories">重新載入</button></div>
+          <div v-if="categoryError" class="text-danger small mt-1">{{ categoryError }} <button type="button" class="btn btn-sm btn-primary ms-2" @click="loadCategories">重新載入</button></div>
         </div>
 
         <div class="mb-3">

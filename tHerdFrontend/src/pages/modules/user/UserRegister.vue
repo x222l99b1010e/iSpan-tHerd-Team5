@@ -18,7 +18,7 @@
             <button type="button" class="btn btn-outline-secondary" :disabled="!confirmMail.canSend.value" @click="confirmMail.send(email)">
               {{ confirmMail.buttonText('重新寄送驗證信') }}
             </button>
-            <button type="button" class="btn btn-link" @click="isSent = false">信箱打錯了，回去修改</button>
+            <button type="button" class="btn btn-outline-secondary" @click="isSent = false">信箱打錯了，回去修改</button>
           </div>
         </section>
 

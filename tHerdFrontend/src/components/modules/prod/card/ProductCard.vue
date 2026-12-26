@@ -6,8 +6,8 @@
     <div class="product-image">
       <img :src="productImage(product.imageUrl)" alt="" loading="lazy" @error="useDefaultImage" />
       <!-- 主要規格目前不能買時，請客人到商品頁選其他規格 -->
-      <router-link v-if="!product.mainSkuId" :to="productLink" class="btn cart-btn fw-bold">選擇規格</router-link>
-      <button v-else type="button" class="btn cart-btn fw-bold" :disabled="adding" @click="add">加入購物車</button>
+      <router-link v-if="!product.mainSkuId" :to="productLink" class="btn btn-cart cart-btn">選擇規格</router-link>
+      <button v-else type="button" class="btn btn-cart cart-btn" :disabled="adding" @click="add">加入購物車</button>
     </div>
 
     <div class="product-info flex-grow-1 d-flex flex-column justify-content-between">
@@ -98,9 +98,6 @@ async function add() {
   left: 1rem;
   padding: 0.45rem 0;
   font-size: 0.9rem;
-  color: #212529;
-  background-color: #f68b1e;
-  border: none;
   opacity: 0;
   transition: opacity 0.3s ease;
 }

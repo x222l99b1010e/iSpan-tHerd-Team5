@@ -117,13 +117,6 @@ const fee = computed(() => {
 .shipping {
   max-width: 800px;
 }
-.nav-link {
-  color: var(--main-color);
-}
-.nav-link.active {
-  color: #fff;
-  background: var(--main-color);
-}
 .free-shipping {
   color: #055160;
   background: #e6f4f6;

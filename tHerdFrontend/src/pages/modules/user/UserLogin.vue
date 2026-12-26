@@ -12,7 +12,7 @@
         <button type="button" class="btn btn-primary" :disabled="!confirmMail.canSend.value" @click="confirmMail.send(email)">
           <span class="main-color-white-text">{{ confirmMail.buttonText('重新寄送驗證信') }}</span>
         </button>
-        <button type="button" class="btn btn-link" @click="needsEmailConfirm = false">回到登入</button>
+        <button type="button" class="btn btn-outline-secondary" @click="needsEmailConfirm = false">回到登入</button>
       </div>
     </div>
 
@@ -66,7 +66,7 @@
         <button class="btn btn-primary" :disabled="busy || !email || !password || !recaptchaToken">
           <span class="main-color-white-text">{{ busy ? '登入中…' : '登入' }}</span>
         </button>
-        <router-link class="btn btn-link" :to="{ name: 'userforgot', query: email ? { email } : {} }">忘記密碼？</router-link>
+        <router-link class="text-center py-2" :to="{ name: 'userforgot', query: email ? { email } : {} }">忘記密碼？</router-link>
       </div>
 
       <div class="separator text-muted my-3"><span>或</span></div>

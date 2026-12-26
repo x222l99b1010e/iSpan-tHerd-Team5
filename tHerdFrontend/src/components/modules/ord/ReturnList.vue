@@ -7,7 +7,7 @@
 
   <div v-if="errorText" class="alert alert-danger text-center">
     {{ errorText }}
-    <button type="button" class="btn btn-link p-0 align-baseline" @click="load(paged.page)">再試一次</button>
+    <button type="button" class="btn btn-sm btn-primary ms-2" @click="load(paged.page)">再試一次</button>
   </div>
   <div v-else-if="loading && !paged.items.length" class="text-center py-5">
     <div class="spinner-border main-color-green-text" role="status"><span class="visually-hidden">載入中</span></div>

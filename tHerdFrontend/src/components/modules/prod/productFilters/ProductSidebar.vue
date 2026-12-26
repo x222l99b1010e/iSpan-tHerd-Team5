@@ -86,7 +86,7 @@ onBeforeUnmount(close)
   .filter-panel {
     position: sticky;
     top: calc(var(--header-height) + 24px);
-    max-height: calc(100vh - 240px); /* 頁面在最上面時，下方的「套用」也要看得到 */
+    max-height: calc(100vh - 276px); /* 頁面在最上面時，下方的「套用」也要看得到 */
     display: flex;
     overflow: hidden;
     background-image: linear-gradient(#fff, #fff); /* Bootstrap 在桌機強制把底色設成透明 */

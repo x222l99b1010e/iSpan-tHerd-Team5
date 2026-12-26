@@ -6,7 +6,7 @@
 
     <div v-if="failed" class="text-danger">
       讀不到品牌
-      <button type="button" class="btn btn-link btn-sm p-0" @click="load">重新載入</button>
+      <button type="button" class="btn btn-sm btn-primary ms-2" @click="load">重新載入</button>
     </div>
     <div v-else class="border rounded p-2">
       <div v-if="shown.length" class="form-check mb-1 border-bottom pb-1">
@@ -24,8 +24,8 @@
         <input :id="`brand-${brand.brandId}`" v-model="selected" class="form-check-input" type="checkbox" :value="brand.brandId" />
         <label class="form-check-label" :for="`brand-${brand.brandId}`">{{ brand.brandName }}</label>
       </div>
-      <button v-if="listed.length < shown.length" type="button" class="btn btn-link btn-sm p-0 mt-1" @click="expanded = true">顯示全部 {{ shown.length }} 個品牌</button>
-      <button v-else-if="expanded && !keyword.trim()" type="button" class="btn btn-link btn-sm p-0 mt-1" @click="expanded = false">收合</button>
+      <button v-if="listed.length < shown.length" type="button" class="btn btn-outline-primary btn-sm mt-2" @click="expanded = true">顯示全部 {{ shown.length }} 個品牌</button>
+      <button v-else-if="expanded && !keyword.trim()" type="button" class="btn btn-outline-primary btn-sm mt-2" @click="expanded = false">收合</button>
       <div v-if="!shown.length" class="text-muted text-center py-2">{{ loading ? '載入中…' : '沒有符合的品牌' }}</div>
     </div>
   </fieldset>

@@ -69,6 +69,16 @@ async function send(isHelpful) {
   background: none;
   border: 0;
 }
+.title .bi {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  color: #fff;
+  background: var(--main-color);
+  border-radius: var(--radius-sm);
+}
 .title:hover span {
   text-decoration: underline;
 }

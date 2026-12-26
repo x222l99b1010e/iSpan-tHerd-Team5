@@ -29,8 +29,8 @@
             </div>
           </div>
           <div class="base-card__right">
-            <router-link :to="{ name: 'home' }" class="btn silver-reflect-button me-2">回首頁</router-link>
-            <button type="button" class="btn silver-reflect-button" @click="signOut">登出</button>
+            <router-link :to="{ name: 'home' }" class="btn btn-outline-primary me-2">回首頁</router-link>
+            <button type="button" class="btn btn-outline-secondary" @click="signOut">登出</button>
           </div>
         </section>
 

@@ -18,7 +18,7 @@
     <div v-if="tab === 'orders'">
       <div v-if="errorText" class="alert alert-danger text-center">
         {{ errorText }}
-        <button type="button" class="btn btn-link p-0 align-baseline" @click="load(paged.page)">再試一次</button>
+        <button type="button" class="btn btn-sm btn-primary ms-2" @click="load(paged.page)">再試一次</button>
       </div>
       <div v-else-if="loading && !paged.items.length" class="text-center py-5">
         <div class="spinner-border main-color-green-text" role="status"><span class="visually-hidden">載入中</span></div>
@@ -60,7 +60,7 @@
                   <button v-if="order.canReturn" type="button" class="btn amber-btn fs-5" @click="returnModal.open(order.orderId)">
                     <i class="bi bi-arrow-return-left me-2"></i>申請退換貨
                   </button>
-                  <button v-if="order.hasReturns" type="button" class="btn silver-reflect-button fs-5" @click="showReturns(order)">
+                  <button v-if="order.hasReturns" type="button" class="btn btn-outline-primary fs-5" @click="showReturns(order)">
                     <i class="bi bi-check-circle me-2"></i>查看退換貨申請
                   </button>
                   <div v-if="order.canReturn" class="text-center fw-semibold deadline">
@@ -157,22 +157,6 @@ async function pay(order) {
 }
 .deadline {
   color: #856404;
-}
-.nav-tabs {
-  border-bottom: 2px solid var(--hair);
-}
-.nav-tabs .nav-link {
-  border: none;
-  color: var(--bs-secondary-color);
-  font-weight: 600;
-}
-.nav-tabs .nav-link.active {
-  border-bottom: 3px solid var(--main-color);
-  color: var(--main-color);
-  background: none;
-}
-.nav-tabs .nav-link:hover {
-  color: rgb(0, 147, 171);
 }
 .order-card {
   border-left: 5px solid var(--main-color);

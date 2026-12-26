@@ -45,9 +45,9 @@ const LETTERS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ', '0-9']
   height: 34px;
   padding: 0 8px;
   font-weight: 600;
-  color: var(--main-color);
-  background: #fff;
-  border: 1px solid var(--hair);
+  color: var(--ink);
+  background: var(--soft);
+  border: 1px solid var(--button-line);
   border-radius: var(--radius-sm);
   transition: all 0.2s ease;
 }
@@ -58,8 +58,8 @@ const LETTERS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ', '0-9']
   border-color: var(--main-color);
 }
 .letter:disabled {
-  color: #9aa5ab;
-  background: transparent;
+  color: #8b999d;
+  background: #dfe7e9;
   border-color: transparent;
 }
 

@@ -91,13 +91,12 @@ function dismissToday() {
   padding: 6px 16px;
   margin: 8px 0;
   font-size: 0.9rem;
-  color: var(--main-color);
-  background: #fff;
-  border: 1px solid var(--main-color);
+  color: #fff;
+  background: var(--main-color);
+  border: 1px solid #fff;
   border-radius: var(--radius-sm);
 }
 .dismiss:hover {
-  color: #fff;
-  background: var(--main-color);
+  background: var(--main-color-dark);
 }
 </style>

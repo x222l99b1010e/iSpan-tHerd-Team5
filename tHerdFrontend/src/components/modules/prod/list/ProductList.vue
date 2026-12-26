@@ -77,21 +77,8 @@ function go(page) {
 
 <style scoped>
 .page-link {
-  color: var(--main-color);
   font-weight: 500;
   padding: 0.4rem 0.75rem;
-}
-.page-link:hover {
-  background-color: #d5eef1;
-  color: var(--main-color-dark);
-}
-.page-item.disabled .page-link {
-  color: #6a7376;
-  background-color: var(--pale);
-}
-.page-item.active .page-link {
-  color: #fff;
-  background-color: var(--main-color);
 }
 .jump-input {
   width: 80px;

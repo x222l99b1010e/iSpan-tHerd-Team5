@@ -64,7 +64,7 @@
         <div v-if="error" class="alert alert-danger py-2 mt-3 mb-0" role="alert">{{ error }}</div>
         <div class="mt-3 d-flex gap-2">
           <button class="btn btn-primary" :disabled="busy || code.length < 6">{{ busy ? '驗證中…' : '啟用' }}</button>
-          <button type="button" class="btn btn-link" :disabled="busy" @click="setup = null">取消</button>
+          <button type="button" class="btn btn-outline-secondary" :disabled="busy" @click="setup = null">取消</button>
         </div>
       </form>
     </template>

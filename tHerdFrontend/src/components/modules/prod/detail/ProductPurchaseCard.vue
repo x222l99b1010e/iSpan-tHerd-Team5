@@ -21,7 +21,7 @@
           <input id="purchase-qty" v-model.number="qty" type="number" min="1" :max="maxQty" :disabled="!canBuy" @change="fixQty" />
           <button type="button" class="btn-qty" aria-label="增加一件" :disabled="!canBuy || qty >= maxQty" @click="qty++"><i class="bi bi-plus"></i></button>
         </div>
-        <button type="button" class="btn btn-warning cart-btn btn-lg w-100 fw-bold" :disabled="!canBuy" @click="add">
+        <button type="button" class="btn btn-cart btn-lg w-100" :disabled="!canBuy" @click="add">
           <i class="bi bi-cart-plus me-2"></i>{{ canBuy ? '加入購物車' : sku ? '暫無庫存' : '目前無法購買' }}
         </button>
       </div>
@@ -82,14 +82,6 @@ function add() {
   font-weight: 700;
   line-height: 1.1;
 }
-.cart-btn {
-  color: var(--bs-body-color);
-  background-color: #f68b1e;
-  border-color: #f68b1e;
-}
-.cart-btn:hover {
-  background-color: #e57a0d;
-}
 
 .quantity-box {
   display: flex;
@@ -102,11 +94,11 @@ function add() {
   height: 48px;
   border: none;
   font-size: 1.4rem;
-  color: var(--main-color);
-  background-color: var(--pale);
+  color: #fff;
+  background: var(--main-color);
 }
 .btn-qty:hover:not(:disabled) {
-  background-color: #d9ecef;
+  background: var(--main-color-dark);
 }
 .btn-qty:disabled {
   opacity: 0.4;

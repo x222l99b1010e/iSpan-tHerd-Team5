@@ -303,7 +303,7 @@
 
           <button
             type="button"
-            class="btn w-100 py-3 mt-2 silver-reflect-button"
+            class="btn btn-outline-primary w-100 py-3 mt-2"
             :disabled="checkingOut"
             @click="continueShopping"
           >

@@ -97,24 +97,23 @@ const color = computed(() => {
   margin-bottom: 8px;
 }
 
-.use-btn {
-  background: white;
-  color: var(--title-color);
-  border: none;
-  border-radius: var(--radius);
-  padding: 6px 12px;
+/* 券的底色有很多種，按鈕用加深的同色，每一種都看得清楚 */
+.use-btn,
+:slotted(.use-btn) {
+  padding: 6px 16px;
   font-weight: bold;
-  cursor: pointer;
-  transition: all 0.2s;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.58);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: var(--radius);
+  transition: background-color 0.2s ease;
 }
-
-.use-btn:hover:enabled {
-  background: #e6f7f9;
+.use-btn:hover:enabled,
+:slotted(.use-btn:hover) {
+  background: rgba(0, 0, 0, 0.78);
 }
-
 .use-btn:disabled {
-  background: #ccc;
-  color: var(--bs-secondary-color);
+  background: rgba(0, 0, 0, 0.42);
   cursor: not-allowed;
 }
 
