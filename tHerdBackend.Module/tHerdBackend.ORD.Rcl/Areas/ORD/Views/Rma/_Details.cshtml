@@ -48,10 +48,14 @@
                             <th>規格</th>
                             <th class="text-end">購買</th>
                             <th class="text-end">申請</th>
+                            @if (Model.CanReview)
+                            {
+                                <th class="text-end" data-reship data-help="現在可以出貨的庫存，不含已經過期的批號。">可出貨庫存</th>
+                            }
                             <th class="text-end">核可</th>
                             @if (showRefund)
                             {
-                                <th class="text-end" data-refund data-help="訂單有折扣時，按比例扣掉折扣後的單價，四捨五入到元。">退款單價</th>
+                                <th class="text-end" data-refund data-help="一件實付的金額，四捨五入到元。有品牌折扣的商品是結帳時的折扣價；訂單用優惠券時，按比例扣掉折抵的金額。">退款單價</th>
                             }
                         </tr>
                     </thead>
@@ -64,6 +68,10 @@
                                 <td>@(item.SpecCode ?? "－")</td>
                                 <td class="text-end">@item.OrderedQty</td>
                                 <td class="text-end">@item.Qty</td>
+                                @if (Model.CanReview)
+                                {
+                                    <td class="text-end" data-reship>@item.SellableQty</td>
+                                }
                                 <td class="text-end">
                                     @if (Model.CanReview)
                                     {
@@ -109,8 +117,9 @@
                     </div>
                 }
                 <span data-valmsg-for="Handling" data-valmsg-replace="true"></span>
+                <p class="text-muted mb-0" data-reship><i class="fa-solid fa-circle-info me-1"></i>核准後馬上扣掉補寄商品的庫存，先到期的批號先扣；庫存不夠時不能核准補寄。</p>
             </div>
-            <label class="form-label" for="reviewComment" data-help="會員查詢退換貨進度時看得到。處理方式和申請的不同，或是駁回時，請寫清楚原因。">審核意見</label>
+            <label class="form-label" for="reviewComment" data-help="會員查詢退換貨進度時看得到。處理方式和申請的不同，或是駁回時，請寫清楚原因；要會員寄回商品時，請寫寄回的方式，運費由商店負擔。">審核意見</label>
             <textarea class="form-control" id="reviewComment" name="Comment" rows="3" maxlength="500">@Model.ReviewComment</textarea>
             <span data-valmsg-for="Comment" data-valmsg-replace="true"></span>
         }
@@ -161,10 +170,37 @@
                     </table>
                 </div>
             }
+            else if (Model.Reshipped.Count > 0)
+            {
+                <p class="text-muted"><i class="fa-solid fa-circle-info me-1"></i>核准時已經從下面的批號扣掉庫存，請拿這些批號出貨，寄出之後再結案。</p>
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>補寄的商品</th>
+                                <th>規格</th>
+                                <th>批號</th>
+                                <th class="text-end">件數</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in Model.Reshipped)
+                            {
+                                <tr>
+                                    <td>@item.ProductName</td>
+                                    <td>@(item.SpecCode ?? "－")</td>
+                                    <td>@item.BatchNumber</td>
+                                    <td class="text-end">@item.Qty</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
             else
             {
                 <p class="text-muted mb-0"><i class="fa-solid fa-circle-info me-1"></i>@(Model.Status == ReturnStatuses.Reshipping
-                    ? "商品寄出之後再結案。補寄的商品不會自動扣庫存，請到庫存管理減少庫存。"
+                    ? "商品寄出之後再結案。這張申請核准時沒有扣庫存，請到庫存管理減少庫存。"
                     : "款項退給會員之後再結案。這張申請沒有要加回庫存的商品。")</p>
             }
         }

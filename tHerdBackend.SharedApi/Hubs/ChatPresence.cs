@@ -6,50 +6,44 @@ namespace tHerdBackend.SharedApi.Hubs
 	/// </summary>
 	public class ChatPresence
 	{
+		/// <summary>員工編號</summary>
+		public OnlinePeople<int> Staff { get; } = new();
+
+		/// <summary>客人的代號，見 ChatHub 的 CustomerKey</summary>
+		public OnlinePeople<string> Customers { get; } = new();
+	}
+
+	/// <summary>同一個人可以同時開很多分頁，最後一個關掉才算離線</summary>
+	public sealed class OnlinePeople<TKey> where TKey : notnull
+	{
 		private readonly object _lock = new();
-		private readonly HashSet<string> _staff = [];
-		private readonly Dictionary<string, int> _customers = [];
+		private readonly Dictionary<TKey, int> _tabs = [];
 
-		public bool IsStaffOnline
+		public bool Any
 		{
-			get { lock (_lock) return _staff.Count > 0; }
+			get { lock (_lock) return _tabs.Count > 0; }
 		}
 
-		/// <summary>回傳是不是第一位上線的客服</summary>
-		public bool AddStaff(string connectionId)
+		public bool Contains(TKey person)
 		{
-			lock (_lock) return _staff.Add(connectionId) && _staff.Count == 1;
+			lock (_lock) return _tabs.ContainsKey(person);
 		}
 
-		/// <summary>回傳是不是最後一位離開的客服</summary>
-		public bool RemoveStaff(string connectionId)
+		/// <summary>回傳是不是這個人的第一個分頁</summary>
+		public bool Add(TKey person)
 		{
-			lock (_lock) return _staff.Remove(connectionId) && _staff.Count == 0;
+			lock (_lock) return (_tabs[person] = _tabs.GetValueOrDefault(person) + 1) == 1;
 		}
 
-		public bool IsOnline(string customer)
-		{
-			lock (_lock) return _customers.ContainsKey(customer);
-		}
-
-		/// <summary>同一位客人可以開很多分頁。回傳是不是第一個</summary>
-		public bool AddCustomer(string customer)
-		{
-			lock (_lock) return (_customers[customer] = _customers.GetValueOrDefault(customer) + 1) == 1;
-		}
-
-		/// <summary>回傳是不是最後一個分頁也關了</summary>
-		public bool RemoveCustomer(string customer)
+		/// <summary>回傳是不是這個人的最後一個分頁也關了</summary>
+		public bool Remove(TKey person)
 		{
 			lock (_lock)
 			{
-				if (!_customers.TryGetValue(customer, out var count)) return false;
-				if (count > 1)
-				{
-					_customers[customer] = count - 1;
-					return false;
-				}
-				return _customers.Remove(customer);
+				if (!_tabs.TryGetValue(person, out var count)) return false;
+				if (count == 1) return _tabs.Remove(person);
+				_tabs[person] = count - 1;
+				return false;
 			}
 		}
 	}

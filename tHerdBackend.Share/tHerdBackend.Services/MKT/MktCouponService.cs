@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using tHerdBackend.Core.DTOs.Common;
 using tHerdBackend.Core.DTOs.MKT;
+using tHerdBackend.Core.DTOs.ORD;
 using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Interfaces.MKT;
 using tHerdBackend.Core.Utilities;
@@ -16,15 +17,9 @@ namespace tHerdBackend.Services.MKT
 		private const string ActiveStatus = "pActive";
 
 		private const string BirthdayName = "會員生日禮優惠";
-		private const string SilverName = "(白銀)會員分級優惠券";
-		private const string GoldName = "(黃金)會員分級優惠券";
+		private const string NewCustomerName = "新客優惠";
 		private const string GameCodePrefix = "GAME";
 		private const string InviteCode = "INV800";
-
-		// 鑽石會員兩種分級券都可以領
-		private const string DiamondRank = "MR004";
-		private static readonly string[] SilverRanks = ["MR002", DiamondRank];
-		private static readonly string[] GoldRanks = ["MR003", DiamondRank];
 
 		private readonly tHerdDBContext _db;
 
@@ -33,14 +28,13 @@ namespace tHerdBackend.Services.MKT
 		#region 領取資格
 
 		/// <summary>有領取資格的券，靠名稱或優惠碼辨識</summary>
-		private enum CouponKind { Normal, Birthday, Silver, Gold, Game, Invite }
+		private enum CouponKind { Normal, Birthday, NewCustomer, Game, Invite }
 
 		private static CouponKind KindOf(string? name, string? code)
 		{
 			name = Normalize(name);
 			if (name == BirthdayName) return CouponKind.Birthday;
-			if (name.Contains(SilverName)) return CouponKind.Silver;
-			if (name.Contains(GoldName)) return CouponKind.Gold;
+			if (name == NewCustomerName) return CouponKind.NewCustomer;
 			if (code?.StartsWith(GameCodePrefix, StringComparison.OrdinalIgnoreCase) == true) return CouponKind.Game;
 			return string.Equals(code, InviteCode, StringComparison.OrdinalIgnoreCase) ? CouponKind.Invite : CouponKind.Normal;
 		}
@@ -55,7 +49,7 @@ namespace tHerdBackend.Services.MKT
 		public static bool IsGameReward(string? name, string? code, int score)
 			=> KindOf(name, code) == CouponKind.Game && Normalize(name).Contains($"翻牌遊戲獎勵({score}分)");
 
-		private sealed record Member(DateTime? BirthDate, string? RankId, bool IsInvited, int? TodayScore);
+		private sealed record Member(DateTime? BirthDate, bool HasOrdered, string? RankId, bool IsInvited, int? TodayScore);
 
 		private async Task<Member> LoadMemberAsync(int userNumberId, CancellationToken ct)
 		{
@@ -63,6 +57,8 @@ namespace tHerdBackend.Services.MKT
 			return await _db.AspNetUsers.Where(u => u.UserNumberId == userNumberId)
 				.Select(u => new Member(
 					u.BirthDate,
+					// 還沒付款的訂單也算，取消的不算
+					_db.OrdOrders.Any(o => o.UserNumberId == userNumberId && o.OrderStatusId != OrderStatuses.Cancelled),
 					u.MemberRankId,
 					u.UsedReferralCode != null && u.UsedReferralCode != "" && _db.AspNetUsers.Any(i => i.ReferralCode == u.UsedReferralCode && i.Id != u.Id),
 					_db.MktGameRecords.Where(r => r.UserNumberId == userNumberId && r.PlayedDate == today).Select(r => (int?)r.Score).FirstOrDefault()))
@@ -70,53 +66,76 @@ namespace tHerdBackend.Services.MKT
 				?? throw new UserFacingException("找不到會員資料");
 		}
 
-		/// <summary>不能領的原因；沒有限制或符合資格時是 null。清單與領取都用這一支</summary>
-		private static string? WhyNotEligible(string name, string code, Member member) => KindOf(name, code) switch
+		/// <summary>不能領的原因；沒有限制或符合資格時是 null。清單與領取都用這一支，coupon 要連同 MemberRanks 一起讀</summary>
+		private static string? WhyNotEligible(MktCoupon coupon, Member member) => KindOf(coupon.CouponName, coupon.CouponCode) switch
 		{
+			_ when coupon.MemberRanks.Count > 0 && !coupon.MemberRanks.Any(r => r.MemberRankId == member.RankId) => $"這張優惠券只給{string.Join("、", RankNamesOf(coupon))}",
 			CouponKind.Birthday when member.BirthDate?.Month != TaiwanTime.Today.Month => "生日券只限生日當月領取",
-			CouponKind.Silver when !SilverRanks.Contains(member.RankId) => "這張優惠券只給白銀會員",
-			CouponKind.Gold when !GoldRanks.Contains(member.RankId) => "這張優惠券只給黃金會員",
+			CouponKind.NewCustomer when member.HasOrdered => "新客優惠只給第一次購物的會員，您的帳號已經有訂單",
 			CouponKind.Invite when !member.IsInvited => "註冊時填過推薦碼的會員才能領這張券",
 			CouponKind.Game when member.TodayScore == null => "請先完成今天的翻牌遊戲",
-			CouponKind.Game when !IsGameReward(name, code, member.TodayScore.Value) => "這張券和今天的遊戲分數不同",
+			CouponKind.Game when !IsGameReward(coupon.CouponName, coupon.CouponCode, member.TodayScore.Value) => "這張券和今天的遊戲分數不同",
 			_ => null
 		};
+
+		private static List<string> RankNamesOf(MktCoupon coupon) => coupon.MemberRanks.OrderBy(r => r.TotalSpentForUpgrade).Select(r => r.RankName).ToList();
+
+		/// <summary>已經領到上限的原因；還可以領時是 null。每年重新計算的券只算今年領的。觸發程序 TRG_CouponWallet_Insert 有同樣的規則</summary>
+		private static string? WhyLimitReached(MktCoupon coupon, IReadOnlyCollection<DateTime> claimed)
+		{
+			if (!coupon.IsYearly) return claimed.Count >= coupon.UserLimit ? "這張優惠券您已經領過了" : null;
+			return claimed.Count(d => d.Year == TaiwanTime.Today.Year) >= coupon.UserLimit ? "這張優惠券您今年已經領過了，明年可以再領" : null;
+		}
 
 		#endregion
 
 		#region 領券
 
+		/// <summary>現在開放領取、還有剩的券，連同限定的等級</summary>
+		private IQueryable<MktCoupon> OpenCoupons(DateTime now)
+			=> _db.MktCoupons.AsNoTracking().Include(c => c.MemberRanks)
+				.Where(c => c.IsActive && c.Status == ActiveStatus && c.LeftQty > 0 && c.StartDate <= now && (c.EndDate == null || c.EndDate >= now));
+
 		public async Task<List<MemberCouponDto>> GetClaimableAsync(int userNumberId, CancellationToken ct = default)
 		{
-			var now = TaiwanTime.Now;
 			var member = await LoadMemberAsync(userNumberId, ct);
-			var coupons = await _db.MktCoupons.AsNoTracking()
-				.Where(c => c.IsActive && c.Status == ActiveStatus && c.LeftQty > 0 && c.StartDate <= now && (c.EndDate == null || c.EndDate >= now))
+			var coupons = await OpenCoupons(TaiwanTime.Now)
 				.OrderByDescending(c => c.CreatedDate).ThenByDescending(c => c.CouponId)
 				.Select(c => new
 				{
 					Row = c,
 					Condition = c.Rule.DefaultCondition,
-					IsReceived = _db.UserCouponWallets.Count(w => w.CouponId == c.CouponId && w.UserNumberId == userNumberId) >= c.UserLimit
+					Claimed = _db.UserCouponWallets.Where(w => w.CouponId == c.CouponId && w.UserNumberId == userNumberId).Select(w => w.ClaimedDate).ToList()
 				})
 				.ToListAsync(ct);
 			return coupons
-				.Where(c => WhyNotEligible(c.Row.CouponName, c.Row.CouponCode, member) == null)
-				.Select(c => Fill(new MemberCouponDto(), c.Row, c.Condition, c.IsReceived))
+				.Where(c => WhyNotEligible(c.Row, member) == null)
+				.Select(c => Fill(new MemberCouponDto(), c.Row, MktPromotionService.Threshold(c.Condition), WhyLimitReached(c.Row, c.Claimed) != null))
 				.OrderBy(c => c.IsReceived)
 				.ToList();
 		}
 
-		private static T Fill<T>(T dto, MktCoupon coupon, string? condition, bool isReceived) where T : MemberCouponDto
+		public async Task<List<RankOfferDto>> GetRankOffersAsync(CancellationToken ct = default)
+		{
+			var coupons = await OpenCoupons(TaiwanTime.Now)
+				.Where(c => c.MemberRanks.Any())
+				.OrderBy(c => c.CouponId)
+				.Select(c => new { Row = c, Condition = c.Rule.DefaultCondition })
+				.ToListAsync(ct);
+			return coupons.ConvertAll(c => Fill(new RankOfferDto { RankIds = c.Row.MemberRanks.Select(r => r.MemberRankId).ToList() }, c.Row, MktPromotionService.Threshold(c.Condition), false));
+		}
+
+		private static T Fill<T>(T dto, MktCoupon coupon, decimal? threshold, bool isReceived) where T : MemberCouponDto
 		{
 			dto.CouponId = coupon.CouponId;
 			dto.CouponName = coupon.CouponName;
 			dto.CouponCode = coupon.CouponCode;
 			dto.DiscountAmount = coupon.DiscountAmount;
 			dto.DiscountPercent = coupon.DiscountPercent;
-			dto.Threshold = MktPromotionService.Threshold(condition) ?? 0;
+			dto.Threshold = threshold ?? 0;
 			dto.EndDate = coupon.EndDate;
 			dto.ValidHours = coupon.ValidHours;
+			dto.RankNames = RankNamesOf(coupon);
 			dto.IsReceived = isReceived;
 			return dto;
 		}
@@ -125,18 +144,28 @@ namespace tHerdBackend.Services.MKT
 			=> _db.InTransactionAsync(async () =>
 			{
 				// 鎖住這張券，同時有人領時依序檢查剩餘數量與領取上限
-				var coupon = await _db.MktCoupons.FromSql($"SELECT * FROM MKT_Coupon WITH (UPDLOCK) WHERE CouponId = {couponId}").AsNoTracking().FirstOrDefaultAsync(ct);
+				var coupon = await _db.MktCoupons.FromSql($"SELECT * FROM MKT_Coupon WITH (UPDLOCK) WHERE CouponId = {couponId}").Include(c => c.MemberRanks).Include(c => c.Rule).AsNoTracking().FirstOrDefaultAsync(ct);
 				var now = TaiwanTime.Now;
 				if (coupon is not { IsActive: true, Status: ActiveStatus }) throw new UserFacingException("這張優惠券已經停用");
 				if (coupon.StartDate > now) throw new UserFacingException("這張優惠券還沒開放領取");
 				if (coupon.EndDate < now) throw new UserFacingException("這張優惠券已經過期");
-				if (WhyNotEligible(coupon.CouponName, coupon.CouponCode, await LoadMemberAsync(userNumberId, ct)) is { } reason) throw new UserFacingException(reason);
-				if (await _db.UserCouponWallets.CountAsync(w => w.CouponId == couponId && w.UserNumberId == userNumberId, ct) >= coupon.UserLimit)
-					throw new UserFacingException("這張優惠券您已經領過了");
+				if (WhyNotEligible(coupon, await LoadMemberAsync(userNumberId, ct)) is { } reason) throw new UserFacingException(reason);
+				var claimed = await _db.UserCouponWallets.Where(w => w.CouponId == couponId && w.UserNumberId == userNumberId).Select(w => w.ClaimedDate).ToListAsync(ct);
+				if (WhyLimitReached(coupon, claimed) is { } limit) throw new UserFacingException(limit);
 				if (coupon.LeftQty <= 0) throw new UserFacingException("這張優惠券已經被領完");
+				if (MktPromotionService.Threshold(coupon.Rule.DefaultCondition) is not { } threshold) throw new UserFacingException("這張優惠券設定有誤，請聯絡客服");
 
-				// 剩餘數量由資料庫觸發程序 TRG_CouponWallet_Insert 扣
-				_db.UserCouponWallets.Add(new UserCouponWallet { CouponId = couponId, UserNumberId = userNumberId, ClaimedDate = now, Status = WalletCoupons.Unused });
+				// 折扣與門檻記下領取當時的，後台之後再改不影響已經領走的。剩餘數量由資料庫觸發程序 TRG_CouponWallet_Insert 扣
+				_db.UserCouponWallets.Add(new UserCouponWallet
+				{
+					CouponId = couponId,
+					UserNumberId = userNumberId,
+					ClaimedDate = now,
+					Status = WalletCoupons.Unused,
+					DiscountAmount = coupon.DiscountAmount,
+					DiscountPercent = coupon.DiscountPercent,
+					Threshold = threshold
+				});
 				await _db.SaveChangesAsync(ct);
 				return coupon.CouponName;
 			}, ct);
@@ -175,12 +204,14 @@ namespace tHerdBackend.Services.MKT
 			page = Paging.Clamp(page, total, PageSize);
 			var items = await rows.OrderByDescending(x => x.Wallet.ClaimedDate).ThenByDescending(x => x.Wallet.CouponWalletId)
 				.Skip((page - 1) * PageSize).Take(PageSize)
-				.Select(x => new { x.Wallet, x.Coupon, x.IsUsable, Condition = x.Coupon.Rule.DefaultCondition })
+				.Select(x => new { x.Wallet, x.Coupon, x.IsUsable })
 				.ToListAsync(ct);
 
 			return new WalletPageDto(items.Select(x =>
 			{
-				var dto = Fill(new WalletCouponDto(), x.Coupon, x.Condition, true);
+				var dto = Fill(new WalletCouponDto(), x.Coupon, x.Wallet.Threshold, true);
+				dto.DiscountAmount = x.Wallet.DiscountAmount;
+				dto.DiscountPercent = x.Wallet.DiscountPercent;
 				dto.CouponWalletId = x.Wallet.CouponWalletId;
 				dto.UsedDate = x.Wallet.UsedDate;
 				dto.ExpireDate = ExpireDate(x.Coupon, x.Wallet.ClaimedDate);

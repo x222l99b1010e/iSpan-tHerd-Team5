@@ -173,8 +173,8 @@ namespace tHerdBackend.Services.SUP
 				Range = Range(rate.WeightMin, rate.WeightMax),
 				ShippingFee = rate.ShippingFee,
 				IsActive = rate.IsActive,
-				DisableEffect = EffectWithout(rates, rate, merge: false),
-				DeleteEffect = EffectWithout(rates, rate, merge: true)
+				DisableEffect = NotShipped(rate),
+				DeleteEffect = DeleteEffect(rates, rate)
 			}).ToList();
 		}
 
@@ -324,8 +324,10 @@ namespace tHerdBackend.Services.SUP
 			return next;
 		}
 
-		/// <summary>少了這一段，落在這個重量的訂單會改收多少（和結帳算運費同一條規則，見 ShippingFeeRepository）</summary>
-		private static string EffectWithout(List<SupLogisticsRate> rates, SupLogisticsRate rate, bool merge)
+		private static string NotShipped(SupLogisticsRate rate) => $"{Range(rate.WeightMin, rate.WeightMax)}的訂單不能選這家物流";
+
+		/// <summary>刪掉這一段、由相鄰的區間接手之後，落在這個重量的訂單會改收多少</summary>
+		private static string DeleteEffect(List<SupLogisticsRate> rates, SupLogisticsRate rate)
 		{
 			var left = rates.Select(r => new SupLogisticsRate
 			{
@@ -336,17 +338,14 @@ namespace tHerdBackend.Services.SUP
 				IsActive = r.IsActive
 			}).ToList();
 			var self = left.First(r => r.LogisticsRateId == rate.LogisticsRateId);
-			if (merge) CloseGap(left, self);
+			CloseGap(left, self);
 			left.Remove(self);
 
 			var weight = rate.WeightMax ?? rate.WeightMin + 0.01m;
-			var replacement = left.Where(r => r.IsActive && (r.WeightMax == null || r.WeightMax >= weight))
-				.OrderBy(r => r.WeightMax ?? decimal.MaxValue)
-				.FirstOrDefault();
+			if (ShippingRateDto.FeeFor(left.ToShippingRates(), weight) is not { } fee) return NotShipped(rate);
 			var range = Range(rate.WeightMin, rate.WeightMax);
-			if (replacement == null) return $"{range}的訂單會找不到運費，會員選這家物流不能結帳";
-			if (rate.IsActive && replacement.ShippingFee == rate.ShippingFee) return $"{range}的訂單仍然收 {rate.ShippingFee:0.##} 元";
-			return $"{range}的訂單會改收 {replacement.ShippingFee:0.##} 元" + (rate.IsActive ? $"（目前 {rate.ShippingFee:0.##} 元）" : "");
+			if (rate.IsActive && fee == rate.ShippingFee) return $"{range}的訂單仍然收 {fee:0.##} 元";
+			return $"{range}的訂單會改收 {fee:0.##} 元" + (rate.IsActive ? $"（目前 {rate.ShippingFee:0.##} 元）" : "");
 		}
 
 		private static string Range(decimal min, decimal? max)

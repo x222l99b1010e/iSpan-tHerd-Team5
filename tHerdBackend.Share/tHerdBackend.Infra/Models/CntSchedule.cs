@@ -35,5 +35,10 @@ public partial class CntSchedule
     /// </summary>
     public string Status { get; set; }
 
+    /// <summary>
+    /// 排程失敗的原因，其他狀態是空白
+    /// </summary>
+    public string FailReason { get; set; }
+
     public virtual CntPage Page { get; set; }
 }

@@ -42,7 +42,9 @@ namespace tHerdBackend.Core.DTOs.CNT
 		public decimal UnitPrice { get; set; }
 		public DateTime PurchasedDate { get; set; }
 
-		/// <summary>文章下架後就不能再點進去看</summary>
+		/// <summary>可以點進去看全文。下架了也可以，改回草稿或移到回收桶就不行</summary>
 		public bool IsAvailable { get; set; }
+
+		public bool IsArchived { get; set; }
 	}
 }

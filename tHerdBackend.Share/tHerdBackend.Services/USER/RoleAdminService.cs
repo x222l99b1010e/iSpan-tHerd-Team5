@@ -56,17 +56,39 @@ namespace tHerdBackend.Services.USER
 			return (total, filtered, rows);
 		}
 
+		public async Task<RoleEditDto?> GetFormAsync(string? id, CancellationToken ct = default)
+		{
+			if (string.IsNullOrEmpty(id)) return new RoleEditDto();
+			return await _db.AspNetRoles.AsNoTracking()
+				.Where(r => r.Id == id && r.Name != RoleNames.Member)
+				.Select(r => new RoleEditDto { Id = r.Id, Version = r.ConcurrencyStamp, Name = r.Name, Description = r.Description })
+				.FirstOrDefaultAsync(ct);
+		}
+
 		public async Task CreateAsync(RoleEditDto form)
 		{
 			var role = new ApplicationRole
 			{
 				Name = form.Name!.Trim(),
-				Description = string.IsNullOrWhiteSpace(form.Description) ? null : form.Description.Trim(),
+				Description = Clean(form.Description),
 				CreatedDate = TaiwanTime.Now,
 				Creator = _me.UserNumberId
 			};
 			AccountEditor.Ensure(await _roles.CreateAsync(role));
 			Log(role, "新增");
+		}
+
+		// 名稱不能改：登入 cookie 記的是角色名稱，改了之後已經登入的員工會查不到能用的模組
+		public async Task UpdateDescriptionAsync(RoleEditDto form)
+		{
+			var role = await FindAsync(form.Id);
+			if (role.ConcurrencyStamp != form.Version) throw new UserFacingException(UserFacingException.ChangedByOthers);
+
+			role.Description = Clean(form.Description);
+			role.Reviser = _me.UserNumberId;
+			role.RevisedDate = TaiwanTime.Now;
+			AccountEditor.Ensure(await _roles.UpdateAsync(role));
+			Log(role, "修改描述");
 		}
 
 		public async Task DeleteAsync(string? id, CancellationToken ct = default)
@@ -116,15 +138,22 @@ namespace tHerdBackend.Services.USER
 			Log(role, $"模組權限加入 [{string.Join(",", added)}]、移除 [{string.Join(",", removed.Select(x => x.ModuleId))}]");
 		}
 
-		/// <summary>超級管理員不受模組限制、Member 是前台會員，兩個都不能刪也不能改模組</summary>
+		/// <summary>Member 是前台會員，不在這裡管理</summary>
+		private async Task<ApplicationRole> FindAsync(string? id)
+		{
+			var role = string.IsNullOrEmpty(id) ? null : await _roles.FindByIdAsync(id);
+			return role == null || role.Name == RoleNames.Member ? throw new UserFacingException("找不到這個角色，請重新整理") : role;
+		}
+
+		/// <summary>超級管理員不受模組限制，不能刪也不能改模組</summary>
 		private async Task<ApplicationRole> FindEditableAsync(string? id)
 		{
-			var role = (string.IsNullOrEmpty(id) ? null : await _roles.FindByIdAsync(id))
-				?? throw new UserFacingException("找不到這個角色，請重新整理");
-			if (role.Name is RoleNames.SuperAdmin or RoleNames.Member)
-				throw new UserFacingException($"「{role.Name}」是系統角色，不能修改或刪除");
+			var role = await FindAsync(id);
+			if (role.Name == RoleNames.SuperAdmin) throw new UserFacingException($"「{role.Name}」是系統角色，不能刪除，也不用設定模組");
 			return role;
 		}
+
+		private static string? Clean(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
 		// CodeId 00 是代碼表自己的標題列，01 才是模組
 		private IQueryable<SysCode> Modules()

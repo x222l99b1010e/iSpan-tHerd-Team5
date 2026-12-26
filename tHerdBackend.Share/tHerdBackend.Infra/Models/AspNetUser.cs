@@ -25,6 +25,11 @@ public partial class AspNetUser
 
     public string MemberRankId { get; set; }
 
+    /// <summary>
+    /// 會員等級有效到哪一天；一般會員沒有期限
+    /// </summary>
+    public DateOnly? MemberRankExpireDate { get; set; }
+
     public string ReferralCode { get; set; }
 
     public string UsedReferralCode { get; set; }

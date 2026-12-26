@@ -33,7 +33,7 @@ namespace tHerdBackend.Core.DTOs.ORD
 
 		public decimal ShippingFee { get; set; }
 
-		/// <summary>算不出運費的原因，這時不能結帳</summary>
+		/// <summary>這種配送方式不能寄的原因，這時不能結帳。滿額免運的訂單也會有</summary>
 		public string? ShippingError { get; set; }
 
 		public decimal Total => Subtotal - Discount + ShippingFee;
@@ -45,7 +45,7 @@ namespace tHerdBackend.Core.DTOs.ORD
 		public List<CouponOfferDto> CouponOffers { get; set; } = [];
 	}
 
-	public record PricedItem(int SkuId, int ProductId, string ProductName, int Quantity, decimal Price, string? Problem);
+	public record PricedItem(int SkuId, int ProductId, string ProductName, int BrandId, int Quantity, decimal Price, string? Problem);
 
 	/// <summary>一個品牌折掉的金額。Rate 0.8 是 8 折</summary>
 	public record BrandDiscountLine(int BrandId, string BrandName, decimal Rate, decimal Amount);

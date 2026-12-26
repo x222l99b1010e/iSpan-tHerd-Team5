@@ -44,6 +44,9 @@ namespace tHerdBackend.Infra.Helpers
 	{
 		public const int MaxQtyPerItem = 99;
 
+		/// <summary>算運費用的總重（公斤）</summary>
+		public static decimal Kilograms(IEnumerable<(SkuSaleInfo Sku, int Qty)> items) => items.Sum(x => x.Sku.WeightGrams * x.Qty) / 1000m;
+
 		public static IQueryable<SkuSaleInfo> SelectSaleInfo(this IQueryable<ProdProductSku> skus, DateTime now)
 		{
 			var today = now.Date;

@@ -1,6 +1,6 @@
-@model (string Name, int? FileId, string? Url, string ModuleId, string ProgId)
+@model (string Name, int? FileId, string? Url, string ModuleId, string ProgId, bool CanRemove)
 @*
-    表單裡只要一張圖片的欄位：顯示目前的圖片，按鈕開共用的圖片視窗選或上傳。
+    表單裡只要一張圖片的欄位：顯示目前的圖片，按鈕開共用的圖片視窗選或上傳。可以不放圖片的欄位 CanRemove 給 true，會多一個移除按鈕。
     頁面的 Scripts 區段要引用 _ImageTools
 *@
 <div class="image-field" data-module-id="@Model.ModuleId" data-prog-id="@Model.ProgId">
@@ -16,5 +16,9 @@
         }
     </div>
     <button type="button" class="btn btn-outline-primary" data-image-pick><i class="fa-regular fa-image me-1"></i>選擇圖片</button>
+    @if (Model.CanRemove)
+    {
+        <button type="button" class="btn btn-outline-danger@(Model.FileId == null ? " d-none" : "")" data-image-remove><i class="fa-solid fa-xmark me-1"></i>移除</button>
+    }
     <span data-valmsg-for="@Model.Name" data-valmsg-replace="true" class="d-block"></span>
 </div>

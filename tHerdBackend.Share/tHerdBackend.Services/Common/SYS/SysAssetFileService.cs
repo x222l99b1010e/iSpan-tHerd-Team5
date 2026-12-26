@@ -8,6 +8,7 @@ using tHerdBackend.Core.Utilities;
 using tHerdBackend.Core.Web_Datatables;
 using tHerdBackend.Infra.DBSetting;
 using tHerdBackend.Infra.Models;
+using tHerdBackend.Services.SUP;
 
 namespace tHerdBackend.Services.Common.SYS
 {
@@ -27,35 +28,52 @@ namespace tHerdBackend.Services.Common.SYS
 
 		private IQueryable<SysAssetFile> Files => _db.SysAssetFiles.Where(f => !f.IsDeleted);
 
+		/// <summary>回收桶：刪掉後可以還原的檔案。會員大頭貼是個人資料，不列也不能還原；沒有網址的還原了也沒有圖</summary>
+		private IQueryable<SysAssetFile> Trash(List<AssetFolderDto> folders)
+		{
+			var avatars = folders.FirstOrDefault(f => f.Path.Equals(AssetFolders.Avatar, StringComparison.OrdinalIgnoreCase))?.FolderId;
+			return _db.SysAssetFiles.Where(f => f.IsDeleted && !string.IsNullOrEmpty(f.FileUrl) && (f.FolderId == null || f.FolderId != avatars));
+		}
+
 		// ---------- 檔案 ----------
 
 		public async Task<(int Total, int Filtered, List<AssetRowDto> Rows, Dictionary<string, int> Counts)> GetListAsync(AssetFilter filter, ListQuery list, CancellationToken ct = default)
 		{
 			var folders = await GetFoldersAsync(ct);
-			var files = Files.AsNoTracking();
-			var total = await files.CountAsync(ct);
+			var inTrash = filter.Tab == AssetFilter.Trash;
+			var total = await (inTrash ? Trash(folders) : Files).CountAsync(ct);
 
-			if (filter.FolderId != null)
+			IQueryable<SysAssetFile> Matching(IQueryable<SysAssetFile> files)
 			{
-				var within = WithDescendants(folders, filter.FolderId.Value).Select(f => f.FolderId).ToList();
-				files = files.Where(f => f.FolderId != null && within.Contains(f.FolderId.Value));
+				if (filter.FolderId != null)
+				{
+					var within = WithDescendants(folders, filter.FolderId.Value).Select(f => f.FolderId).ToList();
+					files = files.Where(f => f.FolderId != null && within.Contains(f.FolderId.Value));
+				}
+				return Search(files.AsNoTracking(), filter.Keyword);
 			}
-			files = Search(files, filter.Keyword);
 
+			var files = Matching(Files);
+			var trash = Matching(Trash(folders));
 			var all = await files.CountAsync(ct);
 			var active = await files.CountAsync(f => f.IsActive, ct);
-			var counts = new Dictionary<string, int> { [AssetFilter.All] = all, [AssetFilter.Active] = active, [AssetFilter.Inactive] = all - active };
+			var counts = new Dictionary<string, int>
+			{
+				[AssetFilter.All] = all, [AssetFilter.Active] = active, [AssetFilter.Inactive] = all - active, [AssetFilter.Trash] = await trash.CountAsync(ct)
+			};
 			var current = counts.ContainsKey(filter.Tab ?? "") ? filter.Tab! : AssetFilter.All;
-			if (current != AssetFilter.All) files = files.Where(f => f.IsActive == (current == AssetFilter.Active));
+			if (inTrash) files = trash;
+			else if (current != AssetFilter.All) files = files.Where(f => f.IsActive == (current == AssetFilter.Active));
 
 			var sorted = list.SortBy switch
 			{
 				"name" => files.Sort(f => f.AltText, list.Descending),
 				"createdDate" => files.Sort(f => f.CreatedDate, list.Descending),
+				_ when inTrash => files.Sort(f => f.RevisedDate, true),
 				_ => files.Sort(f => f.FileId, true)
 			};
 			var page = await ReadPageAsync(sorted.ThenByDescending(f => f.FileId), list.Start, list.Length, ct);
-			var usages = await GetUsagesAsync(page, folders, ct);
+			var usages = await GetUsagesAsync(page, ct);
 			var paths = folders.ToDictionary(f => f.FolderId, f => f.Path);
 			var rows = page.Select(f => new AssetRowDto
 			{
@@ -67,8 +85,10 @@ namespace tHerdBackend.Services.Common.SYS
 				Size = SizeText(f.FileSizeBytes),
 				Folder = paths.GetValueOrDefault(f.FolderId ?? 0, ""),
 				CreatedDate = f.CreatedDate,
+				RevisedDate = f.RevisedDate,
 				IsActive = f.IsActive,
-				Usages = usages[f.FileId].Texts
+				IsDeleted = f.IsDeleted,
+				Usages = usages[f.FileId]
 			}).ToList();
 			return (total, counts[current], rows, counts);
 		}
@@ -119,7 +139,6 @@ namespace tHerdBackend.Services.Common.SYS
 			if (file == null) return null;
 
 			var folders = await GetFoldersAsync(ct);
-			var usage = (await GetUsagesAsync([file], folders, ct))[id];
 			return new AssetFormDto
 			{
 				FileId = file.FileId,
@@ -137,8 +156,7 @@ namespace tHerdBackend.Services.Common.SYS
 				Folder = folders.FirstOrDefault(f => f.FolderId == file.FolderId)?.Path ?? "",
 				CreatedDate = file.CreatedDate,
 				RevisedDate = file.RevisedDate,
-				Usages = usage.Texts,
-				BrandName = usage.BrandName
+				Usages = (await GetUsagesAsync([file], ct))[id]
 			};
 		}
 
@@ -192,26 +210,25 @@ namespace tHerdBackend.Services.Common.SYS
 		{
 			var folders = await GetFoldersAsync(ct);
 			var target = folders.FirstOrDefault(f => f.FolderId == folderId) ?? throw new UserFacingException(FolderNotFound);
-			var (files, usages) = await ReadWithUsagesAsync(ids, folders, ct);
-
-			var kept = files.Where(f => f.FolderId != folderId && usages[f.FileId].BrandName != null).Select(f => $"「{NameOf(f)}」").ToList();
-			var movable = files.Where(f => f.FolderId != folderId && usages[f.FileId].BrandName == null).Select(f => f.FileId).ToList();
-			var reason = kept.Count == 0 ? "" : $"{string.Concat(kept)}是品牌圖片，前台只在原本的資料夾找，不能搬走";
-			if (movable.Count == 0) throw new UserFacingException(reason.Length > 0 ? reason : $"勾選的檔案已經在「{target.Path}」");
+			var files = Files.Where(f => ids.Contains(f.FileId));
+			if (!await files.AnyAsync(ct)) throw new UserFacingException(FileNotFound);
 
 			var now = TaiwanTime.Now;
-			var count = await Files.Where(f => movable.Contains(f.FileId))
+			var count = await files.Where(f => f.FolderId == null || f.FolderId != folderId)
 				.ExecuteUpdateAsync(set => set.SetProperty(f => f.FolderId, folderId).SetProperty(f => f.RevisedDate, now), ct);
-			return $"已把 {count} 個檔案移到「{target.Path}」" + (reason.Length == 0 ? "" : "\n" + reason);
+			if (count == 0) throw new UserFacingException($"勾選的檔案已經在「{target.Path}」");
+			return $"已把 {count} 個檔案移到「{target.Path}」";
 		}
 
 		public async Task<string> DeleteAsync(IReadOnlyCollection<int> ids, CancellationToken ct = default)
 		{
-			var (files, usages) = await ReadWithUsagesAsync(ids, await GetFoldersAsync(ct), ct);
+			var files = await Files.AsNoTracking().Where(f => ids.Contains(f.FileId)).OrderBy(f => f.FileId).ToListAsync(ct);
+			if (files.Count == 0) throw new UserFacingException(FileNotFound);
+			var usages = await GetUsagesAsync(files, ct);
 
-			var kept = files.Where(f => usages[f.FileId].Texts.Count > 0).Select(f => $"「{NameOf(f)}」用在：{string.Join('、', usages[f.FileId].Texts)}").ToList();
+			var kept = files.Where(f => usages[f.FileId].Count > 0).Select(f => $"「{NameOf(f)}」用在：{string.Join('、', usages[f.FileId])}").ToList();
 			var reason = kept.Count == 0 ? "" : $"{string.Join('\n', kept)}\n正在使用的不能刪除，請先到使用的地方換掉圖片";
-			var removable = files.Where(f => usages[f.FileId].Texts.Count == 0).Select(f => f.FileId).ToList();
+			var removable = files.Where(f => usages[f.FileId].Count == 0).Select(f => f.FileId).ToList();
 			if (removable.Count == 0) throw new UserFacingException(reason);
 
 			var now = TaiwanTime.Now;
@@ -220,17 +237,26 @@ namespace tHerdBackend.Services.Common.SYS
 			return $"已刪除 {count} 個檔案" + (reason.Length == 0 ? "" : "\n" + reason);
 		}
 
-		private async Task<(List<SysAssetFile> Files, Dictionary<int, Usage> Usages)> ReadWithUsagesAsync(IReadOnlyCollection<int> ids, List<AssetFolderDto> folders, CancellationToken ct)
+		public async Task<string> RestoreAsync(IReadOnlyCollection<int> ids, int? folderId, CancellationToken ct = default)
 		{
-			var files = await Files.AsNoTracking().Where(f => ids.Contains(f.FileId)).OrderBy(f => f.FileId).ToListAsync(ct);
-			if (files.Count == 0) throw new UserFacingException(FileNotFound);
-			return (files, await GetUsagesAsync(files, folders, ct));
+			var folders = await GetFoldersAsync(ct);
+			var files = Trash(folders).Where(f => ids.Contains(f.FileId));
+			var from = await files.Select(f => f.FolderId).ToListAsync(ct);
+			if (from.Count == 0) throw new UserFacingException("這些檔案已經不在回收桶，請重新整理");
+
+			// 沒有資料夾的檔案其他頁面選不到
+			var existing = folders.Select(f => f.FolderId).ToList();
+			if (from.Any(f => f == null || !existing.Contains(f.Value)) && (folderId == null || !existing.Contains(folderId.Value)))
+				throw new UserFacingException("原本的資料夾已經刪除，請選擇要還原到哪個資料夾");
+
+			var now = TaiwanTime.Now;
+			var count = await files.ExecuteUpdateAsync(set => set.SetProperty(f => f.IsDeleted, false).SetProperty(f => f.IsActive, true).SetProperty(f => f.RevisedDate, now)
+				.SetProperty(f => f.FolderId, f => f.FolderId != null && existing.Contains(f.FolderId.Value) ? f.FolderId : folderId), ct);
+			return $"已還原 {count} 個檔案";
 		}
 
-		/// <summary>檔案用在哪裡；BrandName 是前台靠替代文字對應到的品牌</summary>
-		private sealed record Usage(List<string> Texts, string? BrandName);
-
-		private async Task<Dictionary<int, Usage>> GetUsagesAsync(List<SysAssetFile> files, List<AssetFolderDto> folders, CancellationToken ct)
+		/// <summary>檔案用在哪裡，例如「商品 2」</summary>
+		private async Task<Dictionary<int, List<string>>> GetUsagesAsync(List<SysAssetFile> files, CancellationToken ct)
 		{
 			var ids = files.Select(f => f.FileId).ToList();
 			var links = await _db.SysAssetFiles.AsNoTracking().Where(f => ids.Contains(f.FileId))
@@ -239,7 +265,9 @@ namespace tHerdBackend.Services.Common.SYS
 					f.FileId,
 					Products = f.ProdProductImages.Count,
 					Reviews = f.ProdProductReviewImages.Count,
+					Logos = _db.SupBrands.Count(b => b.LogoImgId == f.FileId),
 					Banners = f.SupBrands.Count,
+					SideImages = _db.SupBrands.Count(b => b.SideImgId == f.FileId),
 					BrandContents = f.SupBrandArticles.Count + f.SupBrandAccordionContents.Count,
 					Ads = f.MktAds.Count,
 					Campaigns = f.MktCampaigns.Count,
@@ -251,23 +279,38 @@ namespace tHerdBackend.Services.Common.SYS
 				})
 				.ToDictionaryAsync(f => f.FileId, ct);
 
-			var brandFolders = folders.Where(f => AssetFolders.IsBrandImages(f.Path)).Select(f => (int?)f.FolderId).ToList();
-			var names = files.Where(f => brandFolders.Contains(f.FolderId)).ToDictionary(f => f.FileId, f => f.AltText?.Trim() ?? "");
-			var brands = await _db.SupBrands.Where(b => names.Values.Contains(b.BrandName)).Select(b => b.BrandName).ToListAsync(ct);
+			var articles = await ReadTextImagesAsync(_db.CntPageBlocks.Select(b => new ContentText { ImgId = b.ImgId, Html = b.Content }), ct);
+			var brandContents = await ReadTextImagesAsync(_db.SupBrandArticles.Select(c => new ContentText { ImgId = c.ImgId, Html = c.Content })
+				.Concat(_db.SupBrandAccordionContents.Select(c => new ContentText { ImgId = c.ImgId, Html = c.Content })), ct);
+			// 啟用中的版面，橫幅記在品牌上；沒啟用的只寫在版面內容裡
+			var otherBanners = (await _db.SupBrandLayoutConfigs.Where(l => !l.IsActive).Select(l => l.LayoutJson).ToListAsync(ct))
+				.SelectMany(BrandLayoutService.BannerIdsIn).ToLookup(id => id);
 
 			return files.ToDictionary(f => f.FileId, f =>
 			{
 				var link = links[f.FileId];
-				var brand = names.TryGetValue(f.FileId, out var name) ? brands.FirstOrDefault(b => b.Equals(name, StringComparison.OrdinalIgnoreCase)) : null;
-				var texts = new List<(string Text, int Count)>
+				int InTexts(List<(int? ImgId, HashSet<string> Urls)> texts) => texts.Count(t => t.ImgId != f.FileId && t.Urls.Contains(f.FileUrl));
+				return new List<(string Text, int Count)>
 				{
-					("商品", link.Products), ("商品評價", link.Reviews), ("品牌橫幅", link.Banners), ("品牌內容", link.BrandContents), ("廣告", link.Ads),
-					("活動", link.Campaigns), ("文章", link.Articles), ("客服工單", link.Tickets), ("退貨申請", link.Returns), ("SEO", link.Seo), ("會員頭像", link.Avatars)
+					("商品", link.Products), ("商品評價", link.Reviews), ("品牌 Logo", link.Logos), ("品牌橫幅", link.Banners),
+					("品牌重點說明旁的圖片", link.SideImages), ("品牌內容", link.BrandContents + InTexts(brandContents)), ("沒啟用的品牌版面", otherBanners[f.FileId].Count()),
+					("廣告", link.Ads), ("活動", link.Campaigns), ("文章", link.Articles + InTexts(articles)), ("客服工單", link.Tickets),
+					("退貨申請", link.Returns), ("SEO", link.Seo), ("會員頭像", link.Avatars)
 				}.Where(u => u.Count > 0).Select(u => $"{u.Text} {u.Count}").ToList();
-				if (brand != null) texts.Insert(0, $"品牌圖片：{brand}");
-				return new Usage(texts, brand);
 			});
 		}
+
+		/// <summary>一筆內容的文字；ImgId 是它另外選的圖片，已經用編號算過</summary>
+		private sealed class ContentText
+		{
+			public int? ImgId { get; init; }
+			public string? Html { get; init; }
+		}
+
+		/// <summary>有放圖片的文字，各自用到哪些圖片網址</summary>
+		private static async Task<List<(int? ImgId, HashSet<string> Urls)>> ReadTextImagesAsync(IQueryable<ContentText> texts, CancellationToken ct)
+			=> (await texts.Where(t => t.Html!.Contains("<img")).ToListAsync(ct))
+				.ConvertAll(t => (t.ImgId, AssetImages.UrlsIn(HtmlWhitelist.SanitizeRichForDisplay(t.Html)).ToHashSet(StringComparer.OrdinalIgnoreCase)));
 
 		// ---------- 資料夾 ----------
 

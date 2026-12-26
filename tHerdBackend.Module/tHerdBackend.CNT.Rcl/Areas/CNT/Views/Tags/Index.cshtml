@@ -26,8 +26,8 @@
                     <th><input type="checkbox" data-check-all class="form-check-input" aria-label="全選這一頁" /></th>
                     <th>標籤</th>
                     <th>文章</th>
-                    <th>商品</th>
-                    <th data-help="停用後，編輯文章時不能再選用；已經用在文章和商品上的不受影響，前台仍會顯示。">啟用</th>
+                    <th data-help="客人在文章裡按標籤，會看到這些商品裡上架中的。一個上架中的都沒有時，前台的標籤不能按。">商品</th>
+                    <th data-help="停用後，編輯文章時不能再選用，前台也不顯示這個標籤。用過這個標籤的文章和商品會留著紀錄，重新啟用就恢復。">啟用</th>
                     <th>最近異動</th>
                     <th>操作</th>
                 </tr>
@@ -40,6 +40,7 @@
     <script src="~/_content/tHerdBackend.UIKit.Rcl/js/crud-list.js" asp-append-version="true"></script>
     <script>
         $(function () {
+            const PRODUCTS = '@Url.Action("Products", new { id = "" })';
             tHerd.crudList('#tagTable', {
                 noun: '標籤',
                 key: 'tagId',
@@ -50,7 +51,11 @@
                 columns: [
                     { data: 'tagName', className: 'cell-wrap', render: tHerd.cell.text },
                     { data: 'articles', className: 'text-end' },
-                    { data: 'products', className: 'text-end' },
+                    {
+                        data: 'products', className: 'text-end',
+                        render: (count, type, row) => type !== 'display' ? count
+                            : `${count}<a class="btn btn-sm btn-outline-secondary ms-2" data-return href="${PRODUCTS}/${row.tagId}" aria-label="管理「${tHerd.escapeHtml(row.tagName)}」的商品">管理商品</a>`
+                    },
                     { data: 'isActive', orderable: false, className: 'text-center', render: tHerd.cell.toggle('tagName') },
                     { data: 'revisedDate', render: (date, type, row) => tHerd.cell.dateTime(date, type) + (type === 'display' && row.reviser ? `<div class="small text-muted">${tHerd.escapeHtml(row.reviser)}</div>` : '') }
                 ]

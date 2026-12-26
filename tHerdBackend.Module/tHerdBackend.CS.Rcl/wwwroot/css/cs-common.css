@@ -114,11 +114,24 @@
     white-space: nowrap;
 }
 
+.chat-list .chat-handler {
+    grid-column: 1 / -1;
+}
+
 .chat-head {
-    padding: .625rem .875rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .25rem .625rem;
+    min-height: 3.125rem;
+    padding: .375rem .875rem;
     font-weight: 600;
     background: var(--admin-neutral-soft);
     border-bottom: 1px solid var(--admin-neutral-soft-border);
+}
+
+.chat-head > .btn {
+    margin-left: auto;
 }
 
 .chat-room > .talk {

@@ -1,5 +1,7 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
 using tHerdBackend.Core.DTOs.CNT;
 using tHerdBackend.Core.DTOs.Common;
 using tHerdBackend.Core.Exceptions;
@@ -8,6 +10,7 @@ using tHerdBackend.Core.Utilities;
 using tHerdBackend.Infra.DBSetting;
 using tHerdBackend.Infra.Models;
 using tHerdBackend.Services.Common;
+using tHerdBackend.Services.Common.SYS;
 
 namespace tHerdBackend.Services.CNT
 {
@@ -17,8 +20,13 @@ namespace tHerdBackend.Services.CNT
 		private const string BlockNotFound = "找不到這個內容區塊，可能已經被刪除，請重新整理";
 
 		private readonly tHerdDBContext _db;
+		private readonly string? _frontUrl;
 
-		public ArticleBlockAdminService(tHerdDBContext db) => _db = db;
+		public ArticleBlockAdminService(tHerdDBContext db, IConfiguration config, IHostEnvironment env)
+		{
+			_db = db;
+			_frontUrl = FrontSite.BaseUrl(config, env);
+		}
 
 		#region 查詢
 
@@ -27,18 +35,28 @@ namespace tHerdBackend.Services.CNT
 			var blocks = await _db.CntPageBlocks.AsNoTracking()
 				.Where(b => b.PageId == pageId)
 				.OrderBy(b => b.OrderSeq).ThenBy(b => b.PageBlockId)
-				.Select(b => new { b.PageBlockId, b.BlockType, b.Content, b.Img.AltText })
+				.Select(b => new { b.PageBlockId, b.BlockType, b.Content, b.Img.AltText, IsHidden = b.Img != null && (!b.Img.IsActive || b.Img.IsDeleted) })
 				.ToListAsync(ct);
-			return blocks.Select(b =>
+			var list = blocks.ConvertAll(b =>
 			{
 				var type = b.BlockType.Trim().ToLowerInvariant();
 				var content = CntBlockContent.ToSafeContent(type, b.Content);
-				var block = new ArticleBlockDto { PageBlockId = b.PageBlockId, BlockType = type };
+				var block = new ArticleBlockDto { PageBlockId = b.PageBlockId, BlockType = type, HasHiddenImage = type == BlockCodes.Image && b.IsHidden };
 				if (type == BlockCodes.RichText) block.Html = content;
 				if (type == BlockCodes.Image) (block.ImageUrl, block.ImageAlt) = (content, b.AltText);
-				if (type == BlockCodes.Link) (block.LinkText, block.LinkUrl) = ReadLink(content);
+				if (type == BlockCodes.Link)
+				{
+					(block.LinkText, block.LinkUrl) = ReadLink(content);
+					// 站內路徑在後台直接點會連到後台自己的網址
+					block.LinkHref = block.LinkUrl?.StartsWith('/') != true ? block.LinkUrl : _frontUrl == null ? null : _frontUrl + block.LinkUrl;
+				}
 				return block;
-			}).ToList();
+			});
+
+			var texts = list.Where(b => b.BlockType == BlockCodes.RichText).ToList();
+			var hidden = await _db.SysAssetFiles.HiddenInAsync(texts.Select(b => b.Html ?? ""), ct);
+			foreach (var text in texts) text.HasHiddenImage = AssetImages.UrlsIn(text.Html ?? "").Any(hidden.Contains);
+			return list;
 		}
 
 		public async Task<ArticleBlockFormDto?> GetFormAsync(int id, int pageId, string? blockType, CancellationToken ct = default)

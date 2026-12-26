@@ -32,12 +32,23 @@ namespace tHerdBackend.Core.DTOs.MKT
 
 		[Display(Name = "啟用")]
 		public bool IsActive { get; set; } = true;
+
+		/// <summary>活動停用時才有作用，啟用中的活動不會停優惠券</summary>
+		[Display(Name = "底下的優惠券一起停用")]
+		public bool StopCoupons { get; set; }
 	}
 
 	/// <summary>修改表單，另外帶建檔資訊給畫面看</summary>
 	public class CampaignFormDto : CampaignEditDto
 	{
 		public int CouponCount { get; set; }
+
+		/// <summary>底下啟用中、還沒結束的優惠券名稱</summary>
+		public List<string> OpenCoupons { get; set; } = [];
+
+		/// <summary>會員已經領走、現在還能用的張數</summary>
+		public int UsableClaimedQty { get; set; }
+
 		public AuditInfoDto? Audit { get; set; }
 	}
 }

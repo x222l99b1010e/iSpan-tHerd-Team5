@@ -4,7 +4,7 @@
     // 輸入框的值不能有千分位；沒有資料就留白
     string Number(decimal? value) => value?.ToString("0.######", CultureInfo.InvariantCulture) ?? "";
 
-    const string Value100Help = "每 100 公克食材含有多少，單位看該營養素的單位。沒有檢驗資料就留白；確定是零才填 0。";
+    const string Value100Help = "每 100 公克食材含有多少，單位看該營養素的單位。沒有檢驗資料就留白；確定是零才填 0。填的數字比其他食材都高，或超過每 100 公克可能的上限時，存檔前會先問一次。";
     const string CountHelp = "這個數值是分析幾個樣本得到的，填 0 以上的整數。不知道就留白。";
     const string StdDevHelp = "多個樣本之間數值的分散程度，越大代表樣本之間差異越大。不知道就留白。";
     const string ServingHelp = "一單位食材裡含有多少，一單位的重量寫在下方表格的標題。沒有重量資料就留白。";
@@ -22,7 +22,7 @@
                         <option value=""></option>
                     </select>
                 </div>
-                <div class="col-6 col-lg">
+                <div class="col-6 col-lg-2">
                     <label class="form-label" for="addPer100g" data-help="@Value100Help">每 100 克含量</label>
                     <input id="addPer100g" name="ValuePer100g" type="number" min="0" step="any" class="form-control" />
                 </div>

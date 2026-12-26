@@ -12,6 +12,7 @@ using tHerdBackend.Core.Web_Datatables;
 using tHerdBackend.Infra.DBSetting;
 using tHerdBackend.Infra.Helpers;
 using tHerdBackend.Infra.Models;
+using tHerdBackend.Services.USER;
 
 namespace tHerdBackend.Services.ORD
 {
@@ -22,14 +23,16 @@ namespace tHerdBackend.Services.ORD
 
 		private readonly tHerdDBContext _db;
 		private readonly IStockService _stock;
+		private readonly MemberRankService _ranks;
 		private readonly OrderSettings _settings;
 		private readonly ILogger<OrderAdminService> _logger;
 		private OrderCodeBook? _codes;
 
-		public OrderAdminService(tHerdDBContext db, IStockService stock, IOptions<OrderSettings> settings, ILogger<OrderAdminService> logger)
+		public OrderAdminService(tHerdDBContext db, IStockService stock, MemberRankService ranks, IOptions<OrderSettings> settings, ILogger<OrderAdminService> logger)
 		{
 			_db = db;
 			_stock = stock;
+			_ranks = ranks;
 			_settings = settings.Value;
 			_logger = logger;
 		}
@@ -133,7 +136,12 @@ namespace tHerdBackend.Services.ORD
 						Qty = i.Qty,
 						StockQty = i.Sku.StockQty
 					}).ToList(),
-					Returns = o.OrdReturnRequests.OrderBy(r => r.ReturnRequestId).Select(r => new { r.ReturnRequestId, r.Status }).ToList()
+					Returns = o.OrdReturnRequests.OrderBy(r => r.ReturnRequestId).Select(r => new { r.ReturnRequestId, r.Status }).ToList(),
+					PaymentChanges = o.OrdPaymentStatusHistories.OrderBy(h => h.PaymentHistoryId).Select(h => new
+					{
+						Row = h,
+						CreatorName = _db.AspNetUsers.Where(u => u.UserNumberId == h.Creator).Select(u => u.LastName + u.FirstName).FirstOrDefault()
+					}).ToList()
 				})
 				.ToListAsync(ct);
 
@@ -164,7 +172,9 @@ namespace tHerdBackend.Services.ORD
 					ShippingFee = o.Order.ShippingFee,
 					CouponName = o.CouponName,
 					Items = o.Items,
-					Returns = o.Returns.ConvertAll(r => new OrderReturnRefDto(r.ReturnRequestId, codes.Text(ReturnStatuses.CodeId, r.Status)))
+					Returns = o.Returns.ConvertAll(r => new OrderReturnRefDto(r.ReturnRequestId, codes.Text(ReturnStatuses.CodeId, r.Status))),
+					PaymentChanges = o.PaymentChanges.ConvertAll(h => new PaymentChangeRowDto(h.Row.CreatedDate, codes.Text(OrderStatusField.Payment, h.Row.FromStatus),
+						codes.Text(OrderStatusField.Payment, h.Row.ToStatus), AuditInfoDto.Person(h.Row.Creator, h.CreatorName), h.Row.Reason))
 				};
 			});
 			return orderIds.Distinct().Where(details.ContainsKey).Select(id => details[id]).ToList();
@@ -182,14 +192,18 @@ namespace tHerdBackend.Services.ORD
 
 			return await _db.InTransactionAsync(async () =>
 			{
+				if (AffectsRank(change.Field)) await _ranks.LockMembersAsync([change.OrderId], ct);
 				var order = (await LockAsync([change.OrderId], ct)).FirstOrDefault() ?? throw new UserFacingException(NotFound);
 				var state = StateOf(order);
 				if (!OrderState.Is(state[change.Field], change.From))
 					throw new UserFacingException($"訂單 {order.OrderNo} 的{name}剛被改成「{codes.Text(change.Field, state[change.Field])}」，請重新整理再處理");
-				if (OrderStatusRules.WhyNot(state, change.Field, to.Value) is { } reason) throw new UserFacingException(reason);
+				if (OrderStatusRules.WhyNot(state, change.Field, to.Value) is { } whyNot) throw new UserFacingException(whyNot);
+				if (change.Field == OrderStatusField.Payment && to.Value == PaymentStatuses.Paid && string.IsNullOrWhiteSpace(change.Reason))
+					throw new UserFacingException($"手動改成「{to.Text}」請寫下原因");
 
-				var notes = await ApplyAsync(order, state, change.Field, to.Value, userId, ct);
+				var notes = await ApplyAsync(order, state, change.Field, to.Value, change.Reason, userId, ct);
 				await _db.SaveChangesAsync(ct);
+				if (AffectsRank(change.Field, state, order) && await _ranks.RefreshAsync(order.UserNumberId, ct) is { } rank) notes.Add(rank);
 				return string.Join('\n', notes.Prepend($"{name}已改成「{to.Text}」"));
 			}, ct);
 		}
@@ -209,6 +223,8 @@ namespace tHerdBackend.Services.ORD
 				var updated = 0;
 				var trackingNumbers = new List<string>();
 				var skipped = new List<string>();
+				var rankMembers = new HashSet<int>();
+				if (AffectsRank(change.Field)) await _ranks.LockMembersAsync(ids, ct);
 				var orders = await LockAsync(ids, ct);
 				if (orders.Count < ids.Count) skipped.Add($"{ids.Count - orders.Count} 張訂單已經不存在");
 				foreach (var order in orders)
@@ -220,11 +236,13 @@ namespace tHerdBackend.Services.ORD
 						continue;
 					}
 					var before = order.TrackingNumber;
-					await ApplyAsync(order, state, change.Field, to.Value, userId, ct);
+					await ApplyAsync(order, state, change.Field, to.Value, null, userId, ct);
 					updated++;
+					if (AffectsRank(change.Field, state, order)) rankMembers.Add(order.UserNumberId);
 					if (order.TrackingNumber != null && order.TrackingNumber != before) trackingNumbers.Add(order.TrackingNumber);
 				}
 				await _db.SaveChangesAsync(ct);
+				foreach (var member in rankMembers) await _ranks.RefreshAsync(member, ct);
 				return new OrderBulkResultDto(updated, trackingNumbers, skipped);
 			}, ct);
 		}
@@ -239,6 +257,12 @@ namespace tHerdBackend.Services.ORD
 		private static StatusOption TargetOf(OrderCodeBook codes, OrderStatusField field, string to)
 			=> codes.Find(OrderCodeBook.CodeIdOf(field), to) ?? throw new UserFacingException("沒有這個狀態，請重新整理再選一次");
 
+		private static bool AffectsRank(OrderStatusField field) => field is OrderStatusField.Order or OrderStatusField.Payment;
+
+		/// <summary>完成過的訂單才會影響會員等級：剛完成、改回未完成、退貨或退款</summary>
+		private static bool AffectsRank(OrderStatusField field, OrderState before, OrdOrder order)
+			=> AffectsRank(field) && (OrderState.Is(before.Order, OrderStatuses.Completed) || order.CompletedDate != null);
+
 		private static OrderState StateOf(OrdOrder order) => new(order.PaymentStatus, order.ShippingStatusId, order.OrderStatusId);
 
 		// 先鎖住再讀，兩個人同時改同一張訂單時，後面的會看到前面改完的狀態
@@ -249,7 +273,7 @@ namespace tHerdBackend.Services.ORD
 				.ToListAsync(ct);
 
 		/// <summary>寫入新狀態，連同跟著變的出貨單號、送達日、完成日、庫存與優惠券。回傳要告訴使用者的事</summary>
-		private async Task<List<string>> ApplyAsync(OrdOrder order, OrderState state, OrderStatusField field, string to, int userId, CancellationToken ct)
+		private async Task<List<string>> ApplyAsync(OrdOrder order, OrderState state, OrderStatusField field, string to, string? reason, int userId, CancellationToken ct)
 		{
 			var now = TaiwanTime.Now;
 			var notes = new List<string>();
@@ -258,7 +282,7 @@ namespace tHerdBackend.Services.ORD
 			switch (field)
 			{
 				case OrderStatusField.Payment:
-					order.PaymentStatus = to;
+					order.ChangePaymentStatus(to, userId, reason);
 					break;
 
 				case OrderStatusField.Shipping:
@@ -279,7 +303,8 @@ namespace tHerdBackend.Services.ORD
 
 				default:
 					order.OrderStatusId = to;
-					if (to == OrderStatuses.Completed) order.CompletedDate = now;
+					// 退換貨處理完改回已完成時保留原本的完成日，消費才會算在同一年
+					if (to == OrderStatuses.Completed && !(OrderState.Is(state.Order, OrderStatuses.Returning) && order.CompletedDate != null)) order.CompletedDate = now;
 					else if (to is OrderStatuses.Pending or OrderStatuses.Confirmed or OrderStatuses.Processing) order.CompletedDate = null;
 					if (to == OrderStatuses.Cancelled) notes.AddRange(await CancelAsync(order, state, userId, ct));
 					break;
@@ -340,7 +365,7 @@ namespace tHerdBackend.Services.ORD
 						var order = (await LockAsync([id], ct)).FirstOrDefault();
 						// 列出來之後可能剛好付款或被改狀態，鎖住再確認一次
 						if (order == null || !await overdue.AnyAsync(o => o.OrderId == id, ct)) return 0;
-						await ApplyAsync(order, StateOf(order), OrderStatusField.Order, OrderStatuses.Cancelled, AuditInfoDto.SystemUserId, ct);
+						await ApplyAsync(order, StateOf(order), OrderStatusField.Order, OrderStatuses.Cancelled, null, AuditInfoDto.SystemUserId, ct);
 						await _db.SaveChangesAsync(ct);
 						return 1;
 					}, ct);

@@ -41,7 +41,8 @@ const STYLE_PROPS = new Set([
 ])
 
 function isSafeUrl(value, attr, tag) {
-  const v = String(value).trim().replace(/[\u0000-\u0020]/g, '')
+  // 去掉空白與控制字元，瀏覽器會忽略網址裡的這些字元
+  const v = String(value).trim().replace(/[^!-\uffff]/g, '')
   if (!v) return false
   if (v.startsWith('//')) return false
   if (/^(\/|\.\/|\.\.\/|#|\?)/.test(v)) return true

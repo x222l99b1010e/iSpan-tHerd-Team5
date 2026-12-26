@@ -1,6 +1,7 @@
 @page
 @model AdminLoginModel
-@inject tHerdBackend.USER.Rcl.Services.PasswordResetLink ResetLink
+@using tHerdBackend.USER.Rcl.Services
+@inject PasswordResetLink ResetLink
 
 @{
     ViewData["Title"] = "員工登入";
@@ -23,8 +24,9 @@
         <span asp-validation-for="Input.Password" class="text-danger small"></span>
     </div>
     <div class="form-check mb-4">
-        <input class="form-check-input" asp-for="Input.RememberMe" />
+        <input class="form-check-input" asp-for="Input.RememberMe" aria-describedby="rememberHelp" />
         <label asp-for="Input.RememberMe" class="form-check-label">@Html.DisplayNameFor(m => m.Input.RememberMe)</label>
+        <div id="rememberHelp" class="form-text">@StaffSession.NotRemembered.TotalHours 小時沒使用就會登出，勾選後改成 @StaffSession.Remembered.TotalDays 天。共用的電腦請不要勾選。</div>
     </div>
     <button id="login-submit" type="submit" class="w-100 btn btn-lg btn-primary">登入</button>
     @if (ResetLink.IsReady(Request))

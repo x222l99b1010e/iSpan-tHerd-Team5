@@ -5,7 +5,6 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.AspNetCore.Routing;
-using tHerdBackend.Core.Abstractions.Security;
 using tHerdBackend.Core.DTOs.SYS;
 using tHerdBackend.Core.Interfaces.SYS;
 using tHerdBackend.Services.USER;
@@ -37,8 +36,7 @@ namespace tHerdBackend.UIKit.Rcl.ViewComponents.SidebarMenu
 			SetCurrentRoute();
 
 			var roles = HttpContext.User.FindAll(ClaimTypes.Role).Select(c => c.Value).ToList();
-			var isSuperAdmin = roles.Contains(RoleNames.SuperAdmin);
-			var allowed = isSuperAdmin ? null : await _access.GetModulesAsync(roles);
+			var allowed = await _access.GetModulesAsync(HttpContext.User);
 
 			var menu = (await _menu.GetSidebarAsync())
 				.Where(m => allowed == null || allowed.Contains(m.ModuleId))

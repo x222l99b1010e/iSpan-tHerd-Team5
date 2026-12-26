@@ -2,6 +2,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using tHerdBackend.Core.DTOs.ORD;
 using tHerdBackend.Core.Interfaces.ORD;
+using tHerdBackend.Services.USER;
 
 namespace tHerdBackend.Services.ORD
 {
@@ -13,6 +14,7 @@ namespace tHerdBackend.Services.ORD
 
 			services.Configure<ECPayConfigDTO>(configuration.GetSection("ECPay:Payment"));
 			services.Configure<OrderSettings>(configuration.GetSection("Orders"));
+			services.AddScoped<MemberRankService>(); // 訂單完成與退款時重算會員等級
 			services.AddScoped<IOrderAdminService, OrderAdminService>();
 			services.AddScoped<IReturnAdminService, ReturnAdminService>();
 			services.AddScoped<IMemberOrderService, MemberOrderService>();

@@ -12,7 +12,7 @@
                 <span asp-validation-for="Html"></span>
                 break;
             case BlockCodes.Image:
-                <partial name="_ImageField" model='(nameof(Model.ImgId), Model.ImgId, Model.ImageUrl, "CNT", "PageBlocks")' />
+                <partial name="_ImageField" model='(nameof(Model.ImgId), Model.ImgId, Model.ImageUrl, "CNT", "PageBlocks", false)' />
                 <div class="form-text">替代文字在選圖片的視窗裡設定。</div>
                 break;
             case BlockCodes.Link:
@@ -22,7 +22,7 @@
                     <span asp-validation-for="LinkText"></span>
                 </div>
                 <div>
-                    <label asp-for="LinkUrl" class="form-label required" data-help="別的網站填完整網址，例如 https://example.com；自己的網站只填後半段，例如 /products/123。"></label>
+                    <label asp-for="LinkUrl" class="form-label required" data-help="別的網站填完整網址，例如 https://example.com；自己的網站只填後半段，例如 /products/123。貼 Instagram 的連結時，前台按鈕會自動顯示 IG 圖示。"></label>
                     <input asp-for="LinkUrl" class="form-control" type="text" inputmode="url" maxlength="2048" placeholder="https://… 或 /products/123" />
                     <span asp-validation-for="LinkUrl"></span>
                 </div>

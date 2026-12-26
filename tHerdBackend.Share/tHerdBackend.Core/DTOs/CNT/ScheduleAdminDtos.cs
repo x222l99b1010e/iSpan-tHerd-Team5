@@ -26,6 +26,7 @@ namespace tHerdBackend.Core.DTOs.CNT
 		public string ActionType { get; set; } = string.Empty;
 		public DateTime ScheduledDate { get; set; }
 		public string Status { get; set; } = string.Empty;
+		public string? FailReason { get; set; }
 
 		/// <summary>還沒執行的才能改；失敗的可以改時間重排</summary>
 		public bool CanEdit => Status is ScheduleCodes.Pending or ScheduleCodes.Failed;

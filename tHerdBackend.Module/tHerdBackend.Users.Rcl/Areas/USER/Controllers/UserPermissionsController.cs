@@ -32,15 +32,21 @@ namespace tHerdBackend.USER.Rcl.Areas.USER.Controllers
 		}
 
 		[HttpGet]
-		public IActionResult Form() => PartialView("_Form", new RoleEditDto());
+		public async Task<IActionResult> Form(string? id, CancellationToken ct)
+			=> await _roles.GetFormAsync(id, ct) is { } form ? PartialView("_Form", form) : NotFound();
 
 		[HttpPost]
 		[ValidateAntiForgeryToken]
 		public async Task<IActionResult> Save(RoleEditDto form)
 		{
 			if (!ModelState.IsValid) return this.InvalidForm();
-			await _roles.CreateAsync(form);
-			return this.Saved("角色已建立，請按「設定模組」勾選可以使用的模組");
+			if (string.IsNullOrEmpty(form.Id))
+			{
+				await _roles.CreateAsync(form);
+				return this.Saved("角色已建立，請按「設定模組」勾選可以使用的模組");
+			}
+			await _roles.UpdateDescriptionAsync(form);
+			return this.Saved("描述已儲存");
 		}
 
 		[HttpPost]

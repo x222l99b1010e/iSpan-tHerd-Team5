@@ -5,11 +5,11 @@
         <input type="hidden" asp-for="Version" />
         @if (Model.IsReserved)
         {
-            <div class="alert alert-info">這是系統用名稱與優惠碼辨識的券（生日禮、會員分級、翻牌遊戲獎勵或推薦碼），名稱與優惠碼不能改。</div>
+            <div class="alert alert-info">這是系統用名稱與優惠碼辨識的券（生日禮、新客優惠、翻牌遊戲獎勵或推薦碼），名稱與優惠碼不能改。</div>
         }
         <div class="row g-3 mb-3">
             <div class="col-md-6">
-                <label asp-for="CouponName" class="form-label required" data-help="名稱與優惠碼不能和其他優惠券一樣。「會員生日禮優惠」、「(白銀)會員分級優惠券」、「(黃金)會員分級優惠券」這幾個名稱是系統用來判斷領取資格的，一般優惠券不能用。"></label>
+                <label asp-for="CouponName" class="form-label required" data-help="名稱與優惠碼不能和其他優惠券一樣。「會員生日禮優惠」、「新客優惠」這兩個名稱是系統用來判斷領取資格的，一般優惠券不能用。"></label>
                 <input asp-for="CouponName" class="form-control" readonly="@Model.IsReserved" />
                 <span asp-validation-for="CouponName"></span>
             </div>
@@ -31,7 +31,7 @@
                 <span asp-validation-for="CampaignId"></span>
             </div>
             <div class="col-md-6">
-                <label asp-for="RuleId" class="form-label required" data-help="訂單的商品小計要達到多少才能用這張券。選項在清單右上角的「使用門檻」管理。"></label>
+                <label asp-for="RuleId" class="form-label required" data-help="訂單的商品小計要達到多少才能用這張券。選項在清單右上角的「使用門檻」管理。已經領走的券照領取當時的門檻，不受影響。"></label>
                 <select asp-for="RuleId" class="form-select">
                     <option value="">請選擇</option>
                     @foreach (var rule in Model.Rules)
@@ -52,7 +52,7 @@
                 <span asp-validation-for="EndDate"></span>
             </div>
             <div class="col-md-6">
-                <span class="form-label d-block" data-help="固定金額：每張訂單折同樣的錢。百分比：折掉商品小計的百分之幾，填 10 就是打九折。">折抵方式</span>
+                <span class="form-label d-block" data-help="固定金額：每張訂單折同樣的錢。百分比：折掉商品小計的百分之幾，填 10 就是打九折。已經領走的券照領取當時的折扣，不受影響。">折抵方式</span>
                 <div class="form-check form-check-inline">
                     <input type="radio" class="form-check-input" asp-for="DiscountType" id="discountAmount" value="@CouponEditDto.ByAmount" />
                     <label class="form-check-label" for="discountAmount">固定金額</label>
@@ -70,6 +70,10 @@
                 </div>
                 <span asp-validation-for="Discount"></span>
             </div>
+            @if (Model.ClaimedQty > 0)
+            {
+                <div class="col-12 form-text">會員已經領走的 @Model.ClaimedQty.ToString("N0") 張照領取當時的折扣與門檻計算，現在修改只影響之後領的人。</div>
+            }
             <div class="col-md-4">
                 <label asp-for="TotQty" class="form-label required" data-help="一共發幾張。已經有人領取後再改，剩餘數量會跟著增減，總數量不能少於已經領走的張數。"></label>
                 <input asp-for="TotQty" class="form-control" type="number" min="1" step="1" />
@@ -80,8 +84,12 @@
                 <span asp-validation-for="TotQty"></span>
             </div>
             <div class="col-md-4">
-                <label asp-for="UserLimit" class="form-label required"></label>
+                <label asp-for="UserLimit" class="form-label required" data-help="每位會員可以領幾張，用掉的也算。"></label>
                 <input asp-for="UserLimit" class="form-control" type="number" min="1" step="1" />
+                <div class="form-check form-switch mt-2">
+                    <input asp-for="IsYearly" class="form-check-input" role="switch" />
+                    <label asp-for="IsYearly" class="form-check-label" data-help="打開：每年 1 月 1 日重新算，去年領過的今年可以再領，適合生日禮、會員等級這種每年送的券。關掉：領到上限之後就不能再領。"></label>
+                </div>
                 <span asp-validation-for="UserLimit"></span>
             </div>
             <div class="col-md-4">
@@ -91,6 +99,17 @@
                     <span class="input-group-text">小時</span>
                 </div>
                 <span asp-validation-for="ValidHours"></span>
+            </div>
+            <div class="col-12">
+                <span class="form-label d-block" data-help="勾選的等級才看得到、領得到這張券，可以勾好幾個。都不勾就是所有會員。會員中心的等級表也會列出各等級可以領的券。">限定會員等級</span>
+                @foreach (var rank in Model.Ranks)
+                {
+                    <div class="form-check form-check-inline">
+                        <input type="checkbox" class="form-check-input" name="RankIds" id="rank-@rank.RankId" value="@rank.RankId" checked="@Model.RankIds.Contains(rank.RankId)" />
+                        <label class="form-check-label" for="rank-@rank.RankId">@rank.Name</label>
+                    </div>
+                }
+                <div class="form-text">都不勾就是所有會員都可以領。</div>
             </div>
         </div>
         <div class="form-check form-switch">

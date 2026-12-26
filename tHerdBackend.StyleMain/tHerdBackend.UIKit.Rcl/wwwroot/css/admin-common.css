@@ -329,7 +329,7 @@ body .form-check-input {
 }
 
 body .form-check-input:checked,
-body .form-check-input:indeterminate {
+body .form-check-input[type="checkbox"]:indeterminate {
     background-color: var(--admin-primary);
     border-color: var(--admin-primary);
 }
@@ -557,6 +557,12 @@ body .card-body:has(> table.table-list)::-webkit-scrollbar-thumb:hover {
     body .card-body:has(> table.table-list) {
         scrollbar-color: var(--grid-scroll-thumb) var(--grid-scroll-track);
     }
+}
+
+/* 清單裡直接改的下拉：至少放得下選項的文字，同一欄一樣寬 */
+table.dataTable > tbody > tr > td > .form-select {
+    width: auto;
+    min-width: 100%;
 }
 
 /* 長文字允許換行 */

@@ -67,19 +67,34 @@ namespace tHerdBackend.Services.CNT
 		/// 幾段 HTML 依序接成一段純文字，最多 maxLength 個字，超過時加上「…」。
 		/// 內容可能是截斷的，最後一個沒有結束的標籤會一起拿掉
 		/// </summary>
-		public static string Excerpt(IEnumerable<string?> htmlParts, int maxLength)
+		public static string Excerpt(IEnumerable<string?> htmlParts, int maxLength) => Cut(ToText(htmlParts, maxLength), maxLength);
+
+		/// <summary>付費文章的試閱：最多到全文的一半，短的文章才不會沒買就看完</summary>
+		public static string Preview(IEnumerable<string?> htmlParts, int maxLength)
 		{
-			if (maxLength <= 0) return "";
+			var text = ToText(htmlParts, int.MaxValue);
+			return Cut(text, Math.Min(maxLength, text.Length / 2));
+		}
+
+		// 超過 enough 個字就不再往後讀
+		private static StringBuilder ToText(IEnumerable<string?> htmlParts, int enough)
+		{
 			var text = new StringBuilder();
 			foreach (var html in htmlParts)
 			{
-				if (text.Length > maxLength) break;
+				if (text.Length > enough) break;
 				if (string.IsNullOrEmpty(html)) continue;
 				var cut = html.LastIndexOf('<');
 				var whole = cut >= 0 && html.IndexOf('>', cut) < 0 ? html[..cut] : html;
 				foreach (var word in HtmlWhitelist.ToText(HtmlWhitelist.SanitizeRichForDisplay(whole)).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
 					text.Append(text.Length > 0 ? " " : "").Append(word);
 			}
+			return text;
+		}
+
+		private static string Cut(StringBuilder text, int maxLength)
+		{
+			if (maxLength <= 0) return "";
 			if (text.Length <= maxLength) return text.ToString();
 			if (char.IsHighSurrogate(text[maxLength - 1])) maxLength--; // 表情符號佔兩個字元，不能切一半
 			return text.ToString(0, maxLength).TrimEnd() + "…";

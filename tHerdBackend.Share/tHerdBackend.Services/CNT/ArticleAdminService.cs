@@ -102,14 +102,16 @@ namespace tHerdBackend.Services.CNT
 					PageTypeId = page.PageTypeId,
 					Status = page.Status,
 					TagIds = page.CntPageTags.Select(t => t.TagId).ToList(),
-					Price = page.IsPaidContent ? page.Price ?? 0 : null,
-					Buyers = await _db.CntPurchases.CountAsync(b => b.PageId == id && b.IsPaid, ct),
+					IsPaid = page.IsPaidContent,
+					Price = page.Price is > 0 ? (int)page.Price : null,
+					PreviewLength = page.PreviewLength,
+					Buyers = await BuyerCountAsync(id.Value, ct),
 					PublishedDate = page.PublishedDate,
 					CreatedDate = page.CreatedDate,
 					RevisedDate = page.RevisedDate
 				};
 			}
-			form.Types = (await GetTypesAsync(ct)).Where(t => t.PageTypeId != ArticleCodes.HomeTypeId).ToList();
+			form.Types = await GetTypesAsync(ct);
 			form.Tags = (await GetTagsAsync(ct)).Where(t => t.IsActive || form.TagIds.Contains(t.TagId)).ToList();
 			return form;
 		}
@@ -129,9 +131,11 @@ namespace tHerdBackend.Services.CNT
 			return preview;
 		}
 
+		private Task<int> BuyerCountAsync(int pageId, CancellationToken ct) => _db.CntPurchases.CountAsync(b => b.PageId == pageId && b.IsPaid, ct);
+
 		/// <summary>只算這張表單會寫入的欄位：別人同時改內容區塊或排程不算衝突，排程自動換了狀態就算</summary>
 		private static string VersionOf(CntPage page, IEnumerable<int> tagIds)
-			=> ContentVersion.Of(page.Title, page.PageTypeId, page.Status, string.Join(',', tagIds.Order()));
+			=> ContentVersion.Of(page.Title, page.PageTypeId, page.Status, string.Join(',', tagIds.Order()), page.IsPaidContent, page.Price, page.PreviewLength);
 
 		#endregion
 
@@ -142,7 +146,7 @@ namespace tHerdBackend.Services.CNT
 			var errors = new List<FieldError>();
 			var tagIds = form.TagIds.Distinct().ToList();
 			await CheckTypeAsync(form, errors, ct);
-			await CheckTagsAsync(tagIds, tagIds, false, errors, ct);
+			await CheckTagsAsync(tagIds, tagIds, errors, ct);
 			if (errors.Count > 0) return (0, errors);
 
 			var now = TaiwanTime.Now;
@@ -167,18 +171,17 @@ namespace tHerdBackend.Services.CNT
 				if (VersionOf(page, oldTags.Select(t => t.TagId)) != form.Version) throw new UserFacingException(UserFacingException.ChangedByOthers);
 
 				var errors = new List<FieldError>();
-				var isHome = page.PageTypeId == ArticleCodes.HomeTypeId;
-				if (isHome) form.PageTypeId = page.PageTypeId;
-				else await CheckTypeAsync(form, errors, ct);
+				await CheckTypeAsync(form, errors, ct);
 
 				var tagIds = form.TagIds.Distinct().ToList();
 				var added = tagIds.Except(oldTags.Select(t => t.TagId)).ToList();
-				await CheckTagsAsync(tagIds, added, isHome, errors, ct);
+				await CheckTagsAsync(tagIds, added, errors, ct);
 
 				if (ArticleCodes.EditableStatuses.All(s => s.Value != form.Status))
 					errors.Add(new FieldError(nameof(form.Status), "請選擇狀態"));
 				else if (form.Status == ArticleCodes.Published && page.Status != ArticleCodes.Published && !await _db.HasContentAsync(page.PageId, ct))
 					errors.Add(new FieldError(nameof(form.Status), "文章還沒有內容，請先加入內容區塊再發布"));
+				if (form.IsPaid && form.Price == null) errors.Add(new FieldError(nameof(form.Price), "請填價格"));
 				if (errors.Count > 0) return ("", errors);
 
 				var now = TaiwanTime.Now;
@@ -187,9 +190,18 @@ namespace tHerdBackend.Services.CNT
 				{
 					message += form.Status == ArticleCodes.Published ? "，前台現在看得到這篇文章"
 						: page.Status == ArticleCodes.Published ? "，前台不再顯示這篇文章" : "";
+					if (form.Status == ArticleCodes.Archived && await BuyerCountAsync(page.PageId, ct) is > 0 and var buyers)
+						message += $"，買過的 {buyers:N0} 位會員可以繼續看";
 				}
 				page.Title = form.Title.Trim();
 				page.PageTypeId = form.PageTypeId!.Value;
+				page.IsPaidContent = form.IsPaid;
+				if (form.IsPaid)
+				{
+					// 改成免費時留著原本的價格與試閱字數，之後改回付費不用重填
+					page.Price = form.Price;
+					page.PreviewLength = form.PreviewLength;
+				}
 				page.SetStatus(form.Status, now);
 				_db.CntPageTags.RemoveRange(oldTags.Where(t => !tagIds.Contains(t.TagId)));
 				_db.CntPageTags.AddRange(added.Select(id => new CntPageTag { PageId = page.PageId, TagId = id, CreatedDate = now }));
@@ -199,14 +211,14 @@ namespace tHerdBackend.Services.CNT
 
 		private async Task CheckTypeAsync(ArticleEditDto form, List<FieldError> errors, CancellationToken ct)
 		{
-			if (form.PageTypeId == ArticleCodes.HomeTypeId || !await _db.CntPageTypes.AnyAsync(t => t.PageTypeId == form.PageTypeId, ct))
+			if (!await _db.CntPageTypes.AnyAsync(t => t.PageTypeId == form.PageTypeId, ct))
 				errors.Add(new FieldError(nameof(form.PageTypeId), "請選擇分類"));
 		}
 
 		/// <param name="added">這次新加的標籤要是啟用中的；原本就選的，停用了也可以留著</param>
-		private async Task CheckTagsAsync(List<int> tagIds, List<int> added, bool isHome, List<FieldError> errors, CancellationToken ct)
+		private async Task CheckTagsAsync(List<int> tagIds, List<int> added, List<FieldError> errors, CancellationToken ct)
 		{
-			if (tagIds.Count == 0 && !isHome) errors.Add(new FieldError(nameof(ArticleEditDto.TagIds), "請至少選一個標籤"));
+			if (tagIds.Count == 0) errors.Add(new FieldError(nameof(ArticleEditDto.TagIds), "請至少選一個標籤"));
 			else if (tagIds.Count > ArticleEditDto.MaxTags) errors.Add(new FieldError(nameof(ArticleEditDto.TagIds), $"標籤最多 {ArticleEditDto.MaxTags} 個"));
 			else if (await _db.CntTags.CountAsync(t => added.Contains(t.TagId) && t.IsActive, ct) != added.Count)
 				errors.Add(new FieldError(nameof(ArticleEditDto.TagIds), "選到的標籤剛被停用或刪除，請重新整理後再選"));
@@ -220,10 +232,6 @@ namespace tHerdBackend.Services.CNT
 			=> _db.InTransactionAsync(async () =>
 			{
 				var page = await _db.LockArticleAsync(id, ct);
-				if (page.PageTypeId == ArticleCodes.HomeTypeId
-					&& !await _db.Articles().AnyAsync(p => p.PageId != id && p.PageTypeId == ArticleCodes.HomeTypeId && p.Status != ArticleCodes.Trashed, ct))
-					throw new UserFacingException("「首頁」分類至少要留一篇文章");
-
 				page.SetStatus(ArticleCodes.Trashed, TaiwanTime.Now);
 				await _db.SaveChangesAsync(ct);
 				var cancelled = await _db.CntSchedules.Where(s => s.PageId == id && s.Status == ScheduleCodes.Pending).ExecuteDeleteAsync(ct);

@@ -1,4 +1,4 @@
-<!-- 文章裡的按鈕連結卡片。站內連結直接換頁，其他網站開新分頁 -->
+<!-- 文章裡的按鈕連結卡片。站內連結直接換頁，其他網站開新分頁；Instagram 的連結自動顯示 IG 圖示 -->
 <template>
   <div class="cta-card p-4 text-center">
     <p v-if="link.title" class="h4 main-color-green-text">{{ link.title }}</p>
@@ -8,7 +8,7 @@
         <i class="bi bi-arrow-right me-2"></i>{{ text }}
       </router-link>
       <a v-else :href="target.href" target="_blank" rel="noopener noreferrer" class="btn btn-primary px-4 py-2">
-        <i v-if="isInstagram" class="bi bi-instagram instagram me-2"></i>
+        <img v-if="isInstagram" :src="instagramIcon" alt="Instagram" class="instagram me-2" />
         <i v-else class="bi bi-box-arrow-up-right me-2"></i>{{ text }}
       </a>
     </template>
@@ -18,12 +18,14 @@
 <script setup>
 import { computed } from 'vue'
 import { parseLink } from '@/utils/safeLink'
+import instagramIcon from '@/assets/instagram.svg'
 
 const props = defineProps({ link: { type: Object, required: true } })
 
 const target = computed(() => parseLink(props.link.url))
 const text = computed(() => props.link.text || '瞭解更多')
-const isInstagram = computed(() => /(^|\.)instagram\.com$/.test(new URL(target.value.href).hostname))
+// instagr.am 與 ig.me 是 Instagram 自己的短網址
+const isInstagram = computed(() => /(^|\.)(instagram\.com|instagr\.am|ig\.me)$/.test(new URL(target.value.href).hostname))
 </script>
 
 <style scoped>
@@ -34,9 +36,7 @@ const isInstagram = computed(() => /(^|\.)instagram\.com$/.test(new URL(target.v
   box-shadow: 0 8px 20px rgba(0, 112, 120, 0.2);
 }
 .instagram {
-  display: inline-block;
-  padding: 0 4px;
-  background: linear-gradient(135deg, #feda75, #fa7e1e 25%, #d62976 50%, #962fbf 75%, #4f5bd5);
-  border-radius: 6px;
+  width: 1.5em;
+  height: 1.5em;
 }
 </style>

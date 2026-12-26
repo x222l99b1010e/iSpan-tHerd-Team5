@@ -123,6 +123,8 @@ public partial class OrdOrder
 
     public virtual ICollection<OrdOrderItem> OrdOrderItems { get; set; } = new List<OrdOrderItem>();
 
+    public virtual ICollection<OrdPaymentStatusHistory> OrdPaymentStatusHistories { get; set; } = new List<OrdPaymentStatusHistory>();
+
     public virtual ICollection<OrdPayment> OrdPayments { get; set; } = new List<OrdPayment>();
 
     public virtual ICollection<OrdReturnItem> OrdReturnItems { get; set; } = new List<OrdReturnItem>();

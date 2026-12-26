@@ -21,6 +21,9 @@ namespace tHerdBackend.Core.Interfaces.SYS
 		Task<string> MoveAsync(IReadOnlyCollection<int> ids, int folderId, CancellationToken ct = default);
 		Task<string> DeleteAsync(IReadOnlyCollection<int> ids, CancellationToken ct = default);
 
+		/// <summary>從回收桶放回原本的資料夾並啟用；folderId 給資料夾已經不在的檔案用</summary>
+		Task<string> RestoreAsync(IReadOnlyCollection<int> ids, int? folderId, CancellationToken ct = default);
+
 		Task<List<AssetFolderDto>> GetFoldersAsync(CancellationToken ct = default);
 		Task<FolderFormDto?> GetFolderFormAsync(int? id, int? parentId, CancellationToken ct = default);
 		Task<(string Message, List<FieldError> Errors)> SaveFolderAsync(FolderEditDto form, CancellationToken ct = default);

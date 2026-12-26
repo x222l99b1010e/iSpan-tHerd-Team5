@@ -26,9 +26,13 @@ namespace tHerdBackend.Core.DTOs.ORD
 		public CartAmountDto Amount { get; set; } = new();
 		public List<CartLogisticsDto> Logistics { get; set; } = [];
 		public int LogisticsId { get; set; }
+
+		/// <summary>會員在黑名單裡、不能結帳時的說明；可以結帳時是 null</summary>
+		public string? BlockedMessage { get; set; }
 	}
 
-	public record CartLogisticsDto(int LogisticsId, string Name);
+	/// <param name="CanShip">能不能寄購物車現在的總重</param>
+	public record CartLogisticsDto(int LogisticsId, string Name, bool CanShip);
 
 	/// <summary>購物車的金額。結帳時用同一支計算，兩邊不會不一樣</summary>
 	public class CartAmountDto

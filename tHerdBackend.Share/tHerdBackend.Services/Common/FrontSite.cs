@@ -14,10 +14,15 @@ namespace tHerdBackend.Services.Common
 
 		public FrontSite(IConfiguration config, IHostEnvironment env)
 		{
+			_baseUrl = BaseUrl(config, env) ?? throw new InvalidOperationException($"沒有設定 {Key}（前台對外網址）");
+		}
+
+		/// <summary>前台網址，結尾沒有「/」。不是本機開發又沒有設定時回傳 null</summary>
+		public static string? BaseUrl(IConfiguration config, IHostEnvironment env)
+		{
 			var url = config[Key];
-			if (string.IsNullOrWhiteSpace(url))
-				url = env.IsDevelopment() ? "http://localhost:5173" : throw new InvalidOperationException($"沒有設定 {Key}（前台對外網址）");
-			_baseUrl = url.TrimEnd('/');
+			if (string.IsNullOrWhiteSpace(url)) url = env.IsDevelopment() ? "http://localhost:5173" : null;
+			return url?.TrimEnd('/');
 		}
 
 		public string Url(string path) => _baseUrl + SafePath(path);

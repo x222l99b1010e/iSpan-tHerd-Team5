@@ -45,6 +45,10 @@ namespace tHerdBackend.Core.DTOs.MKT
 	{
 		public string Code { get; set; } = string.Empty;
 		public string Campaign { get; set; } = string.Empty;
+
+		/// <summary>限定的會員等級；空的是所有會員</summary>
+		public List<string> Ranks { get; set; } = [];
+
 		public string? Threshold { get; set; }
 		public decimal? Amount { get; set; }
 		public decimal? Percent { get; set; }

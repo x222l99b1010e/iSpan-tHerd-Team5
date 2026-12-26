@@ -116,6 +116,7 @@ namespace tHerdBackend.Services.USER
 				var password = GenerateMailPassword.GenerateTempPassword(TempPasswordLength);
 				Ensure(await _users.CreateAsync(user, password));
 				Ensure(await _users.AddToRoleAsync(user, role));
+				if (role != RoleNames.Member) await _users.MarkHandedPasswordAsync(user);
 				Log(user, $"新增（角色 {role}）");
 				return password;
 			}, ct);

@@ -17,7 +17,8 @@
     </div>
 
     <form v-else @submit.prevent="signIn">
-      <div class="form-floating mb-3">
+      <div class="mb-3">
+        <label class="form-label" for="login-email">電子郵件</label>
         <input
           id="login-email"
           v-model.trim="email"
@@ -28,29 +29,11 @@
           required
           :disabled="busy"
         />
-        <label for="login-email">電子郵件</label>
       </div>
 
-      <div class="form-floating position-relative mb-3">
-        <input
-          id="login-password"
-          v-model="password"
-          :type="showPassword ? 'text' : 'password'"
-          class="form-control pe-5"
-          placeholder="密碼"
-          autocomplete="current-password"
-          required
-          :disabled="busy"
-        />
-        <label for="login-password">密碼</label>
-        <button
-          type="button"
-          class="btn btn-outline-secondary position-absolute top-50 end-0 translate-middle-y me-2"
-          :aria-label="showPassword ? '隱藏密碼' : '顯示密碼'"
-          @click="showPassword = !showPassword"
-        >
-          <i :class="showPassword ? 'bi bi-eye-slash' : 'bi bi-eye'"></i>
-        </button>
+      <div class="mb-3">
+        <label class="form-label" for="login-password">密碼</label>
+        <PasswordInput id="login-password" v-model="password" autocomplete="current-password" required :disabled="busy" />
       </div>
 
       <div class="form-check mb-3">
@@ -107,6 +90,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AuthCard from '@/components/modules/user/AuthCard.vue'
+import PasswordInput from '@/components/modules/user/PasswordInput.vue'
 import RecaptchaBox from '@/components/modules/user/RecaptchaBox.vue'
 import TwoFactorForm from '@/components/modules/user/TwoFactorForm.vue'
 import { useAuthStore } from '@/stores/auth'
@@ -123,7 +107,6 @@ const router = useRouter()
 const email = ref(typeof route.query.email === 'string' ? route.query.email : '')
 const password = ref('')
 const rememberMe = ref(true)
-const showPassword = ref(false)
 const recaptcha = ref(null)
 const recaptchaToken = ref('')
 const busy = ref(false)

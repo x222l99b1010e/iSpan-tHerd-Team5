@@ -19,6 +19,10 @@ namespace tHerdBackend.Core.DTOs.USER
 		private const int MaxNameLength = 50;
 		private const int MaxDescriptionLength = 100; // AspNetRoles.Description nvarchar(100)
 
+		/// <summary>新增時是空的</summary>
+		public string? Id { get; set; }
+		public string? Version { get; set; }
+
 		[Display(Name = "角色名稱")]
 		[Required(ErrorMessage = "請輸入角色名稱")]
 		[StringLength(MaxNameLength, ErrorMessage = "角色名稱最多 {1} 字")]

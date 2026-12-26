@@ -193,3 +193,11 @@
     height: 11rem;
     aspect-ratio: auto;
 }
+
+/* 和有圖片時一樣高，選圖或移除時下面的按鈕不會跳動 */
+.image-field-preview > .image-empty {
+    display: grid;
+    place-items: center;
+    height: 11rem;
+    padding: 1rem;
+}

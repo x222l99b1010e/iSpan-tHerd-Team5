@@ -52,6 +52,7 @@ namespace tHerdBackend.Services.USER
 			if (newPassword == oldPassword) throw new UserFacingException("新密碼和目前的密碼一樣，請換一組");
 
 			AccountEditor.Ensure(await _users.ChangePasswordAsync(user, oldPassword!, newPassword));
+			await _users.ClearHandedPasswordAsync(user);
 			await UpdateAsync(user);
 		}
 

@@ -89,15 +89,16 @@
                 })
             });
 
-            // 核可數量或處理方式改了，重算應退金額
+            // 退款和補寄各自顯示要看的欄位；核可數量改了，重算應退金額。整筆訂單的申請沒有逐項明細，也就沒有應退金額
             function bindReview(modal) {
+                if (!modal.querySelector('[name="Handling"]')) return;
                 const total = modal.querySelector('#refundTotal');
-                if (!total) return;
                 const inputs = [...modal.querySelectorAll('[data-refund-unit]')];
                 const show = () => {
-                    const refund = modal.querySelector('[name="Handling"]:checked').value === '@ReturnCodes.Refund';
+                    const refund = modal.querySelector('[name="Handling"]:checked')?.value === '@ReturnCodes.Refund';
                     modal.querySelectorAll('[data-refund]').forEach(part => part.classList.toggle('d-none', !refund));
-                    total.textContent = tHerd.money(inputs.reduce((sum, input) => sum + (Number(input.value) || 0) * Number(input.dataset.refundUnit), 0));
+                    modal.querySelectorAll('[data-reship]').forEach(part => part.classList.toggle('d-none', refund));
+                    if (total) total.textContent = tHerd.money(inputs.reduce((sum, input) => sum + (Number(input.value) || 0) * Number(input.dataset.refundUnit), 0));
                 };
                 modal.addEventListener('input', show);
                 modal.addEventListener('change', show);

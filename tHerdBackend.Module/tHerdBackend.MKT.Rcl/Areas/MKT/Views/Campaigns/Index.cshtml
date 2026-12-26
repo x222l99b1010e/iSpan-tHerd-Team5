@@ -29,7 +29,12 @@
                 actions: [{
                     action: 'coupons', text: '優惠券', icon: 'ticket',
                     run: row => location.assign('@Url.Action("Index", "Coupons")?tab=@MktStates.All&keyword=' + encodeURIComponent(row.name))
-                }]
+                }],
+                onForm: modal => {
+                    // 活動停用時才問要不要連優惠券一起停
+                    const active = modal.querySelector('#IsActive');
+                    active.addEventListener('change', () => modal.querySelector('#stopCoupons')?.classList.toggle('d-none', active.checked));
+                }
             });
         });
     </script>

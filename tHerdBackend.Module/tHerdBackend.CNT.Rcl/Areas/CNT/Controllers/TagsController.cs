@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using tHerdBackend.Core.DTOs.CNT;
 using tHerdBackend.Core.Interfaces.CNT;
+using tHerdBackend.Core.Interfaces.PROD;
 using tHerdBackend.Core.Web_Datatables;
 using tHerdBackend.UIKit.Rcl.Infrastructure;
 
@@ -41,5 +42,31 @@ namespace tHerdBackend.CNT.Rcl.Areas.CNT.Controllers
 		[HttpPost]
 		[ValidateAntiForgeryToken]
 		public async Task<IActionResult> Delete(int[] ids, CancellationToken ct) => this.Saved(await _tags.DeleteAsync(ids, ct));
+
+		/// <summary>管理掛了這個標籤的商品</summary>
+		[HttpGet]
+		public async Task<IActionResult> Products(int id, string? returnUrl, [FromServices] IProductService products, CancellationToken ct)
+		{
+			if (await _tags.GetProductsPageAsync(id, ct) is not { } page) return NotFound();
+			ViewData["ReturnUrl"] = Url.IsLocalUrl(returnUrl) ? returnUrl : Url.Action(nameof(Index));
+			ViewData["Options"] = await products.GetOptionsAsync(ct);
+			return View(page);
+		}
+
+		[HttpGet]
+		public async Task<IActionResult> ProductList([FromQuery] DataTableRequest? request, TagProductFilter filter, CancellationToken ct)
+		{
+			var list = ListQuery.From(request);
+			var (total, filtered, rows, counts) = await _tags.GetProductsAsync(filter, list, ct);
+			return this.ListPage(list, total, filtered, rows, counts);
+		}
+
+		[HttpPost]
+		[ValidateAntiForgeryToken]
+		public async Task<IActionResult> AddProducts(int id, int[] productIds, CancellationToken ct) => this.Saved(await _tags.AddProductsAsync(id, productIds, ct));
+
+		[HttpPost]
+		[ValidateAntiForgeryToken]
+		public async Task<IActionResult> RemoveProducts(int id, int[] productIds, CancellationToken ct) => this.Saved(await _tags.RemoveProductsAsync(id, productIds, ct));
 	}
 }

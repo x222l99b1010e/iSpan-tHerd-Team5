@@ -113,6 +113,8 @@ public partial class tHerdDBContext : DbContext
 
     public virtual DbSet<OrdPaymentConfig> OrdPaymentConfigs { get; set; }
 
+    public virtual DbSet<OrdPaymentStatusHistory> OrdPaymentStatusHistories { get; set; }
+
     public virtual DbSet<OrdReturnItem> OrdReturnItems { get; set; }
 
     public virtual DbSet<OrdReturnRequest> OrdReturnRequests { get; set; }
@@ -213,6 +215,8 @@ public partial class tHerdDBContext : DbContext
 
     public virtual DbSet<UserMemberRank> UserMemberRanks { get; set; }
 
+    public virtual DbSet<UserMemberRankHistory> UserMemberRankHistories { get; set; }
+
     public virtual DbSet<UserNotification> UserNotifications { get; set; }
 
     public virtual DbSet<UserNotificationHistory> UserNotificationHistories { get; set; }
@@ -266,6 +270,7 @@ public partial class tHerdDBContext : DbContext
             entity.Property(e => e.MemberRankId)
                 .IsRequired()
                 .HasMaxLength(10);
+            entity.Property(e => e.MemberRankExpireDate).HasComment("會員等級有效到哪一天；一般會員沒有期限");
             entity.Property(e => e.NormalizedEmail).HasMaxLength(256);
             entity.Property(e => e.NormalizedUserName).HasMaxLength(256);
             entity.Property(e => e.ReferralCode).HasMaxLength(20);
@@ -907,6 +912,9 @@ public partial class tHerdDBContext : DbContext
                 .IsRequired()
                 .HasMaxLength(50)
                 .HasComment("排程動作");
+            entity.Property(e => e.FailReason)
+                .HasMaxLength(200)
+                .HasComment("排程失敗的原因，其他狀態是空白");
             entity.Property(e => e.PageId).HasComment("頁面 ID");
             entity.Property(e => e.ScheduledDate).HasComment("排程時間");
             entity.Property(e => e.Status)
@@ -1042,6 +1050,7 @@ public partial class tHerdDBContext : DbContext
             entity.Property(e => e.RuleId).HasComment("套用的規則（可空）");
             entity.Property(e => e.SenderType).HasComment("0=使用者、1=機器人、2=客服");
             entity.Property(e => e.SessionId).HasComment("所屬會話");
+            entity.Property(e => e.StaffId).HasComment("回這句話的客服（員工編號），客人說的話是空白");
 
             entity.HasOne(d => d.Faq).WithMany(p => p.CsChatMessages)
                 .HasForeignKey(d => d.FaqId)
@@ -1076,6 +1085,7 @@ public partial class tHerdDBContext : DbContext
                 .HasComment("建立時間");
             entity.Property(e => e.LastFaqId).HasComment("最近推送的 FAQ（可空）");
             entity.Property(e => e.RevisedDate).HasComment("異動時間");
+            entity.Property(e => e.StaffId).HasComment("處理這段對話的客服（員工編號），空白是還沒有人接");
             entity.Property(e => e.Status).HasComment("1=機器人、2=已轉人工、3=已關閉");
             entity.Property(e => e.UserId).HasComment("會員ID（可空）");
 
@@ -1492,6 +1502,7 @@ public partial class tHerdDBContext : DbContext
                 .IsUnicode(false)
                 .HasComment("狀態（有效、停用）");
             entity.Property(e => e.TotQty).HasComment("總發放數量");
+            entity.Property(e => e.IsYearly).HasComment("每人可領取上限是否每年重新計算");
             entity.Property(e => e.UserLimit).HasComment("每人可領取上限");
             entity.Property(e => e.ValidHours).HasComment("有效時長（小時）");
 
@@ -1504,6 +1515,26 @@ public partial class tHerdDBContext : DbContext
                 .HasForeignKey(d => d.RuleId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_MKT_Coupon_RuleId");
+
+            entity.HasMany(d => d.MemberRanks).WithMany(p => p.Coupons)
+                .UsingEntity<Dictionary<string, object>>(
+                    "MktCouponMemberRank",
+                    r => r.HasOne<UserMemberRank>().WithMany()
+                        .HasForeignKey("MemberRankId")
+                        .OnDelete(DeleteBehavior.ClientSetNull)
+                        .HasConstraintName("FK_MKT_CouponMemberRank_MemberRankId"),
+                    l => l.HasOne<MktCoupon>().WithMany()
+                        .HasForeignKey("CouponId")
+                        .HasConstraintName("FK_MKT_CouponMemberRank_CouponId"),
+                    j =>
+                    {
+                        j.HasKey("CouponId", "MemberRankId");
+                        j.ToTable("MKT_CouponMemberRank", tb => tb.HasComment("優惠券限定的會員等級；沒有設定就是所有會員"));
+                        j.HasIndex(new[] { "MemberRankId" }, "IX_MKT_CouponMemberRank_MemberRankId");
+                        j.IndexerProperty<string>("MemberRankId")
+                            .HasMaxLength(10)
+                            .IsUnicode(false);
+                    });
         });
 
         modelBuilder.Entity<MktCouponRule>(entity =>
@@ -2040,6 +2071,38 @@ public partial class tHerdDBContext : DbContext
                 .IsRequired()
                 .HasMaxLength(50)
                 .HasComment("付款方式名稱");
+        });
+
+        modelBuilder.Entity<OrdPaymentStatusHistory>(entity =>
+        {
+            entity.HasKey(e => e.PaymentHistoryId);
+
+            entity.ToTable("ORD_PaymentStatusHistory", tb => tb.HasComment("訂單付款狀態的修改紀錄"));
+
+            entity.HasIndex(e => e.OrderId, "IX_ORD_PaymentStatusHistory_OrderId");
+
+            entity.Property(e => e.PaymentHistoryId).HasComment("修改紀錄 ID");
+            entity.Property(e => e.CreatedDate).HasComment("修改時間");
+            entity.Property(e => e.Creator).HasComment("修改人員；0 是系統自動");
+            entity.Property(e => e.FromStatus)
+                .IsRequired()
+                .HasMaxLength(10)
+                .IsUnicode(false)
+                .HasComment("原本的付款狀態");
+            entity.Property(e => e.OrderId).HasComment("訂單 ID（FK）");
+            entity.Property(e => e.Reason)
+                .HasMaxLength(200)
+                .HasComment("原因；手動改成已付款時一定有");
+            entity.Property(e => e.ToStatus)
+                .IsRequired()
+                .HasMaxLength(10)
+                .IsUnicode(false)
+                .HasComment("改成的付款狀態");
+
+            entity.HasOne(d => d.Order).WithMany(p => p.OrdPaymentStatusHistories)
+                .HasForeignKey(d => d.OrderId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_ORD_PaymentStatusHistory_OrderId");
         });
 
         modelBuilder.Entity<OrdReturnItem>(entity =>
@@ -3018,15 +3081,25 @@ public partial class tHerdDBContext : DbContext
                 .HasComment("折扣狀態，1=有效、0=結束（排程更新）");
             entity.Property(e => e.IsFeatured).HasComment("是否為重點展示品牌");
             entity.Property(e => e.LikeCount).HasComment("按讚數（快取）");
+            entity.Property(e => e.LogoImgId).HasComment("品牌 Logo");
             entity.Property(e => e.RevisedDate).HasComment("異動時間");
             entity.Property(e => e.Reviser).HasComment("異動人員");
             entity.Property(e => e.SeoId).HasComment("Seo 設定");
+            entity.Property(e => e.SideImgId).HasComment("品牌頁重點說明旁的圖片");
             entity.Property(e => e.StartDate).HasComment("折扣開始日期");
             entity.Property(e => e.SupplierId).HasComment("關聯供應商");
 
             entity.HasOne(d => d.Img).WithMany(p => p.SupBrands)
                 .HasForeignKey(d => d.ImgId)
                 .HasConstraintName("FK_SUP_Brand_ImgId");
+
+            entity.HasOne(d => d.LogoImg).WithMany()
+                .HasForeignKey(d => d.LogoImgId)
+                .HasConstraintName("FK_SUP_Brand_LogoImgId");
+
+            entity.HasOne(d => d.SideImg).WithMany()
+                .HasForeignKey(d => d.SideImgId)
+                .HasConstraintName("FK_SUP_Brand_SideImgId");
 
             entity.HasOne(d => d.Seo).WithMany(p => p.SupBrands)
                 .HasForeignKey(d => d.SeoId)
@@ -3712,11 +3785,20 @@ public partial class tHerdDBContext : DbContext
                 .HasDefaultValueSql("(sysdatetime())")
                 .HasComment("領取時間");
             entity.Property(e => e.CouponId).HasComment("優惠券id");
+            entity.Property(e => e.DiscountAmount)
+                .HasComment("領取當時的折扣金額")
+                .HasColumnType("decimal(10, 2)");
+            entity.Property(e => e.DiscountPercent)
+                .HasComment("領取當時的折扣百分比")
+                .HasColumnType("decimal(5, 2)");
             entity.Property(e => e.Status)
                 .IsRequired()
                 .HasMaxLength(10)
                 .IsUnicode(false)
                 .HasComment("使用狀態");
+            entity.Property(e => e.Threshold)
+                .HasComment("領取當時的使用門檻（滿多少元才能用），0 是沒有門檻")
+                .HasColumnType("decimal(10, 2)");
             entity.Property(e => e.UsedDate).HasComment("使用時間");
             entity.Property(e => e.UserNumberId).HasComment("會員 ID");
 
@@ -3878,6 +3960,52 @@ public partial class tHerdDBContext : DbContext
             entity.Property(e => e.TotalSpentForUpgrade)
                 .HasComment("升級所需總消費金額")
                 .HasColumnType("decimal(20, 2)");
+            entity.Property(e => e.TotalSpentForRenewal)
+                .HasComment("保級所需一年內消費金額")
+                .HasColumnType("decimal(20, 2)");
+        });
+
+        modelBuilder.Entity<UserMemberRankHistory>(entity =>
+        {
+            entity.HasKey(e => e.RankHistoryId);
+
+            entity.ToTable("USER_MemberRankHistory", tb => tb.HasComment("會員等級異動紀錄"));
+
+            entity.HasIndex(e => e.UserNumberId, "IX_USER_MemberRankHistory_UserNumberId");
+
+            entity.Property(e => e.RankHistoryId).HasComment("異動紀錄 ID");
+            entity.Property(e => e.Amount)
+                .HasComment("計算時採用的消費金額")
+                .HasColumnType("decimal(20, 2)");
+            entity.Property(e => e.CreatedDate).HasComment("異動時間");
+            entity.Property(e => e.ExpireDate).HasComment("新的有效期限");
+            entity.Property(e => e.FromExpireDate).HasComment("原本的有效期限");
+            entity.Property(e => e.FromRankId)
+                .IsRequired()
+                .HasMaxLength(10)
+                .IsUnicode(false)
+                .HasComment("原本的等級");
+            entity.Property(e => e.Reason)
+                .IsRequired()
+                .HasMaxLength(10)
+                .IsUnicode(false)
+                .HasComment("原因（initial 起始、upgrade 升級、renew 保級、downgrade 降級、revoke 收回）");
+            entity.Property(e => e.ToRankId)
+                .IsRequired()
+                .HasMaxLength(10)
+                .IsUnicode(false)
+                .HasComment("改成的等級");
+            entity.Property(e => e.UserNumberId).HasComment("會員 ID");
+
+            entity.HasOne(d => d.FromRank).WithMany()
+                .HasForeignKey(d => d.FromRankId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_USER_MemberRankHistory_FromRankId");
+
+            entity.HasOne(d => d.ToRank).WithMany()
+                .HasForeignKey(d => d.ToRankId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_USER_MemberRankHistory_ToRankId");
         });
 
         modelBuilder.Entity<UserNotification>(entity =>

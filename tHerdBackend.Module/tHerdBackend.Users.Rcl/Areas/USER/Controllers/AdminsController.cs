@@ -76,7 +76,7 @@ namespace tHerdBackend.USER.Rcl.Areas.USER.Controllers
 		{
 			if (!ModelState.IsValid) return this.InvalidForm();
 			await _staff.ChangePasswordAsync(form.Id, form.NewPassword!, ct);
-			return this.Saved("密碼已更新，對方需要用新密碼重新登入");
+			return this.Saved("密碼已更新，請用新密碼重新登入。幫別人改的，對方登入後要先換成自己的密碼");
 		}
 
 		[HttpPost]

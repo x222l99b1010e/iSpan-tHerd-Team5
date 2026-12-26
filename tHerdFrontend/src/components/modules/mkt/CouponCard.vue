@@ -5,13 +5,14 @@
       <h3 class="h5 fw-bold mb-1">{{ coupon.couponName }}</h3>
       <p class="mb-1 text-muted">{{ coupon.couponCode }}</p>
       <small class="text-secondary">
+        <span v-if="coupon.rankNames?.length" class="d-block">限 {{ coupon.rankNames.join('、') }}</span>
         <span class="d-block">{{ coupon.threshold > 0 ? `滿 ${formatPrice(coupon.threshold)} 可以使用` : '沒有消費門檻' }}</span>
         <span class="d-block"><slot name="period">{{ period }}</slot></span>
       </small>
     </div>
 
     <div class="ticket-price" :style="{ backgroundColor: color.back, color: color.text }">
-      <div class="amount">{{ coupon.discountAmount > 0 ? formatPrice(coupon.discountAmount) : percentText }}</div>
+      <div class="amount">{{ couponDiscount(coupon) }}</div>
       <slot>
         <button type="button" class="use-btn" :disabled="disabled || coupon.isReceived" @click="$emit('claim', coupon)">
           {{ coupon.isReceived ? '已領取' : '領取' }}
@@ -23,7 +24,9 @@
 
 <script setup>
 import { computed } from 'vue'
+import { couponDiscount } from '@/utils/coupon'
 import { formatDateTime } from '@/utils/dateFormat'
+import { RANK_COLORS } from '@/utils/memberRank'
 import { formatPrice } from '@/utils/productUtils'
 
 const props = defineProps({
@@ -36,17 +39,15 @@ defineEmits(['claim'])
 const period = computed(() => {
   const { validHours, endDate } = props.coupon
   const end = endDate ? `領取到 ${formatDateTime(endDate)}` : ''
-  const hours = validHours > 0 ? `領取後 ${validHours} 小時內有效` : ''
-  return [end, hours].filter(Boolean).join('，') || '無期限'
+  const usable = validHours > 0 ? `領取後 ${durationText(validHours)}內有效` : ''
+  return [end, usable].filter(Boolean).join('，') || '無期限'
 })
 
-/** 折掉 15% 是 85 折，折掉 20% 是 8 折 */
-const percentText = computed(() => {
-  const left = 100 - props.coupon.discountPercent
-  return left > 0 ? `${String(left).replace(/0$/, '')} 折` : '全額折抵'
-})
+/** 滿兩天而且是整天的，用天數顯示 */
+const durationText = (hours) => (hours >= 48 && hours % 24 === 0 ? `${hours / 24} 天` : `${hours} 小時`)
 
 const COLORS = [
+  ...RANK_COLORS,
   [/生日|節慶|聖誕/, 'rgb(178, 34, 34)'],
   [/新客|首購/, 'rgb(242, 140, 40)', 'black'],
   [/免運|運費/, 'rgb(242, 201, 76)', 'black'],

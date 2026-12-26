@@ -1,6 +1,10 @@
 @model ArticleBlockDto
 @* 一個內容區塊的樣子，編輯頁與預覽視窗共用。HTML 與網址由服務過濾過 *@
 <div class="article-block">
+    @if (Model.HasHiddenImage)
+    {
+        <p class="text-danger mb-2">這裡有圖片已經停用，前台不會顯示。請換一張，或到「圖片/影片管理」重新啟用</p>
+    }
     @switch (Model.BlockType)
     {
         case BlockCodes.RichText:
@@ -13,7 +17,7 @@
             <span class="text-danger">還沒有選圖片，前台不會顯示這個區塊</span>
             break;
         case BlockCodes.Link when !string.IsNullOrEmpty(Model.LinkUrl):
-            <a href="@Model.LinkUrl" class="btn btn-outline-primary" target="_blank" rel="noopener noreferrer">@Model.LinkText</a>
+            <a href="@Model.LinkHref" class="btn btn-outline-primary @(Model.LinkHref == null ? "disabled" : "")" target="_blank" rel="noopener noreferrer">@Model.LinkText</a>
             <div class="small text-muted mt-1">@Model.LinkUrl</div>
             break;
         case BlockCodes.Link:

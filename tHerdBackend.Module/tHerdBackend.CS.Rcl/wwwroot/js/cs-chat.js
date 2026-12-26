@@ -8,11 +8,13 @@
     const talk = $id('chatTalk');
     const input = $id('chatInput');
     const send = $id('chatSend');
+    const take = $id('chatTake');
     const reconnect = $id('btnReconnect');
 
     const RETRY_MS = 10000;
 
-    let rooms = new Map(); // 對話編號 → 聊天室給的 { sessionId, userId, name, isOnline, waitingCount, lastMessage, lastTime }
+    let me = null;         // 自己的員工編號
+    let rooms = new Map(); // 對話編號 → 聊天室給的 { sessionId, userId, name, isOnline, waitingCount, lastMessage, lastTime, staffId, staffName, isStaffOnline }
     let messages = [];     // 目前選到的那一段
     let current = null;
     let connection = null;
@@ -30,6 +32,13 @@
     }
 
     const presence = room => room.isOnline ? '在線上' : '已離線';
+    const isTakenByOther = room => room.staffId !== null && room.staffId !== me;
+
+    function handlerNode(room) {
+        if (room.staffId === null) return element('span', 'badge bg-warning', '還沒有人接');
+        if (!isTakenByOther(room)) return element('span', 'badge bg-info', '由我處理');
+        return element('span', 'badge bg-secondary', `${room.staffName}處理${room.isStaffOnline ? '中' : '（不在線上）'}`);
+    }
 
     function timeText(value) {
         const time = new Date(value);
@@ -46,6 +55,9 @@
             button.append(element('span', 'fw-semibold text-truncate', room.name));
             button.append(room.waitingCount ? element('span', 'badge bg-danger', room.waitingCount) : element('span', 'small text-muted', presence(room)));
             button.append(element('span', 'chat-last', `${timeText(room.lastTime)}　${room.lastMessage || ''}`));
+            const handler = element('span', 'chat-handler');
+            handler.append(handlerNode(room));
+            button.append(handler);
             button.addEventListener('click', () => open(room.sessionId));
             return button;
         }));
@@ -54,7 +66,7 @@
 
     function messageNode(message) {
         const item = element('div', 'talk-item' + (message.isStaff ? ' is-staff' : ''));
-        const sender = message.isStaff ? '客服' : rooms.get(current).name;
+        const sender = message.isStaff ? message.staffName || '客服' : rooms.get(current).name;
         item.append(element('div', 'talk-meta', `${sender}　${timeText(message.createdDate)}`), element('div', 'talk-text text-prewrap', message.text));
         return item;
     }
@@ -62,6 +74,9 @@
     function showHead() {
         const room = rooms.get(current);
         $id('chatName').textContent = room ? `${room.name}（${presence(room)}）` : '請選擇左邊的對話';
+        $id('chatHandler').replaceChildren(...room ? [handlerNode(room)] : []);
+        take.classList.toggle('d-none', !room || room.staffId === me);
+        take.textContent = room && isTakenByOther(room) ? '改由我接' : '我來接';
         input.disabled = !room;
         updateSend();
     }
@@ -74,6 +89,7 @@
 
     function updateSend() {
         send.disabled = input.disabled || !ready || !!send.dataset.busy;
+        take.disabled = !ready;
     }
 
     function showStatus(text, canRetry) {
@@ -113,10 +129,14 @@
         }
     }
 
+    // 換人處理時只有對話、沒有訊息
     function receive(room, message) {
+        const before = rooms.get(room.sessionId);
+        if (before && before.staffId === me && isTakenByOther(room)) tHerd.toast(`${room.staffName}接手了和「${room.name}」的對話`, 'info');
         rooms.set(room.sessionId, room);
         showRooms();
         if (room.sessionId !== current) return;
+        if (!message) return showHead();
         if (!messages.some(m => m.messageId === message.messageId)) messages.push(message);
         showTalk();
     }
@@ -129,9 +149,17 @@
         if (id === current) showHead();
     }
 
+    function changeColleague(staffId, isOnline) {
+        rooms.forEach(room => { if (room.staffId === staffId) room.isStaffOnline = isOnline; });
+        showRooms();
+        showHead();
+    }
+
     // 連上之後（含自動重連）重新拿一次清單，離線期間的留言才看得到
     async function enter() {
-        rooms = new Map((await call('OpenStaff')).map(room => [room.sessionId, room]));
+        const opened = await call('OpenStaff');
+        me = opened.staffId;
+        rooms = new Map(opened.rooms.map(room => [room.sessionId, room]));
         ready = entered = true;
         if (!rooms.has(current)) current = null;
         showStatus('已連線', false);
@@ -186,6 +214,7 @@
         connection = new signalR.HubConnectionBuilder().withUrl(chat.dataset.hub, { accessTokenFactory: token }).withAutomaticReconnect().build();
         connection.on('RoomChanged', receive);
         connection.on('RoomOnlineChanged', changeOnline);
+        connection.on('ColleagueOnlineChanged', changeColleague);
         connection.onreconnecting(() => {
             ready = false;
             showStatus('連線中斷，正在重新連線…', false);
@@ -202,21 +231,36 @@
         connect();
     }
 
-    // ---------- 送出 ----------
+    // ---------- 接手與送出 ----------
+    // 帶著畫面上看到的處理人一起送，按下去之前已經換人的話聊天室會擋下來
+    take.addEventListener('click', async () => {
+        const { sessionId, staffId, staffName } = rooms.get(current);
+        if (isTakenByOther({ staffId }) && !await tHerd.confirm({ text: `這段對話由${staffName}處理，確定要改由您接手？`, confirmText: '改由我接' })) return;
+        try {
+            receive(await call('Take', sessionId, staffId), null);
+            input.focus();
+        } catch (error) {
+            console.error(error);
+            tHerd.error(error.isExpected ? error.message : '沒有接到這段對話，請稍後再試');
+        }
+    });
+
     $id('chatForm').addEventListener('submit', async e => {
         e.preventDefault();
         const text = input.value.trim();
         if (!text || send.disabled) return;
         const room = rooms.get(current);
-        if (!room.isOnline && !room.userId && !await tHerd.confirm({ text: '這位訪客已經離線，對方可能不會再看到回覆。確定送出？', confirmText: '送出' })) return;
+        const notices = [];
+        if (isTakenByOther(room)) notices.push(`這段對話由${room.staffName}處理，送出後改由您接手。`);
+        if (!room.isOnline && !room.userId) notices.push('這位訪客已經離線，對方可能不會再看到回覆。');
+        if (notices.length && !await tHerd.confirm({ text: [...notices, '確定送出？'].join('\n'), confirmText: '送出' })) return;
 
         send.dataset.busy = '1';
         updateSend();
         try {
-            const message = await call('Reply', room.sessionId, text);
+            const replied = await call('Reply', room.sessionId, room.staffId, text);
             if (input.value.trim() === text) input.value = '';
-            Object.assign(room, { waitingCount: 0, lastMessage: message.text, lastTime: message.createdDate });
-            receive(room, message);
+            receive(replied.room, replied.message);
         } catch (error) {
             console.error(error);
             tHerd.error(`${error.isExpected ? error.message : '訊息沒有送出去，請稍後再試'}。輸入的文字還在`);

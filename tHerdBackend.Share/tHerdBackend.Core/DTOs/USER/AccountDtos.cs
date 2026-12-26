@@ -114,6 +114,16 @@ namespace tHerdBackend.Core.DTOs.USER
 		[Display(Name = "會員等級")]
 		public string? RankName { get; set; }
 
+		[BindNever]
+		public DateOnly? RankExpireDate { get; set; }
+
+		/// <summary>今年的消費，計算等級用</summary>
+		[BindNever]
+		public decimal RankSpent { get; set; }
+
+		[BindNever]
+		public List<RankHistoryDto> RankHistory { get; set; } = [];
+
 		[Display(Name = "列入黑名單")]
 		public bool IsBlacklisted { get; set; }
 

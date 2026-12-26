@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using tHerdBackend.Core.DTOs.Common;
 using tHerdBackend.Core.Web_Datatables;
@@ -30,6 +31,10 @@ namespace tHerdBackend.UIKit.Rcl.Infrastructure
 
 		public static IActionResult SavedForNextPage(this Controller controller, string message)
 			=> controller.SavedForNextPage((message, new List<FieldError>()));
+
+		/// <summary>沒有權限：前端直接顯示這段說明</summary>
+		public static JsonResult Refused(string message)
+			=> new(new { success = false, message }) { StatusCode = StatusCodes.Status403Forbidden };
 
 		/// <summary>表單檢查沒過：前端把訊息標在欄位下方，視窗與已填的內容都留著</summary>
 		public static IActionResult InvalidForm(this Controller controller)

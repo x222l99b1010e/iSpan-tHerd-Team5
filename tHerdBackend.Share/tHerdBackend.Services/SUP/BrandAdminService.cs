@@ -7,6 +7,7 @@ using tHerdBackend.Core.Interfaces.SUP;
 using tHerdBackend.Core.Utilities;
 using tHerdBackend.Core.Web_Datatables;
 using tHerdBackend.Infra.Models;
+using tHerdBackend.Services.Common.SYS;
 
 namespace tHerdBackend.Services.SUP
 {
@@ -109,6 +110,8 @@ namespace tHerdBackend.Services.SUP
 					ProductCount = b.ProdProducts.Count,
 					FavoriteCount = b.SupBrandFavorites.Count,
 					BannerUrl = b.Img.FileUrl,
+					LogoUrl = b.LogoImg.FileUrl,
+					SideImageUrl = b.SideImg.FileUrl,
 					Audit = new AuditInfoDto
 					{
 						CreatorId = b.Creator,
@@ -127,7 +130,7 @@ namespace tHerdBackend.Services.SUP
 
 		public async Task<BrandEditDto?> GetForEditAsync(int id, CancellationToken ct = default)
 		{
-			var brand = await _db.SupBrands.AsNoTracking().FirstOrDefaultAsync(b => b.BrandId == id, ct);
+			var brand = await _db.SupBrands.AsNoTracking().Include(b => b.LogoImg).Include(b => b.SideImg).FirstOrDefaultAsync(b => b.BrandId == id, ct);
 			return brand == null ? null : new BrandEditDto
 			{
 				BrandId = brand.BrandId,
@@ -135,6 +138,10 @@ namespace tHerdBackend.Services.SUP
 				BrandName = brand.BrandName,
 				BrandCode = brand.BrandCode,
 				SupplierId = brand.SupplierId,
+				LogoImgId = brand.LogoImgId,
+				LogoUrl = brand.LogoImg?.FileUrl,
+				SideImgId = brand.SideImgId,
+				SideImageUrl = brand.SideImg?.FileUrl,
 				IsFeatured = brand.IsFeatured,
 				IsActive = brand.IsActive
 			};
@@ -148,6 +155,7 @@ namespace tHerdBackend.Services.SUP
 
 			if (form.SupplierId != null && !await _db.SupSuppliers.AnyAsync(s => s.SupplierId == form.SupplierId, ct))
 				throw new UserFacingException("找不到這個供應商，請重新選擇", nameof(form.SupplierId));
+			await CheckImagesAsync(form, ct);
 
 			try
 			{
@@ -158,6 +166,8 @@ namespace tHerdBackend.Services.SUP
 						BrandName = name,
 						BrandCode = code,
 						SupplierId = form.SupplierId,
+						LogoImgId = form.LogoImgId,
+						SideImgId = form.SideImgId,
 						IsFeatured = form.IsFeatured,
 						IsActive = form.IsActive,
 						Creator = userId,
@@ -173,6 +183,8 @@ namespace tHerdBackend.Services.SUP
 						.SetProperty(b => b.BrandName, name)
 						.SetProperty(b => b.BrandCode, code)
 						.SetProperty(b => b.SupplierId, form.SupplierId)
+						.SetProperty(b => b.LogoImgId, form.LogoImgId)
+						.SetProperty(b => b.SideImgId, form.SideImgId)
 						.SetProperty(b => b.IsFeatured, form.IsFeatured)
 						.SetProperty(b => b.IsActive, form.IsActive)
 						.SetProperty(b => b.Reviser, userId)
@@ -183,6 +195,16 @@ namespace tHerdBackend.Services.SUP
 			{
 				throw new UserFacingException($"簡碼「{code}」已經有別的品牌使用", nameof(form.BrandCode));
 			}
+		}
+
+		/// <summary>只檢查這次換掉的圖片，沒有換的不管它現在的狀態</summary>
+		private async Task CheckImagesAsync(BrandEditDto form, CancellationToken ct)
+		{
+			var current = await _db.SupBrands.Where(b => b.BrandId == form.BrandId).Select(b => new { b.LogoImgId, b.SideImgId }).FirstOrDefaultAsync(ct);
+			if (form.LogoImgId is { } logo && logo != current?.LogoImgId && !await _db.SysAssetFiles.IsImageAsync(logo, ct))
+				throw new UserFacingException(AssetImages.NotImage, nameof(form.LogoImgId));
+			if (form.SideImgId is { } side && side != current?.SideImgId && !await _db.SysAssetFiles.IsImageAsync(side, ct))
+				throw new UserFacingException(AssetImages.NotImage, nameof(form.SideImgId));
 		}
 
 		public async Task SetActiveAsync(int id, bool isActive, int userId, CancellationToken ct = default)

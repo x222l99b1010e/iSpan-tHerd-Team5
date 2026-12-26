@@ -94,6 +94,20 @@ public partial class SupBrand
 
     public virtual SysAssetFile Img { get; set; }
 
+    /// <summary>
+    /// 品牌 Logo
+    /// </summary>
+    public int? LogoImgId { get; set; }
+
+    public virtual SysAssetFile LogoImg { get; set; }
+
+    /// <summary>
+    /// 品牌頁重點說明旁的圖片
+    /// </summary>
+    public int? SideImgId { get; set; }
+
+    public virtual SysAssetFile SideImg { get; set; }
+
     public virtual ICollection<OrdOrderAdjustment> OrdOrderAdjustments { get; set; } = new List<OrdOrderAdjustment>();
 
     public virtual ICollection<ProdProduct> ProdProducts { get; set; } = new List<ProdProduct>();

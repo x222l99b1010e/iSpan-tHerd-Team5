@@ -18,6 +18,10 @@ else
                     }
                     <button type="button" class="btn btn-sm btn-outline-danger" data-remove>刪除</button>
                 </span>
+                @if (schedule.FailReason != null)
+                {
+                    <span class="w-100 small text-muted">@schedule.FailReason</span>
+                }
             </li>
         }
     </ul>

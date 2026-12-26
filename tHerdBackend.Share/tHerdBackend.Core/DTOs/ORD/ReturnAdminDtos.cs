@@ -56,6 +56,9 @@ namespace tHerdBackend.Core.DTOs.ORD
 		/// <summary>退款結案時可以加回庫存的商品；沒有出貨或不是退款時是空的</summary>
 		public List<ReturnRestockRowDto> Restock { get; set; } = new();
 
+		/// <summary>補寄中的申請，核准時從哪些批號扣掉庫存</summary>
+		public List<ReturnReshipRowDto> Reshipped { get; set; } = new();
+
 		public bool CanReview => Status is ReturnStatuses.Pending or ReturnStatuses.Review;
 		public bool CanComplete => Status is ReturnStatuses.Refunding or ReturnStatuses.Reshipping;
 	}
@@ -71,10 +74,16 @@ namespace tHerdBackend.Core.DTOs.ORD
 
 		/// <summary>核准前是試算值，核准後是當時記下的金額</summary>
 		public decimal RefundUnitAmount { get; set; }
+
+		/// <summary>現在可以出貨的庫存，審核時才有</summary>
+		public int? SellableQty { get; set; }
 	}
 
 	/// <summary>退回來的一項商品，MaxQty 是最多可以加回庫存的件數</summary>
 	public record ReturnRestockRowDto(int OrderItemId, int SkuId, string ProductName, string? SpecCode, int MaxQty);
+
+	/// <summary>補寄的商品從哪個批號出庫</summary>
+	public record ReturnReshipRowDto(string ProductName, string? SpecCode, string BatchNumber, int Qty);
 
 	/// <summary>審核表單</summary>
 	public class ReturnReviewDto

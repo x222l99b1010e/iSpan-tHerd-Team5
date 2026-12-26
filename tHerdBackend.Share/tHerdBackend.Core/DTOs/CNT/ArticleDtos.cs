@@ -34,6 +34,9 @@ namespace tHerdBackend.Core.DTOs.CNT
 		public bool IsPaidContent { get; set; }
 		public decimal? Price { get; set; }
 
+		/// <summary>已經下架，只有買過的會員看得到</summary>
+		public bool IsArchived { get; set; }
+
 		/// <summary>免費文章，或這位會員買過了</summary>
 		public bool CanView { get; set; }
 
@@ -43,7 +46,7 @@ namespace tHerdBackend.Core.DTOs.CNT
 		/// <summary>還不能看全文時是空的</summary>
 		public List<ArticleContentDto> Blocks { get; set; } = [];
 
-		public List<TagInfoDto> Tags { get; set; } = [];
+		public List<ArticleTagDto> Tags { get; set; } = [];
 		public List<ArticleCardDto> Recommended { get; set; } = [];
 	}
 

@@ -1,15 +1,12 @@
 namespace tHerdBackend.Core.DTOs.CNT
 {
-	/// <summary>文章狀態與固定分類（CNT_Page.Status 存字串）</summary>
+	/// <summary>文章狀態（CNT_Page.Status 存字串）</summary>
 	public static class ArticleCodes
 	{
 		public const string Draft = "0";
 		public const string Published = "1";
 		public const string Archived = "2";
 		public const string Trashed = "9";
-
-		/// <summary>CNT_PageType 的「首頁」：至少要留一篇，也不能和一般文章互換分類</summary>
-		public const int HomeTypeId = 1000;
 
 		public static readonly IReadOnlyList<(string Value, string Text)> EditableStatuses =
 			[(Draft, "草稿"), (Published, "已發布"), (Archived, "已下架")];

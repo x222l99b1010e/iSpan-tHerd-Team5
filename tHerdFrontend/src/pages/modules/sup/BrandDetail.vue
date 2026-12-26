@@ -26,7 +26,7 @@
       <div v-if="showMore" id="brand-more" class="d-grid gap-4 mb-4">
         <BrandStats :brand="brand" />
         <BrandBlock v-for="block in brand.blocks" :key="`${block.type}-${block.contentId}`" :title="block.title" :content="block.content" />
-        <BrandHighlights v-if="brand.highlights.length" :highlights="brand.highlights" :images="brand.sideImages" :brand-name="brand.brandName" />
+        <BrandHighlights v-if="brand.highlights.length" :highlights="brand.highlights" :image-url="brand.sideImageUrl" :brand-name="brand.brandName" />
       </div>
 
       <ProductList

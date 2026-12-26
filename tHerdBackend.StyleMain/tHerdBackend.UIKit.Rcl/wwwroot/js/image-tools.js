@@ -2,6 +2,7 @@
 //   tHerd.images.pick({ moduleId, progId, excludeIds, single })  選圖片 → 選到的檔案陣列；取消為空陣列。single 只能選一張
 //   tHerd.images.upload({ moduleId, progId })            上傳   → 新檔案編號陣列；取消為空陣列
 //   tHerd.images.edit(fileId)                            圖片資訊 → 存檔後的 { altText }；取消為 null
+// tHerd.images.disableWarning(files) 停用前要先問的話，每個檔案要有 usages（用在哪裡）
 // tHerd.images.thumb(file) 產生縮圖，影片與其他檔案會換成對應的樣子
 // 表單裡只要一張圖片時用 Views/Shared/_ImageField，按鈕由這支腳本接手
 (function () {
@@ -327,6 +328,14 @@
     }
 
     // ---------- 圖片資訊 ----------
+    // 停用前要先問的話：列出用在哪裡，沒有地方在用時是空字串
+    function disableWarning(files) {
+        var used = files.filter(function (file) { return file.usages.length; });
+        if (!used.length) return '';
+        return used.map(function (file) { return (file.name ? '「' + file.name + '」' : '這個檔案') + '用在：' + file.usages.join('、'); }).join('\n')
+            + '\n停用後，前台的商品、評價、廣告、文章與品牌頁不再顯示，重新啟用就會恢復';
+    }
+
     function edit(fileId) {
         var altText = '';
         var saved = null;
@@ -334,7 +343,12 @@
             title: '圖片資訊',
             size: 'lg',
             url: root.dataset.formUrl + '?id=' + encodeURIComponent(fileId),
-            onSubmit: function (form) { altText = form.elements.AltText.value.trim(); },
+            onSubmit: function (form) {
+                altText = form.elements.AltText.value.trim();
+                var active = form.querySelector('[type="checkbox"][name="IsActive"]');
+                var warning = active.defaultChecked && !active.checked && disableWarning([{ usages: JSON.parse(form.dataset.usages) }]);
+                return !warning || tHerd.confirm({ text: warning, confirmText: '停用', danger: true });
+            },
             onSaved: function (result) {
                 saved = { altText: altText };
                 tHerd.done(result.message);
@@ -347,18 +361,27 @@
     }
 
     // 單張圖片欄位（_ImageField）：對話框是後來才載入的，所以在 document 上接
+    function setField(field, file) {
+        var input = field.querySelector('input');
+        input.value = file ? file.fileId : '';
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+        field.querySelector('.image-field-preview').replaceChildren(file ? thumb(file) : element('div', 'image-empty', '還沒有選圖片'));
+        var remove = field.querySelector('[data-image-remove]');
+        if (remove) remove.classList.toggle('d-none', !file);
+    }
+
     document.addEventListener('click', function (e) {
-        var button = e.target.closest('[data-image-pick]');
+        var button = e.target.closest('[data-image-pick], [data-image-remove]');
         if (!button) return;
         var field = button.closest('.image-field');
+        if (button.hasAttribute('data-image-remove')) {
+            setField(field, null);
+            return;
+        }
         pick({ moduleId: field.dataset.moduleId, progId: field.dataset.progId, single: true }).then(function (files) {
-            if (!files.length) return;
-            var input = field.querySelector('input');
-            input.value = files[0].fileId;
-            input.dispatchEvent(new Event('change', { bubbles: true }));
-            field.querySelector('.image-field-preview').replaceChildren(thumb(files[0]));
+            if (files.length) setField(field, files[0]);
         });
     });
 
-    tHerd.images = { pick: pick, upload: upload, edit: edit, thumb: thumb, nameOf: nameOf };
+    tHerd.images = { pick: pick, upload: upload, edit: edit, disableWarning: disableWarning, thumb: thumb, nameOf: nameOf };
 })();

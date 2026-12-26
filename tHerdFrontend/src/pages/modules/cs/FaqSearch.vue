@@ -66,7 +66,7 @@ import FaqSearchBox from '@/components/modules/cs/FaqSearchBox.vue'
 
 const QUICK_ACTIONS = [
   { text: '追蹤我的訂單', icon: 'bi-truck', to: '/orders' },
-  { text: '修改或取消訂單', icon: 'bi-receipt', to: '/orders' },
+  { text: '修改或取消訂單', icon: 'bi-receipt', to: { name: 'FaqSearch', query: { q: '取消訂單' } } },
   { text: '忘記密碼', icon: 'bi-lock', to: { name: 'userforgot' } },
   { text: '我的客服紀錄', icon: 'bi-chat-left-text', to: { name: 'TicketList' } },
 ]

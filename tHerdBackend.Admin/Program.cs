@@ -51,9 +51,10 @@ namespace tHerdBackend.Admin
 
 			builder.Services.AddMemoryCache();
 
-			// 背景服務：執行到期的文章排程、取消超過期限沒有付款的訂單
+			// 背景服務：執行到期的文章排程、取消超過期限沒有付款的訂單、會員等級到期後重算
 			builder.Services.AddHostedService<tHerdBackend.Services.CNT.ArticleScheduleWorker>();
 			builder.Services.AddHostedService<tHerdBackend.Services.ORD.UnpaidOrderWorker>();
+			builder.Services.AddHostedService<tHerdBackend.Services.USER.MemberRankWorker>();
 
             // 註冊資料存取 (Infrastructure: Dapper + EF Core)
             builder.Services.AddFlexInfra(dataConnection);
@@ -72,8 +73,8 @@ namespace tHerdBackend.Admin
 				options.Password.RequiredLength = 8;
 				options.Password.RequiredUniqueChars = 1;
 
-				options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
-				options.Lockout.MaxFailedAccessAttempts = 3;
+				options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+				options.Lockout.MaxFailedAccessAttempts = 5;
 				options.Lockout.AllowedForNewUsers = true;
 
 				options.User.AllowedUserNameCharacters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._@+";
@@ -86,10 +87,9 @@ namespace tHerdBackend.Admin
 				options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
 				// 前台用 JWT、不會呼叫後台；用 Lax 讓別的網站送來的 POST 不會帶上後台登入狀態
 				options.Cookie.SameSite = SameSiteMode.Lax;
-				options.ExpireTimeSpan = TimeSpan.FromDays(14);
 				options.LoginPath = "/Identity/Account/AdminLogin";
 				options.AccessDeniedPath = "/Identity/Account/AccessDenied";
-				options.SlidingExpiration = true;
+				StaffSession.Apply(options);
 			});
 
 			// 停用、改角色、改密碼時會更新 SecurityStamp；每分鐘比對一次，讓已登入的 cookie 盡快失效（預設 30 分鐘）
@@ -123,6 +123,7 @@ namespace tHerdBackend.Admin
 					.RequireAssertion(ctx => RoleNames.IsStaff(ctx.User.FindAll(ClaimTypes.Role).Select(r => r.Value)))
 					.Build();
 				options.Filters.Add(new AuthorizeFilter(policy));
+				options.Filters.Add<HandedPasswordFilter>();
 				// 進模組要有該模組的權限（角色與權限頁的設定）；超級管理員不受限
 				options.Filters.Add<ModuleAccessFilter>();
 				options.Filters.Add<UserFacingExceptionFilter>();

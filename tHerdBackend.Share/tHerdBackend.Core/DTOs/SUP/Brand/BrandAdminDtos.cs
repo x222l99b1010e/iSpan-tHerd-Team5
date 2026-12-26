@@ -70,6 +70,8 @@ namespace tHerdBackend.Core.DTOs.SUP.Brand
 		public int ProductCount { get; set; }
 		public int FavoriteCount { get; set; }
 		public string? BannerUrl { get; set; }
+		public string? LogoUrl { get; set; }
+		public string? SideImageUrl { get; set; }
 		public AuditInfoDto Audit { get; set; } = new();
 	}
 
@@ -94,6 +96,13 @@ namespace tHerdBackend.Core.DTOs.SUP.Brand
 
 		[Display(Name = "供應商")]
 		public int? SupplierId { get; set; }
+
+		public int? LogoImgId { get; set; }
+		public string? LogoUrl { get; set; }
+
+		/// <summary>品牌頁重點說明旁的圖片</summary>
+		public int? SideImgId { get; set; }
+		public string? SideImageUrl { get; set; }
 
 		[Display(Name = "精選品牌")]
 		public bool IsFeatured { get; set; }

@@ -50,6 +50,9 @@ namespace tHerdBackend.Core.DTOs.CNT
 	{
 		public const int MaxTags = 20;
 
+		/// <summary>沒有設定試閱字數的付費文章，試閱幾個字</summary>
+		public const int DefaultPreviewLength = 200;
+
 		/// <summary>0 是新增</summary>
 		public int PageId { get; set; }
 
@@ -69,24 +72,34 @@ namespace tHerdBackend.Core.DTOs.CNT
 
 		[Display(Name = "標籤")]
 		public List<int> TagIds { get; set; } = new();
+
+		/// <summary>付費設定只在編輯頁，新文章一律先是免費</summary>
+		[Display(Name = "閱讀權限")]
+		public bool IsPaid { get; set; }
+
+		/// <summary>付費才需要。LINE Pay 只收整數</summary>
+		[Display(Name = "價格")]
+		[Range(1, 100_000, ErrorMessage = "請填 1 到 100,000 的整數")]
+		public int? Price { get; set; }
+
+		/// <summary>付費才需要。空的是 <see cref="DefaultPreviewLength"/></summary>
+		[Display(Name = "試閱字數")]
+		[Range(0, 1000, ErrorMessage = "請填 0 到 1,000 的整數")]
+		public int? PreviewLength { get; set; }
 	}
 
 	/// <summary>新增視窗與編輯頁共用：基本資料、選項，加上只供查看的資訊</summary>
 	public class ArticleFormDto : ArticleEditDto
 	{
-		/// <summary>可以選的分類，不含「首頁」</summary>
 		public List<ArticleTypeDto> Types { get; set; } = new();
 
 		/// <summary>啟用中的標籤，加上這篇文章已經選用的（可能已停用）</summary>
 		public List<ArticleTagOptionDto> Tags { get; set; } = new();
 
-		public decimal? Price { get; set; }
 		public int Buyers { get; set; }
 		public DateTime? PublishedDate { get; set; }
 		public DateTime CreatedDate { get; set; }
 		public DateTime? RevisedDate { get; set; }
-
-		public bool IsHome => PageTypeId == ArticleCodes.HomeTypeId;
 	}
 
 	/// <summary>一篇文章的內容區塊，網址與 HTML 都已經過濾，可以直接顯示</summary>
@@ -97,8 +110,14 @@ namespace tHerdBackend.Core.DTOs.CNT
 		public string? Html { get; set; }
 		public string? ImageUrl { get; set; }
 		public string? ImageAlt { get; set; }
+
+		/// <summary>用到的圖片有停用或刪除的，前台不會顯示那一張</summary>
+		public bool HasHiddenImage { get; set; }
 		public string? LinkText { get; set; }
 		public string? LinkUrl { get; set; }
+
+		/// <summary>按鈕按下去要開的網址：站內路徑會接上前台的網址。沒有設定前台網址時是 null，不能點</summary>
+		public string? LinkHref { get; set; }
 	}
 
 	/// <summary>預覽視窗：標題與全部內容</summary>

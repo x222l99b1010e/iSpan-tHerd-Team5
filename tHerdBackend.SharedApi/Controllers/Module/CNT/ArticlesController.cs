@@ -27,8 +27,10 @@ namespace tHerdBackend.SharedApi.Controllers.Module.CNT
 
 		[HttpGet("{id:int}")]
 		public async Task<IActionResult> Find(int id, [FromServices] ICurrentUserService user, CancellationToken ct)
-			=> await _articles.FindAsync(id, user.TryGetUserNumberId(), ct) is { } article
-				? Ok(ApiResponse<ArticleViewDto>.Ok(article))
-				: NotFound(ApiResponse<ArticleViewDto>.Fail("這篇文章不存在或已經下架"));
+		{
+			var member = user.TryGetUserNumberId();
+			if (await _articles.FindAsync(id, member, ct) is { } article) return Ok(ApiResponse<ArticleViewDto>.Ok(article));
+			return NotFound(ApiResponse<ArticleViewDto>.Fail("這篇文章不存在或已經下架" + (member == null ? "。如果您買過這篇文章，請先登入" : "")));
+		}
 	}
 }

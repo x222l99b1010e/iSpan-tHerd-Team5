@@ -76,6 +76,11 @@ public partial class MktCoupon
     public int UserLimit { get; set; }
 
     /// <summary>
+    /// 每人可領取上限是否每年重新計算
+    /// </summary>
+    public bool IsYearly { get; set; }
+
+    /// <summary>
     /// 有效時長（小時）
     /// </summary>
     public int ValidHours { get; set; }
@@ -104,4 +109,6 @@ public partial class MktCoupon
     public virtual MktCouponRule Rule { get; set; }
 
     public virtual ICollection<UserCouponWallet> UserCouponWallets { get; set; } = new List<UserCouponWallet>();
+
+    public virtual ICollection<UserMemberRank> MemberRanks { get; set; } = new List<UserMemberRank>();
 }

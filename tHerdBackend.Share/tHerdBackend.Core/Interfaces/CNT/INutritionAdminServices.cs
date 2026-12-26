@@ -20,10 +20,14 @@ namespace tHerdBackend.Core.Interfaces.CNT
 		/// <summary>只存基本資料。Errors 有內容時沒有存檔；Version 是存檔後的新版本</summary>
 		Task<(int SampleId, string? Version, List<FieldError> Errors)> SaveAsync(FoodEditDto form, CancellationToken ct = default);
 
-		/// <summary>一次存多筆改過的數值，任何一筆不合格就整批不存。回傳真的有變動的筆數</summary>
-		Task<int> SaveValuesAsync(int id, IReadOnlyCollection<FoodValueEditDto> values, CancellationToken ct = default);
+		/// <summary>
+		/// 一次存多筆改過的數值，任何一筆不合格就整批不存。Changed 是真的有變動的筆數。
+		/// Warnings 有內容時整批沒有存，管理者看過提醒後用 confirmed 再存一次
+		/// </summary>
+		Task<(int Changed, List<string> Warnings)> SaveValuesAsync(int id, IReadOnlyCollection<FoodValueEditDto> values, bool confirmed, CancellationToken ct = default);
 
-		Task AddValueAsync(int id, FoodValueEditDto value, CancellationToken ct = default);
+		/// <summary>回傳提醒；有內容時沒有加入，管理者看過後用 confirmed 再加一次</summary>
+		Task<List<string>> AddValueAsync(int id, FoodValueEditDto value, bool confirmed, CancellationToken ct = default);
 		Task DeleteValueAsync(int id, long measurementId, CancellationToken ct = default);
 
 		/// <summary>連同它的營養數值一起刪除</summary>

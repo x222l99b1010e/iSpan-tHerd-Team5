@@ -25,6 +25,15 @@ namespace tHerdBackend.Core.DTOs.MKT
 
 		/// <summary>已經領到上限</summary>
 		public bool IsReceived { get; set; }
+
+		/// <summary>限定哪些會員等級才能領；沒有限定時是空的。領到之後不再限制，券夾不會填</summary>
+		public List<string> RankNames { get; set; } = [];
+	}
+
+	/// <summary>限定會員等級的券</summary>
+	public class RankOfferDto : MemberCouponDto
+	{
+		public List<string> RankIds { get; set; } = [];
 	}
 
 	/// <summary>券夾裡的一張券</summary>

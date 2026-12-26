@@ -6,17 +6,14 @@ namespace tHerdBackend.Core.DTOs.SYS
 	/// </summary>
 	public static class AssetFolders
 	{
+		public const string Avatar = "USER/Avatar";
+
 		private static readonly string[] InUse =
 		[
-			"CNT/PageBlocks", "CS/Ticket", "MKT/Ad", "PROD/Products", "SUP/Accordion", "SUP/Article", "SUP/Banner", "SUP/Logo", "USER/Avatar"
+			"CNT/PageBlocks", "CS/Ticket", "MKT/Ad", "PROD/Products", "SUP/Accordion", "SUP/Article", "SUP/Banner", "SUP/Logo", Avatar
 		];
-
-		/// <summary>前台用替代文字比對品牌名稱來找圖的資料夾</summary>
-		private static readonly string[] BrandImages = ["SUP/Accordion", "SUP/Logo"];
 
 		public static bool IsInUse(string path)
 			=> InUse.Any(folder => folder.Equals(path, StringComparison.OrdinalIgnoreCase) || folder.StartsWith(path + "/", StringComparison.OrdinalIgnoreCase));
-
-		public static bool IsBrandImages(string path) => BrandImages.Contains(path, StringComparer.OrdinalIgnoreCase);
 	}
 }

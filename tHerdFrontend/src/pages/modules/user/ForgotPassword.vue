@@ -1,7 +1,8 @@
 <template>
   <AuthCard title="忘記密碼" intro="輸入註冊時用的電子郵件，我們會寄一個連結讓您設定新密碼">
     <form @submit.prevent="mail.send(email)">
-      <div class="form-floating">
+      <div>
+        <label class="form-label" for="forgot-email">電子郵件</label>
         <input
           id="forgot-email"
           v-model.trim="email"
@@ -12,7 +13,6 @@
           required
           :disabled="mail.busy.value"
         />
-        <label for="forgot-email">電子郵件</label>
       </div>
       <div v-if="mail.sentTo.value" class="alert alert-success mt-3 mb-0">
         如果 <strong>{{ mail.sentTo.value }}</strong> 有註冊過，幾分鐘內會收到信，請按信裡的連結設定新密碼，連結一天內有效。

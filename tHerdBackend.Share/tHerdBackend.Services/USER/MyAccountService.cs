@@ -63,8 +63,29 @@ namespace tHerdBackend.Services.USER
 		{
 			var user = await FindMeAsync();
 			AccountEditor.Ensure(await _users.ChangePasswordAsync(user, form.OldPassword!, form.NewPassword!));
+			await FinishPasswordChangeAsync(user);
+		}
 
-			// 前後台共用帳號：前台的 refresh token 一起撤銷；後台這次的登入換成新的 SecurityStamp
+		public async Task<bool> HasHandedPasswordAsync() => await _users.HasHandedPasswordAsync(await FindMeAsync());
+
+		public async Task<bool> ReplaceHandedPasswordAsync(string newPassword)
+		{
+			var user = await FindMeAsync();
+			// 不用輸入舊密碼就能換，所以只開放給還在用管理員給的密碼的人
+			if (!await _users.HasHandedPasswordAsync(user)) return false;
+			if (await _users.CheckPasswordAsync(user, newPassword))
+				throw new UserFacingException("新密碼不能和管理員給的一樣，請換一組", nameof(NewPasswordDto.NewPassword));
+
+			var token = await _users.GeneratePasswordResetTokenAsync(user);
+			AccountEditor.Ensure(await _users.ResetPasswordAsync(user, token, newPassword));
+			await FinishPasswordChangeAsync(user);
+			return true;
+		}
+
+		/// <summary>前後台共用帳號：前台的 refresh token 一起撤銷；後台這次的登入換成新的 SecurityStamp</summary>
+		private async Task FinishPasswordChangeAsync(ApplicationUser user)
+		{
+			await _users.ClearHandedPasswordAsync(user);
 			await _refreshTokens.RevokeAllForUserAsync(user.Id, "password changed");
 			await _signIn.RefreshSignInAsync(user);
 		}

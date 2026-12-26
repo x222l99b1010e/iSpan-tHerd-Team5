@@ -50,7 +50,11 @@ namespace tHerdBackend.Core.Interfaces.USER
 	public interface IRoleAdminService
 	{
 		Task<(int Total, int Filtered, List<RoleRowDto> Rows)> GetListAsync(ListQuery list, CancellationToken ct = default);
+		Task<RoleEditDto?> GetFormAsync(string? id, CancellationToken ct = default);
 		Task CreateAsync(RoleEditDto form);
+
+		/// <summary>建立後只能改描述，名稱不能改</summary>
+		Task UpdateDescriptionAsync(RoleEditDto form);
 		Task DeleteAsync(string? id, CancellationToken ct = default);
 		Task<RoleModulesDto?> GetModulesAsync(string? id, CancellationToken ct = default);
 		Task SaveModulesAsync(RoleModulesDto form, CancellationToken ct = default);
@@ -62,5 +66,11 @@ namespace tHerdBackend.Core.Interfaces.USER
 		Task<MyProfileDto?> GetProfileAsync(CancellationToken ct = default);
 		Task UpdateProfileAsync(MyProfileDto form);
 		Task ChangePasswordAsync(MyPasswordDto form);
+
+		/// <summary>現在的密碼是不是管理員給的</summary>
+		Task<bool> HasHandedPasswordAsync();
+
+		/// <summary>把管理員給的密碼換成自己的；已經換過時不做任何事，回傳 false</summary>
+		Task<bool> ReplaceHandedPasswordAsync(string newPassword);
 	}
 }

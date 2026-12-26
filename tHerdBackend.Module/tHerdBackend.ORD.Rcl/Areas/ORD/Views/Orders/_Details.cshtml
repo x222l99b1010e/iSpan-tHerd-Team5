@@ -39,6 +39,33 @@
     </dl>
     <h6 class="dialog-section">商品</h6>
     <partial name="_OrderItems" model="Model" />
+    @if (Model.PaymentChanges.Count > 0)
+    {
+        <h6 class="dialog-section" data-help="付款狀態每次修改都會記下來，會員看不到。修改人是「系統自動」的，是收到綠界通知改的。">付款狀態紀錄</h6>
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>時間</th>
+                        <th>付款狀態</th>
+                        <th>修改人</th>
+                        <th>原因</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var change in Model.PaymentChanges)
+                    {
+                        <tr>
+                            <td class="text-nowrap">@change.CreatedDate.ToString("yyyy/MM/dd HH:mm")</td>
+                            <td class="text-nowrap">@change.FromText → @change.ToText</td>
+                            <td class="text-nowrap">@change.By</td>
+                            <td class="text-prewrap">@(change.Reason ?? "－")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
 </div>
 <div class="modal-footer">
     <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">關閉</button>

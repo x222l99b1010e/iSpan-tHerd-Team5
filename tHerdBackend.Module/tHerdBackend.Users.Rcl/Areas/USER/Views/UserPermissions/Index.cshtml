@@ -18,7 +18,7 @@
                     <th>描述</th>
                     <th>建立時間</th>
                     <th data-help="這個角色能進幾個模組。0 個的角色登入後什麼都不能用，請按「設定模組」勾選。超級管理員不受限制，永遠可以用全部模組。">授權模組數</th>
-                    <th>操作</th>
+                    <th data-help="超級管理員是系統角色，只能修改描述，不能刪除，也不用設定模組。">操作</th>
                 </tr>
             </thead>
         </table>
@@ -34,7 +34,8 @@
                 modules: '@Url.Action("Modules")',
                 remove: '@Url.Action("Delete")'
             };
-            const buttons = tHerd.cell.buttons([{ action: 'modules', text: '設定模組', icon: 'sliders', kind: 'primary' }, 'remove']);
+            const buttons = tHerd.cell.buttons(['edit', { action: 'modules', text: '設定模組', icon: 'sliders', kind: 'primary' }, 'remove']);
+            const superAdminButtons = tHerd.cell.buttons(['edit']);
 
             const table = $('#roleTable').DataTable(Object.assign({
                 serverSide: true,
@@ -43,12 +44,12 @@
                 order: [[2, 'desc']],
                 columns: [
                     { data: 'name', render: tHerd.cell.text },
-                    { data: 'description', render: tHerd.cell.text },
+                    { data: 'description', className: 'cell-wrap', render: tHerd.cell.text },
                     { data: 'createdDate', render: tHerd.cell.dateTime },
                     { data: 'moduleCount', orderable: false, render: (count, type, row) => row.isSuperAdmin ? '全部' : count },
                     {
                         data: null, orderable: false,
-                        render: (value, type, row) => row.isSuperAdmin ? '<span class="text-muted">系統角色，權限固定</span>' : buttons(value, type)
+                        render: (value, type, row) => (row.isSuperAdmin ? superAdminButtons : buttons)(value, type)
                     }
                 ]
             }, tHerd.listState('#roleTable')));
@@ -61,6 +62,7 @@
             $('#btnCreate').on('click', () => tHerd.dialog({ title: '新增角色', url: url.form, onSaved: refresh }));
 
             tHerd.rowActions('#roleTable', {
+                edit: row => tHerd.dialog({ title: `編輯角色：${row.name}`, url: `${url.form}?id=${encodeURIComponent(row.id)}`, onSaved: refresh }),
                 modules: row => tHerd.dialog({ title: `設定模組：${row.name}`, url: `${url.modules}?id=${encodeURIComponent(row.id)}`, size: 'lg', onSaved: refresh }),
                 remove: async (row, button) => {
                     const ok = await tHerd.confirm({ text: `刪除角色「${row.name}」？刪除後無法復原`, confirmText: '刪除', danger: true });

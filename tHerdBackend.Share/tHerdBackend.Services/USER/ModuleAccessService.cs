@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Primitives;
+using System.Security.Claims;
+using tHerdBackend.Core.Abstractions.Security;
 using tHerdBackend.Core.Interfaces.SYS;
 using tHerdBackend.Infra.Models;
 
@@ -36,10 +38,11 @@ namespace tHerdBackend.Services.USER
 			old.Dispose();
 		}
 
-		/// <summary>這些角色合起來可以使用的模組代碼</summary>
-		public async Task<IReadOnlySet<string>> GetModulesAsync(IEnumerable<string> roleNames)
+		/// <summary>這個人的所有角色合起來可以使用的模組代碼；null 是不受限（超級管理員）</summary>
+		public async Task<IReadOnlySet<string>?> GetModulesAsync(ClaimsPrincipal user)
 		{
-			var names = roleNames.Where(n => !string.IsNullOrWhiteSpace(n)).Distinct().OrderBy(n => n, StringComparer.Ordinal).ToList();
+			var names = user.FindAll(ClaimTypes.Role).Select(c => c.Value).Where(n => !string.IsNullOrWhiteSpace(n)).Distinct().OrderBy(n => n, StringComparer.Ordinal).ToList();
+			if (names.Contains(RoleNames.SuperAdmin)) return null;
 			if (names.Count == 0) return new HashSet<string>();
 
 			var key = "module-access:" + string.Join("|", names);

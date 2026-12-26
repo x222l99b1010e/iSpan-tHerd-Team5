@@ -50,11 +50,11 @@ namespace tHerdBackend.Services.ORD
 			{
 				if (!skus.TryGetValue(item.SkuId, out var sku))
 				{
-					result.Items.Add(new PricedItem(item.SkuId, 0, "", item.Quantity, 0, "商品不存在"));
+					result.Items.Add(new PricedItem(item.SkuId, 0, "", 0, item.Quantity, 0, "商品不存在"));
 					continue;
 				}
 				var problem = sku.WhyNot(item.Quantity);
-				result.Items.Add(new PricedItem(sku.SkuId, sku.ProductId, sku.ProductName, item.Quantity, sku.Price, problem));
+				result.Items.Add(new PricedItem(sku.SkuId, sku.ProductId, sku.ProductName, sku.BrandId, item.Quantity, sku.Price, problem));
 				if (problem == null) sellable.Add((sku, item.Quantity));
 			}
 			// 不能買的商品不算錢，和畫面上灰掉的項目一致
@@ -63,14 +63,10 @@ namespace tHerdBackend.Services.ORD
 			result.Subtotal = sellable.Sum(x => x.Sku.Price * x.Qty);
 			await ApplyDiscountAsync(result, sellable, userNumberId, couponCode?.Trim(), ct);
 
-			// 滿額免運看折扣前的小計
-			if (result.Subtotal < FreeShippingThreshold)
-			{
-				var grams = sellable.Sum(x => x.Sku.WeightGrams * x.Qty);
-				var (fee, error) = await _rates.GetFeeAsync(grams / 1000m, logisticsId ?? DefaultLogisticsId, ct);
-				result.ShippingFee = fee;
-				result.ShippingError = error;
-			}
+			// 滿額免運看折扣前的小計。免運的訂單也要檢查這家物流能不能寄
+			var (fee, error) = await _rates.GetFeeAsync(SkuSale.Kilograms(sellable), logisticsId ?? DefaultLogisticsId, ct);
+			result.ShippingFee = result.Subtotal < FreeShippingThreshold ? fee : 0;
+			result.ShippingError = error;
 			return result;
 		}
 

@@ -13,10 +13,6 @@ namespace tHerdBackend.Infra.Repository.SUP
 {
 	public class BrandCatalogRepository : BaseRepository, IBrandCatalogRepository
 	{
-		// 品牌的 Logo 與品牌頁側邊圖沒有自己的欄位，是放在這兩個資料夾、用替代文字對應品牌名稱
-		private const int LogoFolderId = 56;
-		private const int SideImageFolderId = 8;
-
 		private const string OtherLetters = "0-9";
 
 		public BrandCatalogRepository(ISqlConnectionFactory factory, tHerdDBContext db) : base(factory, db)
@@ -31,20 +27,16 @@ namespace tHerdBackend.Infra.Repository.SUP
 				{
 					BrandId = b.BrandId,
 					BrandName = b.BrandName,
-					LogoUrl = _db.SysAssetFiles
-						.Where(f => f.FolderId == LogoFolderId && f.IsActive && !f.IsDeleted && f.AltText == b.BrandName)
-						.OrderByDescending(f => f.CreatedDate).Select(f => f.FileUrl).FirstOrDefault()
+					LogoUrl = b.LogoImg != null && b.LogoImg.IsActive && !b.LogoImg.IsDeleted ? b.LogoImg.FileUrl : null
 				})
 				.ToListAsync(ct);
 
 		public async Task<List<BrandCardDto>> GetTopSellingAsync(int top, CancellationToken ct = default)
 		{
 			const string sql = $@"
-SELECT TOP (@Top) b.BrandId, b.BrandName,
-       (SELECT TOP (1) f.FileUrl FROM SYS_AssetFile f
-         WHERE f.FolderId = @LogoFolderId AND f.IsActive = 1 AND f.IsDeleted = 0 AND f.AltText = b.BrandName
-         ORDER BY f.CreatedDate DESC) AS LogoUrl
+SELECT TOP (@Top) b.BrandId, b.BrandName, logo.FileUrl AS LogoUrl
   FROM SUP_Brand b
+  LEFT JOIN SYS_AssetFile logo ON logo.FileId = b.LogoImgId AND logo.IsActive = 1 AND logo.IsDeleted = 0
   JOIN (SELECT p.BrandId, SUM(sold.RecentQty) AS RecentQty, SUM(sold.TotalQty) AS TotalQty
           FROM PROD_Product p
           JOIN ({SalesRanking.SoldByProduct}) sold ON sold.ProductId = p.ProductId
@@ -55,7 +47,6 @@ SELECT TOP (@Top) b.BrandId, b.BrandName,
 
 			var parameters = new DynamicParameters(SalesRanking.Parameters(TaiwanTime.Now));
 			parameters.Add("Top", top);
-			parameters.Add("LogoFolderId", LogoFolderId);
 
 			var (conn, tx, needDispose) = await DbConnectionHelper.GetConnectionAsync(_db, _factory, ct);
 			try
@@ -104,6 +95,7 @@ SELECT TOP (@Top) b.BrandId, b.BrandName,
 						BrandId = b.BrandId,
 						BrandName = b.BrandName,
 						BannerUrl = b.Img != null && b.Img.IsActive && !b.Img.IsDeleted ? b.Img.FileUrl : null,
+						SideImageUrl = b.SideImg != null && b.SideImg.IsActive && !b.SideImg.IsDeleted ? b.SideImg.FileUrl : null,
 						ProductCount = b.ProdProducts.Count(p => p.IsPublished),
 						SoldQty = _db.OrdOrderItems.Where(i => i.Product.BrandId == b.BrandId && i.Order.PaymentStatus == PaymentStatuses.Paid).Sum(i => i.Qty),
 						FavoriteCount = b.SupBrandFavorites.Count,
@@ -118,14 +110,6 @@ SELECT TOP (@Top) b.BrandId, b.BrandName,
 			if (page.DiscountRate != null) page.DiscountEnd = brand.EndDate;
 
 			page.Buttons = await GetButtonsAsync(brandId, ct);
-
-			// 有些圖片的替代文字是從檔名來的，檔名不能有單引號，被換成了底線
-			var altTexts = new[] { page.BrandName, page.BrandName.Replace('\'', '_') };
-			page.SideImages = await _db.SysAssetFiles.AsNoTracking()
-				.Where(f => f.FolderId == SideImageFolderId && f.IsActive && !f.IsDeleted && altTexts.Contains(f.AltText))
-				.OrderBy(f => f.CreatedDate)
-				.Select(f => f.FileUrl)
-				.ToListAsync(ct);
 			return page;
 		}
 

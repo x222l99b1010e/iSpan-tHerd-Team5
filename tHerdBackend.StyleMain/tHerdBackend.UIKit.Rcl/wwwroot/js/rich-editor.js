@@ -26,7 +26,10 @@
         return tinymce.init({
             target: textarea,
             height: o.height || 420,
-            language: 'zh_TW',
+            // 用開放原始碼授權（GPL）的版本，沒有設定時編輯器會停用
+            license_key: 'gpl',
+            // 語言檔由 _RichEditor 載入，代碼要和檔案裡的一樣
+            language: 'zh-TW',
             branding: false,
             promotion: false,
             elementpath: false,

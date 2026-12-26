@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using tHerdBackend.Core.DTOs.CNT;
 using tHerdBackend.Core.DTOs.Common;
 using tHerdBackend.Infra.Models;
+using tHerdBackend.Services.Common.SYS;
 
 namespace tHerdBackend.Services.CNT
 {
@@ -16,7 +17,6 @@ namespace tHerdBackend.Services.CNT
 
 		// 清單只要開頭幾十個字，不用把整段內容讀出來；HTML 標籤很佔字數，所以多讀一些
 		private const int ExcerptSourceLength = 4000;
-		private const int DefaultPreviewLength = 200;
 
 		private readonly tHerdDBContext _db;
 
@@ -24,10 +24,14 @@ namespace tHerdBackend.Services.CNT
 
 		private IQueryable<CntPage> Published => _db.CntPages.AsNoTracking().Where(p => !p.IsDeleted && p.Status == ArticleCodes.Published);
 
+		/// <summary>這位會員打得開的文章：發布中的，加上他買過而已經下架的</summary>
+		private IQueryable<CntPage> ReadableBy(int? userNumberId) => _db.CntPages.AsNoTracking().Where(p => !p.IsDeleted
+			&& (p.Status == ArticleCodes.Published
+				|| (p.Status == ArticleCodes.Archived && userNumberId != null && p.CntPurchases.Any(b => b.UserNumberId == userNumberId && b.IsPaid))));
+
 		/// <summary>有文章的分類與篇數</summary>
 		public Task<List<ArticleCategoryDto>> GetCategoriesAsync(CancellationToken ct = default)
 			=> _db.CntPageTypes.AsNoTracking()
-				.Where(t => t.PageTypeId != ArticleCodes.HomeTypeId)
 				.OrderBy(t => t.PageTypeId)
 				.Select(t => new ArticleCategoryDto
 				{
@@ -42,7 +46,7 @@ namespace tHerdBackend.Services.CNT
 		public async Task<PagedResult<ArticleCardDto>> SearchAsync(int? categoryId, string? keyword, int page, int pageSize, CancellationToken ct = default)
 		{
 			pageSize = Math.Clamp(pageSize, 1, MaxPageSize);
-			var articles = Published.Where(p => p.PageTypeId != ArticleCodes.HomeTypeId);
+			var articles = Published;
 			if (categoryId is { } type) articles = articles.Where(p => p.PageTypeId == type);
 
 			keyword = keyword?.Trim();
@@ -58,10 +62,10 @@ namespace tHerdBackend.Services.CNT
 			return new(rows.Select(ToCard), total, page, pageSize);
 		}
 
-		/// <summary>一篇文章與三篇推薦文章；沒有發布或不存在是 null</summary>
+		/// <summary>一篇文章與三篇推薦文章；不存在或這位會員不能看是 null</summary>
 		public async Task<ArticleViewDto?> FindAsync(int pageId, int? userNumberId, CancellationToken ct = default)
 		{
-			var found = await Published.Where(p => p.PageId == pageId).Select(p => new
+			var found = await ReadableBy(userNumberId).Where(p => p.PageId == pageId).Select(p => new
 			{
 				p.PageTypeId,
 				p.PreviewLength,
@@ -74,8 +78,14 @@ namespace tHerdBackend.Services.CNT
 					PublishedDate = p.PublishedDate,
 					IsPaidContent = p.IsPaidContent,
 					Price = p.Price,
+					IsArchived = p.Status == ArticleCodes.Archived,
 					Tags = p.CntPageTags.Where(t => t.Tag.IsActive).OrderBy(t => t.Tag.TagName)
-						.Select(t => new TagInfoDto { TagId = t.TagId, TagName = t.Tag.TagName }).ToList()
+						.Select(t => new ArticleTagDto
+						{
+							TagId = t.TagId,
+							TagName = t.Tag.TagName,
+							HasProducts = t.Tag.CntProductTags.Any(x => x.IsVisible && !x.IsDeleted && x.Product.IsPublished)
+						}).ToList()
 				}
 			}).FirstOrDefaultAsync(ct);
 			if (found == null) return null;
@@ -84,19 +94,22 @@ namespace tHerdBackend.Services.CNT
 			article.CanView = !article.IsPaidContent || found.HasPurchased;
 
 			var blocks = await _db.CntPageBlocks.AsNoTracking()
-				.Where(b => b.PageId == pageId && b.Content != null && b.Content != "")
+				.Where(b => b.PageId == pageId && b.Content != null && b.Content != "" && (b.Img == null || (b.Img.IsActive && !b.Img.IsDeleted)))
 				.OrderBy(b => b.OrderSeq).ThenBy(b => b.PageBlockId)
 				.Select(b => new ArticleContentDto { Type = b.BlockType, Content = b.Content })
 				.ToListAsync(ct);
 			if (article.CanView)
 			{
 				foreach (var block in blocks) block.Content = CntBlockContent.ToSafeContent(block.Type, block.Content);
+				var texts = blocks.Where(b => b.Type == BlockCodes.RichText).ToList();
+				var hidden = await _db.SysAssetFiles.HiddenInAsync(texts.Select(b => b.Content), ct);
+				foreach (var text in texts) text.Content = AssetImages.Without(text.Content, hidden);
 				article.Blocks = blocks.Where(b => b.Content.Length > 0).ToList();
 			}
 			else
 			{
-				article.Preview = CntBlockContent.Excerpt(blocks.Where(b => b.Type == BlockCodes.RichText).Select(b => b.Content),
-					found.PreviewLength ?? DefaultPreviewLength);
+				article.Preview = CntBlockContent.Preview(blocks.Where(b => b.Type == BlockCodes.RichText).Select(b => b.Content),
+					found.PreviewLength ?? ArticleEditDto.DefaultPreviewLength);
 			}
 
 			article.Recommended = await RecommendAsync(pageId, found.PageTypeId, article.Tags.Select(t => t.TagId).ToList(), ct);
@@ -107,7 +120,7 @@ namespace tHerdBackend.Services.CNT
 		private async Task<List<ArticleCardDto>> RecommendAsync(int pageId, int typeId, List<int> tagIds, CancellationToken ct)
 		{
 			var rows = await Published
-				.Where(p => p.PageId != pageId && p.PageTypeId != ArticleCodes.HomeTypeId)
+				.Where(p => p.PageId != pageId)
 				.OrderByDescending(p => p.CntPageTags.Count(t => tagIds.Contains(t.TagId)))
 				.ThenByDescending(p => p.PageTypeId == typeId)
 				.ThenByDescending(p => p.PublishedDate).ThenByDescending(p => p.PageId)
@@ -122,7 +135,7 @@ namespace tHerdBackend.Services.CNT
 			p.PageId, p.Title, p.PageType.TypeName, p.PublishedDate, p.IsPaidContent,
 			p.CntPageBlocks.Where(b => b.BlockType == BlockCodes.RichText && b.Content != null && b.Content != "")
 				.OrderBy(b => b.OrderSeq).Select(b => b.Content.Substring(0, ExcerptSourceLength)).FirstOrDefault(),
-			p.CntPageBlocks.Where(b => b.BlockType == BlockCodes.Image && b.Content != null && b.Content != "")
+			p.CntPageBlocks.Where(b => b.BlockType == BlockCodes.Image && b.Content != null && b.Content != "" && (b.Img == null || (b.Img.IsActive && !b.Img.IsDeleted)))
 				.OrderBy(b => b.OrderSeq).Select(b => b.Content).FirstOrDefault());
 
 		private static ArticleCardDto ToCard(Row row) => new()

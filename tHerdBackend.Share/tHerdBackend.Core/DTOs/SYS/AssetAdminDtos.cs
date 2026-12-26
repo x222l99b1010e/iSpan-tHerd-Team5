@@ -8,9 +8,11 @@ namespace tHerdBackend.Core.DTOs.SYS
 		public const string All = "all";
 		public const string Active = "active";
 		public const string Inactive = "inactive";
+		public const string Trash = "trash";
 
+		/// <summary>「全部」不含回收桶</summary>
 		public static readonly IReadOnlyList<(string Value, string Text)> Tabs =
-			[(All, "全部"), (Active, "啟用"), (Inactive, "停用")];
+			[(All, "全部"), (Active, "啟用"), (Inactive, "停用"), (Trash, "回收桶")];
 
 		public string? Tab { get; set; }
 		public string? Keyword { get; set; }
@@ -27,9 +29,13 @@ namespace tHerdBackend.Core.DTOs.SYS
 		public string? MimeType { get; set; }
 		public string? Caption { get; set; }
 		public string Size { get; set; } = string.Empty;
+
+		/// <summary>所在的資料夾；空白是資料夾已經不在了</summary>
 		public string Folder { get; set; } = string.Empty;
 		public DateTime CreatedDate { get; set; }
+		public DateTime? RevisedDate { get; set; }
 		public bool IsActive { get; set; }
+		public bool IsDeleted { get; set; }
 
 		/// <summary>正在使用這個檔案的地方，例如「商品 2」</summary>
 		public List<string> Usages { get; set; } = new();
@@ -48,6 +54,8 @@ namespace tHerdBackend.Core.DTOs.SYS
 
 	public class AssetEditDto
 	{
+		public const string IsActiveHelp = "停用後不能再被選用，前台的商品、評價、廣告、文章與品牌頁也不再顯示。客服附件、退貨照片與會員大頭貼不受影響。";
+
 		public int FileId { get; set; }
 		public string? Version { get; set; }
 
@@ -76,9 +84,6 @@ namespace tHerdBackend.Core.DTOs.SYS
 		public DateTime CreatedDate { get; set; }
 		public DateTime? RevisedDate { get; set; }
 		public List<string> Usages { get; set; } = new();
-
-		/// <summary>前台靠替代文字找到這張圖時，對應到的品牌名稱</summary>
-		public string? BrandName { get; set; }
 	}
 
 	/// <summary>資料夾樹的一個節點，依畫面顯示的順序排好</summary>

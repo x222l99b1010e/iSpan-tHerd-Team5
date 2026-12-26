@@ -1,14 +1,13 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
-using Microsoft.EntityFrameworkCore;
 using tHerdBackend.Core.DTOs;
 using tHerdBackend.Core.DTOs.Common;
 using tHerdBackend.Core.DTOs.PROD;
 using tHerdBackend.Core.DTOs.USER;
+using tHerdBackend.Core.Interfaces.MKT;
 using tHerdBackend.Core.Interfaces.SYS;
 using tHerdBackend.Core.ValueObjects;
-using tHerdBackend.Infra.Models;
 using tHerdBackend.Services.Common;
 using tHerdBackend.Services.PROD;
 using tHerdBackend.Services.USER;
@@ -103,24 +102,13 @@ namespace tHerdBackend.SharedApi.Controllers.Module.USER
 
 		#endregion
 
-		/// <summary>會員等級的名稱、升級條件與回饋率</summary>
-		[HttpGet("member-ranks/{id}")]
-		public async Task<IActionResult> GetMemberRank(string id, [FromServices] tHerdDBContext db, CancellationToken ct)
+		/// <summary>我的等級、有效期限與今年的消費，以及各等級的門檻與限定優惠券</summary>
+		[HttpGet("rank")]
+		public async Task<ApiResponse<MyRankDto>> GetMyRank([FromServices] MemberRankService ranks, [FromServices] IMktCouponService coupons, CancellationToken ct)
 		{
-			var rank = await db.UserMemberRanks.AsNoTracking()
-				.Where(r => r.MemberRankId == id)
-				.Select(r => new MemberRankDto
-				{
-					MemberRankId = r.MemberRankId,
-					RankName = r.RankName,
-					TotalSpentForUpgrade = r.TotalSpentForUpgrade,
-					OrderCountForUpgrade = r.OrderCountForUpgrade,
-					RebateRate = r.RebateRate,
-					RankDescription = r.RankDescription,
-					IsActive = r.IsActive
-				})
-				.FirstOrDefaultAsync(ct);
-			return rank == null ? NotFound(ApiResponse<MemberRankDto>.Fail("找不到這個會員等級")) : Ok(ApiResponse<MemberRankDto>.Ok(rank));
+			var rank = await ranks.GetMineAsync(_current.GetRequiredUserNumberId(), ct);
+			rank.Offers = await coupons.GetRankOffersAsync(ct);
+			return ApiResponse<MyRankDto>.Ok(rank);
 		}
 
 		/// <summary>我的收藏，最近收藏的在前面。加入與取消見 <c>PUT /api/prod/products/{id}/favorite</c></summary>

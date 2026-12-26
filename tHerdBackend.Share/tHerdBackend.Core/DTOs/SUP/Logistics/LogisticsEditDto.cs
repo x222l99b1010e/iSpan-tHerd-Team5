@@ -42,7 +42,7 @@ namespace tHerdBackend.Core.DTOs.SUP.Logistics
 
 	/// <summary>
 	/// 畫面上的一段運費。重量範圍不含下限、含上限，上限 null 表示沒有上限；
-	/// 結帳時取「上限大於等於總重」之中上限最小的那一段
+	/// 訂單總重落在停用的區間時，不能選這家物流
 	/// </summary>
 	public class LogisticsRateRowDto
 	{
