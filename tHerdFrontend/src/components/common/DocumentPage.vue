@@ -1,9 +1,9 @@
 <!-- 條款、隱私政策、退貨政策這類文字頁共用的版面 -->
 <template>
   <article class="container document">
-    <h1 class="h2 fw-bold text-center main-color-green-text">{{ title }}</h1>
+    <h1 class="h2 text-center page-title">{{ title }}</h1>
     <p v-if="intro" class="text-center text-muted">{{ intro }}</p>
-    <div class="card shadow-sm border-0 p-4 mt-4">
+    <div class="card p-4 mt-4">
       <slot />
     </div>
     <p v-if="updated" class="text-end text-muted small mt-3">最後更新：{{ updated }}</p>

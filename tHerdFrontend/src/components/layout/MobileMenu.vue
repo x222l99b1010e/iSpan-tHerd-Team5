@@ -1,7 +1,7 @@
 <!-- 手機與平板的選單：帳戶、商品分類與快速連結。由頁首的按鈕打開 -->
 <template>
   <div id="mobile-menu" ref="panel" class="mobile-menu offcanvas offcanvas-start" tabindex="-1" aria-labelledby="mobile-menu-title">
-    <div class="offcanvas-header">
+    <div class="offcanvas-header deep-bar">
       <h2 id="mobile-menu-title" class="offcanvas-title h5 fw-bold text-white">選單</h2>
       <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="關閉選單"></button>
     </div>
@@ -56,16 +56,13 @@ function signOut() {
 .mobile-menu {
   --bs-offcanvas-width: min(85%, 350px);
 }
-.offcanvas-header {
-  background: linear-gradient(135deg, rgb(0, 135, 150), var(--main-color));
-}
 .menu-section {
   margin: 1rem 0 0.5rem;
   padding: 0 0.75rem 0.4rem;
   font-size: 0.9rem;
   font-weight: 700;
   color: var(--main-color);
-  border-bottom: 2px solid rgb(77, 180, 193);
+  border-bottom: 1px solid var(--hair);
 }
 .menu-section:first-child {
   margin-top: 0;
@@ -77,17 +74,17 @@ function signOut() {
   width: 100%;
   min-height: 46px;
   padding: 6px 12px;
-  color: #333;
+  color: var(--bs-body-color);
   text-align: left;
   text-decoration: none;
   background: none;
   border: none;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
 }
 .menu-item:hover,
 .menu-item.router-link-exact-active {
   color: var(--main-color);
-  background: linear-gradient(135deg, #e8f5e9, #c8e6c9);
+  background: #e3f3f5;
 }
 .menu-item img,
 .menu-item i {

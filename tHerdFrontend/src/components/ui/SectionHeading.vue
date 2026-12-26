@@ -1,8 +1,9 @@
-<!-- 頁面各區塊的標題。要放「查看全部」這類連結時用插槽，會靠右對齊 -->
+<!-- 頁面各區塊的標題，右邊是一條刻度線。要放「查看全部」這類連結時用插槽，會靠右對齊 -->
 <template>
   <div class="heading mb-4">
-    <h2 class="h3 fw-bold main-color-green-text mb-0">{{ title }}</h2>
-    <div v-if="$slots.default" class="action"><slot /></div>
+    <h2 class="h3 page-title mb-0">{{ title }}</h2>
+    <div class="ruler flex-fill" aria-hidden="true"></div>
+    <slot />
   </div>
 </template>
 
@@ -12,24 +13,13 @@ defineProps({ title: { type: String, required: true } })
 
 <style scoped>
 .heading {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
+  display: flex;
+  gap: 1.25rem;
+  align-items: flex-end;
 }
-h2 {
-  grid-column: 2;
-  text-align: center;
-}
-h2::after {
-  display: block;
-  width: 48px;
-  height: 3px;
-  margin: 0.6rem auto 0;
-  content: '';
-  background: currentcolor;
-  border-radius: 2px;
-}
-.action {
-  justify-self: end;
+.ruler {
+  margin-bottom: 0.35rem;
+  color: #8fb8bf;
+  mask-image: linear-gradient(90deg, #000, transparent 62%);
 }
 </style>

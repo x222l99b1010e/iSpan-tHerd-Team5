@@ -23,27 +23,24 @@ onUnmounted(() => window.removeEventListener('scroll', update))
   right: 30px;
   bottom: 30px;
   z-index: 1030;
-  width: 80px;
-  height: 80px;
-  color: white;
-  font-size: 2.5rem;
+  width: 48px;
+  height: 48px;
+  color: #fff;
+  font-size: 1.5rem;
   line-height: 1;
-  background-color: var(--main-color);
-  border: none;
-  border-radius: 50%;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
-  transition: background-color 0.3s;
+  background: var(--main-color-dark);
+  border: 1px solid var(--glow);
+  border-radius: var(--radius);
+  box-shadow: 0 6px 18px rgba(3, 52, 62, 0.28);
+  transition: background-color 0.2s ease;
 }
 .scroll-to-top:hover {
-  background-color: rgb(0, 135, 150);
+  background: var(--main-color);
 }
 @media (max-width: 768px) {
   .scroll-to-top {
     right: 15px;
     bottom: 15px;
-    width: 48px;
-    height: 48px;
-    font-size: 1.5rem;
   }
 }
 .fade-enter-active,

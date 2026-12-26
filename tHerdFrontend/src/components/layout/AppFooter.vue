@@ -73,7 +73,7 @@ const offer = useMailRequest('/mkt/ads/mail-latest')
 <style scoped>
 .main-footer {
   color: #fff;
-  background: rgb(0, 98, 114);
+  background: var(--panel-gradient);
 }
 .main-footer a {
   color: #fff;
@@ -86,7 +86,8 @@ const offer = useMailRequest('/mkt/ads/mail-latest')
   max-width: 420px;
 }
 .send {
-  color: rgb(0, 98, 114);
-  background: #fff;
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--glow);
 }
 </style>

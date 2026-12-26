@@ -1,11 +1,11 @@
 <!-- 桌機的主選單。手機與平板用 MobileMenu -->
 <template>
   <nav class="main-navigation bg-white border-bottom d-none d-lg-block" aria-label="主選單" @keydown.esc="open = null" @mouseleave="closeSoon" @mouseenter="keepOpen">
-    <ul class="nav nav-pills justify-content-center align-items-center flex-nowrap py-2">
+    <ul class="nav justify-content-center align-items-stretch flex-nowrap">
       <li v-for="item in CATEGORIES" :key="item.productTypeId" class="nav-item">
         <button
           type="button"
-          class="nav-link rounded-pill"
+          class="nav-link"
           :class="{ active: open === item.productTypeId }"
           :aria-expanded="open === item.productTypeId"
           aria-controls="mega-menu"
@@ -17,10 +17,10 @@
       </li>
       <li class="nav-divider" aria-hidden="true"></li>
       <li class="nav-item" @mouseenter="showBrands">
-        <router-link to="/brands" class="nav-link rounded-pill" :class="{ active: open === BRANDS }" @click="open = null">品牌 A-Z</router-link>
+        <router-link to="/brands" class="nav-link" :class="{ active: open === BRANDS }" @click="open = null">品牌 A-Z</router-link>
       </li>
       <li v-for="item in QUICK_LINKS" :key="item.name" class="nav-item">
-        <router-link :to="item.to" class="nav-link rounded-pill" :class="{ active: isActive(item), highlight: item.highlight }" @click="open = null">{{ item.name }}</router-link>
+        <router-link :to="item.to" class="nav-link" :class="{ active: isActive(item), highlight: item.highlight }" @click="open = null">{{ item.name }}</router-link>
       </li>
     </ul>
 
@@ -145,50 +145,58 @@ function isActive({ to }) {
 <style scoped>
 .main-navigation {
   position: relative;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 }
 /* 全部排在同一行：字、圖示與間距跟著視窗寬度縮放，不換行 */
 .nav-link {
+  position: relative;
   display: flex;
   align-items: center;
   gap: clamp(0.25rem, 0.5vw, 0.5rem);
-  min-height: 52px;
+  height: 100%;
+  min-height: 54px;
   padding: 0.5rem clamp(0.25rem, 1vw - 0.5rem, 0.9rem);
-  color: var(--main-color);
+  color: var(--main-color-dark);
   font-size: clamp(0.9375rem, 0.5rem + 0.6vw, 1.15rem);
   font-weight: 500;
   white-space: nowrap;
-  transition:
-    color 0.3s ease,
-    background-color 0.3s ease;
+  background: none;
+  border: 0;
 }
-.nav-link:hover {
-  background-color: #e8f5e8;
+/* 滑過與目前所在的項目，下面有一條線 */
+.nav-link::after {
+  position: absolute;
+  right: 0.3rem;
+  bottom: 0;
+  left: 0.3rem;
+  height: 3px;
+  content: '';
+  background: linear-gradient(90deg, var(--main-color), var(--glow));
+  transform: scaleX(0);
+  transition: transform 0.25s ease;
+}
+.nav-link:hover::after,
+.nav-link.active::after {
+  transform: none;
 }
 .nav-link.active {
-  color: white;
-  background-color: var(--main-color);
+  color: var(--main-color);
+  font-weight: 700;
 }
 .nav-link.highlight:not(.active) {
   color: #dc3545;
   font-weight: 700;
 }
 .nav-icon {
-  width: clamp(28px, 2.4vw - 1px, 40px);
-  height: clamp(28px, 2.4vw - 1px, 40px);
+  width: 28px;
+  height: 28px;
   object-fit: contain;
 }
 .nav-divider {
   width: 1px;
   height: 24px;
+  align-self: center;
   margin: 0 clamp(0.25rem, 0.5vw, 0.75rem);
-  background-color: #dee2e6;
-}
-/* 只有字的連結矮一點，選到時的底色才不會變成圓形 */
-.nav-divider ~ .nav-item .nav-link {
-  min-height: 0;
-  padding-top: 0.25rem;
-  padding-bottom: 0.25rem;
+  background-color: var(--hair);
 }
 /* 再窄就把圖示放到字的上面，才放得下 */
 @media (max-width: 1199px) {
@@ -212,10 +220,11 @@ function isActive({ to }) {
   max-height: 400px;
   padding: 1.5rem 2rem;
   overflow-y: auto;
-  background: #fff;
-  border-top: 3px solid rgb(77, 180, 193);
-  border-radius: 12px;
-  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+  background: linear-gradient(160deg, #fff 55%, #e9f6f7);
+  border: 1px solid var(--hair);
+  border-top: 3px solid var(--main-color);
+  border-radius: 0 0 var(--radius) var(--radius);
+  box-shadow: 0 18px 36px rgba(3, 52, 62, 0.16);
 }
 .menu-title {
   padding-bottom: 8px;
@@ -223,14 +232,14 @@ function isActive({ to }) {
   font-size: 1.1rem;
   font-weight: bold;
   color: var(--main-color);
-  border-bottom: 1px solid #e0e0e0;
+  border-bottom: 1px solid var(--hair);
 }
 .menu-link {
   display: inline-block;
   padding: 0.3rem 0.5rem;
-  color: #004d40;
+  color: var(--bs-body-color);
   text-decoration: none;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   transition: all 0.2s ease;
 }
 .menu-link:hover {
@@ -245,16 +254,17 @@ function isActive({ to }) {
   display: block;
   margin-bottom: 0.6rem;
   padding: 0.6rem 1rem;
-  color: #212529;
+  color: var(--bs-body-color);
   text-decoration: none;
-  background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
-  border-radius: 8px;
-  transition: all 0.3s ease;
+  background: #fff;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-sm);
+  transition: all 0.2s ease;
 }
 .recommended-brand:hover {
   color: var(--main-color);
-  background: linear-gradient(135deg, #e8f5e9 0%, #c8e6c9 100%);
-  transform: translateX(5px);
+  border-color: var(--main-color);
+  transform: translateX(4px);
 }
 
 .mega-enter-active,

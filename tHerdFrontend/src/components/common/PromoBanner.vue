@@ -1,10 +1,10 @@
 <!-- 最上方的翻牌遊戲橫幅與分享按鈕 -->
 <template>
-  <div class="promo-banner main-color-green py-2">
-    <div class="banner-inner">
-      <button type="button" class="btn btn-sm main-color-white rounded-pill px-3" @click="goToGame">前往遊戲頁面</button>
+  <div class="deep-bar promo-banner">
+    <div class="container banner-inner">
+      <button type="button" class="btn btn-sm" @click="goToGame">前往遊戲頁面</button>
       <span><strong class="label">|會員福利|</strong> 挑戰翻牌遊戲，贏取專屬獎勵！</span>
-      <button type="button" class="btn btn-sm main-color-white rounded-pill px-3 ms-auto" aria-label="分享這一頁" @click="share"><i class="bi bi-share"></i></button>
+      <button type="button" class="btn btn-sm ms-auto" aria-label="分享這一頁" @click="share"><i class="bi bi-share"></i></button>
     </div>
   </div>
 </template>
@@ -50,23 +50,25 @@ async function share() {
 </script>
 
 <style scoped>
+.promo-banner {
+  padding: 0.4rem 0;
+  font-size: 0.9rem;
+}
 .banner-inner {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 0 15px;
 }
 .banner-inner .btn {
   flex-shrink: 0;
+  color: #dff6f9;
+  border-color: rgba(95, 211, 224, 0.5);
+}
+.banner-inner .btn:hover {
+  color: var(--ink);
+  background: var(--glow);
 }
 .label {
   color: #c5f0f5;
-}
-@media (max-width: 575px) {
-  .banner-inner {
-    font-size: 0.85rem;
-  }
 }
 </style>

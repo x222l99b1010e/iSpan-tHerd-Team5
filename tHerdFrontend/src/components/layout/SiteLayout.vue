@@ -7,7 +7,7 @@
     <MobileMenu />
     <AdMarquee v-if="route.path === '/'" />
 
-    <main class="flex-fill py-4">
+    <main class="flex-fill" :class="route.path === '/' ? 'pb-4' : 'py-4'">
       <router-view />
     </main>
 
@@ -35,6 +35,6 @@ const route = useRoute()
   position: sticky;
   top: 0;
   z-index: 1020;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+  border-bottom: 1px solid var(--hair);
 }
 </style>
