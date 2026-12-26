@@ -345,6 +345,17 @@ footer.sticky-footer .copyright {
     font-weight: 700;
 }
 
+/* Chrome 自動帶入帳密時，點過頁面之前固定用 13.333px 顯示，之後才換成欄位的 20px，字會突然變大。
+   字級改成 13.333px 再放大 1.5 倍，前後就一樣大；內距、圓角與外框除以 1.5，欄位的大小不變 */
+.auth-body .form-control-lg:autofill {
+    --bs-border-width: 1px;
+    --bs-border-radius-lg: calc(.5rem / 1.5);
+    zoom: 1.5;
+    min-height: 0;
+    padding: calc(.5rem / 1.5) calc(1rem / 1.5);
+    font-size: calc(1.25rem / 1.5);
+}
+
 /* ---------- 列印：只印內容 ---------- */
 @media print {
     .sidebar,

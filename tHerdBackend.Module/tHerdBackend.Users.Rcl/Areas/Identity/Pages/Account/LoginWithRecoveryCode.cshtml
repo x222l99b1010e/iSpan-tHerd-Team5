@@ -8,12 +8,12 @@
 <p class="text-muted">用復原碼登入不會記住這台裝置；要記住裝置，請之後改用驗證器的驗證碼登入。</p>
 <form method="post">
     <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
-    <div class="form-floating mb-3">
-        <input asp-for="Input.RecoveryCode" class="form-control" autocomplete="off" placeholder="復原碼" />
+    <div class="mb-3">
         <label asp-for="Input.RecoveryCode" class="form-label"></label>
+        <input asp-for="Input.RecoveryCode" class="form-control form-control-lg" autocomplete="off" />
         <span asp-validation-for="Input.RecoveryCode" class="text-danger"></span>
     </div>
-    <button type="submit" class="w-100 btn btn-primary">登入</button>
+    <button type="submit" class="w-100 btn btn-lg btn-primary">登入</button>
 </form>
 
 @section Scripts {
