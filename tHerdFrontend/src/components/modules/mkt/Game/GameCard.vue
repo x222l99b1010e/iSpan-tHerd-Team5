@@ -27,6 +27,7 @@ const isOpen = computed(() => props.isFlipped || props.isMatched)
   background: none;
   width: 100%;
   aspect-ratio: 1 / 1.4;
+  box-shadow: none;
   perspective: 1000px;
   cursor: pointer;
   transition: transform 0.2s ease;
@@ -49,7 +50,7 @@ const isOpen = computed(() => props.isFlipped || props.isMatched)
 .back {
   position: absolute;
   inset: 0;
-  border-radius: 10px;
+  border-radius: var(--radius);
   backface-visibility: hidden;
   overflow: hidden;
   border: 2px solid var(--main-color);
@@ -59,7 +60,7 @@ const isOpen = computed(() => props.isFlipped || props.isMatched)
   box-sizing: border-box;
 }
 .front {
-  background: rgb(248, 249, 250);
+  background: var(--cell-gradient);
 }
 .front img {
   width: 70%;

@@ -1,6 +1,6 @@
 <!-- 商品頁下方的分頁：說明、成分、屬性、評價 -->
 <template>
-  <div class="product-tabs">
+  <div class="panel product-tabs">
     <ul class="nav nav-tabs" role="tablist">
       <li v-for="item in TABS" :key="item.key" class="nav-item" role="presentation">
         <button
@@ -91,18 +91,16 @@ const tab = defineModel('tab', { type: String, default: 'description' })
 
 <style scoped>
 .product-tabs {
-  background: #fff;
-  border-radius: 8px;
   overflow: hidden;
 }
 .nav-tabs {
-  border-bottom: 2px solid #e0e0e0;
+  border-bottom: 2px solid var(--hair);
   padding: 0 20px;
 }
 .nav-link {
   border: none;
   border-bottom: 3px solid transparent;
-  color: #666;
+  color: var(--bs-secondary-color);
   font-weight: 500;
   padding: 1rem 1.5rem;
   margin-bottom: -2px;
@@ -124,8 +122,8 @@ const tab = defineModel('tab', { type: String, default: 'description' })
 .table-container {
   max-height: 400px;
   overflow: auto;
-  border: 1px solid #dee2e6;
-  border-radius: 6px;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-sm);
 }
 .table-container thead th {
   position: sticky;

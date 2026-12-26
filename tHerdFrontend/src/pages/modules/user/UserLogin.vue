@@ -169,6 +169,6 @@ watch(
 .separator::after {
   content: '';
   flex: 1;
-  border-top: 1px solid #dee2e6;
+  border-top: 1px solid var(--hair);
 }
 </style>

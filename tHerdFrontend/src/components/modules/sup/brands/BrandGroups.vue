@@ -68,7 +68,7 @@ const shown = computed(() =>
   padding-bottom: 6px;
   font-size: 1.25rem;
   font-weight: 700;
-  border-bottom: 1px solid #e6eaed;
+  border-bottom: 1px solid var(--hair);
 }
 .brand-list {
   columns: 220px;
@@ -98,6 +98,6 @@ const shown = computed(() =>
   white-space: nowrap;
   background: rgba(0, 147, 171, 0.1);
   border: 1px solid var(--main-color);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 </style>

@@ -1,7 +1,7 @@
 <template>
   <AccountLayout title="儀表板">
     <template v-if="me">
-        <section class="base-card">
+        <section class="panel base-card">
           <div class="base-card__left">
             <div class="avatar">
               <svg v-if="!avatarUrl" viewBox="0 0 56 56">
@@ -37,7 +37,7 @@
         <MemberRankCard />
 
         <!-- 使用推薦碼 & 領券卡 -->
-        <section class="referral-card">
+        <section class="panel referral-card">
 
           <div class="referral-card__body">
             <div class="code-box">
@@ -54,7 +54,7 @@
 
         <!-- 功能磚 -->
         <div class="feature-grid">
-          <router-link v-for="feature in FEATURES" :key="feature.name" :to="{ name: feature.name }" class="feature">
+          <router-link v-for="feature in FEATURES" :key="feature.name" :to="{ name: feature.name }" class="panel panel-link feature">
             <div class="title">{{ feature.title }}</div>
             <div class="desc">{{ feature.text }}</div>
           </router-link>
@@ -178,19 +178,9 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.base-card,
-.referral-card,
-.feature {
-  border: 1px solid rgb(77, 180, 193);
-  border-radius: 6px;
-  background: #fff;
-}
-
 /* 基本資料卡視覺微調 */
 .base-card {
   display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:16px; padding:16px;
-  /* 內側左緣加入與 sidebar active 類似的細線意象（更淡一點） */
-  box-shadow: inset 3px 0 0 0 rgba(0, 112, 131, 0.2);
 }
 .base-card__left { display:flex; flex-wrap:wrap; align-items:center; gap:16px; }
 
@@ -204,9 +194,9 @@ onMounted(() => {
 .avatar img { width:98px; height:98px; object-fit:cover; border-radius:50%; }
 
 /* 文字色階與側欄一致 */
-.base-info .hello { font-weight:600; margin-bottom:4px; color:#2c3e50; }
-.base-info .joined { font-size:12px; color:#4a5568; margin-bottom:6px; }
-.base-info .meta { display:flex; gap:14px; flex-wrap: wrap; font-size:14px; color:#333; }
+.base-info .hello { font-weight:600; margin-bottom:4px; color: var(--bs-body-color); }
+.base-info .joined { font-size:12px; color: var(--bs-secondary-color); margin-bottom:6px; }
+.base-info .meta { display:flex; gap:14px; flex-wrap: wrap; font-size:14px; color: var(--bs-body-color); }
 
 /* 推薦卡：沿用淺青底與虛線邊 */
 .referral-card { margin-top:16px; padding:16px; }
@@ -214,24 +204,19 @@ onMounted(() => {
 .code-box {
   background: rgba(77, 180, 193, 0.06);
   border: 1px dashed rgba(77, 180, 193, 0.5);
-  border-radius: 8px;
+  border-radius: var(--radius);
   padding: 12px 16px;
   min-width: 260px;
 }
-.code-box .label { font-size:12px; color:#4a5568; }
-.code-box .code { font-size:20px; font-weight:700; margin-top:4px; letter-spacing:1px; color:#2c3e50; }
+.code-box .label { font-size:12px; color: var(--bs-secondary-color); }
+.code-box .code { font-size:20px; font-weight:700; margin-top:4px; letter-spacing:1px; color: var(--bs-body-color); }
 .claim { display:flex; align-items:center; gap:12px; }
 
 /* 功能磚：hover 與側欄 hover 呼應 */
 .feature-grid { margin-top:20px; display:grid; grid-template-columns: repeat(3, 1fr); gap:16px; }
-.feature { padding:16px; text-decoration:none; transition: transform .12s ease, box-shadow .12s ease, background-color .12s ease, border-color .12s ease; }
-.feature .title { font-weight:700; margin-bottom:6px; color:#2c3e50; }
-.feature .desc { color:#4a5568; font-size:14px; }
-.feature:hover {
-  background-color: rgba(77, 180, 193, 0.08);
-  border-color: rgba(77, 180, 193, 0.35);
-  transform: translateY(-1px);
-}
+.feature { padding:16px; }
+.feature .title { font-weight:700; margin-bottom:6px; color: var(--bs-body-color); }
+.feature .desc { color: var(--bs-secondary-color); font-size:14px; }
 
 @media (max-width: 768px) {
   .feature-grid { grid-template-columns: 1fr; }

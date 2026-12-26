@@ -6,7 +6,7 @@
     <p v-else-if="!ticket" class="text-center text-muted py-5">載入中…</p>
 
     <template v-else>
-      <div class="card shadow-sm border-0 rounded-4 p-4 mb-3">
+      <div class="card p-4 mb-3">
         <div class="d-flex justify-content-between align-items-start gap-3">
           <h2 class="h5 fw-bold text-break mb-1">{{ ticket.subject }}</h2>
           <span class="badge" :class="ticketBadge(ticket.status)">{{ ticket.status }}</span>
@@ -15,7 +15,7 @@
         <a v-if="ticket.imageUrl" :href="ticket.imageUrl" target="_blank" rel="noopener noreferrer" class="mt-3"><img :src="ticket.imageUrl" alt="附上的圖片" class="attachment" /></a>
       </div>
 
-      <div class="bg-light rounded-4 shadow-sm p-3 mb-3">
+      <div class="bg-light border rounded-3 p-3 mb-3">
         <ChatBubble v-for="message in ticket.messages" :key="message.messageId" :is-mine="!message.isStaff" :time="message.createdDate">
           <div v-if="message.isStaff" v-html="safeHtml(message.text)"></div>
           <template v-else>{{ message.text }}</template>
@@ -95,6 +95,6 @@ async function send() {
 .attachment {
   max-width: 200px;
   max-height: 160px;
-  border-radius: 8px;
+  border-radius: var(--radius);
 }
 </style>

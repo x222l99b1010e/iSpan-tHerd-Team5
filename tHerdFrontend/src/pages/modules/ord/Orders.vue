@@ -1,6 +1,6 @@
 <template>
-  <div class="container my-5 orders-page">
-    <h1 class="fw-bold text-center main-color-green-text mb-4">我的訂單</h1>
+  <div class="container my-5">
+    <h1 class="text-center page-title mb-4">我的訂單</h1>
 
     <ul class="nav nav-tabs justify-content-center mb-4">
       <li class="nav-item">
@@ -29,7 +29,7 @@
 
       <div v-else class="row g-4">
         <div v-for="order in paged.items" :key="order.orderId" class="col-12">
-          <div class="card order-card shadow">
+          <div class="card panel-link order-card">
             <div class="card-body p-4">
               <div class="row align-items-center g-3">
                 <div class="col-md-7">
@@ -37,7 +37,7 @@
                   <div class="mb-2 text-muted"><i class="bi bi-calendar3 me-2"></i>訂購日期：{{ formatDate(order.createdDate) }}</div>
                   <div class="mb-3 fs-5">
                     <i class="bi bi-currency-dollar me-2 text-muted"></i>總金額：
-                    <strong class="main-color-green-text">{{ formatPrice(order.totalAmount) }}</strong>
+                    <strong class="main-color-green-text number fs-4">{{ formatPrice(order.totalAmount) }}</strong>
                   </div>
                   <div class="mb-2 d-flex flex-wrap gap-2">
                     <OrderStatusTag kind="payment" :code="order.paymentStatus" />
@@ -144,9 +144,6 @@ async function pay(order) {
 </script>
 
 <style scoped>
-.orders-page {
-  max-width: 1200px;
-}
 .amber-btn {
   background-color: rgb(255, 193, 7);
   color: #000;
@@ -162,26 +159,22 @@ async function pay(order) {
   color: #856404;
 }
 .nav-tabs {
-  border-bottom: 3px solid #dee2e6;
+  border-bottom: 2px solid var(--hair);
 }
 .nav-tabs .nav-link {
   border: none;
-  color: #6c757d;
+  color: var(--bs-secondary-color);
   font-weight: 600;
 }
 .nav-tabs .nav-link.active {
-  border-bottom: 4px solid var(--main-color);
+  border-bottom: 3px solid var(--main-color);
   color: var(--main-color);
+  background: none;
 }
 .nav-tabs .nav-link:hover {
   color: rgb(0, 147, 171);
 }
 .order-card {
-  border-left: 6px solid var(--main-color);
-  transition: all 0.3s ease;
-}
-.order-card:hover {
-  transform: translateY(-5px);
-  box-shadow: 0 8px 25px rgba(0, 112, 131, 0.25) !important;
+  border-left: 5px solid var(--main-color);
 }
 </style>

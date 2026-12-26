@@ -1,10 +1,10 @@
 <!-- 食材營養資料庫。查詢條件都放在網址上 -->
 <template>
   <div>
-    <h1 class="h2 main-color-green-text">單項食材分析</h1>
+    <h1 class="h2 page-title">單項食材分析</h1>
     <p class="text-muted">查詢一種食材每 100 公克的營養成分。</p>
 
-    <form class="search-card border rounded-3 bg-light p-3 mb-3" role="search" @submit.prevent="go({ keyword: input.trim() })">
+    <form class="panel p-3 mb-3" role="search" @submit.prevent="go({ keyword: input.trim() })">
       <div class="row g-2 align-items-end">
         <div class="col-12 col-md-4">
           <label for="food-keyword" class="form-label small mb-1">食材名稱</label>
@@ -69,7 +69,7 @@
               <td class="d-none d-md-table-cell">{{ food.aliasName }}</td>
               <td v-if="sortedAnalyte" class="text-end text-nowrap">{{ formatAmount(food.nutrientValue, sortedAnalyte.unit) }}</td>
               <td class="text-end">
-                <router-link :to="{ name: 'cnt-nutrition-detail', params: { id: food.sampleId } }" class="btn btn-sm btn-outline-primary rounded-pill px-3 text-nowrap" :aria-label="`查看${food.name}的營養成分`">查看</router-link>
+                <router-link :to="{ name: 'cnt-nutrition-detail', params: { id: food.sampleId } }" class="btn btn-sm btn-outline-primary px-3 text-nowrap" :aria-label="`查看${food.name}的營養成分`">查看</router-link>
               </td>
             </tr>
             <tr v-if="!paged.items.length">
@@ -149,7 +149,7 @@ const sortAnalytes = computed(() => analytes.value.filter((analyte) => analyte.i
 
 <style scoped>
 .food-head {
-  --bs-table-bg: var(--main-color);
+  --bs-table-bg: var(--main-color-dark);
   --bs-table-color: #fff;
 }
 </style>

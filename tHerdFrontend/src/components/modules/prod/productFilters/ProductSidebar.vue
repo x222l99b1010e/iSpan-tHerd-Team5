@@ -88,10 +88,11 @@ onBeforeUnmount(close)
     top: calc(var(--header-height) + 24px);
     max-height: calc(100vh - 240px); /* 頁面在最上面時，下方的「套用」也要看得到 */
     display: flex;
-    background: #fff;
-    border: 1px solid #dee2e6;
-    border-radius: 4px;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+    overflow: hidden;
+    background-image: linear-gradient(#fff, #fff); /* Bootstrap 在桌機強制把底色設成透明 */
+    border: 1px solid var(--hair);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-soft);
   }
 }
 </style>

@@ -8,10 +8,9 @@
     </section>
 
     <section class="py-5">
-      <div class="d-flex align-items-center mb-3">
-        <h2 class="mb-0 main-color-green-text">最新健康文章</h2>
-        <router-link :to="{ name: 'cnt-articles' }" class="btn btn-primary ms-auto">查看全部 →</router-link>
-      </div>
+      <SectionHeading title="最新健康文章">
+        <router-link :to="{ name: 'cnt-articles' }" class="btn btn-sm btn-outline-primary">查看全部</router-link>
+      </SectionHeading>
       <p v-if="errorMessage" class="text-center py-5">
         <span class="text-danger d-block mb-3">{{ errorMessage }}</span>
         <button type="button" class="btn btn-primary" @click="load">重新載入</button>
@@ -26,11 +25,11 @@
     </section>
 
     <section class="pb-5">
-      <h2 class="main-color-green-text">營養分析</h2>
-      <div class="row g-4 mt-0">
+      <SectionHeading title="營養分析" />
+      <div class="row g-4">
         <div v-for="tool in NUTRITION_TOOLS" :key="tool.title" class="col-12 col-md-6">
-          <router-link :to="tool.to" class="tool h-100 d-flex align-items-center gap-3 p-4 rounded-3 text-decoration-none">
-            <span class="tool-icon rounded-circle flex-shrink-0"><i class="bi" :class="tool.icon"></i></span>
+          <router-link :to="tool.to" class="panel panel-link h-100 d-flex align-items-center gap-3 p-4">
+            <span class="tool-icon flex-shrink-0"><i class="bi" :class="tool.icon"></i></span>
             <span class="flex-grow-1">
               <span class="d-block h5 fw-bold mb-1 main-color-green-text">{{ tool.title }}</span>
               <span class="d-block text-muted">{{ tool.text }}</span>
@@ -48,6 +47,7 @@ import { ref } from 'vue'
 import { errorText } from '@/api/http'
 import { getLatestArticles } from '@/api/modules/cnt/articles'
 import ArticleCard from '@/components/modules/cnt/ArticleCard.vue'
+import SectionHeading from '@/components/ui/SectionHeading.vue'
 import { randomCovers } from '@/utils/articleCovers'
 
 const LATEST_COUNT = 6
@@ -78,7 +78,7 @@ load()
   padding-top: 4rem;
   padding-bottom: 4rem;
   background:
-    linear-gradient(90deg, var(--main-color) 40%, rgba(0, 112, 131, 0.4) 72%, rgba(0, 112, 131, 0.2) 100%),
+    linear-gradient(90deg, var(--ink), var(--main-color-dark) 42%, rgba(0, 90, 106, 0.4) 74%, rgba(17, 128, 106, 0.25)),
     url('https://images.unsplash.com/photo-1501004318641-b39e6451bec6?q=80&w=1920&auto=format&fit=crop') right 62% / 62% auto no-repeat,
     var(--main-color);
 }
@@ -89,22 +89,9 @@ load()
 @media (max-width: 767px) {
   .hero {
     background:
-      linear-gradient(rgba(0, 112, 131, 0.88), rgba(0, 112, 131, 0.88)),
+      linear-gradient(120deg, rgba(2, 63, 75, 0.92), rgba(0, 112, 131, 0.86)),
       url('https://images.unsplash.com/photo-1501004318641-b39e6451bec6?q=80&w=1920&auto=format&fit=crop') center / cover no-repeat;
   }
-}
-.tool {
-  background: #fff;
-  border: 1px solid #b0d5d5;
-  transition:
-    transform 0.25s ease,
-    box-shadow 0.25s ease,
-    border-color 0.25s ease;
-}
-.tool:hover {
-  border-color: var(--main-color);
-  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.1);
-  transform: translateY(-4px);
 }
 .tool-icon {
   display: grid;
@@ -113,6 +100,7 @@ load()
   height: 56px;
   font-size: 1.6rem;
   color: var(--main-color);
-  background: #e3f3f3;
+  background: linear-gradient(145deg, #f1fafb, #cdebef);
+  border-radius: var(--radius);
 }
 </style>

@@ -1,10 +1,10 @@
 <!-- 智能客服：用一句話問，回答相關的常見問題 -->
 <template>
   <div class="container narrow py-5">
-    <h1 class="h2 text-center mb-2 main-color-green-text">智能客服</h1>
+    <h1 class="h2 text-center mb-2 page-title">智能客服</h1>
     <p class="text-center text-muted">用一句話問，從常見問題裡找答案。這裡是自動回覆，不是真人。</p>
 
-    <div ref="talk" class="talk bg-light rounded-4 shadow-sm p-3 mb-3" role="log" aria-live="polite">
+    <div ref="talk" class="talk bg-light border rounded-3 p-3 mb-3" role="log" aria-live="polite">
       <div v-for="message in messages" :key="message.id" class="mb-3" :class="{ 'text-end': message.isMine }">
         <div class="bubble" :class="message.isMine ? 'is-mine' : 'bg-white shadow-sm'">
           <p class="mb-0">{{ message.text }}</p>
@@ -73,7 +73,7 @@ async function send() {
   padding: 0.75rem 1rem;
   overflow-wrap: anywhere;
   text-align: left;
-  border-radius: 1rem;
+  border-radius: var(--radius);
 }
 .is-mine {
   max-width: 85%;

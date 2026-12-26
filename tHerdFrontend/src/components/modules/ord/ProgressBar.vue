@@ -26,12 +26,12 @@ const percent = computed(() =>
   position: relative;
   height: 22px;
   background: rgba(0, 0, 0, 0.08);
-  border-radius: 12px;
+  border-radius: var(--radius);
   overflow: hidden;
 }
 .progress-fill {
   height: 100%;
-  border-radius: 12px;
+  border-radius: var(--radius);
   transition: width 0.6s ease;
 }
 .teal {
@@ -48,6 +48,6 @@ const percent = computed(() =>
   justify-content: center;
   font-size: 0.75rem;
   font-weight: 700;
-  color: #212529;
+  color: var(--bs-body-color);
 }
 </style>

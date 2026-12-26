@@ -1,7 +1,7 @@
 <!-- 配送資訊與運費試算，用網址的 ?tab=info、?tab=fee 切換 -->
 <template>
   <div class="container shipping">
-    <h1 class="h2 fw-bold text-center main-color-green-text">配送與運費</h1>
+    <h1 class="h2 text-center page-title">配送與運費</h1>
     <ul class="nav nav-pills justify-content-center my-4">
       <li v-for="item in TABS" :key="item.key" class="nav-item">
         <router-link :to="{ query: { tab: item.key } }" replace class="nav-link" :class="{ active: tab === item.key }" :aria-current="tab === item.key ? 'page' : null">
@@ -127,14 +127,11 @@ const fee = computed(() => {
 .free-shipping {
   color: #055160;
   background: #e6f4f6;
-  border: 1px solid #b6dde3;
+  border: 1px solid var(--hair);
 }
 .panel {
   padding: 1.25rem;
   margin-bottom: 1rem;
-  background: #fff;
-  border: 1px solid #b6dde3;
-  border-radius: 0.5rem;
 }
 .result {
   margin: 1.25rem 0 0.5rem;

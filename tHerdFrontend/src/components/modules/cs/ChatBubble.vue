@@ -23,7 +23,7 @@ defineProps({
   overflow-wrap: anywhere;
   text-align: left;
   white-space: pre-line;
-  border-radius: 1rem;
+  border-radius: var(--radius);
 }
 .is-mine {
   color: #fff;

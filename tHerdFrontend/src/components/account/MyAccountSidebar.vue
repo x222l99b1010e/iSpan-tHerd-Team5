@@ -1,5 +1,5 @@
 <template>
-  <nav class="myaccount-sidebar" aria-label="會員中心">
+  <nav class="panel myaccount-sidebar" aria-label="會員中心">
     <div v-for="group in GROUPS" :key="group.title" class="category">
       <div v-if="group.title" class="category-title">{{ group.title }}</div>
       <ul class="category-links">
@@ -32,9 +32,6 @@ const GROUPS = [
 .myaccount-sidebar {
   position: sticky;
   top: calc(var(--header-height) + 24px);
-  border: 1px solid rgb(77, 180, 193);
-  border-radius: 6px;
-  background: #fff;
   padding: 12px 14px;
 }
 
@@ -50,7 +47,7 @@ const GROUPS = [
 .category-title {
   font-weight: 700;
   margin-bottom: 6px;
-  color: #2c3e50;
+  color: var(--bs-body-color);
 }
 
 .category-links {
@@ -64,11 +61,11 @@ const GROUPS = [
 .category-links a {
   display: block;
   padding: 8px 10px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
 
   font-size: 15px;
   line-height: 1.4;
-  color: #4a5568;
+  color: var(--bs-secondary-color);
   text-decoration: none;
 
   border: 1px solid transparent;
@@ -78,16 +75,16 @@ const GROUPS = [
 .category-links a:hover {
   background-color: rgba(77, 180, 193, 0.08);
   border-color: rgba(77, 180, 193, 0.35);
-  color: #2c3e50;
+  color: var(--bs-body-color);
   padding-left: 12px;
 }
 
 /* 目前這一頁 */
 .category-links a.router-link-active {
   font-weight: 600;
-  color: #2c3e50;
+  color: var(--bs-body-color);
   background-color: rgba(0, 112, 131, 0.08);
-  border-color: rgb(77, 180, 193);
+  border-color: var(--hair);
   box-shadow: inset 3px 0 0 0 var(--main-color);
 }
 

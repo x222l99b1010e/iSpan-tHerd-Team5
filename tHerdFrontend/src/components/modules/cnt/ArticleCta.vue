@@ -30,10 +30,9 @@ const isInstagram = computed(() => /(^|\.)(instagram\.com|instagr\.am|ig\.me)$/.
 
 <style scoped>
 .cta-card {
-  background: #fff;
-  border: 1px solid #e8f4f4;
-  border-radius: 16px;
-  box-shadow: 0 8px 20px rgba(0, 112, 120, 0.2);
+  background: var(--cell-gradient);
+  border: 1px solid var(--hair);
+  border-radius: var(--radius);
 }
 .instagram {
   width: 1.5em;

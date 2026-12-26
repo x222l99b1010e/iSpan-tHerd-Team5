@@ -1,7 +1,7 @@
 <!-- 暢銷排名：依已付款訂單的件數，先比近一年，一樣多再比全部 -->
 <template>
   <div class="container py-5">
-    <h1 class="h2 fw-bold mb-4 text-center">暢銷排名</h1>
+    <h1 class="h2 mb-4 text-center page-title">暢銷排名</h1>
 
     <div v-if="failText" class="text-center py-5">
       <p class="text-danger mb-3">{{ failText }}</p>
@@ -10,15 +10,15 @@
     <p v-else-if="!products.length" class="text-center text-muted py-5">{{ loading ? '載入中…' : '目前沒有暢銷商品' }}</p>
 
     <ol v-else class="rank-list" :style="{ '--rows': Math.ceil(products.length / 2) }">
-      <li v-for="(item, index) in products" :key="item.productId" class="rank-item d-flex align-items-center p-3 border rounded-3 shadow-sm bg-white">
-        <span class="rank-number me-3">{{ index + 1 }}</span>
+      <li v-for="(item, index) in products" :key="item.productId" class="panel panel-link rank-item d-flex align-items-center p-3">
+        <span class="rank-number number me-3">{{ index + 1 }}</span>
         <img :src="productImage(item.imageUrl)" alt="" class="rank-img me-3" loading="lazy" @error="useDefaultImage" />
         <div class="flex-grow-1">
           <router-link :to="{ name: 'product-detail', params: { id: item.productId } }" class="fw-semibold text-decoration-none text-dark stretched-link">
             {{ item.productName }}
           </router-link>
           <div class="small text-muted"><i class="bi bi-star-fill text-warning" role="img" aria-label="平均"></i> {{ item.avgRating.toFixed(1) }}（{{ item.reviewCount }} 則評價）</div>
-          <div class="fw-bold text-danger">{{ formatPrice(item.billingPrice) }}</div>
+          <div class="fs-5 fw-bold text-danger number">{{ formatPrice(item.billingPrice) }}</div>
         </div>
       </li>
     </ol>
@@ -69,16 +69,12 @@ onMounted(load)
 }
 .rank-item {
   position: relative;
-  transition: transform 0.2s ease;
-}
-.rank-item:hover {
-  transform: translateY(-2px);
 }
 .rank-number {
   width: 40px;
   font-size: 1.8rem;
   font-weight: 700;
-  color: #6a1b9a;
+  color: var(--main-color);
   text-align: center;
 }
 .rank-img {

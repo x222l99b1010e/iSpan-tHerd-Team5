@@ -1,7 +1,7 @@
 <template>
   <div class="container about">
     <header class="text-center py-5">
-      <h1 class="display-5 fw-bold main-color-green-text">關於 tHerd</h1>
+      <h1 class="display-5 text-center page-title">關於 tHerd</h1>
       <p class="lead text-muted mb-0">由一個小組合作完成的保健食品購物網站，是學習網站開發的專題作品。</p>
     </header>
 
@@ -10,10 +10,10 @@
     </div>
 
     <section class="py-4">
-      <h2 class="h3 fw-bold text-center mb-4">做了哪些功能</h2>
+      <SectionHeading title="做了哪些功能" />
       <div class="row g-4">
         <div v-for="item in FEATURES" :key="item.title" class="col-md-6 col-lg-4">
-          <router-link :to="item.to" class="feature">
+          <router-link :to="item.to" class="panel panel-link feature">
             <i class="bi icon" :class="item.icon"></i>
             <h3 class="h5 fw-bold">{{ item.title }}</h3>
             <p class="mb-0 text-muted">{{ item.text }}</p>
@@ -23,17 +23,17 @@
     </section>
 
     <section class="py-4">
-      <h2 class="h3 fw-bold text-center mb-4">使用的技術</h2>
-      <dl class="row justify-content-center tech">
+      <SectionHeading title="使用的技術" />
+      <dl class="panel tech">
         <template v-for="[name, tools] in TECHNOLOGIES" :key="name">
-          <dt class="col-sm-3 col-lg-2">{{ name }}</dt>
-          <dd class="col-sm-9 col-lg-7">{{ tools }}</dd>
+          <dt>{{ name }}</dt>
+          <dd>{{ tools }}</dd>
         </template>
       </dl>
     </section>
 
     <section class="text-center py-4">
-      <h2 class="h3 fw-bold mb-3">有問題嗎？</h2>
+      <h2 class="h3 text-center page-title mb-3">有問題嗎？</h2>
       <router-link :to="{ name: 'FaqSearch' }" class="btn btn-primary px-4 me-2">看看常見問題</router-link>
       <router-link :to="{ name: 'TicketCreate' }" class="btn btn-outline-primary px-4">聯絡我們</router-link>
     </section>
@@ -41,6 +41,7 @@
 </template>
 
 <script setup>
+import SectionHeading from '@/components/ui/SectionHeading.vue'
 import { DISCLAIMER } from '@/constants/site'
 
 const FEATURES = [
@@ -72,21 +73,23 @@ const TECHNOLOGIES = [
   display: block;
   height: 100%;
   padding: 1.5rem;
-  color: #212529;
-  text-decoration: none;
-  background: #fff;
-  border-radius: 1rem;
-  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.08);
-  transition: transform 0.3s ease;
-}
-.feature:hover {
-  transform: translateY(-5px);
+  color: var(--bs-body-color);
 }
 .icon {
   font-size: 2.25rem;
   color: var(--main-color);
 }
+.tech {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.75rem 2rem;
+  padding: 1.5rem;
+  margin: 0;
+}
 .tech dt {
   color: var(--main-color);
+}
+.tech dd {
+  margin: 0;
 }
 </style>

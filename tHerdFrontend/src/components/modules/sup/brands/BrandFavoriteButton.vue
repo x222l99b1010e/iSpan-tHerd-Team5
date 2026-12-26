@@ -21,7 +21,7 @@ defineProps({
   height: 32px;
   color: #dc2626;
   background: #fff;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--hair);
   border-radius: 50%;
   transition: all 0.15s ease;
 }

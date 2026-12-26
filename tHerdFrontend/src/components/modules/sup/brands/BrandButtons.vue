@@ -22,7 +22,7 @@ const linkOf = ({ slug }) => ({ name: 'product-type-search', params: { slug }, q
   justify-content: center;
   padding: 16px;
   background: var(--brand);
-  border-radius: 0.25rem;
+  border-radius: var(--radius-sm);
 }
 .button {
   padding: 6px 14px;
@@ -36,7 +36,7 @@ const linkOf = ({ slug }) => ({ name: 'product-type-search', params: { slug }, q
 }
 .button:hover {
   color: #1f2937;
-  background: #f8f9fa;
+  background: var(--pale);
   border-color: #f8f9fa;
 }
 </style>

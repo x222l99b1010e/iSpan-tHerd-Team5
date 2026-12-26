@@ -1,9 +1,9 @@
 <!-- 客服表單，沒有登入也可以送 -->
 <template>
   <div class="container narrow py-5">
-    <div v-if="sent" class="card border-0 shadow-sm text-center p-4" role="status">
+    <div v-if="sent" class="card text-center p-4" role="status">
       <i class="bi bi-check-circle-fill done main-color-green-text" aria-hidden="true"></i>
-      <h1 class="h3 main-color-green-text my-3">已經收到您的問題</h1>
+      <h1 class="h3 text-center page-title my-3">已經收到您的問題</h1>
       <p class="mb-2">客服的回覆會寄到 <strong>{{ sent.email }}</strong></p>
       <p class="text-muted">表單編號 {{ sent.ticketId }}<template v-if="auth.isAuthenticated">，也可以在「客服紀錄」看回覆與補充說明</template></p>
       <p v-if="sent.attachmentFailed" class="alert alert-warning">附件圖片沒有存進去，問題內容已經收到。需要看圖片時，客服會再和您聯絡。</p>
@@ -15,10 +15,10 @@
     </div>
 
     <template v-else>
-      <h1 class="h2 text-center mb-2 main-color-green-text">客服表單</h1>
+      <h1 class="h2 text-center mb-2 page-title">客服表單</h1>
       <p class="text-center text-muted">寫下您的問題，客服的回覆會寄到您的信箱。<router-link :to="{ name: 'FaqSearch' }">先看看常見問題</router-link></p>
 
-      <form class="card p-4 shadow-sm" novalidate @submit.prevent="submit">
+      <form class="card p-4" novalidate @submit.prevent="submit">
         <div class="mb-3">
           <label class="form-label" for="ticketCategory">問題分類 <span class="text-danger">*</span></label>
           <select id="ticketCategory" v-model="form.categoryId" class="form-select" :class="{ 'is-invalid': errors.categoryId }">
@@ -165,6 +165,6 @@ async function submit() {
 .preview {
   max-width: 200px;
   max-height: 200px;
-  border-radius: 8px;
+  border-radius: var(--radius);
 }
 </style>

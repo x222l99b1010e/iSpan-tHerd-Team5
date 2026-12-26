@@ -1,6 +1,6 @@
 <!-- 品牌頁：橫幅、分類按鈕、品牌介紹與這個品牌的商品 -->
 <template>
-  <div class="container brand-page" :style="colorVars(color)">
+  <div class="container" :style="colorVars(color)">
     <div v-if="failText" class="text-center py-5">
       <p class="text-danger fs-5 mb-3">{{ failText }}</p>
       <router-link to="/brands" class="btn btn-primary">看所有品牌</router-link>
@@ -8,7 +8,7 @@
     <p v-else-if="!brand" class="text-center text-muted fs-5 py-5">載入中…</p>
     <template v-else>
       <header class="d-flex align-items-center gap-3 mb-3">
-        <h1 class="h3 fw-bold mb-0">{{ brand.brandName }}</h1>
+        <h1 class="h2 page-title mb-0">{{ brand.brandName }}</h1>
         <BrandFavoriteButton :on="ids.has(brandId)" :brand-name="brand.brandName" @click="toggle(brandId)" />
       </header>
 
@@ -117,9 +117,6 @@ watch([brandId, page], ([id]) => id && loadProducts(), { immediate: true })
 </script>
 
 <style scoped>
-.brand-page {
-  max-width: 1200px;
-}
 .discount {
   padding: 0.5rem 1rem;
   margin-bottom: 12px;
@@ -128,7 +125,7 @@ watch([brandId, page], ([id]) => id && loadProducts(), { immediate: true })
   text-align: center;
   background: var(--brand-soft);
   border: 1px solid var(--brand);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
 }
 .split-line {
   display: flex;
@@ -140,6 +137,6 @@ watch([brandId, page], ([id]) => id && loadProducts(), { immediate: true })
   flex: 1 1 auto;
   height: 1px;
   content: '';
-  background: #e9ecef;
+  background: var(--hair);
 }
 </style>

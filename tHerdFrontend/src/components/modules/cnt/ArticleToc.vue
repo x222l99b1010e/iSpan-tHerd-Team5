@@ -49,8 +49,8 @@ function jump({ id }) {
   position: sticky;
   top: calc(var(--header-height) + 8px);
   z-index: 5;
-  background: #f1f8f8;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+  background: var(--pale);
+  border: 1px solid var(--hair);
 }
 summary {
   cursor: pointer;
@@ -77,7 +77,7 @@ a {
 }
 a.active {
   font-weight: 600;
-  background: #d8f1ef;
+  background: #d2ecef;
   border-left-color: var(--main-color);
 }
 </style>

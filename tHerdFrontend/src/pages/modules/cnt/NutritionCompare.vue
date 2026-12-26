@@ -1,7 +1,7 @@
 <!-- 多項食材比較。按下開始比較後，選的食材與營養素會放進網址，可以把網址分享給別人 -->
 <template>
   <div>
-    <h1 class="h2 main-color-green-text">多項食材比較</h1>
+    <h1 class="h2 page-title">多項食材比較</h1>
     <p class="text-muted">選 {{ MIN_FOODS }} 到 {{ MAX_FOODS }} 種食材與想比較的營養素，用圖表看出差異。</p>
 
     <FoodPicker v-model="foods" :max="MAX_FOODS" class="mb-4" />

@@ -1,6 +1,6 @@
 <!-- 選要比較的食材：v-model 是 [{ sampleId, name }]，由後端搜尋，一次列出一頁 -->
 <template>
-  <section class="picker p-4 rounded-3 bg-white">
+  <section class="panel p-4">
     <h2 class="h4 main-color-green-text">選擇要比較的食材</h2>
     <div class="row g-2">
       <div class="col-12 col-md-6">
@@ -29,8 +29,8 @@
           <span>
             {{ food.name }} <small class="text-muted">{{ food.categoryName }}</small>
           </span>
-          <button v-if="isPicked(food)" type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3 text-nowrap" @click="remove(food.sampleId)">移除</button>
-          <button v-else type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 text-nowrap" :disabled="picked.length >= max" @click="add(food)">加入</button>
+          <button v-if="isPicked(food)" type="button" class="btn btn-sm btn-outline-danger px-3 text-nowrap" @click="remove(food.sampleId)">移除</button>
+          <button v-else type="button" class="btn btn-sm btn-outline-primary px-3 text-nowrap" :disabled="picked.length >= max" @click="add(food)">加入</button>
         </div>
         <p v-if="!foods.length" class="text-center text-muted py-3 mb-0">{{ loading ? '載入中…' : '找不到符合的食材' }}</p>
         <button v-else-if="foods.length < total" type="button" class="btn btn-sm btn-link w-100 my-2" :disabled="loading" @click="search(page + 1)">
@@ -109,9 +109,6 @@ onBeforeUnmount(() => clearTimeout(timer))
 </script>
 
 <style scoped>
-.picker {
-  border: 1px solid #b0d5d5;
-}
 .results {
   max-height: 300px;
   overflow-y: auto;

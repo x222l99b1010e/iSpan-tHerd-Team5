@@ -1,6 +1,6 @@
 <!-- 一張優惠券。右側按鈕可以用插槽換掉，沒有給就是「領取」 -->
 <template>
-  <div class="ticket-coupon" :class="{ received: dimmed }">
+  <div class="panel panel-link ticket-coupon" :class="{ received: dimmed }">
     <div class="ticket-info">
       <h3 class="h5 fw-bold mb-1">{{ coupon.couponName }}</h3>
       <p class="mb-1 text-muted">{{ coupon.couponCode }}</p>
@@ -12,7 +12,7 @@
     </div>
 
     <div class="ticket-price" :style="{ backgroundColor: color.back, color: color.text }">
-      <div class="amount">{{ couponDiscount(coupon) }}</div>
+      <div class="amount number">{{ couponDiscount(coupon) }}</div>
       <slot>
         <button type="button" class="use-btn" :disabled="disabled || coupon.isReceived" @click="$emit('claim', coupon)">
           {{ coupon.isReceived ? '已領取' : '領取' }}
@@ -65,17 +65,8 @@ const color = computed(() => {
   display: flex;
   justify-content: space-between;
   align-items: stretch;
-  background: #fff;
-  border-radius: 16px;
   position: relative;
-  box-shadow: 0 2px 10px rgba(0,0,0,0.08);
   overflow: hidden;
-  transition: transform 0.2s, box-shadow 0.2s;
-}
-
-.ticket-coupon:hover {
-  transform: scale(1.02);
-  box-shadow: 0 4px 16px rgba(0,0,0,0.12);
 }
 
 .ticket-coupon.received {
@@ -88,7 +79,7 @@ const color = computed(() => {
   min-width: 0;
   overflow-wrap: anywhere;
   padding: 16px 20px;
-  border-right: 2px dashed #ccc;
+  border-right: 2px dashed var(--hair);
 }
 
 .ticket-price {
@@ -108,9 +99,9 @@ const color = computed(() => {
 
 .use-btn {
   background: white;
-  color: rgb(0, 0, 0);
+  color: var(--title-color);
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius);
   padding: 6px 12px;
   font-weight: bold;
   cursor: pointer;
@@ -123,7 +114,7 @@ const color = computed(() => {
 
 .use-btn:disabled {
   background: #ccc;
-  color: #666;
+  color: var(--bs-secondary-color);
   cursor: not-allowed;
 }
 
@@ -135,7 +126,8 @@ const color = computed(() => {
   top: 50%;
   width: 20px;
   height: 20px;
-  background: white;
+  background: #eaf6f8;
+  border: 1px solid var(--hair);
   border-radius: 50%;
   transform: translateY(-50%);
 }
@@ -151,7 +143,7 @@ const color = computed(() => {
 
   .ticket-info {
     border-right: none;
-    border-bottom: 2px dashed #ccc;
+    border-bottom: 2px dashed var(--hair);
     padding: 12px 16px;
     text-align: center;
   }

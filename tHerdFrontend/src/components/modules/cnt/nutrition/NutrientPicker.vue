@@ -1,6 +1,6 @@
 <!-- 選要比較的營養素：v-model 是營養素編號的陣列 -->
 <template>
-  <section class="picker p-4 rounded-3 bg-white">
+  <section class="panel p-4">
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
       <h2 class="h4 main-color-green-text mb-0">選擇要比較的營養素</h2>
       <div v-if="hasCommon" class="form-check form-switch mb-0">
@@ -100,9 +100,6 @@ const pickShown = () => (picked.value = [...new Set([...picked.value, ...shown.v
 </script>
 
 <style scoped>
-.picker {
-  border: 1px solid #b0d5d5;
-}
 .search {
   max-width: 260px;
 }
@@ -135,7 +132,7 @@ const pickShown = () => (picked.value = [...new Set([...picked.value, ...shown.v
   border-color: var(--main-color) !important;
 }
 .item.picked {
-  background: #e3f3f3;
+  background: #d9eff2;
   border-color: var(--main-color) !important;
 }
 </style>

@@ -11,7 +11,7 @@
 
     <template v-else>
       <section class="panel p-4 mb-4">
-        <h1 class="h2 main-color-green-text mb-1">{{ food.name }}</h1>
+        <h1 class="h2 page-title mb-1">{{ food.name }}</h1>
         <p v-if="food.nameEn" class="text-muted mb-2">{{ food.nameEn }}</p>
         <p class="mb-2">
           <span class="badge rounded-pill main-color-green me-2">{{ food.categoryName }}</span>
@@ -178,17 +178,11 @@ watch(
 </script>
 
 <style scoped>
-.panel {
-  background: #fff;
-  border: 1px solid #dfe9eb;
-  border-radius: 14px;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06);
-}
 .search {
   max-width: 240px;
 }
 .group-button {
-  background: #f1f8f8;
+  background: var(--pale);
   border-radius: 0;
 }
 .nutrients {

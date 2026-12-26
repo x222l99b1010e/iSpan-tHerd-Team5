@@ -77,7 +77,7 @@ const icon = computed(
   --hint-tag: linear-gradient(135deg, var(--main-color), rgb(0, 147, 171));
   background: rgba(var(--hint), 0.08);
   border: 2px solid rgba(var(--hint), 0.35);
-  border-radius: 12px;
+  border-radius: var(--radius);
   padding: 16px;
   box-shadow: 0 2px 8px rgba(var(--hint), 0.15);
   transition: all 0.3s ease;
@@ -99,7 +99,7 @@ const icon = computed(
   font-size: 1.4rem;
 }
 .hint-text {
-  color: #495057;
+  color: var(--bs-secondary-color);
   font-weight: 500;
 }
 .amount-highlight {
@@ -112,7 +112,7 @@ const icon = computed(
   background: var(--hint-tag);
   color: #fff;
   padding: 5px 14px;
-  border-radius: 20px;
+  border-radius: var(--radius);
   font-size: 0.9rem;
   font-weight: 700;
 }
@@ -120,7 +120,7 @@ const icon = computed(
   display: inline-block;
   background: rgba(255, 255, 255, 0.25);
   padding: 3px 10px;
-  border-radius: 10px;
+  border-radius: var(--radius);
   margin-left: 6px;
 }
 .savings-info {
@@ -130,14 +130,14 @@ const icon = computed(
 }
 .threshold-info {
   font-size: 0.9rem;
-  color: #6c757d;
+  color: var(--bs-secondary-color);
 }
 .threshold-info i {
   margin-right: 6px;
   color: rgb(var(--hint));
 }
 .current-amount {
-  color: #495057;
+  color: var(--bs-secondary-color);
   font-weight: 600;
 }
 .pulse-button:not(:disabled) {

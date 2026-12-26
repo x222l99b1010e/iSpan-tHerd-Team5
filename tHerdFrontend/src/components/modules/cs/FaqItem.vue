@@ -56,7 +56,7 @@ async function send(isHelpful) {
 
 <style scoped>
 .faq-item + .faq-item {
-  border-top: 1px solid #eee;
+  border-top: 1px solid var(--hair);
 }
 .title {
   display: flex;
@@ -76,9 +76,8 @@ async function send(isHelpful) {
   padding: 1rem;
   margin-bottom: 0.75rem;
   overflow-wrap: anywhere;
-  background: #fff;
-  border: 1px solid #e6e6e6;
-  border-radius: 10px;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.06);
+  background: var(--pale);
+  border: 1px solid var(--hair);
+  border-radius: var(--radius);
 }
 </style>

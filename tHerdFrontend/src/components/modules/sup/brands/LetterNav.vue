@@ -36,8 +36,9 @@ const LETTERS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ', '0-9']
   justify-content: center;
   gap: 6px;
   padding: 10px 12px;
-  background: #f8fafc;
-  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid var(--hair);
+  border-radius: var(--radius);
 }
 .letter {
   min-width: 36px;
@@ -46,8 +47,8 @@ const LETTERS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ', '0-9']
   font-weight: 600;
   color: var(--main-color);
   background: #fff;
-  border: 1px solid #dfe5e8;
-  border-radius: 999px;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-sm);
   transition: all 0.2s ease;
 }
 .letter:hover:not(:disabled),

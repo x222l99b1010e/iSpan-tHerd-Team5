@@ -1,6 +1,6 @@
 <!-- 比較結果：同一種單位的營養素畫成一張圖，可以換圖表、匯出圖片與數據 -->
 <template>
-  <section class="p-4 rounded-3 bg-white panel">
+  <section class="panel p-4">
     <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
       <h2 class="h4 main-color-green-text mb-0 me-auto">比較結果（每 100 公克）</h2>
       <select v-model="type" class="form-select form-select-sm w-auto" aria-label="圖表類型">
@@ -109,6 +109,6 @@ function exportCsv() {
 
 <style scoped>
 .panel {
-  border: 1px solid #b0d5d5;
+  border: 1px solid var(--hair);
 }
 </style>

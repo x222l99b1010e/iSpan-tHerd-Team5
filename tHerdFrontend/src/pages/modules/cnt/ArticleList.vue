@@ -4,7 +4,7 @@
     <PaymentNotice />
     <div class="d-flex flex-column flex-xl-row align-items-xl-center gap-3 mb-4">
       <div class="d-flex align-items-center flex-wrap gap-3">
-        <h1 class="h2 mb-0 main-color-green-text">健康文章</h1>
+        <h1 class="h2 mb-0 page-title">健康文章</h1>
         <router-link v-if="auth.isAuthenticated" :to="{ name: 'cnt-my-articles' }" class="btn btn-sm btn-primary">我買過的文章 →</router-link>
       </div>
       <form class="input-group search ms-xl-auto" role="search" @submit.prevent="go({ keyword: input.trim() })">

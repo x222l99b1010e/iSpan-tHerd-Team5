@@ -3,8 +3,8 @@
   <div ref="element" class="modal fade" tabindex="-1" aria-labelledby="orderDetailTitle">
     <div class="modal-dialog modal-xl modal-dialog-scrollable">
       <div class="modal-content">
-        <div class="modal-header main-color-green">
-          <h3 id="orderDetailTitle" class="modal-title main-color-white-text"><i class="bi bi-receipt me-2"></i>訂單詳情</h3>
+        <div class="modal-header deep-bar">
+          <h3 id="orderDetailTitle" class="modal-title"><i class="bi bi-receipt me-2"></i>訂單詳情</h3>
           <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="關閉"></button>
         </div>
         <div class="modal-body p-4 bg-light">
@@ -13,7 +13,7 @@
             <div class="spinner-border main-color-green-text" role="status"><span class="visually-hidden">載入中</span></div>
           </div>
           <template v-else>
-            <section class="block">
+            <section class="panel block">
               <h4 class="block-title"><i class="bi bi-info-circle me-2"></i>訂單 {{ order.orderNo }}</h4>
               <div class="d-flex flex-wrap gap-4 fs-5">
                 <div><strong>付款狀態：</strong><OrderStatusTag kind="payment" :code="order.paymentStatus" class="fs-6" /></div>
@@ -22,7 +22,7 @@
               </div>
             </section>
 
-            <section class="block block-gray">
+            <section class="panel block">
               <h4 class="block-title"><i class="bi bi-truck me-2"></i>物流進度</h4>
               <div class="order-timeline">
                 <div v-for="(step, index) in steps" :key="step.title" class="timeline-step" :class="{ done: step.done }">
@@ -36,7 +36,7 @@
               </div>
             </section>
 
-            <section class="block">
+            <section class="panel block">
               <h4 class="block-title"><i class="bi bi-person-circle me-2"></i>收件資訊</h4>
               <div class="row g-3">
                 <div class="col-md-6"><strong>姓名：</strong>{{ order.receiverName }}</div>
@@ -47,7 +47,7 @@
               </div>
             </section>
 
-            <section class="block block-gray">
+            <section class="panel block">
               <h4 class="block-title"><i class="bi bi-box me-2"></i>訂購商品</h4>
               <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0">
@@ -73,7 +73,7 @@
               </div>
             </section>
 
-            <section class="block mb-0">
+            <section class="panel block mb-0">
               <h4 class="block-title"><i class="bi bi-calculator me-2"></i>金額明細</h4>
               <div class="row">
                 <dl class="col-md-6 offset-md-6 mb-0 fs-5 amounts">
@@ -138,11 +138,6 @@ const steps = computed(() => {
 .block {
   margin-bottom: 1.5rem;
   padding: 1.5rem;
-  border-radius: 0.375rem;
-  background-color: #fff;
-}
-.block-gray {
-  background-color: #e9ecef;
 }
 .block-title {
   margin-bottom: 1rem;
@@ -164,7 +159,7 @@ const steps = computed(() => {
 .amounts .total {
   margin-bottom: 0;
   padding-top: 1rem;
-  border-top: 1px solid #dee2e6;
+  border-top: 1px solid var(--hair);
   font-size: 1.5rem;
 }
 .amounts .total dt,
@@ -192,8 +187,8 @@ const steps = computed(() => {
   height: 50px;
   margin-bottom: 0.75rem;
   border-radius: 50%;
-  background-color: #ced4da;
-  color: #6c757d;
+  background-color: #d5e3e6;
+  color: var(--bs-secondary-color);
   font-size: 20px;
 }
 .timeline-content {
@@ -201,7 +196,7 @@ const steps = computed(() => {
 }
 .timeline-title {
   font-weight: 700;
-  color: #6c757d;
+  color: var(--bs-secondary-color);
 }
 .timeline-date {
   font-size: 0.85rem;
@@ -214,7 +209,7 @@ const steps = computed(() => {
   z-index: 1;
   width: 100%;
   height: 3px;
-  background-color: #ced4da;
+  background-color: #d5e3e6;
 }
 .done > .timeline-icon,
 .timeline-line.done {

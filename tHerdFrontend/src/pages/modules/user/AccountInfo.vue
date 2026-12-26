@@ -165,15 +165,12 @@ onMounted(load)
 .panel {
   padding: 1.25rem;
   margin-bottom: 1rem;
-  background: #fff;
-  border: 1px solid rgb(77, 180, 193);
-  border-radius: 6px;
 }
 .panel-title {
   margin-bottom: 0.75rem;
   font-size: 1rem;
   font-weight: 700;
-  color: #2c3e50;
+  color: var(--bs-body-color);
 }
 .fields {
   display: grid;

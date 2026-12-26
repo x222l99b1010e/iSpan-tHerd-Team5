@@ -2,7 +2,7 @@
   <div class="container my-5">
     <div class="d-flex align-items-center mb-4">
       <i class="bi bi-cart3 me-3 main-color-green-text" style="font-size: 2rem"></i>
-      <h1 class="h2 fw-bold main-color-green-text mb-0">購物車</h1>
+      <h1 class="h2 page-title mb-0">購物車</h1>
     </div>
 
     <div v-if="state === 'loading'" class="text-center py-5">
@@ -37,7 +37,7 @@
         <div
           v-for="item in items"
           :key="item.cartItemId"
-          class="product-card p-4 mb-3 d-flex flex-wrap justify-content-between align-items-center gap-3"
+          class="panel p-4 mb-3 d-flex flex-wrap justify-content-between align-items-center gap-3"
           :class="{ 'disabled-item': !item.isValid }"
         >
           <div class="flex-grow-1 item-info">
@@ -56,24 +56,24 @@
             >
               {{ formatPrice(item.unitPrice) }}
             </div>
-            <div class="text-danger fw-bold fs-5 mb-0">{{ formatPrice(item.salePrice) }}</div>
+            <div class="text-danger fw-bold fs-5 mb-0 number">{{ formatPrice(item.salePrice) }}</div>
           </div>
 
           <div class="d-flex align-items-center item-actions">
             <div class="quantity-row">
               <button
                 type="button"
-                class="circle-btn"
+                class="qty-btn"
                 aria-label="減少數量"
                 :disabled="locked"
                 @click="decrease(item)"
               >
                 -
               </button>
-              <span class="qty" :class="{ 'text-muted': !item.isValid }">{{ item.quantity }}</span>
+              <span class="qty number" :class="{ 'text-muted': !item.isValid }">{{ item.quantity }}</span>
               <button
                 type="button"
-                class="circle-btn"
+                class="qty-btn"
                 aria-label="增加數量"
                 :disabled="locked || !item.isValid || item.quantity >= maxQty(item)"
                 @click="setQty(item, item.quantity + 1)"
@@ -82,7 +82,7 @@
               </button>
             </div>
             <div
-              class="fw-bold fs-5 text-end line-total"
+              class="fw-bold fs-4 text-end line-total number"
               :class="item.isValid ? 'main-color-green-text' : 'text-muted'"
             >
               {{ formatPrice(item.salePrice * item.quantity) }}
@@ -102,7 +102,7 @@
 
       <!-- 右側：訂單摘要 -->
       <div class="col-lg-4">
-        <div class="card shadow-sm border-0 p-4 summary-card">
+        <div class="card p-4 summary-card">
           <h2 class="h5 fw-bold mb-4 main-color-green-text"><i class="bi bi-receipt"></i> 訂單摘要</h2>
 
           <div v-if="invalidCount > 0" class="alert alert-warning mb-3">
@@ -217,7 +217,7 @@
 
             <div class="summary-row align-items-center">
               <span class="h5 fw-bold mb-0">應付金額</span>
-              <span class="h3 text-danger fw-bold mb-0">{{ formatPrice(amount.total) }}</span>
+              <span class="fs-2 lh-1 text-danger fw-bold mb-0 number">{{ formatPrice(amount.total) }}</span>
             </div>
 
             <div v-if="cart.blockedMessage" class="alert alert-warning mt-4 mb-0" role="alert">
@@ -490,7 +490,7 @@ onBeforeUnmount(() => window.removeEventListener('pageshow', onPageShow))
 <style scoped>
 .big-icon {
   font-size: 4rem;
-  color: #adb5bd;
+  color: #8fb8bf;
 }
 .item-info {
   flex-basis: 260px;
@@ -503,19 +503,7 @@ onBeforeUnmount(() => window.removeEventListener('pageshow', onPageShow))
 }
 .disabled-item {
   opacity: 0.75;
-  background-color: #f8f9fa !important;
-}
-.product-card {
-  border: 1px solid #e9ecef;
-  border-radius: 12px;
-  background: #fff;
-  transition:
-    box-shadow 0.2s,
-    transform 0.12s;
-}
-.product-card:hover {
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.08);
-  transform: translateY(-1px);
+  background: var(--pale);
 }
 .quantity-row {
   display: flex;
@@ -524,10 +512,10 @@ onBeforeUnmount(() => window.removeEventListener('pageshow', onPageShow))
   gap: 8px;
   height: 42px;
 }
-.circle-btn {
+.qty-btn {
   width: 42px;
   height: 42px;
-  border-radius: 50%;
+  border-radius: var(--radius-sm);
   border: none;
   background: var(--main-color);
   color: #fff;
@@ -538,20 +526,19 @@ onBeforeUnmount(() => window.removeEventListener('pageshow', onPageShow))
   justify-content: center;
   transition: all 0.2s ease;
 }
-.circle-btn:hover:not(:disabled) {
-  background: #0096a8;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+.qty-btn:hover:not(:disabled) {
+  background: var(--main-color-dark);
 }
-.circle-btn:disabled {
-  background: #ccc;
+.qty-btn:disabled {
+  background: #b9cbcf;
   cursor: not-allowed;
 }
 .qty {
   width: 56px;
   line-height: 39px;
   text-align: center;
-  border: 1.5px solid #ccc;
-  border-radius: 8px;
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius-sm);
   font-weight: 700;
   font-size: 1.1rem;
   background: #fff;
@@ -566,13 +553,13 @@ onBeforeUnmount(() => window.removeEventListener('pageshow', onPageShow))
 .applied-coupon-box {
   background: rgba(40, 167, 69, 0.1);
   border: 2px solid rgba(40, 167, 69, 0.3);
-  border-radius: 10px;
+  border-radius: var(--radius);
   padding: 12px 14px;
 }
 .free-shipping-hint {
   background: rgba(255, 224, 130, 0.2);
   border: 2px solid rgba(255, 193, 7, 0.4);
-  border-radius: 12px;
+  border-radius: var(--radius);
   padding: 16px;
 }
 .free-shipping-hint .hint-text {
@@ -590,7 +577,7 @@ onBeforeUnmount(() => window.removeEventListener('pageshow', onPageShow))
 .free-shipping-achieved {
   background: rgba(40, 167, 69, 0.12);
   border: 2px solid rgba(40, 167, 69, 0.4);
-  border-radius: 12px;
+  border-radius: var(--radius);
   padding: 14px 16px;
   font-size: 0.95rem;
   color: #155724;

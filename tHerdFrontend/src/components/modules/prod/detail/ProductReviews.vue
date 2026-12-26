@@ -227,17 +227,17 @@ async function submit() {
 }
 .star-option:focus-within {
   outline: 2px solid var(--main-color);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
 }
 .review-content {
   line-height: 1.6;
-  color: #495057;
+  color: var(--bs-secondary-color);
   white-space: pre-line;
 }
 .review-image {
   width: 100px;
   height: 100px;
   object-fit: cover;
-  border-radius: 8px;
+  border-radius: var(--radius);
 }
 </style>

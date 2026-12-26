@@ -1,7 +1,7 @@
 <!-- 和客服人員即時對話 -->
 <template>
   <div class="container narrow py-5">
-    <h1 class="h2 text-center mb-2 main-color-green-text">即時客服</h1>
+    <h1 class="h2 text-center mb-2 page-title">即時客服</h1>
     <p class="text-center" role="status">
       <template v-if="state === 'connected'"><i class="bi bi-circle-fill status" :class="isStaffOnline ? 'text-success' : 'text-secondary'" aria-hidden="true"></i> {{ isStaffOnline ? '客服人員在線上' : '目前沒有客服人員在線上' }}</template>
       <template v-else-if="state === 'connecting'">連線中…</template>
@@ -11,7 +11,7 @@
       可以先留言，客服上線後會看到。想用信箱收到回覆，請改填<router-link :to="{ name: 'TicketCreate' }">客服表單</router-link>。
     </div>
 
-    <div ref="talk" class="talk border rounded-4 shadow-sm p-3 bg-light" role="log" aria-live="polite" tabindex="0" aria-label="對話內容">
+    <div ref="talk" class="talk bg-light border rounded-3 p-3" role="log" aria-live="polite" tabindex="0" aria-label="對話內容">
       <ChatBubble v-for="message in messages" :key="message.messageId" :is-mine="!message.isStaff" :time="message.createdDate">{{ message.text }}</ChatBubble>
       <p v-if="!messages.length" class="text-center text-muted mt-5">{{ state === 'connected' ? '請輸入您的問題，和訂單有關的話請附上訂單編號' : '' }}</p>
     </div>

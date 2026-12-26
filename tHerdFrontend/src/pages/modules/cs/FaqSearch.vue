@@ -2,19 +2,17 @@
 <template>
   <div class="py-5">
     <div class="container narrow">
-      <h1 class="h2 text-center mb-4 main-color-green-text">常見問題</h1>
+      <h1 class="h2 text-center mb-4 page-title">常見問題</h1>
       <FaqSearchBox class="mb-4" :keyword="keyword" @search="go({ q: $event || undefined })" @pick="show($event.faqId)" />
     </div>
 
-    <div v-if="!keyword" class="quick-area">
-      <div class="container narrow">
-        <div class="row g-3 justify-content-center text-center">
-          <div v-for="action in QUICK_ACTIONS" :key="action.text" class="col-6 col-sm-3">
-            <router-link :to="action.to" class="quick-card d-block text-decoration-none main-color-green-text fw-semibold">
-              <span class="quick-icon"><i class="bi" :class="action.icon" aria-hidden="true"></i></span>
-              {{ action.text }}
-            </router-link>
-          </div>
+    <div v-if="!keyword" class="container narrow">
+      <div class="row g-3 justify-content-center text-center">
+        <div v-for="action in QUICK_ACTIONS" :key="action.text" class="col-6 col-sm-3">
+          <router-link :to="action.to" class="panel panel-link quick-card main-color-green-text fw-semibold">
+            <span class="quick-icon"><i class="bi" :class="action.icon" aria-hidden="true"></i></span>
+            {{ action.text }}
+          </router-link>
         </div>
       </div>
     </div>
@@ -31,25 +29,29 @@
           <h2 class="h5 mb-0">「{{ keyword }}」找到 {{ results.length }} 則</h2>
           <button type="button" class="btn btn-sm btn-outline-secondary" @click="go({})">看全部分類</button>
         </div>
-        <FaqItem v-for="faq in results" :id="`faq-${faq.faqId}`" :key="faq.faqId" :faq="faq" show-category :open="faq.faqId === openId" @toggle="toggle(faq.faqId)" />
-        <p v-if="!results.length" class="text-center text-muted py-4">沒有符合的常見問題。換個說法試試，或從下方直接問客服。</p>
+        <div v-if="results.length" class="panel px-4 py-2">
+          <FaqItem v-for="faq in results" :id="`faq-${faq.faqId}`" :key="faq.faqId" :faq="faq" show-category :open="faq.faqId === openId" @toggle="toggle(faq.faqId)" />
+        </div>
+        <p v-else class="text-center text-muted py-4">沒有符合的常見問題。換個說法試試，或從下方直接問客服。</p>
       </section>
 
       <section v-else>
-        <h2 class="section-title h5">幫助文章</h2>
-        <div v-for="group in groups" :key="group.categoryId" class="border-bottom">
-          <button type="button" class="category" :aria-expanded="group.categoryId === openCategory" @click="openCategory = group.categoryId === openCategory ? null : group.categoryId">
-            <span class="fw-bold">{{ group.categoryName }}</span>
-            <i class="bi" :class="group.categoryId === openCategory ? 'bi-dash-lg' : 'bi-plus-lg'" aria-hidden="true"></i>
-          </button>
-          <div v-if="group.categoryId === openCategory" class="pb-3">
-            <FaqItem v-for="faq in group.faqs" :id="`faq-${faq.faqId}`" :key="faq.faqId" :faq="faq" :open="faq.faqId === openId" @toggle="toggle(faq.faqId)" />
+        <SectionHeading title="幫助文章" />
+        <div v-if="groups.length" class="panel px-4 py-2">
+          <div v-for="group in groups" :key="group.categoryId" class="group">
+            <button type="button" class="category" :aria-expanded="group.categoryId === openCategory" @click="openCategory = group.categoryId === openCategory ? null : group.categoryId">
+              <span class="fw-bold">{{ group.categoryName }}</span>
+              <i class="bi" :class="group.categoryId === openCategory ? 'bi-dash-lg' : 'bi-plus-lg'" aria-hidden="true"></i>
+            </button>
+            <div v-if="group.categoryId === openCategory" class="pb-3">
+              <FaqItem v-for="faq in group.faqs" :id="`faq-${faq.faqId}`" :key="faq.faqId" :faq="faq" :open="faq.faqId === openId" @toggle="toggle(faq.faqId)" />
+            </div>
           </div>
         </div>
-        <p v-if="!groups.length" class="text-center text-muted py-4">目前沒有常見問題</p>
+        <p v-else class="text-center text-muted py-4">目前沒有常見問題</p>
       </section>
 
-      <h2 class="h4 fw-bold text-center mt-5 mb-3">還有其他問題嗎？</h2>
+      <SectionHeading class="mt-5" title="還有其他問題嗎？" />
       <ContactOptions />
     </div>
   </div>
@@ -63,6 +65,7 @@ import { getFaqGroups, searchFaqs } from '@/api/modules/cs/faqs'
 import ContactOptions from '@/components/modules/cs/ContactOptions.vue'
 import FaqItem from '@/components/modules/cs/FaqItem.vue'
 import FaqSearchBox from '@/components/modules/cs/FaqSearchBox.vue'
+import SectionHeading from '@/components/ui/SectionHeading.vue'
 
 const QUICK_ACTIONS = [
   { text: '追蹤我的訂單', icon: 'bi-truck', to: '/orders' },
@@ -131,46 +134,24 @@ watch(() => route.query.id, openFromLink)
 .narrow {
   max-width: 880px;
 }
-.quick-area {
-  padding: 28px 0;
-  background: #f8faf8;
-}
 .quick-card {
+  display: block;
   height: 100%;
   padding: 18px 8px;
-  background: #fff;
-  border: 1px solid #e8ece8;
-  border-radius: 16px;
-  transition:
-    transform 0.12s ease,
-    box-shadow 0.12s ease;
-}
-.quick-card:hover {
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.06);
-  transform: translateY(-2px);
 }
 .quick-icon {
   display: flex;
   justify-content: center;
   align-items: center;
-  width: 72px;
-  height: 72px;
+  width: 64px;
+  height: 64px;
   margin: 0 auto 8px;
-  font-size: 2rem;
-  border: 1px solid #e8ece8;
-  border-radius: 50%;
+  font-size: 1.8rem;
+  background: linear-gradient(145deg, #f1fafb, #cdebef);
+  border-radius: var(--radius);
 }
-.section-title {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-.section-title::before,
-.section-title::after {
-  flex: 1;
-  height: 1px;
-  content: '';
-  background: #e6e6e6;
+.group + .group {
+  border-top: 1px solid var(--hair);
 }
 .category {
   display: flex;
@@ -178,6 +159,7 @@ watch(() => route.query.id, openFromLink)
   align-items: center;
   width: 100%;
   padding: 16px 4px;
+  color: inherit;
   text-align: left;
   background: none;
   border: 0;

@@ -18,14 +18,14 @@
 
   <div v-else class="row g-4">
     <div v-for="request in paged.items" :key="request.returnRequestId" class="col-12">
-      <div class="card shadow-lg request-card">
+      <div class="card request-card">
         <div class="card-body p-4">
           <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
             <div>
               <h2 class="mb-2 fw-bold main-color-green-text fs-4">申請單號：{{ request.rmaId }}</h2>
               <p class="mb-0 text-muted fs-5"><i class="bi bi-receipt me-2"></i>訂單號碼：{{ request.orderNo }}</p>
             </div>
-            <OrderStatusTag kind="return" :code="request.status" class="fs-5 rounded-pill" />
+            <OrderStatusTag kind="return" :code="request.status" class="fs-6" />
           </div>
 
           <div class="bg-light p-4 rounded-3">
@@ -80,8 +80,7 @@ watch(
 
 <style scoped>
 .request-card {
-  border: 0;
-  border-left: 6px solid rgb(255, 193, 7);
+  border-left: 5px solid rgb(255, 193, 7);
 }
 .reason {
   line-height: 1.6;

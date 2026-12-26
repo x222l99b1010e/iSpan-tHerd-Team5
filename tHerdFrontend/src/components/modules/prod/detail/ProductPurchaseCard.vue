@@ -5,11 +5,11 @@
       <div class="price-display p-3 border-bottom">
         <template v-if="sku">
           <div class="d-flex align-items-baseline flex-wrap gap-2">
-            <span class="h4 text-danger fw-bold mb-0">{{ formatPrice(sku.billingPrice) }}</span>
+            <span class="price number text-danger">{{ formatPrice(sku.billingPrice) }}</span>
             <span class="small text-muted">/ 件</span>
             <span v-if="percent" class="badge bg-danger">省 {{ percent }}%</span>
           </div>
-          <div v-if="percent" class="text-muted text-decoration-line-through">{{ formatPrice(sku.listPrice) }}</div>
+          <div v-if="percent" class="text-muted text-decoration-line-through number">{{ formatPrice(sku.listPrice) }}</div>
         </template>
         <span v-else class="fw-bold text-muted">暫停販售</span>
       </div>
@@ -75,10 +75,15 @@ function add() {
   top: calc(var(--header-height) + 24px);
 }
 .price-display {
-  background-color: #f8f9fa;
+  background: var(--cell-gradient);
+}
+.price {
+  font-size: 1.9rem;
+  font-weight: 700;
+  line-height: 1.1;
 }
 .cart-btn {
-  color: #212529;
+  color: var(--bs-body-color);
   background-color: #f68b1e;
   border-color: #f68b1e;
 }
@@ -88,8 +93,8 @@ function add() {
 
 .quantity-box {
   display: flex;
-  border: 1px solid #ccc;
-  border-radius: 6px;
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius-sm);
   overflow: hidden;
 }
 .btn-qty {
@@ -98,7 +103,7 @@ function add() {
   border: none;
   font-size: 1.4rem;
   color: var(--main-color);
-  background-color: #eef6f7;
+  background-color: var(--pale);
 }
 .btn-qty:hover:not(:disabled) {
   background-color: #d9ecef;

@@ -7,11 +7,11 @@
       </div>
 
       <div class="col-lg-9">
-        <div v-if="banner" class="banner rounded-3 shadow-sm mb-4" :class="banner.color">
+        <div v-if="banner" class="banner rounded-3 mb-4" :class="banner.color">
           <i class="bi" :class="banner.icon"></i>
           <h1 class="h2 fw-bold mb-0">{{ banner.title }}</h1>
         </div>
-        <h1 v-else class="h2 fw-bold mb-4">{{ title }}</h1>
+        <h1 v-else class="h2 page-title mb-4">{{ title }}</h1>
 
         <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap">
           <button type="button" class="btn btn-outline-primary btn-sm d-lg-none" data-bs-toggle="offcanvas" data-bs-target="#product-filter">

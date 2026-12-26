@@ -47,8 +47,9 @@ const current = computed(() => props.images[index.value])
   height: 500px;
   margin-bottom: 15px;
   background: #fff;
-  border: 1px solid #e0e0e0;
-  border-radius: 8px;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-soft);
   overflow: hidden;
 }
 a.main-image {
@@ -64,14 +65,14 @@ a.main-image {
   height: 80px;
   padding: 5px;
   background: #fff;
-  border: 2px solid #e0e0e0;
-  border-radius: 8px;
+  border: 2px solid var(--hair);
+  border-radius: var(--radius);
   transition: all 0.3s ease;
 }
 .thumbnail:hover,
 .thumbnail.active {
   border-color: #f68b1e;
-  box-shadow: 0 2px 8px rgba(246, 139, 30, 0.4);
+  box-shadow: 0 0 0 3px rgba(246, 139, 30, 0.2);
 }
 .thumbnail img {
   width: 100%;

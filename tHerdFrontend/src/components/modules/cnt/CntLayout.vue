@@ -1,7 +1,7 @@
 <!-- 健康中心的外框：左邊是選單，小螢幕時收在按鈕裡 -->
 <template>
   <div class="d-lg-flex">
-    <aside class="sidebar bg-light border-end p-3 shadow-sm">
+    <aside class="sidebar border-end p-3">
       <div class="d-flex justify-content-between align-items-center">
         <h2 class="h5 main-color-green-text mb-0">
           <router-link :to="{ name: 'cnt-home' }" class="text-reset text-decoration-none">健康中心</router-link>
@@ -92,12 +92,15 @@ watch(
 .content {
   min-width: 0;
 }
+.sidebar {
+  background: rgba(255, 255, 255, 0.7);
+}
 .group-button {
-  color: #004c4c;
-  background: #f1f4f4;
+  color: var(--title-color);
+  background: #e6f2f4;
 }
 .group-button:hover {
-  background: #e7f4f2;
+  background: #d8edf0;
 }
 .arrow {
   transition: transform 0.2s ease;
@@ -109,15 +112,16 @@ watch(
   padding: 6px 10px;
   color: var(--main-color);
   text-decoration: none;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 .menu-link:hover {
-  background: #d8f1ef;
+  background: #e6f2f4;
 }
 .menu-link.active {
   font-weight: 600;
-  color: #004c4c;
-  background: #c9ebe7;
+  color: var(--main-color-dark);
+  background: #d2ecef;
+  box-shadow: inset 3px 0 0 var(--main-color);
 }
 @media (min-width: 992px) {
   .sidebar {

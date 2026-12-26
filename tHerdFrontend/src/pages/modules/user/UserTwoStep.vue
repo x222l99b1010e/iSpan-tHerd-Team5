@@ -1,6 +1,6 @@
 <template>
   <div class="container py-4 page">
-    <h1 class="h3 fw-bold mb-2">兩步驟驗證</h1>
+    <h1 class="h2 page-title mb-2">兩步驟驗證</h1>
     <p class="text-muted">
       登入時除了密碼，再輸入手機驗證器 App（Google Authenticator、Microsoft Authenticator、1Password 等）產生的 6 位數字。就算密碼被別人知道，沒有您的手機也登不進來。
     </p>
@@ -158,8 +158,8 @@ onMounted(load)
   width: 220px;
   height: 220px;
   padding: 6px;
-  border: 1px solid #eee;
-  border-radius: 8px;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius);
 }
 .codes {
   display: grid;
