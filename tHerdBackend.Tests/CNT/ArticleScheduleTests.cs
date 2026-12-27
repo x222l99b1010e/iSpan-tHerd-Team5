@@ -102,7 +102,7 @@ namespace tHerdBackend.Tests.CNT
 
 			await using var firstLocked = await Concurrently.LockAsync(database, $"SELECT 1 FROM CNT_Page WITH (UPDLOCK) WHERE PageId = {first}");
 			var running = RunDueAsync();
-			await Concurrently.WaitForBlockedAsync(database, 1);
+			await Concurrently.WaitForBlockedAsync(database, 1, running);
 			await RescheduleAsync(id, tomorrow);
 			await firstLocked.DisposeAsync();
 			await running;
@@ -125,12 +125,12 @@ namespace tHerdBackend.Tests.CNT
 			// 執行停在第一篇、存檔停在讀這篇文章的其他排程，讓第二篇的執行和存檔剛好重疊
 			await using var firstLocked = await Concurrently.LockAsync(database, $"SELECT 1 FROM CNT_Page WITH (UPDLOCK) WHERE PageId = {first}");
 			var running = RunDueAsync();
-			await Concurrently.WaitForBlockedAsync(database, 1);
-			await using var laterLocked = await Concurrently.LockAsync(database, $"UPDATE CNT_Schedule SET ActionType = ActionType WHERE ScheduleId = {later}");
+			await Concurrently.WaitForBlockedAsync(database, 1, running);
+			await using var laterLocked = await Concurrently.LockAsync(database, $"UPDATE CNT_Schedule SET FailReason = N'鎖住' WHERE ScheduleId = {later}");
 			var saving = RescheduleAsync(id, tomorrow);
-			await Concurrently.WaitForBlockedAsync(database, 2);
+			await Concurrently.WaitForBlockedAsync(database, 2, running, saving);
 			await firstLocked.DisposeAsync();
-			await Concurrently.WaitForBlockedAsync(database, 2);
+			await Concurrently.WaitForBlockedAsync(database, 2, running, saving);
 			await laterLocked.DisposeAsync();
 			await Task.WhenAll(running, saving);
 
