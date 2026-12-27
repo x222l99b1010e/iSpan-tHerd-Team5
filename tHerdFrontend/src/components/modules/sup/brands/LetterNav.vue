@@ -36,18 +36,19 @@ const LETTERS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ', '0-9']
   justify-content: center;
   gap: 6px;
   padding: 10px 12px;
-  background: #f8fafc;
-  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid var(--hair);
+  border-radius: var(--radius);
 }
 .letter {
   min-width: 36px;
   height: 34px;
   padding: 0 8px;
   font-weight: 600;
-  color: var(--main-color);
-  background: #fff;
-  border: 1px solid #dfe5e8;
-  border-radius: 999px;
+  color: var(--ink);
+  background: var(--soft);
+  border: 1px solid var(--button-line);
+  border-radius: var(--radius-sm);
   transition: all 0.2s ease;
 }
 .letter:hover:not(:disabled),
@@ -57,8 +58,8 @@ const LETTERS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ', '0-9']
   border-color: var(--main-color);
 }
 .letter:disabled {
-  color: #9aa5ab;
-  background: transparent;
+  color: #8b999d;
+  background: #dfe7e9;
   border-color: transparent;
 }
 

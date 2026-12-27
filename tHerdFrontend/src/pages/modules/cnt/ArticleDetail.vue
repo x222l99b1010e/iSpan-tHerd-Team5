@@ -7,9 +7,7 @@
       <router-link v-if="auth.isAuthenticated" :to="{ name: 'cnt-my-articles' }" class="btn btn-sm btn-primary">我買過的文章 →</router-link>
       <div v-if="article && !article.isArchived" class="d-flex align-items-center gap-2 ms-auto">
         <span class="text-muted small d-none d-sm-inline">分享：</span>
-        <a v-for="target in shareTargets" :key="target.name" :href="target.href" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-secondary" :title="`分享到 ${target.name}`" :aria-label="`分享到 ${target.name}`">
-          <i class="bi" :class="target.icon"></i>
-        </a>
+        <ShareLinks :path="router.resolve({ name: 'cnt-article-detail', params: { id } }).href" />
       </div>
     </div>
 
@@ -21,40 +19,42 @@
 
     <article v-else>
       <p v-if="article.isArchived" class="alert alert-secondary">這篇文章已經下架，不再公開。您買過這篇文章，可以繼續看。</p>
-      <header class="title-block rounded-3 p-4 mb-3">
-        <h1 class="h2 main-color-green-text">{{ article.title }}</h1>
-        <p class="text-muted mb-0">{{ article.categoryName }}　{{ formatDate(article.publishedDate) }}</p>
-      </header>
+      <div class="panel p-4 p-lg-5">
+        <header class="border-bottom pb-3 mb-4">
+          <h1 class="h2 page-title">{{ article.title }}</h1>
+          <p class="text-muted mb-0">{{ article.categoryName }}　{{ formatDate(article.publishedDate) }}</p>
+        </header>
 
-      <ArticlePaywall v-if="!article.canView" :article="article" class="my-4" @purchased="load" />
+        <ArticlePaywall v-if="!article.canView" :article="article" class="my-4" @purchased="load" />
 
-      <template v-else>
-        <ArticleToc v-if="content.headings.length > 1" :headings="content.headings" />
+        <template v-else>
+          <ArticleToc v-if="content.headings.length > 1" :headings="content.headings" />
 
-        <!-- 圖片放在別的網站，失效時不留下破圖 -->
-        <div class="article-content" @error.capture="hideBrokenImage">
-          <div v-for="(block, index) in content.blocks" :key="index" class="mb-4">
-            <div v-if="block.type === 'richtext'" v-html="block.html"></div>
-            <img v-else-if="block.type === 'image'" :src="block.url" alt="" class="img-fluid rounded" loading="lazy" />
-            <ArticleCta v-else-if="block.type === 'cta'" :link="block.link" />
+          <!-- 圖片放在別的網站，失效時不留下破圖 -->
+          <div class="article-content" @error.capture="hideBrokenImage">
+            <div v-for="(block, index) in content.blocks" :key="index" class="mb-4">
+              <div v-if="block.type === 'richtext'" v-html="block.html"></div>
+              <img v-else-if="block.type === 'image'" :src="block.url" alt="" class="img-fluid rounded" loading="lazy" />
+              <ArticleCta v-else-if="block.type === 'cta'" :link="block.link" />
+            </div>
           </div>
-        </div>
-      </template>
+        </template>
 
-      <section v-if="article.tags.length" class="mt-5 pt-4 border-top">
-        <h2 class="h4 main-color-green-text">相關標籤</h2>
-        <div class="d-flex flex-wrap gap-2">
-          <template v-for="tag in article.tags" :key="tag.tagId">
-            <router-link v-if="tag.hasProducts" :to="{ name: 'cnt-tag-products', params: { tagId: tag.tagId } }" class="tag main-color-green-text">
-              # {{ tag.tagName }}
-            </router-link>
-            <span v-else class="tag"># {{ tag.tagName }}</span>
-          </template>
-        </div>
-      </section>
+        <section v-if="article.tags.length" class="mt-5 pt-4 border-top">
+          <h2 class="h4 main-color-green-text">相關標籤</h2>
+          <div class="d-flex flex-wrap gap-2">
+            <template v-for="tag in article.tags" :key="tag.tagId">
+              <router-link v-if="tag.hasProducts" :to="{ name: 'cnt-tag-products', params: { tagId: tag.tagId } }" class="tag main-color-green-text">
+                # {{ tag.tagName }}
+              </router-link>
+              <span v-else class="tag"># {{ tag.tagName }}</span>
+            </template>
+          </div>
+        </section>
+      </div>
 
       <section v-if="article.recommended.length" class="mt-5">
-        <h2 class="h4 main-color-green-text">你可能還想看</h2>
+        <SectionHeading title="你可能還想看" />
         <div class="row g-3">
           <div v-for="other in article.recommended" :key="other.pageId" class="col-12 col-md-6 col-xl-4">
             <ArticleCard :article="other" />
@@ -75,6 +75,8 @@ import ArticleCta from '@/components/modules/cnt/ArticleCta.vue'
 import ArticlePaywall from '@/components/modules/cnt/ArticlePaywall.vue'
 import ArticleToc from '@/components/modules/cnt/ArticleToc.vue'
 import PaymentNotice from '@/components/modules/cnt/PaymentNotice.vue'
+import SectionHeading from '@/components/ui/SectionHeading.vue'
+import ShareLinks from '@/components/ui/ShareLinks.vue'
 import { usePageTitle } from '@/composables/usePageTitle'
 import { useAuthStore } from '@/stores/auth'
 import { parseArticle } from '@/utils/articleContent'
@@ -120,14 +122,6 @@ function backToList() {
   else router.push(list)
 }
 
-const shareTargets = computed(() => {
-  const url = encodeURIComponent(window.location.origin + router.resolve({ name: 'cnt-article-detail', params: { id: props.id } }).href)
-  return [
-    { name: 'Facebook', icon: 'bi-facebook', href: `https://www.facebook.com/sharer/sharer.php?u=${url}` },
-    { name: 'LINE', icon: 'bi-line', href: `https://social-plugins.line.me/lineit/share?url=${url}` },
-  ]
-})
-
 function hideBrokenImage({ target }) {
   if (target.tagName === 'IMG') target.style.display = 'none'
 }
@@ -136,9 +130,6 @@ function hideBrokenImage({ target }) {
 <style scoped>
 .article-page {
   max-width: 960px;
-}
-.title-block {
-  background: #e9f6f6;
 }
 .article-content {
   line-height: 1.85;
@@ -158,12 +149,37 @@ function hideBrokenImage({ target }) {
 .article-content :deep(table) {
   max-width: 100%;
 }
+.article-content :deep(.table thead th) {
+  color: var(--title-color);
+  background: #d2ecef;
+}
+/* 英文單字不要從中間斷開，標題列與第一欄的中文也不要 */
+.article-content :deep(.table td) {
+  overflow-wrap: break-word;
+}
+.article-content :deep(.table :is(th, td:first-child)) {
+  overflow-wrap: normal;
+  word-break: keep-all;
+}
+/* 欄位多的表格在小螢幕左右捲動 */
+@media (max-width: 767.98px) {
+  .article-content :deep(.table:has(th:nth-child(3))) {
+    display: block;
+    overflow-x: auto;
+  }
+  .article-content :deep(.table:has(th:nth-child(3)) td:last-child) {
+    min-width: 7.5rem;
+  }
+  .article-content :deep(.table:has(th:nth-child(4)) td:not(:first-child)) {
+    min-width: 8.5rem;
+  }
+}
 .tag {
   padding: 0.35rem 0.6rem;
   font-size: 0.95rem;
   text-decoration: none;
   background-color: #d1f0e5;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 a.tag:hover {
   background-color: #b6e4d4;

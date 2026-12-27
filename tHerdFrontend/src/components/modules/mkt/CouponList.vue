@@ -9,7 +9,7 @@
   </div>
   <div v-else-if="state === 'error'" class="text-center py-3 text-muted">
     優惠券讀取失敗
-    <button type="button" class="btn btn-link p-0 align-baseline" @click="load">再試一次</button>
+    <button type="button" class="btn btn-sm btn-primary ms-2" @click="load">再試一次</button>
   </div>
   <p v-else-if="!coupons.length" class="text-center py-3 text-muted">目前沒有可以領取的優惠券</p>
 

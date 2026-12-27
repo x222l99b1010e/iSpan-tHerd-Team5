@@ -3,12 +3,12 @@
   <hr v-if="attributes.length || failed" />
   <div v-if="failed" class="text-danger small">
     讀不到商品屬性
-    <button type="button" class="btn btn-link btn-sm p-0" @click="load">重新載入</button>
+    <button type="button" class="btn btn-sm btn-primary ms-2" @click="load">重新載入</button>
   </div>
   <div v-for="attribute in attributes" :key="attribute.attributeId" class="border rounded mb-2 overflow-hidden">
     <button
       type="button"
-      class="attribute-title bg-light p-2 fw-bold w-100 border-0 d-flex justify-content-between align-items-center"
+      class="attribute-title p-2 fw-bold w-100 border-0 d-flex justify-content-between align-items-center"
       :aria-expanded="isOpen(attribute.attributeId)"
       @click="toggleOpen(attribute.attributeId)"
     >
@@ -63,3 +63,13 @@ function toggleOption(attributeId, name) {
   selected.value = valueNames.length ? [...others, { attributeId, valueNames }] : others
 }
 </script>
+
+<style scoped>
+.attribute-title {
+  color: var(--ink);
+  background: var(--soft);
+}
+.attribute-title:hover {
+  background: var(--button-tint);
+}
+</style>

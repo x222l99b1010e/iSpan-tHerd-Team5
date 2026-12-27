@@ -5,11 +5,11 @@
       <div class="price-display p-3 border-bottom">
         <template v-if="sku">
           <div class="d-flex align-items-baseline flex-wrap gap-2">
-            <span class="h4 text-danger fw-bold mb-0">{{ formatPrice(sku.billingPrice) }}</span>
+            <span class="price number text-danger">{{ formatPrice(sku.billingPrice) }}</span>
             <span class="small text-muted">/ 件</span>
             <span v-if="percent" class="badge bg-danger">省 {{ percent }}%</span>
           </div>
-          <div v-if="percent" class="text-muted text-decoration-line-through">{{ formatPrice(sku.listPrice) }}</div>
+          <div v-if="percent" class="text-muted text-decoration-line-through number">{{ formatPrice(sku.listPrice) }}</div>
         </template>
         <span v-else class="fw-bold text-muted">暫停販售</span>
       </div>
@@ -21,7 +21,7 @@
           <input id="purchase-qty" v-model.number="qty" type="number" min="1" :max="maxQty" :disabled="!canBuy" @change="fixQty" />
           <button type="button" class="btn-qty" aria-label="增加一件" :disabled="!canBuy || qty >= maxQty" @click="qty++"><i class="bi bi-plus"></i></button>
         </div>
-        <button type="button" class="btn btn-warning cart-btn btn-lg w-100 fw-bold" :disabled="!canBuy" @click="add">
+        <button type="button" class="btn btn-cart btn-lg w-100" :disabled="!canBuy" @click="add">
           <i class="bi bi-cart-plus me-2"></i>{{ canBuy ? '加入購物車' : sku ? '暫無庫存' : '目前無法購買' }}
         </button>
       </div>
@@ -75,21 +75,18 @@ function add() {
   top: calc(var(--header-height) + 24px);
 }
 .price-display {
-  background-color: #f8f9fa;
+  background: var(--cell-gradient);
 }
-.cart-btn {
-  color: #212529;
-  background-color: #f68b1e;
-  border-color: #f68b1e;
-}
-.cart-btn:hover {
-  background-color: #e57a0d;
+.price {
+  font-size: 1.9rem;
+  font-weight: 700;
+  line-height: 1.1;
 }
 
 .quantity-box {
   display: flex;
-  border: 1px solid #ccc;
-  border-radius: 6px;
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius-sm);
   overflow: hidden;
 }
 .btn-qty {
@@ -97,11 +94,11 @@ function add() {
   height: 48px;
   border: none;
   font-size: 1.4rem;
-  color: var(--main-color);
-  background-color: #eef6f7;
+  color: #fff;
+  background: var(--main-color);
 }
 .btn-qty:hover:not(:disabled) {
-  background-color: #d9ecef;
+  background: var(--main-color-dark);
 }
 .btn-qty:disabled {
   opacity: 0.4;

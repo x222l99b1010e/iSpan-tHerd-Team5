@@ -131,6 +131,6 @@ function closeWhenLeaving(event) {
   cursor: pointer;
 }
 .suggestions .is-active {
-  background: #eef7f8;
+  background: var(--pale);
 }
 </style>

@@ -1,7 +1,7 @@
 <!-- 文章標籤的相關商品，頁碼與排序放在網址上 -->
 <template>
   <div>
-    <h1 class="h2 fw-bold text-center main-color-green-text">相關商品</h1>
+    <h1 class="h2 text-center page-title">相關商品</h1>
     <p v-if="tag" class="text-center text-muted">標籤 <span class="badge rounded-pill main-color-green">#{{ tag.tagName }}</span></p>
     <div v-if="tagError" class="text-center py-5">
       <p>{{ tagError }}</p>

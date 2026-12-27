@@ -263,9 +263,6 @@ function cover(card) {
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   animation: teal-reflect 2.2s linear infinite;
-  text-shadow:
-    0 0 6px rgba(0, 112, 131, 0.5),
-    0 0 12px rgba(0, 112, 131, 0.3);
 }
 @keyframes teal-reflect {
   0% {

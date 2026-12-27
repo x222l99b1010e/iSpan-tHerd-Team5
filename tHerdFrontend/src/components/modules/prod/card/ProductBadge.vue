@@ -21,7 +21,7 @@ const COLORS = {
   top: 10px;
   right: 10px;
   padding: 0.25rem 0.5rem;
-  border-radius: 0.5rem;
+  border-radius: 4px;
   font-size: 0.75rem;
   font-weight: bold;
   color: white;

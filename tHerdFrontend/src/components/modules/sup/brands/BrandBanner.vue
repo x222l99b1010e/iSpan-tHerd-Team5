@@ -35,7 +35,7 @@ async function open(event) {
   display: block;
   max-height: 350px;
   overflow: hidden;
-  border-radius: 0.25rem;
+  border-radius: var(--radius-sm);
 }
 .banner img {
   width: 100%;
@@ -55,7 +55,6 @@ a.banner:hover img {
   font-size: 0.85rem;
   color: var(--on-brand);
   background: var(--brand);
-  border-radius: 6px;
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
+  border-radius: var(--radius-sm);
 }
 </style>

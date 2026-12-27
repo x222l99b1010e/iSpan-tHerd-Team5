@@ -21,10 +21,10 @@
       <button class="btn btn-primary" :disabled="busy || code.length < 6">
         <span class="main-color-white-text">{{ busy ? '驗證中…' : '登入' }}</span>
       </button>
-      <button type="button" class="btn btn-link" :disabled="busy" @click="switchKind">
+      <button type="button" class="btn btn-outline-primary" :disabled="busy" @click="switchKind">
         {{ useRecovery ? '改用驗證器的 6 位數字' : '手機不在身邊？改用復原碼' }}
       </button>
-      <button type="button" class="btn btn-link" :disabled="busy" @click="emit('cancel')">回到登入</button>
+      <button type="button" class="btn btn-outline-secondary" :disabled="busy" @click="emit('cancel')">回到登入</button>
     </div>
   </form>
 </template>

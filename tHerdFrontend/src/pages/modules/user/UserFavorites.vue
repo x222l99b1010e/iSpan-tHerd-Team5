@@ -97,7 +97,7 @@ async function remove(item) {
 }
 .name {
   font-weight: 500;
-  color: #212529;
+  color: var(--bs-body-color);
   text-decoration: none;
 }
 a.name:hover {

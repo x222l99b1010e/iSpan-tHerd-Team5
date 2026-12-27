@@ -24,7 +24,7 @@ defineProps({ value: { type: String, required: true } })
   list-style: none;
   font-size: 12px;
   line-height: 1.6;
-  color: #6b7280;
+  color: var(--bs-secondary-color);
 }
 .password-hints .ok {
   color: #065f46;

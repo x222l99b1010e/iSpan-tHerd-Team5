@@ -1,10 +1,10 @@
 <!-- 會員等級：目前等級、離升級與保級還差多少、各等級的門檻與優惠 -->
 <template>
-  <section class="rank-card">
+  <section class="panel rank-card">
     <h2 class="rank-title">會員等級</h2>
     <p v-if="failed" class="text-muted mb-0">
       會員等級沒有讀到
-      <button type="button" class="btn btn-link p-0 align-baseline" @click="load">再試一次</button>
+      <button type="button" class="btn btn-sm btn-primary ms-2" @click="load">再試一次</button>
     </p>
     <template v-else-if="rank">
       <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
@@ -95,15 +95,12 @@ onMounted(load)
 .rank-card {
   margin-top: 16px;
   padding: 16px;
-  border: 1px solid rgb(77, 180, 193);
-  border-radius: 6px;
-  background: #fff;
 }
 .rank-title {
   margin-bottom: 10px;
   font-size: 1rem;
   font-weight: 700;
-  color: #2c3e50;
+  color: var(--bs-body-color);
 }
 .rank-badge {
   padding: 4px 14px;
@@ -135,7 +132,7 @@ onMounted(load)
   }
   tbody td[data-label]::before {
     content: attr(data-label) '　';
-    color: #4a5568;
+    color: var(--bs-secondary-color);
   }
   .level-name {
     padding-top: 10px;

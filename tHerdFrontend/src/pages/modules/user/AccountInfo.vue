@@ -62,7 +62,7 @@
       <button class="btn btn-primary mt-3" :disabled="changing">{{ changing ? '變更中…' : '變更密碼' }}</button>
     </form>
 
-    <button type="button" class="btn btn-link text-danger px-0" @click="deleteDialog.open()">刪除帳戶</button>
+    <button type="button" class="btn btn-outline-danger mt-4" @click="deleteDialog.open()">刪除帳戶</button>
     <DeleteAccountDialog ref="deleteDialog" />
   </AccountLayout>
 </template>
@@ -165,15 +165,12 @@ onMounted(load)
 .panel {
   padding: 1.25rem;
   margin-bottom: 1rem;
-  background: #fff;
-  border: 1px solid rgb(77, 180, 193);
-  border-radius: 6px;
 }
 .panel-title {
   margin-bottom: 0.75rem;
   font-size: 1rem;
   font-weight: 700;
-  color: #2c3e50;
+  color: var(--bs-body-color);
 }
 .fields {
   display: grid;

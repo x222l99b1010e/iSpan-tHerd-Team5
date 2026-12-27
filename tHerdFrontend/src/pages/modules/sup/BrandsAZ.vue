@@ -1,10 +1,10 @@
 <!-- 品牌 A–Z：精選品牌輪播、字母索引與所有品牌 -->
 <template>
   <div class="container">
-    <h1 class="h2 fw-bold text-center main-color-green-text mb-4">品牌 A–Z</h1>
+    <h1 class="h2 text-center page-title mb-4">品牌 A–Z</h1>
 
     <section v-if="featured.length" class="mb-4">
-      <h2 class="h5 fw-bold text-center main-color-green-text">精選品牌</h2>
+      <SectionHeading title="精選品牌" />
       <BrandCarousel :brands="featured" />
     </section>
 
@@ -27,6 +27,7 @@ import { getBrandGroups, getFeaturedBrands } from '@/api/modules/sup/brands'
 import BrandCarousel from '@/components/modules/sup/brands/BrandCarousel.vue'
 import BrandGroups from '@/components/modules/sup/brands/BrandGroups.vue'
 import LetterNav from '@/components/modules/sup/brands/LetterNav.vue'
+import SectionHeading from '@/components/ui/SectionHeading.vue'
 import { letterId } from '@/utils/supSlugify'
 
 const featured = ref([])

@@ -1,13 +1,13 @@
 <!-- 頁首：Logo、搜尋、帳戶、訂單與購物車 -->
 <template>
   <div class="main-header py-2">
-    <div class="header-inner">
+    <div class="container header-inner">
       <router-link to="/" class="logo" aria-label="回到首頁">
         <img src="/homePageIcon/tHerd-header.png" alt="tHerd" />
       </router-link>
 
       <form class="search" role="search" @submit.prevent="search">
-        <input v-model="keyword" type="search" class="form-control rounded-pill" placeholder="搜尋所有 tHerd 商品" aria-label="搜尋商品" maxlength="100" />
+        <input v-model="keyword" type="search" class="form-control" placeholder="搜尋所有 tHerd 商品" aria-label="搜尋商品" maxlength="100" />
         <button class="search-btn" aria-label="搜尋"><i class="bi bi-search"></i></button>
       </form>
 
@@ -28,8 +28,8 @@
             </template>
           </ul>
         </div>
-        <router-link to="/orders" class="btn btn-primary d-none d-md-block"><i class="bi bi-bag me-1"></i>訂單</router-link>
-        <router-link to="/cart" class="btn btn-primary position-relative" :aria-label="`購物車，${cart.totalCount} 件商品`">
+        <router-link to="/orders" class="btn btn-primary orders d-none d-md-block"><i class="bi bi-bag me-1"></i>訂單</router-link>
+        <router-link to="/cart" class="btn btn-cart position-relative" :aria-label="`購物車，${cart.totalCount} 件商品`">
           <i class="bi bi-cart3"></i><span class="d-none d-md-inline ms-1">購物車</span>
           <span v-if="cart.totalCount" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">{{ cart.totalCount }}</span>
         </router-link>
@@ -72,14 +72,14 @@ const search = () => router.push({ name: SEARCH_PAGE, query: { q: keyword.value.
 </script>
 
 <style scoped>
+.main-header {
+  background: #fff;
+}
 .header-inner {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem 1.25rem;
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 0 15px;
 }
 .logo img {
   height: 50px;
@@ -88,11 +88,20 @@ const search = () => router.push({ name: SEARCH_PAGE, query: { q: keyword.value.
 .actions {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: 0.6rem;
   margin-left: auto;
 }
 .actions .btn {
   white-space: nowrap;
+}
+.orders {
+  --metal: linear-gradient(135deg, #12826c 0%, #0f7561 25%, #0c6151 50%, #12826c 75%, #0f7561 100%);
+  --bs-btn-border-color: #0f7561;
+  --bs-btn-hover-border-color: #0c6151;
+  --bs-btn-active-border-color: #0c6151;
+}
+.badge {
+  border: 1px solid #fff;
 }
 
 .search {
@@ -101,34 +110,30 @@ const search = () => router.push({ name: SEARCH_PAGE, query: { q: keyword.value.
   max-width: 800px;
 }
 .search input {
-  height: 48px;
-  padding: 0 60px 0 30px;
+  height: 44px;
+  padding: 0 52px 0 18px;
 }
 .search-btn {
   position: absolute;
   top: 50%;
   right: 6px;
   transform: translateY(-50%);
-  width: 38px;
-  height: 38px;
-  color: var(--main-color);
-  background: none;
+  width: 36px;
+  height: 34px;
+  color: #fff;
+  background: var(--main-color);
   border: none;
-  border-radius: 50%;
-  transition: all 0.3s ease;
+  border-radius: var(--radius-sm);
+  transition: background-color 0.2s ease;
 }
 .search-btn:hover {
-  color: white;
-  background-color: var(--main-color);
+  background: var(--main-color-dark);
 }
 
 /* 小螢幕搜尋欄換到第二行 */
 @media (max-width: 991px) {
   .logo img {
     height: 40px;
-  }
-  .actions {
-    gap: 0.6rem;
   }
   .search {
     order: 1;
@@ -137,7 +142,6 @@ const search = () => router.push({ name: SEARCH_PAGE, query: { q: keyword.value.
   }
   .search input {
     height: 42px;
-    padding-left: 20px;
   }
 }
 </style>

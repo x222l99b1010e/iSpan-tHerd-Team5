@@ -184,7 +184,4 @@ watch(
 .product-detail-page {
   min-height: 100vh;
 }
-.container {
-  max-width: 1200px;
-}
 </style>

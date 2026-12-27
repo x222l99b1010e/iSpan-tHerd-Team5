@@ -1,6 +1,6 @@
 <!-- 還沒有設定版面的品牌：重點說明在左，圖片在右 -->
 <template>
-  <section class="highlights row g-4 mx-0">
+  <section class="panel highlights row g-4 mx-0">
     <div :class="imageUrl ? 'col-lg-8' : 'col-12'">
       <div v-for="highlight in highlights" :key="highlight.title" class="mb-3">
         <h2 class="h4">{{ highlight.title }}</h2>
@@ -29,8 +29,6 @@ defineProps({
 <style scoped>
 .highlights {
   padding: 0 0.5rem 1.5rem;
-  background: #f5f5f5;
-  border-radius: 0.375rem;
 }
 ul {
   padding-left: 1.25rem;

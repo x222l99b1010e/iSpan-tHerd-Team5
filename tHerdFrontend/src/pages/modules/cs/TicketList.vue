@@ -12,7 +12,7 @@
     <p v-else-if="!paged.items.length" class="text-center text-muted py-5">{{ loading ? '載入中…' : '還沒有客服紀錄。登入後送出的客服表單會列在這裡。' }}</p>
 
     <div v-else class="d-grid gap-3" :class="{ 'opacity-50': loading }">
-      <router-link v-for="ticket in paged.items" :key="ticket.ticketId" :to="{ name: 'TicketDetail', params: { id: ticket.ticketId } }" class="ticket card shadow-sm text-decoration-none text-body p-3">
+      <router-link v-for="ticket in paged.items" :key="ticket.ticketId" :to="{ name: 'TicketDetail', params: { id: ticket.ticketId } }" class="card panel-link text-body p-3">
         <div class="d-flex justify-content-between align-items-start gap-3">
           <span class="fw-bold text-break">{{ ticket.subject }}</span>
           <span class="badge" :class="ticketBadge(ticket.status)">{{ ticket.status }}</span>
@@ -35,13 +35,3 @@ import { ticketBadge } from '@/utils/ticketStatus'
 const { paged, loading, errorText, load } = usePagedList('/cs/tickets', undefined, '客服紀錄讀取失敗')
 load()
 </script>
-
-<style scoped>
-.ticket {
-  border-radius: 1rem;
-  transition: box-shadow 0.2s ease;
-}
-.ticket:hover {
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12) !important;
-}
-</style>

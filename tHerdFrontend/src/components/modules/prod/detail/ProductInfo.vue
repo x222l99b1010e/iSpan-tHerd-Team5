@@ -1,6 +1,6 @@
 <!-- 商品名稱、評分、庫存與規格選擇 -->
 <template>
-  <div class="product-info">
+  <div class="panel product-info">
     <div v-if="promotion" class="brand-promo-marquee">
       <div class="promo-track">
         <!-- 兩份一樣的內容接在一起，捲動才不會斷 -->
@@ -23,7 +23,7 @@
     <div class="d-flex align-items-center gap-2 mb-3">
       <span class="fw-semibold">{{ product.avgRating }}</span>
       <StarRating :rating="product.avgRating" />
-      <button type="button" class="btn btn-link p-0 text-decoration-none" @click="$emit('show-reviews')">{{ product.reviewCount }} 則評價</button>
+      <button type="button" class="btn btn-link p-0" @click="$emit('show-reviews')">{{ product.reviewCount }} 則評價</button>
     </div>
 
     <div class="mb-3">
@@ -96,14 +96,12 @@ const promotion = computed(() => {
 
 <style scoped>
 .product-info {
-  background: #fff;
-  padding: 30px;
-  border-radius: 8px;
+  padding: 1.5rem;
 }
 .product-title {
   font-size: 1.5rem;
   font-weight: 600;
-  color: #333;
+  color: var(--bs-body-color);
   line-height: 1.4;
 }
 
@@ -116,22 +114,21 @@ const promotion = computed(() => {
   display: flex;
   flex-direction: column;
   padding: 0;
-  border: 2px solid #d0d0d0;
-  border-radius: 8px;
-  background: #fff;
+  border: 2px solid #e3bf55;
+  border-radius: var(--radius);
+  background: #ffedb8;
   overflow: hidden;
   transition: all 0.3s ease;
 }
 .spec-button:hover:not(:disabled) {
-  border-color: #f5c542;
-  box-shadow: 0 2px 8px rgba(245, 197, 66, 0.25);
+  border-color: #c98a06;
 }
 .spec-button.active {
-  border-color: #f5c542;
-  box-shadow: 0 0 0 3px rgba(245, 197, 66, 0.3);
+  border-color: #c98a06;
+  box-shadow: 0 0 0 3px rgba(201, 138, 6, 0.3);
 }
 .spec-button:disabled {
-  background-color: #f5f5f5;
+  background-color: var(--pale);
   opacity: 0.6;
   cursor: not-allowed;
 }
@@ -140,8 +137,8 @@ const promotion = computed(() => {
   padding: 8px 4px;
   font-size: 0.9rem;
   font-weight: 600;
-  color: #333;
-  background-color: #fff8e1;
+  color: var(--bs-body-color);
+  background-color: #ffe08a;
 }
 .spec-price {
   display: flex;
@@ -150,16 +147,16 @@ const promotion = computed(() => {
 }
 .old {
   font-size: 0.75rem;
-  color: #6c757d;
+  color: var(--bs-secondary-color);
   text-decoration: line-through;
 }
 .now {
   font-weight: 600;
-  color: #333;
+  color: var(--bs-body-color);
 }
 .now.sale {
   font-weight: 700;
-  color: #d32f2f;
+  color: #b71c1c;
 }
 
 .brand-promo-marquee {

@@ -1,6 +1,6 @@
 <template>
   <div class="container register-page py-4">
-    <h1 class="h3 mb-1">建立帳戶</h1>
+    <h1 class="h2 page-title mb-1">建立帳戶</h1>
     <p class="text-muted mb-4">
       輕鬆管理訂單、快速結帳、取得專屬優惠。已經有帳戶了嗎？
       <router-link :to="{ name: 'userlogin' }">前往登入</router-link>
@@ -18,7 +18,7 @@
             <button type="button" class="btn btn-outline-secondary" :disabled="!confirmMail.canSend.value" @click="confirmMail.send(email)">
               {{ confirmMail.buttonText('重新寄送驗證信') }}
             </button>
-            <button type="button" class="btn btn-link" @click="isSent = false">信箱打錯了，回去修改</button>
+            <button type="button" class="btn btn-outline-secondary" @click="isSent = false">信箱打錯了，回去修改</button>
           </div>
         </section>
 

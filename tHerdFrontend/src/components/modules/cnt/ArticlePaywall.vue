@@ -55,9 +55,10 @@ async function buy() {
 }
 .paywall {
   max-width: 520px;
-  background: #f1f4f4;
-  border-radius: 20px;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
+  background: var(--pale);
+  border-radius: var(--radius);
+  border: 1px solid var(--hair);
+  box-shadow: var(--shadow-soft);
 }
 .lock {
   font-size: 2.5rem;

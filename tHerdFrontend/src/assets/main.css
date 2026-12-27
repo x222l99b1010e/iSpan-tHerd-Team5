@@ -1,9 +1,48 @@
 /* 全站共用樣式。main.js 最後才載入這一份，才蓋得過 Bootstrap 的預設值 */
 
-/* ---- 網站主色：Bootstrap 也改用同一個藍綠色 ---- */
+/* ---- 共用設定：顏色、漸層、圓角與陰影都在這裡改，Bootstrap 也用同一套 ---- */
 :root {
   --main-color: rgb(0, 112, 131);
   --main-color-dark: rgb(0, 90, 106);
+  /* 深色面板的底色，與面板上的亮色 */
+  --ink: rgb(2, 63, 75);
+  --glow: rgb(95, 211, 224);
+  /* 標題、框線、細線與很淡的底色 */
+  --title-color: #06323a;
+  --field-line: #5c8f97;
+  --hair: #cfe0e3;
+  --pale: #f1f7f8;
+
+  --title-gradient: linear-gradient(100deg, rgb(0, 134, 153), var(--main-color-dark) 55%, #11806a);
+  --cell-gradient: linear-gradient(145deg, #fff 35%, #e6f5f6);
+  --bar-gradient: linear-gradient(120deg, var(--ink), var(--main-color-dark) 50%, #0f6f62);
+  --panel-gradient:
+    linear-gradient(rgba(95, 211, 224, 0.075) 1px, transparent 1px) 0 0 / 44px 44px, linear-gradient(90deg, rgba(95, 211, 224, 0.075) 1px, transparent 1px) 0 0 / 44px 44px,
+    radial-gradient(46% 80% at 74% 45%, rgba(0, 150, 172, 0.5), transparent 70%), radial-gradient(42% 75% at 6% 100%, rgba(17, 128, 106, 0.55), transparent 70%),
+    linear-gradient(180deg, var(--ink), rgb(0, 96, 111));
+
+  --radius: 8px;
+  --radius-sm: 6px;
+  /* 分頁、選單標題這類淡色按鈕的底色；次要按鈕的底色與框線 */
+  --soft: #b9e3e9;
+  --button-tint: #9bd9e2;
+  --button-line: #5fb1bd;
+  --shadow-soft: 0 1px 2px rgba(3, 52, 62, 0.05), 0 8px 24px rgba(0, 90, 106, 0.07);
+  --shadow-lift: 0 0 0 3px rgba(95, 211, 224, 0.28), 0 14px 28px rgba(3, 52, 62, 0.14);
+  /* 價格與數據用窄一點的儀表字體，各系統內建的都有，不用下載 */
+  --number-font: Bahnschrift, 'DIN Alternate', 'Roboto Condensed', sans-serif-condensed, var(--bs-body-font-family);
+
+  --bs-body-color: #16343a;
+  --bs-body-color-rgb: 22, 52, 58;
+  --bs-secondary-color: rgba(22, 52, 58, 0.78);
+  --bs-secondary-rgb: 82, 101, 106;
+  --bs-light-rgb: 241, 247, 248;
+  --bs-border-color: var(--hair);
+  --bs-border-radius: var(--radius-sm);
+  --bs-border-radius-lg: var(--radius);
+  --bs-border-radius-xl: var(--radius);
+  --bs-box-shadow: var(--shadow-soft);
+  --bs-box-shadow-sm: var(--shadow-soft);
 
   --bs-primary: var(--main-color);
   --bs-primary-rgb: 0, 112, 131;
@@ -33,44 +72,114 @@
   --bs-btn-disabled-border-color: var(--main-color);
   --bs-btn-focus-shadow-rgb: 0, 112, 131;
 }
+/* 次要的按鈕也填底色，在白底和漸層底上都看得出是按鈕 */
 .btn-outline-primary {
-  --bs-btn-color: var(--main-color);
-  --bs-btn-border-color: var(--main-color);
-  --bs-btn-hover-bg: var(--main-color);
+  --bs-btn-color: var(--ink);
+  --bs-btn-bg: var(--button-tint);
+  --bs-btn-border-color: var(--button-line);
+  --bs-btn-hover-color: var(--ink);
+  --bs-btn-hover-bg: var(--button-tint);
   --bs-btn-hover-border-color: var(--main-color);
   --bs-btn-active-bg: var(--main-color);
   --bs-btn-active-border-color: var(--main-color);
-  --bs-btn-disabled-color: var(--main-color);
-  --bs-btn-disabled-border-color: var(--main-color);
+  --bs-btn-disabled-color: var(--ink);
+  --bs-btn-disabled-bg: var(--button-tint);
+  --bs-btn-disabled-border-color: var(--button-line);
   --bs-btn-focus-shadow-rgb: 0, 112, 131;
 }
 .btn-outline-secondary {
-  --bs-btn-color: #5c636a;
+  --bs-btn-color: var(--bs-body-color);
+  --bs-btn-bg: #c5d6da;
+  --bs-btn-border-color: #8fabb1;
+  --bs-btn-hover-color: var(--bs-body-color);
+  --bs-btn-hover-bg: #adc4c9;
+  --bs-btn-hover-border-color: #6d8d94;
+  --bs-btn-active-color: var(--bs-body-color);
+  --bs-btn-active-bg: #9db8be;
+  --bs-btn-active-border-color: #6d8d94;
+  --bs-btn-disabled-color: var(--bs-body-color);
+  --bs-btn-disabled-bg: #c5d6da;
+  --bs-btn-disabled-border-color: #8fabb1;
+}
+.btn-outline-danger {
+  --bs-btn-color: #8a1522;
+  --bs-btn-bg: #f8cbd0;
+  --bs-btn-border-color: #df8b95;
+  --bs-btn-disabled-color: #8a1522;
+  --bs-btn-disabled-bg: #f8cbd0;
+  --bs-btn-disabled-border-color: #df8b95;
+}
+.btn-outline-success {
+  --bs-btn-color: #0b4d2e;
+  --bs-btn-bg: #bde4ce;
+  --bs-btn-border-color: #6db58d;
 }
 .btn-link {
   --bs-btn-focus-shadow-rgb: 0, 112, 131;
 }
 .pagination {
+  --bs-pagination-color: var(--ink);
+  --bs-pagination-bg: var(--soft);
+  --bs-pagination-border-color: var(--button-line);
+  --bs-pagination-hover-color: var(--ink);
+  --bs-pagination-hover-bg: var(--button-tint);
+  --bs-pagination-hover-border-color: var(--button-line);
+  --bs-pagination-disabled-color: #52656a;
+  --bs-pagination-disabled-bg: #ccd9dc;
   --bs-pagination-active-bg: var(--main-color);
   --bs-pagination-active-border-color: var(--main-color);
 }
 .nav-pills {
   --bs-nav-pills-link-active-bg: var(--main-color);
 }
+.nav-pills .nav-link:not(.active),
+.nav-tabs .nav-link:not(.active) {
+  color: var(--ink);
+  background: var(--soft);
+}
+.nav-pills .nav-link:not(.active):hover,
+.nav-tabs .nav-link:not(.active):hover {
+  background: var(--button-tint);
+}
+.nav-tabs {
+  --bs-nav-tabs-border-color: var(--main-color);
+  --bs-nav-tabs-link-active-color: #fff;
+  --bs-nav-tabs-link-active-bg: var(--main-color);
+  --bs-nav-tabs-link-active-border-color: var(--main-color);
+  gap: 0.35rem;
+}
+.nav-tabs .nav-link {
+  font-weight: 600;
+}
 .dropdown-menu {
   --bs-dropdown-link-active-bg: var(--main-color);
+  --bs-dropdown-link-hover-bg: var(--pale);
+  box-shadow: var(--shadow-soft);
+}
+.table {
+  --bs-table-hover-bg: #e6f4f6;
+  --bs-table-striped-bg: var(--pale);
+}
+.table-light {
+  --bs-table-bg: #e3f0f2;
+  --bs-table-border-color: var(--hair);
+  --bs-table-color: var(--title-color);
+}
+.card {
+  --bs-card-border-color: var(--hair);
+  --bs-card-border-radius: var(--radius);
+  --bs-card-inner-border-radius: calc(var(--radius) - 1px);
+  box-shadow: var(--shadow-soft);
 }
 /* 沒勾選的方塊也要看得清楚 */
-.form-check-input {
-  border-color: #5c8f97;
+.form-check-input,
+.form-control,
+.form-select {
+  border-color: var(--field-line);
 }
 .form-check-input:checked,
 .form-check-input[type='checkbox']:indeterminate {
   background-color: var(--main-color);
-  border-color: var(--main-color);
-}
-.form-control,
-.form-select {
   border-color: var(--main-color);
 }
 .form-control:focus,
@@ -90,18 +199,85 @@ video {
   max-width: 100%;
   height: auto;
 }
+/* 整頁的漸層固定在畫面後面，頁面再長都一樣 */
+body {
+  background: #f4fafb;
+}
+body::before {
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  content: '';
+  background:
+    radial-gradient(48rem 36rem at 94% 4%, #cdeef2, transparent 70%), radial-gradient(44rem 38rem at 2% 46%, #d5f1ea, transparent 70%),
+    radial-gradient(52rem 40rem at 88% 100%, #d6e9f6, transparent 70%);
+}
+
+/* ---- 標題、面板與刻度線 ---- */
+.page-title {
+  width: fit-content;
+  max-width: 100%;
+  font-weight: 700;
+  color: transparent;
+  background: var(--title-gradient);
+  background-clip: text;
+}
+.page-title.text-center {
+  margin-right: auto;
+  margin-left: auto;
+}
+/* 列印時不印底色，漸層字會看不見 */
+@media print {
+  .page-title {
+    color: var(--title-color);
+  }
+}
+
+/* 白底的區塊；可以點的另外加 panel-link */
+.panel {
+  background: #fff;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-soft);
+}
+.panel-link {
+  text-decoration: none;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    transform 0.2s ease;
+}
+.panel-link:hover {
+  border-color: var(--main-color);
+  box-shadow: var(--shadow-lift);
+  transform: translateY(-3px);
+}
+/* 深色的橫條與區塊 */
+.deep-bar {
+  color: #fff;
+  background: var(--bar-gradient);
+}
+.deep-panel {
+  color: #d3ecef;
+  background: var(--panel-gradient);
+}
+
+.ruler {
+  height: 11px;
+  background:
+    repeating-linear-gradient(90deg, currentcolor 0 1px, transparent 1px 40px) 0 100% / 100% 11px no-repeat,
+    repeating-linear-gradient(90deg, currentcolor 0 1px, transparent 1px 8px) 0 100% / 100% 5px no-repeat;
+}
+
+.number {
+  font-family: var(--number-font);
+}
 
 /* ---- 底色與文字色 ---- */
-.main-header {
-  background: rgb(248, 249, 250);
-}
 .main-color-green {
   color: rgb(248, 249, 250) !important;
   background: var(--main-color) !important;
-}
-.main-color-white {
-  color: var(--main-color) !important;
-  background: rgb(248, 249, 250) !important;
 }
 .main-color-white-text {
   color: rgb(248, 249, 250) !important;
@@ -115,7 +291,7 @@ video {
   transition: all 0.2s ease;
 }
 .btn:hover:not(:disabled) {
-  box-shadow: 0 0 12px rgba(0, 0, 0, 0.15);
+  box-shadow: 0 4px 12px rgba(3, 52, 62, 0.16);
   transform: translateY(-1px);
 }
 .btn:active:not(:disabled) {
@@ -131,9 +307,10 @@ video {
   transform: none;
 }
 
-/* 主要按鈕與銀色的次要按鈕：滑過去時底色移動，並有一道光掃過 */
+/* 主要、次要與橘色的購物按鈕：滑過去時底色移動，並有一道光掃過 */
 .btn-primary,
-.silver-reflect-button {
+.btn-outline-primary,
+.btn-cart {
   font-weight: 600;
   background-image: linear-gradient(120deg, transparent 42%, rgba(255, 255, 255, 0.6) 50%, transparent 58%), var(--metal);
   background-position:
@@ -142,7 +319,7 @@ video {
   background-size:
     300% 100%,
     300% 300%;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15);
+  box-shadow: 0 2px 8px rgba(3, 52, 62, 0.16);
   transition:
     background-position 0.8s ease,
     box-shadow 0.4s ease,
@@ -151,45 +328,67 @@ video {
 .btn-primary {
   --metal: linear-gradient(135deg, rgb(0, 124, 143) 0%, var(--main-color) 25%, var(--main-color-dark) 50%, rgb(0, 124, 143) 75%, var(--main-color) 100%);
 }
-.silver-reflect-button {
-  --metal: linear-gradient(135deg, #fff 0%, #e6e6e6 25%, #cfcfcf 50%, #f5f5f5 75%, #dcdcdc 100%);
-  --bs-btn-color: var(--main-color);
-  --bs-btn-border-color: #c0c0c0;
-  --bs-btn-hover-color: var(--main-color);
-  --bs-btn-hover-border-color: #c0c0c0;
-  --bs-btn-active-color: var(--main-color);
-  --bs-btn-active-border-color: #c0c0c0;
-  --bs-btn-disabled-color: var(--main-color);
-  --bs-btn-disabled-border-color: #c0c0c0;
+.btn-outline-primary {
+  --metal: linear-gradient(135deg, #bfe8ee 0%, var(--button-tint) 25%, #7fc9d5 50%, #b3e3ea 75%, var(--button-tint) 100%);
+}
+/* 選起來的選項和主要按鈕同色 */
+.btn-check:checked + .btn-outline-primary,
+.btn-outline-primary:active {
+  --metal: linear-gradient(var(--main-color), var(--main-color));
+}
+.btn-cart {
+  --metal: linear-gradient(135deg, #ffb45c 0%, #f9982f 25%, #f28a1c 50%, #ffab4a 75%, #f6942b 100%);
+  --bs-btn-color: #2b1a05;
+  --bs-btn-bg: #f6942b;
+  --bs-btn-border-color: #d9760c;
+  --bs-btn-hover-color: #2b1a05;
+  --bs-btn-hover-border-color: #b96206;
+  --bs-btn-active-color: #2b1a05;
+  --bs-btn-active-border-color: #b96206;
+  --bs-btn-disabled-color: #2b1a05;
+  --bs-btn-disabled-bg: #f6942b;
+  --bs-btn-disabled-border-color: #d9760c;
+}
+/* 深色底上的主要按鈕 */
+.btn-glow {
+  --bs-btn-color: var(--ink);
+  --bs-btn-hover-color: var(--ink);
+  --bs-btn-active-color: var(--ink);
+  font-weight: 700;
+  background: linear-gradient(135deg, #b8edf3, var(--glow));
+}
+.btn-glow:hover {
+  filter: brightness(1.08);
 }
 .btn-primary:hover,
-.silver-reflect-button:hover {
+.btn-outline-primary:hover,
+.btn-cart:hover {
   background-position:
     0 0,
     100% 0;
 }
 @media (prefers-reduced-motion: reduce) {
   .btn-primary,
-  .silver-reflect-button {
+  .btn-outline-primary,
+  .btn-cart {
     transition: none;
   }
 }
 
-/* 左右捲動的圓形按鈕 */
+/* 左右捲動的按鈕 */
 .arrow-button {
   flex: 0 0 auto;
   width: 40px;
   height: 40px;
-  color: var(--main-color);
-  background: #fff;
-  border: none;
-  border-radius: 50%;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  color: #fff;
+  background: linear-gradient(135deg, rgb(0, 134, 153), var(--main-color-dark));
+  border: 0;
+  border-radius: var(--radius);
+  box-shadow: 0 2px 8px rgba(3, 52, 62, 0.22);
   transition: all 0.2s ease;
 }
 .arrow-button:hover {
-  color: #fff;
-  background: var(--main-color);
+  filter: brightness(1.18);
 }
 
 /* ---- 文字最多幾行，超過的用…代替 ---- */

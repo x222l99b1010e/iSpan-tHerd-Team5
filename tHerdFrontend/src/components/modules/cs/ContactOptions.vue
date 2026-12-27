@@ -2,7 +2,7 @@
 <template>
   <div class="row g-3 justify-content-center">
     <div v-for="option in options" :key="option.name" class="col-12 col-md-4">
-      <router-link :to="{ name: option.name }" class="option card h-100 text-center text-decoration-none shadow-sm p-3">
+      <router-link :to="{ name: option.name }" class="card panel-link h-100 text-center p-3">
         <i class="bi fs-2 main-color-green-text" :class="option.icon" aria-hidden="true"></i>
         <span class="fw-bold main-color-green-text">{{ option.title }}</span>
         <small class="text-muted">{{ option.text }}</small>
@@ -26,13 +26,3 @@ const OPTIONS = [
 ]
 const options = computed(() => OPTIONS.filter((option) => option.name !== props.except))
 </script>
-
-<style scoped>
-.option {
-  border-radius: 1rem;
-  transition: transform 0.12s ease;
-}
-.option:hover {
-  transform: translateY(-2px);
-}
-</style>

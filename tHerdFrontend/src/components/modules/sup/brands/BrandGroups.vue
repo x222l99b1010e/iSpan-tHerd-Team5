@@ -4,7 +4,7 @@
     <div class="btn-group mb-4" role="group" aria-label="要看哪些品牌">
       <template v-for="option in OPTIONS" :key="option.text">
         <input :id="`brand-filter-${option.onlyFavorites}`" v-model="onlyFavorites" type="radio" class="btn-check" name="brand-filter" :value="option.onlyFavorites" />
-        <label class="btn btn-outline-teal" :for="`brand-filter-${option.onlyFavorites}`">{{ option.text }}</label>
+        <label class="btn btn-outline-primary" :for="`brand-filter-${option.onlyFavorites}`">{{ option.text }}</label>
       </template>
     </div>
 
@@ -50,15 +50,6 @@ const shown = computed(() =>
 </script>
 
 <style scoped>
-.btn-outline-teal {
-  color: var(--main-color);
-  border-color: var(--main-color);
-}
-.btn-check:checked + .btn-outline-teal {
-  color: #fff;
-  background: var(--main-color);
-}
-
 /* 跳到某個字母時，標題不要被固定在頁首下方的字母列蓋住 */
 .group {
   margin-bottom: 24px;
@@ -68,7 +59,7 @@ const shown = computed(() =>
   padding-bottom: 6px;
   font-size: 1.25rem;
   font-weight: 700;
-  border-bottom: 1px solid #e6eaed;
+  border-bottom: 1px solid var(--hair);
 }
 .brand-list {
   columns: 220px;
@@ -98,6 +89,6 @@ const shown = computed(() =>
   white-space: nowrap;
   background: rgba(0, 147, 171, 0.1);
   border: 1px solid var(--main-color);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 </style>

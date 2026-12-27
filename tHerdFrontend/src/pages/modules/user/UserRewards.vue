@@ -27,7 +27,7 @@
     <div v-else class="d-grid gap-3" :class="{ 'opacity-50': loading }">
       <CouponCard v-for="row in paged.items" :key="row.couponWalletId" :coupon="row" :dimmed="row.state !== 'usable'">
         <template #period>{{ periodText(row) }}</template>
-        <button v-if="row.state === 'usable'" type="button" class="btn btn-sm btn-light" @click="use(row)">去使用</button>
+        <button v-if="row.state === 'usable'" type="button" class="use-btn" @click="use(row)">去使用</button>
         <span v-else>{{ row.state === 'used' ? '已使用' : '已失效' }}</span>
       </CouponCard>
     </div>
@@ -72,9 +72,3 @@ function periodText(row) {
 // 購物車會用這個代碼試算；還沒到門檻時會說明差多少
 const use = (row) => router.push({ name: 'Cart', query: { coupon: row.couponCode } })
 </script>
-
-<style scoped>
-.nav-link:not(.active) {
-  color: var(--main-color);
-}
-</style>

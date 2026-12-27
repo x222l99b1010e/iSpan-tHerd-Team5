@@ -2,8 +2,8 @@
 <template>
   <div>
     <div class="d-flex flex-wrap align-items-center gap-3 mb-4">
-      <h1 class="h2 mb-0 main-color-green-text">我買過的文章</h1>
-      <router-link :to="{ name: 'cnt-articles' }" class="btn btn-sm btn-outline-primary rounded-pill ms-md-auto">← 返回文章列表</router-link>
+      <h1 class="h2 mb-0 page-title">我買過的文章</h1>
+      <router-link :to="{ name: 'cnt-articles' }" class="btn btn-sm btn-outline-primary ms-md-auto">← 返回文章列表</router-link>
     </div>
 
     <div v-if="errorText" class="text-center py-5">
@@ -12,7 +12,7 @@
     </div>
     <div v-else-if="paged.items.length" class="row g-3" data-paged-list :class="{ 'opacity-50': loading }">
       <div v-for="article in paged.items" :key="article.purchaseId" class="col-12 col-xl-6">
-        <div class="card h-100 shadow-sm">
+        <div class="card h-100">
           <div class="card-body d-flex flex-column">
             <div class="d-flex flex-wrap justify-content-between gap-2 mb-2">
               <span class="badge bg-light main-color-green-text border">{{ article.categoryName }}</span>

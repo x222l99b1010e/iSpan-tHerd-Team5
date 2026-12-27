@@ -1,6 +1,6 @@
 <!-- 健康文章的卡片。給 cover 時上方放封面圖，文章自己沒有圖就用 cover 這一張 -->
 <template>
-  <div class="card h-100 shadow-sm article-card">
+  <div class="card panel-link h-100 article-card">
     <img v-if="cover" :src="image.src" class="card-img-top cover" :style="{ objectPosition: `50% ${image.position}` }" alt="" loading="lazy" @error="broken = true" />
     <div class="card-body d-flex flex-column">
       <div class="d-flex align-items-center justify-content-between mb-2">
@@ -36,17 +36,10 @@ const image = computed(() => (props.article.coverImage && !broken.value ? { src:
 <style scoped>
 .article-card {
   overflow: hidden;
-  transition:
-    transform 0.25s ease,
-    box-shadow 0.25s ease;
-}
-.article-card:hover {
-  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.1) !important;
-  transform: translateY(-4px);
 }
 .cover {
   aspect-ratio: 16 / 9;
   object-fit: cover;
-  background-color: #f7f7f7;
+  background-color: var(--pale);
 }
 </style>

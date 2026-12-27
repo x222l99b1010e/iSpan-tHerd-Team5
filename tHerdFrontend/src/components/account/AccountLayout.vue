@@ -30,7 +30,7 @@ defineProps({
   display: flex;
   gap: 8px;
   margin-bottom: 12px;
-  color: #666;
+  color: var(--bs-secondary-color);
   font-size: 14px;
 }
 .crumbs h1 {

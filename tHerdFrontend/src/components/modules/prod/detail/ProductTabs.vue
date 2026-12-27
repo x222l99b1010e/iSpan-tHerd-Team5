@@ -1,6 +1,6 @@
 <!-- 商品頁下方的分頁：說明、成分、屬性、評價 -->
 <template>
-  <div class="product-tabs">
+  <div class="panel product-tabs">
     <ul class="nav nav-tabs" role="tablist">
       <li v-for="item in TABS" :key="item.key" class="nav-item" role="presentation">
         <button
@@ -91,29 +91,13 @@ const tab = defineModel('tab', { type: String, default: 'description' })
 
 <style scoped>
 .product-tabs {
-  background: #fff;
-  border-radius: 8px;
   overflow: hidden;
 }
 .nav-tabs {
-  border-bottom: 2px solid #e0e0e0;
-  padding: 0 20px;
+  padding: 12px 20px 0;
 }
 .nav-link {
-  border: none;
-  border-bottom: 3px solid transparent;
-  color: #666;
-  font-weight: 500;
-  padding: 1rem 1.5rem;
-  margin-bottom: -2px;
-}
-.nav-link:hover,
-.nav-link.active {
-  color: #b45309;
-  background: transparent;
-}
-.nav-link.active {
-  border-bottom-color: #f68b1e;
+  padding: 0.75rem 1.5rem;
 }
 .tab-body {
   min-height: 300px;
@@ -124,8 +108,8 @@ const tab = defineModel('tab', { type: String, default: 'description' })
 .table-container {
   max-height: 400px;
   overflow: auto;
-  border: 1px solid #dee2e6;
-  border-radius: 6px;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-sm);
 }
 .table-container thead th {
   position: sticky;
@@ -137,7 +121,7 @@ const tab = defineModel('tab', { type: String, default: 'description' })
     flex-wrap: nowrap;
     overflow-x: auto;
     overflow-y: hidden;
-    padding: 0;
+    padding: 8px 8px 0;
   }
   .nav-link {
     padding: 0.75rem 1rem;

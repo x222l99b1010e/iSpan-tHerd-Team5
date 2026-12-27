@@ -82,7 +82,7 @@ function dismissToday() {
   color: #fff;
   background: rgba(0, 0, 0, 0.5);
   border: none;
-  border-radius: 50%;
+  border-radius: var(--radius-sm);
 }
 .close:hover {
   background: rgba(0, 0, 0, 0.8);
@@ -91,13 +91,12 @@ function dismissToday() {
   padding: 6px 16px;
   margin: 8px 0;
   font-size: 0.9rem;
-  color: var(--main-color);
-  background: #fff;
-  border: 1px solid var(--main-color);
-  border-radius: 20px;
-}
-.dismiss:hover {
   color: #fff;
   background: var(--main-color);
+  border: 1px solid #fff;
+  border-radius: var(--radius-sm);
+}
+.dismiss:hover {
+  background: var(--main-color-dark);
 }
 </style>

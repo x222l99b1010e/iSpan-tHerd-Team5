@@ -1,6 +1,6 @@
 <template>
-  <div class="container my-5 orders-page">
-    <h1 class="fw-bold text-center main-color-green-text mb-4">我的訂單</h1>
+  <div class="container my-5">
+    <h1 class="text-center page-title mb-4">我的訂單</h1>
 
     <ul class="nav nav-tabs justify-content-center mb-4">
       <li class="nav-item">
@@ -18,7 +18,7 @@
     <div v-if="tab === 'orders'">
       <div v-if="errorText" class="alert alert-danger text-center">
         {{ errorText }}
-        <button type="button" class="btn btn-link p-0 align-baseline" @click="load(paged.page)">再試一次</button>
+        <button type="button" class="btn btn-sm btn-primary ms-2" @click="load(paged.page)">再試一次</button>
       </div>
       <div v-else-if="loading && !paged.items.length" class="text-center py-5">
         <div class="spinner-border main-color-green-text" role="status"><span class="visually-hidden">載入中</span></div>
@@ -29,7 +29,7 @@
 
       <div v-else class="row g-4">
         <div v-for="order in paged.items" :key="order.orderId" class="col-12">
-          <div class="card order-card shadow">
+          <div class="card panel-link order-card">
             <div class="card-body p-4">
               <div class="row align-items-center g-3">
                 <div class="col-md-7">
@@ -37,7 +37,7 @@
                   <div class="mb-2 text-muted"><i class="bi bi-calendar3 me-2"></i>訂購日期：{{ formatDate(order.createdDate) }}</div>
                   <div class="mb-3 fs-5">
                     <i class="bi bi-currency-dollar me-2 text-muted"></i>總金額：
-                    <strong class="main-color-green-text">{{ formatPrice(order.totalAmount) }}</strong>
+                    <strong class="main-color-green-text number fs-4">{{ formatPrice(order.totalAmount) }}</strong>
                   </div>
                   <div class="mb-2 d-flex flex-wrap gap-2">
                     <OrderStatusTag kind="payment" :code="order.paymentStatus" />
@@ -60,7 +60,7 @@
                   <button v-if="order.canReturn" type="button" class="btn amber-btn fs-5" @click="returnModal.open(order.orderId)">
                     <i class="bi bi-arrow-return-left me-2"></i>申請退換貨
                   </button>
-                  <button v-if="order.hasReturns" type="button" class="btn silver-reflect-button fs-5" @click="showReturns(order)">
+                  <button v-if="order.hasReturns" type="button" class="btn btn-outline-primary fs-5" @click="showReturns(order)">
                     <i class="bi bi-check-circle me-2"></i>查看退換貨申請
                   </button>
                   <div v-if="order.canReturn" class="text-center fw-semibold deadline">
@@ -144,9 +144,6 @@ async function pay(order) {
 </script>
 
 <style scoped>
-.orders-page {
-  max-width: 1200px;
-}
 .amber-btn {
   background-color: rgb(255, 193, 7);
   color: #000;
@@ -161,27 +158,7 @@ async function pay(order) {
 .deadline {
   color: #856404;
 }
-.nav-tabs {
-  border-bottom: 3px solid #dee2e6;
-}
-.nav-tabs .nav-link {
-  border: none;
-  color: #6c757d;
-  font-weight: 600;
-}
-.nav-tabs .nav-link.active {
-  border-bottom: 4px solid var(--main-color);
-  color: var(--main-color);
-}
-.nav-tabs .nav-link:hover {
-  color: rgb(0, 147, 171);
-}
 .order-card {
-  border-left: 6px solid var(--main-color);
-  transition: all 0.3s ease;
-}
-.order-card:hover {
-  transform: translateY(-5px);
-  box-shadow: 0 8px 25px rgba(0, 112, 131, 0.25) !important;
+  border-left: 5px solid var(--main-color);
 }
 </style>

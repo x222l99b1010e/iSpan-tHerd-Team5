@@ -1,5 +1,5 @@
 <template>
-  <section class="stats shadow-sm">
+  <section class="panel stats">
     <h2 class="h5 fw-bold text-center mb-4"><i class="bi bi-bar-chart-line-fill me-2"></i>品牌概況</h2>
     <dl class="row g-3 mb-0">
       <div v-for="item in items" :key="item.label" class="col-sm-6 col-lg-3 item">
@@ -35,10 +35,7 @@ const items = computed(() => {
 .stats {
   padding: 1.5rem;
   color: var(--main-color);
-  background: #fff;
-  border: 1px solid #e9ecef;
   border-top: 4px solid var(--brand);
-  border-radius: 12px;
 }
 .item {
   display: flex;
@@ -53,19 +50,19 @@ const items = computed(() => {
   width: 46px;
   height: 46px;
   font-size: 1.3rem;
-  background: #f2f9fa;
+  background: var(--pale);
   border-radius: 50%;
 }
 dt {
   font-size: 0.9rem;
   font-weight: 400;
-  color: #6c757d;
+  color: var(--bs-secondary-color);
 }
 dd {
   margin: 0;
   font-size: 1.15rem;
   font-weight: 700;
-  color: #2c3e50;
+  color: var(--bs-body-color);
   overflow-wrap: anywhere;
 }
 </style>

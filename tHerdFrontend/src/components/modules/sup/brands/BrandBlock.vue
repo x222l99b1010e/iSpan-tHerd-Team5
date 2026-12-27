@@ -1,6 +1,6 @@
 <!-- 版面上的一塊：重點說明或文章，內容由後台的品牌版面編輯 -->
 <template>
-  <section class="block">
+  <section class="panel block">
     <h2 class="h4 mb-3">{{ title }}</h2>
     <!-- eslint-disable-next-line vue/no-v-html -->
     <div class="content" v-html="safeHtml(content, { rich: true })"></div>
@@ -20,14 +20,12 @@ defineProps({
 .block {
   padding: 1.5rem;
   overflow-x: auto;
-  background: #f8f9fa;
-  border-radius: 0.375rem;
 }
 .content :deep(img),
 .content :deep(video) {
   max-width: 100%;
   height: auto;
-  border-radius: 0.25rem;
+  border-radius: var(--radius-sm);
 }
 .content :deep(ul) {
   padding-left: 1.25rem;
