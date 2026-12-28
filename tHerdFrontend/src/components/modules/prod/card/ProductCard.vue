@@ -3,8 +3,9 @@
   <article class="panel panel-link product-card d-flex flex-column" :class="{ compact }">
     <ProductBadge v-if="product.badgeName" :badge="product.badgeName" />
 
-    <div class="product-image">
+    <div class="product-image" :class="{ 'sold-out': product.isSoldOut }">
       <img :src="productImage(product.imageUrl)" alt="" loading="lazy" @error="useDefaultImage" />
+      <span v-if="product.isSoldOut" class="sold-out-text">已售完</span>
       <!-- 主要規格目前不能買時，請客人到商品頁選其他規格 -->
       <router-link v-else-if="!product.mainSkuId" :to="productLink" class="btn btn-cart cart-btn">選擇規格</router-link>
       <button v-else type="button" class="btn btn-cart cart-btn" :disabled="adding" @click="addToCart(product.mainSkuId, product.productName)">加入購物車</button>
@@ -81,6 +82,20 @@ const { adding, addToCart } = useAddToCart()
 }
 .product-card:hover .product-image img {
   transform: scale(1.05);
+}
+
+.sold-out img {
+  opacity: 0.5;
+}
+.sold-out-text {
+  position: absolute;
+  bottom: 10px;
+  padding: 0.25rem 1rem;
+  border-radius: 999px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #fff;
+  background: #5c676b;
 }
 
 /* 疊在整張卡片的連結上面，才點得到 */

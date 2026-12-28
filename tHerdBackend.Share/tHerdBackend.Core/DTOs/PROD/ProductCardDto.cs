@@ -8,8 +8,11 @@ namespace tHerdBackend.Core.DTOs.PROD
 		public string BrandName { get; set; } = "";
 		public string? BadgeName { get; set; }
 
-		/// <summary>「加入購物車」直接加的規格。主規格現在不能賣時是 0，要到商品頁選規格</summary>
+		/// <summary>「加入購物車」直接加的規格。主規格現在不能買時是 0，要到商品頁選規格</summary>
 		public int MainSkuId { get; set; }
+
+		/// <summary>沒有任何規格可以買</summary>
+		public bool IsSoldOut { get; set; }
 
 		public string? ImageUrl { get; set; }
 

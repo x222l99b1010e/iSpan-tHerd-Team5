@@ -35,11 +35,29 @@ namespace tHerdBackend.Infra.Repository.PROD
 			{
 				using var multi = await conn.QueryMultipleAsync(new CommandDefinition(sql.Build(), sql.Parameters, tx, cancellationToken: ct));
 				var items = (await multi.ReadAsync<ProductCardDto>()).ToList();
-				return (items, await multi.ReadSingleAsync<int>());
+				var total = await multi.ReadSingleAsync<int>();
+				await FillAvailabilityAsync(items, ct);
+				return (items, total);
 			}
 			finally
 			{
 				if (needDispose) conn.Dispose();
+			}
+		}
+
+		/// <summary>主規格不能買時拿掉，卡片就不會直接加入購物車；每個規格都不能買才算售完</summary>
+		private async Task FillAvailabilityAsync(List<ProductCardDto> cards, CancellationToken ct)
+		{
+			var productIds = cards.ConvertAll(c => c.ProductId);
+			var skus = await _db.ProdProductSkus.AsNoTracking()
+				.Where(s => productIds.Contains(s.ProductId))
+				.SelectSaleInfo(TaiwanTime.Now)
+				.ToListAsync(ct);
+			var buyable = skus.Where(s => s.WhyNot(1) == null).ToLookup(s => s.ProductId, s => s.SkuId);
+			foreach (var card in cards)
+			{
+				card.IsSoldOut = !buyable.Contains(card.ProductId);
+				if (!buyable[card.ProductId].Contains(card.MainSkuId)) card.MainSkuId = 0;
 			}
 		}
 

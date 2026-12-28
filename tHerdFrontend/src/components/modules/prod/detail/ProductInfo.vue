@@ -30,7 +30,7 @@
       <span v-if="!sku" class="badge bg-danger">目前沒有可以購買的規格</span>
       <span v-else-if="sku.stockQty > LOW_STOCK" class="badge bg-success">庫存 {{ sku.stockQty }} 件</span>
       <span v-else-if="sku.stockQty > 0" class="badge bg-warning text-dark">庫存緊張：僅剩 {{ sku.stockQty }} 件</span>
-      <span v-else class="badge bg-danger">暫無庫存</span>
+      <span v-else class="badge bg-danger">已售完</span>
     </div>
 
     <fieldset v-if="product.skus.length" class="mb-4">
@@ -50,7 +50,7 @@
           <span class="spec-price">
             <span v-if="item.listPrice > item.billingPrice" class="old">{{ formatPrice(item.listPrice) }}</span>
             <span class="now" :class="{ sale: item.listPrice > item.billingPrice }">{{ formatPrice(item.billingPrice) }}</span>
-            <span v-if="item.stockQty <= 0" class="old text-decoration-none">暫無庫存</span>
+            <span v-if="item.stockQty <= 0" class="old text-decoration-none">已售完</span>
           </span>
         </button>
       </div>

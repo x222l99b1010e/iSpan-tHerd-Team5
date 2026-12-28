@@ -57,9 +57,6 @@ INSERT INTO @TypeChain (BaseTypeId, ProductTypeId, TypeName) SELECT BaseTypeId, 
 			AddFilters();
 			AddAttributes();
 
-			var now = TaiwanTime.Now;
-			Parameters.Add("Now", now);
-			Parameters.Add("Today", now.Date);
 			Parameters.Add("Skip", (query.PageIndex - 1) * query.PageSize);
 			Parameters.Add("Take", query.PageSize);
 		}
@@ -75,9 +72,7 @@ INSERT INTO @TypeChain (BaseTypeId, ProductTypeId, TypeName) SELECT BaseTypeId, 
 
 			return $@"{(NeedsTypeChain ? TypeChain : "")}
 SELECT p.ProductId, p.ProductName, b.BrandName, code.CodeDesc AS BadgeName, img.FileUrl AS ImageUrl, p.IsPublished,
-       CASE WHEN ps.IsActive = 1 AND ps.StartDate <= @Now AND (ps.EndDate IS NULL OR ps.EndDate >= @Today) AND ps.StockQty > 0
-            THEN ps.SkuId ELSE 0 END AS MainSkuId,
-       {Price} AS BillingPrice, ISNULL(ps.ListPrice, 0) AS ListPrice,
+       ISNULL(p.MainSkuId, 0) AS MainSkuId, {Price} AS BillingPrice, ISNULL(ps.ListPrice, 0) AS ListPrice,
        ISNULL(p.AvgRating, 0) AS AvgRating, ISNULL(p.ReviewCount, 0) AS ReviewCount,
        (SELECT COUNT(*) FROM PROD_ProductFavorite f WHERE f.ProductId = p.ProductId) AS FavoriteCount,
        (SELECT COUNT(*) FROM PROD_ProductLike l WHERE l.ProductId = p.ProductId) AS LikeCount,

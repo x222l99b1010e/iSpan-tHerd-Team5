@@ -135,7 +135,8 @@ function remember(p) {
   const main = p.skus.find((item) => item.skuId === p.mainSkuId)
   addRecentlyViewed({
     productId: p.productId,
-    mainSkuId: p.mainSkuId,
+    mainSkuId: main?.stockQty > 0 ? main.skuId : 0,
+    isSoldOut: !p.skus.some((item) => item.stockQty > 0),
     productName: p.productName,
     brandName: p.brandName,
     badgeName: p.badgeName,
