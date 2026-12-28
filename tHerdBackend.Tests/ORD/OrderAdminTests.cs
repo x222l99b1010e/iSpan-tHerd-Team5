@@ -67,6 +67,27 @@ namespace tHerdBackend.Tests.ORD
 			Assert.Equal((WalletCoupons.Unused, null), (wallet.Status, wallet.UsedDate));
 		}
 
+		[Theory]
+		[InlineData(1, "優惠券已退還會員")]
+		[InlineData(25, "優惠券已退還會員，但是已經過期，不能再使用")]
+		public async Task 退還的優惠券期限不變過期時會說明(int claimedHoursAgo, string message)
+		{
+			var member = await _data.MemberAsync();
+			var sku = await _data.StockedSkuAsync();
+			var coupon = await _data.OwnedCouponAsync(member, change: c => c.ValidHours = 24);
+			var order = await _data.OrderAsync(member, (sku.SkuId, 1), coupon.CouponCode);
+			var claimed = TaiwanTime.Now.AddHours(-claimedHoursAgo);
+			await using var scope = database.NewScope();
+			await scope.Db.UserCouponWallets.Where(w => w.CouponId == coupon.CouponId).ExecuteUpdateAsync(set => set.SetProperty(w => w.ClaimedDate, claimed));
+
+			var result = await scope.Get<IOrderAdminService>().ChangeStatusAsync(
+				new OrderStatusChangeDto { OrderId = order.OrderId, Field = OrderStatusField.Order, From = OrderStatuses.Pending, To = OrderStatuses.Cancelled }, TestData.StaffId);
+
+			Assert.Contains(message, result.Split("\n"));
+			var wallet = Assert.Single(await _data.WalletAsync(coupon.CouponId));
+			Assert.Equal((WalletCoupons.Unused, claimed), (wallet.Status, wallet.ClaimedDate));
+		}
+
 		[Fact]
 		public async Task 退回後取消不會加回庫存()
 		{

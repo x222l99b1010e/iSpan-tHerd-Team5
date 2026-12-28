@@ -357,7 +357,7 @@ namespace tHerdBackend.Services.ORD
 				foreach (var item in items)
 					await _stock.RestoreUnshippedAsync(item.OrderItemId, item.SkuId, item.Qty, userId, remark, ct);
 				if (items.Count > 0) notes.Add($"已加回庫存：{items.Sum(i => i.Qty)} 件");
-				if (await ReturnCouponAsync(order, ct)) notes.Add("優惠券已退還會員");
+				if (await ReturnCouponAsync(order, ct) is { } coupon) notes.Add(coupon);
 			}
 			else
 			{
@@ -367,21 +367,22 @@ namespace tHerdBackend.Services.ORD
 			return notes;
 		}
 
-		// 錢包沒有記錄用在哪張訂單，取使用時間和下單時間最接近的那一張
-		private async Task<bool> ReturnCouponAsync(OrdOrder order, CancellationToken ct)
+		/// <summary>退還這張訂單用掉的優惠券，期限不變。回傳要告訴使用者的事，沒有券可以退時是 null</summary>
+		private async Task<string?> ReturnCouponAsync(OrdOrder order, CancellationToken ct)
 		{
 			var couponIds = await _db.OrdOrderAdjustments
 				.Where(a => a.OrderId == order.OrderId && a.CouponId != null).Select(a => a.CouponId!.Value).ToListAsync(ct);
-			if (couponIds.Count == 0) return false;
+			if (couponIds.Count == 0) return null;
 
-			var wallet = (await _db.UserCouponWallets
+			// 錢包沒有記錄用在哪張訂單，取使用時間和下單時間最接近的那一張
+			var wallet = (await _db.UserCouponWallets.Include(w => w.Coupon)
 					.Where(w => w.UserNumberId == order.UserNumberId && couponIds.Contains(w.CouponId) && w.Status == "used" && w.UsedDate != null)
 					.ToListAsync(ct))
 				.MinBy(w => (w.UsedDate!.Value - order.CreatedDate).Duration());
-			if (wallet == null) return false;
+			if (wallet == null) return null;
 			wallet.Status = WalletCoupons.Unused;
 			wallet.UsedDate = null;
-			return true;
+			return wallet.Coupon.ExpireDate(wallet.ClaimedDate) < TaiwanTime.Now ? "優惠券已退還會員，但是已經過期，不能再使用" : "優惠券已退還會員";
 		}
 
 		public async Task<int> CancelOverdueAsync(CancellationToken ct = default)

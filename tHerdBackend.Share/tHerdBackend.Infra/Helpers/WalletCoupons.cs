@@ -17,6 +17,14 @@ namespace tHerdBackend.Infra.Helpers
 		/// <summary>還沒用掉的券，資料庫存的值</summary>
 		public const string Unused = "unuse";
 
+		/// <summary>這個時間領的券可以用到什麼時候；沒有期限是 null</summary>
+		public static DateTime? ExpireDate(this MktCoupon coupon, DateTime claimed)
+		{
+			if (coupon.ValidHours <= 0) return coupon.EndDate;
+			var hoursUp = claimed.AddHours(coupon.ValidHours);
+			return coupon.EndDate < hoursUp ? coupon.EndDate : hoursUp;
+		}
+
 		/// <summary>一位會員的券</summary>
 		public static IQueryable<WalletCoupon> WalletCouponsOf(this tHerdDBContext db, int userNumberId, DateTime now)
 			=> db.AllWalletCoupons(now).Where(x => x.Wallet.UserNumberId == userNumberId);

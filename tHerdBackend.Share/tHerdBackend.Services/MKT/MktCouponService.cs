@@ -214,20 +214,13 @@ namespace tHerdBackend.Services.MKT
 				dto.DiscountPercent = x.Wallet.DiscountPercent;
 				dto.CouponWalletId = x.Wallet.CouponWalletId;
 				dto.UsedDate = x.Wallet.UsedDate;
-				dto.ExpireDate = ExpireDate(x.Coupon, x.Wallet.ClaimedDate);
+				dto.ExpireDate = x.Coupon.ExpireDate(x.Wallet.ClaimedDate);
 				dto.State = x.IsUsable ? WalletStates.Usable
 					: x.Wallet.Status != WalletCoupons.Unused || x.Wallet.UsedDate != null ? WalletStates.Used
 					: WalletStates.Expired;
 				return dto;
 			}), total, page, PageSize)
 			{ Counts = counts };
-		}
-
-		private static DateTime? ExpireDate(MktCoupon coupon, DateTime claimed)
-		{
-			if (coupon.ValidHours <= 0) return coupon.EndDate;
-			var hoursUp = claimed.AddHours(coupon.ValidHours);
-			return coupon.EndDate < hoursUp ? coupon.EndDate : hoursUp;
 		}
 
 		#endregion
