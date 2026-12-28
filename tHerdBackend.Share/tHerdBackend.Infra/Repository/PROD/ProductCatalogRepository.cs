@@ -197,21 +197,24 @@ namespace tHerdBackend.Infra.Repository.PROD
 
 		public Task<List<SupBrandsDto>> GetBrandsAsync(CancellationToken ct = default)
 			=> _db.SupBrands.AsNoTracking()
-				.Where(b => b.IsActive)
+				.Where(b => b.IsActive && b.ProdProducts.Any(p => p.IsPublished))
 				.OrderBy(b => b.BrandName)
 				.Select(b => new SupBrandsDto { BrandId = b.BrandId, BrandName = b.BrandName, BrandCode = b.BrandCode })
 				.ToListAsync(ct);
 
 		public Task<List<AttributeWithOptionsDto>> GetFilterAttributesAsync(CancellationToken ct = default)
 			=> _db.ProdAttributes.AsNoTracking()
-				.Where(a => (a.DataType == "select" || a.DataType == "check") && a.ProdAttributeOptions.Any(o => o.OptionName != CustomOption))
+				.Where(a => (a.DataType == "select" || a.DataType == "check")
+					&& a.ProdAttributeOptions.Any(o => o.OptionName != CustomOption && o.ProdProductAttributes.Any(p => p.Product.IsPublished)))
 				.OrderBy(a => a.AttributeId)
 				.Select(a => new AttributeWithOptionsDto
 				{
 					AttributeId = a.AttributeId,
 					AttributeName = a.AttributeName,
 					DataType = a.DataType,
-					Options = a.ProdAttributeOptions.Where(o => o.OptionName != CustomOption).OrderBy(o => o.OrderSeq)
+					Options = a.ProdAttributeOptions
+						.Where(o => o.OptionName != CustomOption && o.ProdProductAttributes.Any(p => p.Product.IsPublished))
+						.OrderBy(o => o.OrderSeq)
 						.Select(o => new AttributeOptionDto { AttributeOptionId = o.AttributeOptionId, OptionName = o.OptionName, OptionValue = o.OptionValue, OrderSeq = o.OrderSeq })
 						.ToList()
 				})
