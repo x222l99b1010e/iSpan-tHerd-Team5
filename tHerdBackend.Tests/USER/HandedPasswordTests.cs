@@ -5,12 +5,14 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Abstractions;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Logging.Abstractions;
 using System.Security.Claims;
 using tHerdBackend.Admin.Infrastructure.Auth;
 using tHerdBackend.Core.Abstractions.Security;
 using tHerdBackend.Core.DTOs.USER;
 using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Interfaces.USER;
+using tHerdBackend.Infra.Models;
 using tHerdBackend.Services.USER;
 using tHerdBackend.Tests.Support;
 
@@ -86,7 +88,7 @@ namespace tHerdBackend.Tests.USER
 			{
 				var users = scope.Get<UserManager<ApplicationUser>>();
 				// 改密碼用不到圖片
-				var profiles = new MemberProfileService(users, new LockoutGuard(users), null!, null!);
+				var profiles = new MemberProfileService(users, new LockoutGuard(scope.Get<ApplicationDbContext>(), users, NullLogger<LockoutGuard>.Instance), null!, null!);
 				await profiles.ChangePasswordAsync((await users.FindByIdAsync(id))!, given, MyPassword);
 			});
 
