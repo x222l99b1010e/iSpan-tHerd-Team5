@@ -45,15 +45,18 @@ export function useLiveChat() {
     } catch (err) {
       console.error('即時客服連線失敗', err)
       await connection.stop()
-      retryLater()
+      // 憑證失效時聊天室不讓連線。這支會跟著續期，換到新的憑證就馬上重連
+      const token = auth.accessToken
+      if (token) await auth.reloadUser().catch(() => {})
+      retryLater(auth.accessToken === token ? RETRY_MS : 0)
     }
   }
 
-  function retryLater() {
+  function retryLater(delay = RETRY_MS) {
     if (closed) return
     clearTimeout(retryTimer)
     state.value = 'failed'
-    retryTimer = setTimeout(connect, RETRY_MS)
+    retryTimer = setTimeout(connect, delay)
   }
 
   onMounted(() => {

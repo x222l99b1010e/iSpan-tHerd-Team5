@@ -70,22 +70,16 @@ namespace tHerdBackend.SharedApi.Controllers.Module.PROD
 		#region 購物車
 
 		[HttpPost("add-to-cart")]
-		public async Task<IActionResult> AddToCart([FromBody] AddToCartDto form, CancellationToken ct)
+		public async Task<ApiResponse<object>> AddToCart([FromBody] AddToCartDto form, CancellationToken ct)
 		{
-			if (HasInvalidToken()) return Unauthorized(ApiResponse<object>.Fail("登入已過期，請重新登入"));
 			await _cart.AddAsync(form, _current.TryGetUserNumberId(), ct);
-			return Ok(ApiResponse<object>.Ok(null!, "已加入購物車"));
+			return ApiResponse<object>.Ok(null!, "已加入購物車");
 		}
 
 		/// <summary>購物車裡一共幾件</summary>
 		[HttpGet("cart-count")]
-		public async Task<IActionResult> GetCartCount([FromQuery] string? sessionId, CancellationToken ct)
-			=> HasInvalidToken()
-				? Unauthorized(ApiResponse<int>.Fail("登入已過期，請重新登入"))
-				: Ok(ApiResponse<int>.Ok(await _cart.CountAsync(_current.TryGetUserNumberId(), sessionId, ct)));
-
-		/// <summary>帶了登入憑證但沒有通過（多半是過期）。這時要回 401 讓前台續期後重送，不能當成訪客處理</summary>
-		private bool HasInvalidToken() => User.Identity?.IsAuthenticated != true && Request.Headers.Authorization.Count > 0;
+		public async Task<ApiResponse<int>> GetCartCount([FromQuery] string? sessionId, CancellationToken ct)
+			=> ApiResponse<int>.Ok(await _cart.CountAsync(_current.TryGetUserNumberId(), sessionId, ct));
 
 		#endregion
 

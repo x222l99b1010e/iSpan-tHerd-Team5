@@ -5,6 +5,8 @@ declare module 'axios' {
   interface AxiosRequestConfig {
     /** 401 時不要續期再重試（續期本身、已經重試過的） */
     skipRefresh?: boolean
+    /** 用 POST 送條件的查詢，和 GET 一樣沒登入也能重送 */
+    isQuery?: boolean
   }
 }
 
@@ -27,7 +29,12 @@ http.interceptors.response.use(undefined, async (error: AxiosError) => {
   const auth = useAuthStore()
   // 等待期間別的請求可能已經換好新的憑證，直接重試就好
   const hasNewToken = auth.isAuthenticated && request.headers.Authorization !== `Bearer ${auth.accessToken}`
-  if (!hasNewToken && !(await auth.refresh())) throw error
+  if (!hasNewToken && !(await auth.refresh())) {
+    // 登入已經結束：查資料的改用訪客身分重讀；會存資料的不重送，免得會員送出的東西算成訪客的
+    const isQuery = request.isQuery || request.method === 'get'
+    if (auth.isAuthenticated || !isQuery) throw error
+    request.headers.delete('Authorization')
+  }
   return http.request({ ...request, skipRefresh: true })
 })
 

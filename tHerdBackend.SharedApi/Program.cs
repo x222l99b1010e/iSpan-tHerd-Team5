@@ -144,6 +144,7 @@ namespace tHerdBackend.SharedApi
 			app.UseCors("AllowFrontend");
 			app.UseRateLimiter();
 			app.UseAuthentication();
+			app.UseMiddleware<ExpiredSignInMiddleware>();
 			app.UseAuthorization();
 
 			app.MapControllers();

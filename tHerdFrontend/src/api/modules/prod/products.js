@@ -4,7 +4,7 @@ const BASE = '/prod/products'
 const dataOf = async (request) => (await request).data.data
 
 /** 條件見後端 ProductSearchDto；回傳 { items, total, page, pageSize } */
-export const searchProducts = (query) => dataOf(http.post(`${BASE}/search`, query))
+export const searchProducts = (query) => dataOf(http.post(`${BASE}/search`, query, { isQuery: true }))
 export const getProduct = (id) => dataOf(http.get(`${BASE}/${id}`))
 export const getBrands = () => dataOf(http.get(`${BASE}/brands`))
 export const getAttributes = () => dataOf(http.get(`${BASE}/attributes`))
