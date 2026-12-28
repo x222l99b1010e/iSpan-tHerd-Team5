@@ -109,6 +109,7 @@ namespace tHerdBackend.Core.DTOs.USER
 	{
 		public const int MaxBlockReasonLength = 100; // USER_BlockHistory.Reason nvarchar(100)
 		public const int MaxBlockScopeLength = 50;   // USER_BlockHistory.Scope nvarchar(50)
+		public const int MaxTwoFactorReasonLength = 200; // USER_TwoFactorResetHistory.Reason nvarchar(200)
 
 		[BindNever]
 		[Display(Name = "會員等級")]
@@ -123,6 +124,13 @@ namespace tHerdBackend.Core.DTOs.USER
 
 		[BindNever]
 		public List<RankHistoryDto> RankHistory { get; set; } = [];
+
+		[BindNever]
+		public bool TwoFactorEnabled { get; set; }
+
+		/// <summary>後台替會員關閉兩步驟驗證的紀錄，新的在前</summary>
+		[BindNever]
+		public List<TwoFactorResetDto> TwoFactorResets { get; set; } = [];
 
 		[Display(Name = "列入黑名單")]
 		public bool IsBlacklisted { get; set; }
@@ -152,6 +160,9 @@ namespace tHerdBackend.Core.DTOs.USER
 			yield return (nameof(BlockEndDate), BlockEndDate < (BlockStartDate ?? DateOnly.FromDateTime(TaiwanTime.Today)) ? "黑名單結束日不可早於開始日" : null);
 		}
 	}
+
+	/// <summary>後台替會員關閉過一次兩步驟驗證</summary>
+	public record TwoFactorResetDto(DateTime CreatedDate, string By, string Reason);
 
 	/// <summary>員工自己的個人資料</summary>
 	public class MyProfileDto : AccountProfileDto

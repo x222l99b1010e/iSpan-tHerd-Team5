@@ -1,5 +1,5 @@
-import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { HubConnectionBuilder } from '@microsoft/signalr'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { HubConnectionBuilder, LogLevel } from '@microsoft/signalr'
 import { useAuthStore } from '@/stores/auth'
 import { API_ORIGIN } from '@/utils/apiOrigin'
 
@@ -17,6 +17,9 @@ export function useLiveChat() {
   let connection = null
   let retryTimer = 0
   let closed = false
+  let connecting = false
+
+  const memberId = () => auth.user?.id
 
   async function call(method, ...args) {
     const result = await connection.invoke(method, ...args)
@@ -37,29 +40,54 @@ export function useLiveChat() {
 
   async function connect() {
     clearTimeout(retryTimer)
+    if (connecting) return
+    connecting = true
     state.value = 'connecting'
+    const member = memberId()
+    let delay = null
     try {
       await connection.start()
       if (closed) return connection.stop()
       await enter()
+      if (member !== memberId()) delay = await leave()
     } catch (err) {
       console.error('即時客服連線失敗', err)
       await connection.stop()
-      retryLater()
+      // 憑證失效時聊天室不讓連線。這支會跟著續期，換到新的憑證就馬上重連
+      const token = auth.accessToken
+      if (token) await auth.reloadUser().catch(() => {})
+      delay = auth.accessToken === token ? RETRY_MS : 0
+    } finally {
+      connecting = false
     }
+    if (delay !== null) retryLater(delay)
   }
 
-  function retryLater() {
+  /** 離開上一位的對話，回傳多久之後用現在的身分重連 */
+  async function leave() {
+    messages.value = []
+    await connection.stop()
+    return 0
+  }
+
+  // 在別的分頁登出後，會員的對話不能留在畫面上，也不能再用會員的身分說話。正在連線時由 connect 處理
+  watch(memberId, async () => {
+    messages.value = []
+    if (!connecting) retryLater(await leave())
+  })
+
+  function retryLater(delay = RETRY_MS) {
     if (closed) return
     clearTimeout(retryTimer)
     state.value = 'failed'
-    retryTimer = setTimeout(connect, RETRY_MS)
+    retryTimer = setTimeout(connect, delay)
   }
 
   onMounted(() => {
     connection = new HubConnectionBuilder()
       .withUrl(`${API_ORIGIN}/chatHub`, { accessTokenFactory: () => auth.getFreshToken() })
       .withAutomaticReconnect()
+      .configureLogging(LogLevel.Warning) // 預設會把帶著登入憑證的網址印在主控台
       .build()
     connection.on('ReceiveMessage', add)
     connection.on('StaffOnlineChanged', (isOnline) => (isStaffOnline.value = isOnline))

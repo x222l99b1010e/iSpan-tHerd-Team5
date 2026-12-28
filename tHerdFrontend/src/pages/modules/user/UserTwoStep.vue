@@ -2,7 +2,7 @@
   <div class="container py-4 page">
     <h1 class="h2 page-title mb-2">兩步驟驗證</h1>
     <p class="text-muted">
-      登入時除了密碼，再輸入手機驗證器 App（Google Authenticator、Microsoft Authenticator、1Password 等）產生的 6 位數字。就算密碼被別人知道，沒有您的手機也登不進來。
+      登入時除了密碼，再輸入手機驗證器 App（Google Authenticator、Microsoft Authenticator、1Password 等）產生的 6 位數字。就算密碼被別人知道，沒有您的手機也登不進來。啟用或停用之後，其他裝置都要重新登入。
     </p>
 
     <div v-if="loadError" class="alert alert-danger" role="alert">
@@ -75,7 +75,8 @@
 import { onMounted, ref } from 'vue'
 import QRCode from 'qrcode'
 import { http, errorText } from '@/api/http'
-import { errorToast, toast } from '@/utils/sweetalert'
+import { copyText } from '@/utils/clipboard'
+import { toast } from '@/utils/sweetalert'
 
 const status = ref(null)
 const loadError = ref('')
@@ -135,14 +136,7 @@ const disable = () =>
     await load()
   })
 
-async function copyCodes() {
-  try {
-    await navigator.clipboard.writeText(recoveryCodes.value.join('\n'))
-    toast('已經複製')
-  } catch {
-    errorToast('瀏覽器不允許複製，請手動選取')
-  }
-}
+const copyCodes = () => copyText(recoveryCodes.value.join('\n'))
 
 onMounted(load)
 </script>

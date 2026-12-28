@@ -59,6 +59,7 @@ namespace tHerdBackend.Services.CNT
 				{
 					var last = await SettleAsync(pending, approved: false, CancellationToken.None);
 					if (last == PurchaseOutcome.Paid) return new() { IsPaid = true };
+					if (last == PurchaseOutcome.Withdrawn) throw new UserFacingException("這篇文章剛剛停止販售或改成免費了，沒有扣款，請重新整理");
 					// 上一次可能已經扣款，這時再開新的付款會重複扣
 					if (last == PurchaseOutcome.Pending) throw new UserFacingException("上一次的付款還在確認，請過幾分鐘再試");
 				}
@@ -191,7 +192,16 @@ namespace tHerdBackend.Services.CNT
 			{
 				var state = approved ? LinePayState.Approved : await _linePay.CheckAsync(transactionId, ct);
 				var bought = await HasBoughtAsync(purchase.UserNumberId, purchase.PageId, purchase.PurchaseId, ct);
-				if (state == LinePayState.Approved && !bought) state = await ChargeAsync(purchase, transactionId, ct);
+				if (state == LinePayState.Approved && !bought)
+				{
+					// 付款途中改回草稿、移到回收桶或改成免費，不確認就不會扣款
+					if (!await IsStillForSaleAsync(purchase.PageId, ct))
+					{
+						await SetStatusAsync(purchase.PurchaseId, transactionId, PurchaseStatus.Cancelled);
+						return PurchaseOutcome.Withdrawn;
+					}
+					state = await ChargeAsync(purchase, transactionId, ct);
+				}
 
 				switch (state)
 				{
@@ -220,6 +230,11 @@ namespace tHerdBackend.Services.CNT
 			}
 		}
 
+		// 下架的文章買過的人還看得到，所以已經同意付款的照常完成
+		private Task<bool> IsStillForSaleAsync(int pageId, CancellationToken ct)
+			=> _db.CntPages.AnyAsync(p => p.PageId == pageId && !p.IsDeleted && p.IsPaidContent
+				&& (p.Status == ArticleCodes.Published || p.Status == ArticleCodes.Archived), ct);
+
 		// 確認付款沒有得到成功的回答時，錢可能已經扣了（逾時、重複送出），所以再查一次狀態才下結論
 		private async Task<LinePayState> ChargeAsync(CntPurchase purchase, string transactionId, CancellationToken ct)
 		{
@@ -240,12 +255,13 @@ namespace tHerdBackend.Services.CNT
 		{
 			try
 			{
-				await _db.CntPurchases.Where(p => p.PurchaseId == purchase.PurchaseId && !p.IsPaid)
+				var recorded = await _db.CntPurchases.Where(p => p.PurchaseId == purchase.PurchaseId && !p.IsPaid)
 					.ExecuteUpdateAsync(set => set
 						.SetProperty(p => p.IsPaid, true)
 						.SetProperty(p => p.PaymentStatus, PurchaseStatus.Paid)
 						.SetProperty(p => p.GatewayTransactionId, transactionId)
 						.SetProperty(p => p.RevisedDate, TaiwanTime.Now), CancellationToken.None);
+				if (recorded == 0) await RefundIfChargedTwiceAsync(purchase, transactionId);
 			}
 			catch (Exception ex) when (SqlErrors.IsDuplicate(ex))
 			{
@@ -254,6 +270,33 @@ namespace tHerdBackend.Services.CNT
 				await RefundAsync(purchase);
 			}
 			return PurchaseOutcome.Paid;
+		}
+
+		/// <summary>
+		/// 這筆購買已經記成付過款。記的是同一筆交易就沒事；是另一筆的話，代表兩個分頁各扣了一次，
+		/// 多扣的另外記一筆等退款，才不會漏掉
+		/// </summary>
+		private async Task RefundIfChargedTwiceAsync(CntPurchase purchase, string transactionId)
+		{
+			if (await _db.CntPurchases.AnyAsync(p => p.GatewayTransactionId == transactionId
+				&& (p.IsPaid || p.PaymentStatus == PurchaseStatus.RefundPending || p.PaymentStatus == PurchaseStatus.Refunded), CancellationToken.None)) return;
+
+			_logger.LogError("同一筆文章購買扣了兩次款，進行退款：PurchaseId={PurchaseId}", purchase.PurchaseId);
+			var extra = new CntPurchase
+			{
+				UserNumberId = purchase.UserNumberId,
+				PageId = purchase.PageId,
+				UnitPrice = purchase.UnitPrice,
+				PaymentMethod = LinePay,
+				PaymentStatus = PurchaseStatus.RefundPending,
+				GatewayTransactionId = transactionId,
+				Currency = purchase.Currency,
+				CreatedDate = TaiwanTime.Now
+			};
+			_db.CntPurchases.Add(extra);
+			await _db.SaveChangesAsync(CancellationToken.None);
+			_db.Entry(extra).State = EntityState.Detached;
+			await RefundAsync(extra);
 		}
 
 		private async Task<bool> RefundAsync(CntPurchase purchase)

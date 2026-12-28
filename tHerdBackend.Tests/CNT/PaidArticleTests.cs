@@ -1,11 +1,14 @@
 using System.ComponentModel.DataAnnotations;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using tHerdBackend.Core.DTOs.CNT;
 using tHerdBackend.Core.DTOs.Common;
 using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Interfaces.CNT;
 using tHerdBackend.Infra.Models;
 using tHerdBackend.Services.CNT;
+using tHerdBackend.Services.CNT.Payments;
 using tHerdBackend.Tests.Support;
 
 namespace tHerdBackend.Tests.CNT
@@ -170,6 +173,77 @@ namespace tHerdBackend.Tests.CNT
 			var error = await Assert.ThrowsAsync<UserFacingException>(() => scope.Get<IArticleAdminService>().SaveAsync(opened));
 			Assert.Equal(UserFacingException.ChangedByOthers, error.Message);
 			Assert.Equal(300, (await ReadAsync(page)).Price);
+		}
+
+		[Fact]
+		public async Task 付款途中文章被下架改成草稿就不扣款()
+		{
+			var (page, purchase) = await PayingAsync("9001");
+			await EditAsync(page, form => form.Status = ArticleCodes.Draft);
+			var calls = new List<string>();
+
+			var outcome = await ConfirmAsync(purchase, "9001", path =>
+			{
+				calls.Add(path);
+				return Task.CompletedTask;
+			});
+
+			Assert.Equal(PurchaseOutcome.Withdrawn, outcome);
+			Assert.Empty(calls);
+		}
+
+		[Fact]
+		public async Task 兩個分頁各扣一次時多扣的會退款()
+		{
+			var (page, purchase) = await PayingAsync("9002");
+			var calls = new List<string>();
+
+			var outcome = await ConfirmAsync(purchase, "9002", async path =>
+			{
+				calls.Add(path);
+				if (!path.EndsWith("/confirm", StringComparison.Ordinal)) return;
+				// 等 LINE Pay 回答的時候，另一個分頁換了新的交易而且先付好了
+				await using var other = database.NewScope();
+				await other.Db.CntPurchases.Where(p => p.PurchaseId == purchase).ExecuteUpdateAsync(set => set
+					.SetProperty(p => p.GatewayTransactionId, "9003").SetProperty(p => p.IsPaid, true).SetProperty(p => p.PaymentStatus, PurchaseStatus.Paid));
+			});
+
+			Assert.Equal(PurchaseOutcome.Paid, outcome);
+			Assert.Equal(["/v3/payments/9002/confirm", "/v3/payments/9002/refund"], calls);
+			await using var scope = database.NewScope();
+			var saved = await scope.Db.CntPurchases.Where(p => p.PageId == page).OrderBy(p => p.PurchaseId)
+				.Select(p => new ValueTuple<string, string, bool>(p.GatewayTransactionId!, p.PaymentStatus, p.IsPaid)).ToListAsync();
+			Assert.Equal([("9003", PurchaseStatus.Paid, true), ("9002", PurchaseStatus.Refunded, false)], saved);
+		}
+
+		/// <summary>一篇付費文章，和一筆正在 LINE Pay 付款的購買</summary>
+		private async Task<(int Page, int Purchase)> PayingAsync(string transactionId)
+		{
+			var member = await _data.MemberAsync();
+			var page = await _data.PaidArticleAsync();
+			await using var scope = database.NewScope();
+			var purchase = new CntPurchase
+			{
+				UserNumberId = member, PageId = page, UnitPrice = 200, PaymentMethod = "LINEPAY", PaymentStatus = PurchaseStatus.Pending,
+				GatewayTransactionId = transactionId, Currency = "TWD", CreatedDate = DateTime.Now
+			};
+			scope.Db.CntPurchases.Add(purchase);
+			await scope.Db.SaveChangesAsync();
+			return (page, purchase.PurchaseId);
+		}
+
+		/// <summary>用假的 LINE Pay 完成付款，每次呼叫都回答成功</summary>
+		private async Task<PurchaseOutcome> ConfirmAsync(int purchase, string transactionId, Func<string, Task> onCall)
+		{
+			await using var scope = database.NewScope();
+			var http = new FakeHttp(async request =>
+			{
+				await onCall(request.RequestUri!.AbsolutePath);
+				return """{"returnCode":"0000","info":{}}""";
+			});
+			var options = Options.Create(new LinePayOptions { BaseUrl = "https://linepay.test", ChannelId = "test", ChannelSecret = "test", ConfirmUrl = "https://x.test", CancelUrl = "https://x.test" });
+			var service = new ArticlePurchaseService(scope.Db, new LinePayClient(new HttpClient(http), options), NullLogger<ArticlePurchaseService>.Instance);
+			return (await service.ConfirmAsync(purchase, transactionId)).Outcome;
 		}
 
 		private async Task<ArticleFormDto> FormAsync(int page)

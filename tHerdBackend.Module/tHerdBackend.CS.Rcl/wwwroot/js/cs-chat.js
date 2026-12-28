@@ -211,7 +211,11 @@
         if (!window.signalR) return showStatus('聊天室元件載入失敗，請檢查網路後重新整理', false);
 
         // 每次連線（含自動重連）都拿新的憑證
-        connection = new signalR.HubConnectionBuilder().withUrl(chat.dataset.hub, { accessTokenFactory: token }).withAutomaticReconnect().build();
+        connection = new signalR.HubConnectionBuilder()
+            .withUrl(chat.dataset.hub, { accessTokenFactory: token })
+            .withAutomaticReconnect()
+            .configureLogging(signalR.LogLevel.Warning) // 預設會把帶著登入憑證的網址印在主控台
+            .build();
         connection.on('RoomChanged', receive);
         connection.on('RoomOnlineChanged', changeOnline);
         connection.on('ColleagueOnlineChanged', changeColleague);

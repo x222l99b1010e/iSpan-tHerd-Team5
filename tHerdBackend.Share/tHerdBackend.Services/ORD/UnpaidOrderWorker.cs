@@ -5,7 +5,7 @@ using tHerdBackend.Services.Common;
 
 namespace tHerdBackend.Services.ORD
 {
-	/// <summary>背景服務：定期取消超過付款期限的訂單</summary>
+	/// <summary>背景服務：定期取消超過付款期限的訂單。取消前要向綠界確認，所以放在有綠界設定的前台 API</summary>
 	public class UnpaidOrderWorker : PeriodicWorker
 	{
 		public UnpaidOrderWorker(IServiceScopeFactory scopes, ILogger<UnpaidOrderWorker> logger)

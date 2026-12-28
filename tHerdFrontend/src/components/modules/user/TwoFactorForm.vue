@@ -26,6 +26,9 @@
       </button>
       <button type="button" class="btn btn-outline-secondary" :disabled="busy" @click="emit('cancel')">回到登入</button>
     </div>
+    <p class="text-muted small mt-3 mb-0">
+      手機和復原碼都遺失了？請填<router-link :to="{ name: 'TicketCreate' }">客服表單</router-link>，我們確認身分後會幫您關閉兩步驟驗證。
+    </p>
   </form>
 </template>
 

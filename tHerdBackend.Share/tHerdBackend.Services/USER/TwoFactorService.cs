@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Logging;
 using tHerdBackend.Core.DTOs.USER;
 using tHerdBackend.Core.Exceptions;
 
@@ -12,11 +13,13 @@ namespace tHerdBackend.Services.USER
 
 		private readonly UserManager<ApplicationUser> _users;
 		private readonly LockoutGuard _guard;
+		private readonly ILogger<TwoFactorService> _logger;
 
-		public TwoFactorService(UserManager<ApplicationUser> users, LockoutGuard guard)
+		public TwoFactorService(UserManager<ApplicationUser> users, LockoutGuard guard, ILogger<TwoFactorService> logger)
 		{
 			_users = users;
 			_guard = guard;
+			_logger = logger;
 		}
 
 		public async Task<TwoFactorStatusDto> GetStatusAsync(ApplicationUser user) => new()
@@ -48,6 +51,7 @@ namespace tHerdBackend.Services.USER
 			await _guard.RequireAsync(user, () => IsAuthenticatorCodeAsync(user, Clean(code)), "驗證碼不正確。請確認手機的時間是自動設定，再輸入目前顯示的 6 位數字");
 
 			AccountEditor.Ensure(await _users.SetTwoFactorEnabledAsync(user, true));
+			_logger.LogInformation("帳號 {UserNumberId} 啟用兩步驟驗證", user.UserNumberId);
 			return (await _users.GenerateNewTwoFactorRecoveryCodesAsync(user, RecoveryCodeCount))!.ToList();
 		}
 
@@ -57,6 +61,7 @@ namespace tHerdBackend.Services.USER
 			await RequireCodeAsync(user, code);
 			AccountEditor.Ensure(await _users.SetTwoFactorEnabledAsync(user, false));
 			AccountEditor.Ensure(await _users.ResetAuthenticatorKeyAsync(user));
+			_logger.LogInformation("帳號 {UserNumberId} 停用兩步驟驗證", user.UserNumberId);
 		}
 
 		/// <summary>檢查驗證器的 6 位數字，或是復原碼（用過就失效）</summary>

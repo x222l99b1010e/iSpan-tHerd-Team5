@@ -25,6 +25,7 @@ using tHerdBackend.Services.CNT;
 using tHerdBackend.Services.Common;
 using tHerdBackend.Services.Common.Auth;
 using tHerdBackend.Services.CS;
+using tHerdBackend.Services.ORD;
 using tHerdBackend.Services.SUP;
 using tHerdBackend.Services.USER;
 using tHerdBackend.SharedApi.Hubs;
@@ -93,7 +94,9 @@ namespace tHerdBackend.SharedApi
 			builder.Services.AddScoped<ISqlConnectionFactory>(sp => new SqlConnectionFactory(connectionString));
 			builder.Services.AddDbContext<tHerdDBContext>(options => options.UseSqlServer(connectionString));
 			builder.Services.AddtHerdBackend(builder.Configuration);
-			builder.Services.AddHostedService<ArticlePaymentWorker>(); // LINE Pay 的設定只有這個網站有
+			// 綠界與 LINE Pay 的設定只有這個網站有
+			builder.Services.AddHostedService<ArticlePaymentWorker>();
+			builder.Services.AddHostedService<UnpaidOrderWorker>();
 			builder.Services.AddScoped<ISysAssetFileRepository, SysAssetFileRepository>();
 			builder.Services.AddScoped<IShoppingCartRepository, ShoppingCartRepository>();
 
@@ -101,6 +104,7 @@ namespace tHerdBackend.SharedApi
 			builder.Services.AddSignalR();
 			builder.Services.AddSingleton<ChatPresence>();
 			builder.Services.AddHostedService<ChatRetentionWorker>();
+			builder.Services.AddHostedService<ChatAccountWorker>();
 
 			// === 綠界物流（金流設定在 AddORDModule） ===
 			builder.Services.Configure<ECPayLogisticsConfig>(builder.Configuration.GetSection("ECPay:Logistics"));
@@ -144,6 +148,7 @@ namespace tHerdBackend.SharedApi
 			app.UseCors("AllowFrontend");
 			app.UseRateLimiter();
 			app.UseAuthentication();
+			app.UseMiddleware<ExpiredSignInMiddleware>();
 			app.UseAuthorization();
 
 			app.MapControllers();

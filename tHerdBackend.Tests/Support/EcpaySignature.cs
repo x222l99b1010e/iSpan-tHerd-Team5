@@ -7,8 +7,8 @@ namespace tHerdBackend.Tests.Support
 	/// <summary>替測試用的付款通知簽章。金鑰是隨便取的，不是真的商店</summary>
 	public static class EcpaySignature
 	{
-		private const string HashKey = "test-key";
-		private const string HashIv = "test-iv";
+		public const string HashKey = "test-key";
+		public const string HashIv = "test-iv";
 
 		public static readonly Dictionary<string, string?> Settings = new()
 		{

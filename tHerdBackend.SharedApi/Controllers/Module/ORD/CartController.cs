@@ -1,10 +1,12 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using tHerdBackend.Core.DTOs.ORD;
 using tHerdBackend.Core.Interfaces.ORD;
 using tHerdBackend.Core.ValueObjects;
 using tHerdBackend.Services.Common;
+using tHerdBackend.SharedApi.Infrastructure;
 
 namespace tHerdBackend.SharedApi.Controllers.Module.ORD
 {
@@ -44,6 +46,7 @@ namespace tHerdBackend.SharedApi.Controllers.Module.ORD
 
 		/// <summary>成立訂單，回傳綠界付款表單</summary>
 		[HttpPost("checkout")]
+		[EnableRateLimiting(RateLimits.Submit)]
 		public async Task<IActionResult> Checkout([FromBody] CheckoutRequest request, CancellationToken ct)
 			=> Ok(ApiResponse<CheckoutResultDto>.Ok(await _cart.CheckoutAsync(_current.GetRequiredUserNumberId(), request, ct)));
 	}

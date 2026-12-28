@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
@@ -77,6 +78,8 @@ namespace tHerdBackend.Tests.Support
 			services.AddDataProtection().UseEphemeralDataProtectionProvider();
 			services.AddtHerdBackend(configuration);
 			services.AddUserAdmin();
+			services.AddSingleton<SentMails>();
+			services.AddSingleton<IEmailSender>(provider => provider.GetRequiredService<SentMails>());
 			services.AddScoped<IRefreshTokenService, RefreshTokenService>();
 			services.AddScoped<SignedInUser>();
 			services.AddScoped<ICurrentUser>(provider => provider.GetRequiredService<SignedInUser>());

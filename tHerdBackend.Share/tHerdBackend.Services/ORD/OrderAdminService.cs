@@ -19,20 +19,25 @@ namespace tHerdBackend.Services.ORD
 	public class OrderAdminService : IOrderAdminService
 	{
 		private const int MaxBatch = 100;
+		// 綠界一直查不到結果時，最多比期限多等幾天
+		private const int MaxExtraDays = 4;
 		private const string NotFound = "找不到這張訂單，請重新整理";
 
 		private readonly tHerdDBContext _db;
 		private readonly IStockService _stock;
 		private readonly MemberRankService _ranks;
+		private readonly IOrderPaymentService _payments;
 		private readonly OrderSettings _settings;
 		private readonly ILogger<OrderAdminService> _logger;
 		private OrderCodeBook? _codes;
 
-		public OrderAdminService(tHerdDBContext db, IStockService stock, MemberRankService ranks, IOptions<OrderSettings> settings, ILogger<OrderAdminService> logger)
+		public OrderAdminService(tHerdDBContext db, IStockService stock, MemberRankService ranks, IOrderPaymentService payments,
+			IOptions<OrderSettings> settings, ILogger<OrderAdminService> logger)
 		{
 			_db = db;
 			_stock = stock;
 			_ranks = ranks;
+			_payments = payments;
 			_settings = settings.Value;
 			_logger = logger;
 		}
@@ -141,7 +146,10 @@ namespace tHerdBackend.Services.ORD
 					{
 						Row = h,
 						CreatorName = _db.AspNetUsers.Where(u => u.UserNumberId == h.Creator).Select(u => u.LastName + u.FirstName).FirstOrDefault()
-					}).ToList()
+					}).ToList(),
+					Receipts = o.OrdPayments.Where(p => p.Status == PaymentResults.Success && !p.SimulatePaid)
+						.OrderBy(p => p.TradeDate ?? p.CreatedDate).ThenBy(p => p.PaymentId)
+						.Select(p => new ReceiptRowDto(p.TradeDate ?? p.CreatedDate, p.Amount, p.TradeNo)).ToList()
 				})
 				.ToListAsync(ct);
 
@@ -159,6 +167,7 @@ namespace tHerdBackend.Services.ORD
 					OrderText = codes.Text(OrderStatusField.Order, state.Order),
 					IsBeforeShipment = state.IsBeforeShipment,
 					IsCancelled = state.IsCancelled,
+					IsPaid = state.IsPaid,
 					ReceiverName = o.Order.ReceiverName,
 					ReceiverPhone = o.Order.ReceiverPhone,
 					ReceiverAddress = o.Order.ReceiverAddress,
@@ -173,6 +182,7 @@ namespace tHerdBackend.Services.ORD
 					CouponName = o.CouponName,
 					Items = o.Items,
 					Returns = o.Returns.ConvertAll(r => new OrderReturnRefDto(r.ReturnRequestId, codes.Text(ReturnStatuses.CodeId, r.Status))),
+					Receipts = o.Receipts,
 					PaymentChanges = o.PaymentChanges.ConvertAll(h => new PaymentChangeRowDto(h.Row.CreatedDate, codes.Text(OrderStatusField.Payment, h.Row.FromStatus),
 						codes.Text(OrderStatusField.Payment, h.Row.ToStatus), AuditInfoDto.Person(h.Row.Creator, h.CreatorName), h.Row.Reason))
 				};
@@ -198,14 +208,38 @@ namespace tHerdBackend.Services.ORD
 				if (!OrderState.Is(state[change.Field], change.From))
 					throw new UserFacingException($"訂單 {order.OrderNo} 的{name}剛被改成「{codes.Text(change.Field, state[change.Field])}」，請重新整理再處理");
 				if (OrderStatusRules.WhyNot(state, change.Field, to.Value) is { } whyNot) throw new UserFacingException(whyNot);
-				if (change.Field == OrderStatusField.Payment && to.Value == PaymentStatuses.Paid && string.IsNullOrWhiteSpace(change.Reason))
-					throw new UserFacingException($"手動改成「{to.Text}」請寫下原因");
+				var reason = change.Reason;
+				if (change.Field == OrderStatusField.Payment && to.Value == PaymentStatuses.Paid)
+				{
+					if (string.IsNullOrWhiteSpace(reason)) throw new UserFacingException($"手動改成「{to.Text}」請寫下原因");
+					// 取消退款時款項早就收到了，不用再選
+					if (!OrderState.Is(state.Payment, PaymentStatuses.Refunding)) reason = $"{Receive(order, change.ReceivedVia)}：{reason.Trim()}";
+				}
 
-				var notes = await ApplyAsync(order, state, change.Field, to.Value, change.Reason, userId, ct);
+				var notes = await ApplyAsync(order, state, change.Field, to.Value, reason, userId, ct);
 				await _db.SaveChangesAsync(ct);
 				if (AffectsRank(change.Field, state, order) && await _ranks.RefreshAsync(order.UserNumberId, ct) is { } rank) notes.Add(rank);
 				return string.Join('\n', notes.Prepend($"{name}已改成「{to.Text}」"));
 			}, ct);
+		}
+
+		/// <summary>記下款項是怎麼收到的，回傳寫在原因前面的說明。用其他方式收款的寫一筆收款紀錄，之後又收到綠界的款項才看得出是多付的</summary>
+		private string Receive(OrdOrder order, ReceivedVia? via)
+		{
+			if (via == ReceivedVia.MissedNotice) return "綠界漏接通知";
+			if (via != ReceivedVia.Other) throw new UserFacingException("請選擇款項是怎麼收到的");
+
+			var now = TaiwanTime.Now;
+			_db.OrdPayments.Add(new OrdPayment
+			{
+				OrderId = order.OrderId,
+				PaymentConfigId = order.PaymentConfigId,
+				Amount = OrderPaymentService.AmountOf(order),
+				Status = PaymentResults.Success,
+				TradeDate = now,
+				CreatedDate = now
+			});
+			return "其他方式收款";
 		}
 
 		public async Task<OrderBulkResultDto> ChangeStatusAsync(OrderBulkStatusDto change, int userId, CancellationToken ct = default)
@@ -323,7 +357,7 @@ namespace tHerdBackend.Services.ORD
 				foreach (var item in items)
 					await _stock.RestoreUnshippedAsync(item.OrderItemId, item.SkuId, item.Qty, userId, remark, ct);
 				if (items.Count > 0) notes.Add($"已加回庫存：{items.Sum(i => i.Qty)} 件");
-				if (await ReturnCouponAsync(order, ct)) notes.Add("優惠券已退還會員");
+				if (await ReturnCouponAsync(order, ct) is { } coupon) notes.Add(coupon);
 			}
 			else
 			{
@@ -333,21 +367,22 @@ namespace tHerdBackend.Services.ORD
 			return notes;
 		}
 
-		// 錢包沒有記錄用在哪張訂單，取使用時間和下單時間最接近的那一張
-		private async Task<bool> ReturnCouponAsync(OrdOrder order, CancellationToken ct)
+		/// <summary>退還這張訂單用掉的優惠券，期限不變。回傳要告訴使用者的事，沒有券可以退時是 null</summary>
+		private async Task<string?> ReturnCouponAsync(OrdOrder order, CancellationToken ct)
 		{
 			var couponIds = await _db.OrdOrderAdjustments
 				.Where(a => a.OrderId == order.OrderId && a.CouponId != null).Select(a => a.CouponId!.Value).ToListAsync(ct);
-			if (couponIds.Count == 0) return false;
+			if (couponIds.Count == 0) return null;
 
-			var wallet = (await _db.UserCouponWallets
+			// 錢包沒有記錄用在哪張訂單，取使用時間和下單時間最接近的那一張
+			var wallet = (await _db.UserCouponWallets.Include(w => w.Coupon)
 					.Where(w => w.UserNumberId == order.UserNumberId && couponIds.Contains(w.CouponId) && w.Status == "used" && w.UsedDate != null)
 					.ToListAsync(ct))
 				.MinBy(w => (w.UsedDate!.Value - order.CreatedDate).Duration());
-			if (wallet == null) return false;
+			if (wallet == null) return null;
 			wallet.Status = WalletCoupons.Unused;
 			wallet.UsedDate = null;
-			return true;
+			return wallet.Coupon.ExpireDate(wallet.ClaimedDate) < TaiwanTime.Now ? "優惠券已退還會員，但是已經過期，不能再使用" : "優惠券已退還會員";
 		}
 
 		public async Task<int> CancelOverdueAsync(CancellationToken ct = default)
@@ -355,11 +390,18 @@ namespace tHerdBackend.Services.ORD
 			if (_settings.UnpaidCancelDays <= 0) return 0;
 
 			var cancelled = 0;
-			var overdue = Overdue(TaiwanTime.Now.AddDays(-_settings.UnpaidCancelDays));
-			foreach (var id in await overdue.OrderBy(o => o.OrderId).Select(o => o.OrderId).ToListAsync(ct))
+			var deadline = TaiwanTime.Now.AddDays(-_settings.UnpaidCancelDays);
+			var overdue = Overdue(deadline);
+			foreach (var (id, created) in await overdue.OrderBy(o => o.OrderId).Select(o => new ValueTuple<int, DateTime>(o.OrderId, o.CreatedDate)).ToListAsync(ct))
 			{
 				try
 				{
+					// 可能付過了，只是沒有收到通知。查到已付款的，下面再確認時就不會取消
+					if (await _payments.CheckMissedAsync(id, ct) == MissedPayment.Unknown && created > deadline.AddDays(-MaxExtraDays))
+					{
+						_logger.LogWarning("訂單 {OrderId} 超過付款期限，但是向綠界查不到結果，先不取消", id);
+						continue;
+					}
 					cancelled += await _db.InTransactionAsync(async () =>
 					{
 						var order = (await LockAsync([id], ct)).FirstOrDefault();

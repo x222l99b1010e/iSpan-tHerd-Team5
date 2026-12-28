@@ -5,6 +5,8 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using tHerdBackend.Core.Abstractions.Security;
 using tHerdBackend.Core.DTOs.USER;
+using tHerdBackend.Infra.Models;
+using tHerdBackend.Services.USER;
 
 namespace tHerdBackend.USER.Rcl.Services
 {
@@ -14,7 +16,10 @@ namespace tHerdBackend.USER.Rcl.Services
 	/// </summary>
 	public class StaffSignInManager : SignInManager<ApplicationUser>
 	{
+		private readonly ApplicationDbContext _app;
+
 		public StaffSignInManager(
+			ApplicationDbContext app,
 			UserManager<ApplicationUser> userManager,
 			IHttpContextAccessor contextAccessor,
 			IUserClaimsPrincipalFactory<ApplicationUser> claimsFactory,
@@ -24,11 +29,20 @@ namespace tHerdBackend.USER.Rcl.Services
 			IUserConfirmation<ApplicationUser> confirmation)
 			: base(userManager, contextAccessor, claimsFactory, optionsAccessor, logger, schemes, confirmation)
 		{
+			_app = app;
 		}
 
 		public override async Task<bool> CanSignInAsync(ApplicationUser user)
 			=> user.IsActive
 			   && RoleNames.IsStaff(await UserManager.GetRolesAsync(user))
 			   && await base.CanSignInAsync(user);
+
+		public override Task<SignInResult> CheckPasswordSignInAsync(ApplicationUser user, string password, bool lockoutOnFailure)
+			=> _app.InTurnAsync(user, () => base.CheckPasswordSignInAsync(user, password, lockoutOnFailure));
+
+		public override async Task<SignInResult> TwoFactorAuthenticatorSignInAsync(string code, bool isPersistent, bool rememberClient)
+			=> await GetTwoFactorAuthenticationUserAsync() is { } user
+				? await _app.InTurnAsync(user, () => base.TwoFactorAuthenticatorSignInAsync(code, isPersistent, rememberClient))
+				: SignInResult.Failed;
 	}
 }

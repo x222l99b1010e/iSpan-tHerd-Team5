@@ -73,7 +73,7 @@ namespace tHerdBackend.Services.USER
 			var paid = await orders.SumAsync(o => o.Subtotal - o.DiscountTotal, ct);
 			var refunded = await _db.OrdReturnItems
 				.Where(i => i.ReturnRequest.Status == ReturnStatuses.Done && orders.Any(o => o.OrderId == i.ReturnRequest.OrderId))
-				.SumAsync(i => i.RefundQty * (i.RefundUnitAmount ?? 0), ct);
+				.SumAsync(i => Math.Round(i.RefundQty * (i.RefundUnitAmount ?? 0), 0), ct);
 			return paid - refunded;
 		}
 

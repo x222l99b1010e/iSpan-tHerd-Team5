@@ -139,6 +139,17 @@ namespace tHerdBackend.Services.USER
 			return password;
 		}
 
+		/// <summary>管理員關閉兩步驟驗證：多半是手機遺失、試錯驗證碼被鎖住，一併解除鎖定，並登出所有裝置</summary>
+		public async Task CloseTwoFactorAsync(ApplicationUser user)
+		{
+			Ensure(await _users.SetTwoFactorEnabledAsync(user, false));
+			Ensure(await _users.ResetAuthenticatorKeyAsync(user));
+			await _users.SetLockoutEndDateAsync(user, null);
+			await _users.ResetAccessFailedCountAsync(user);
+			await SignOutAsync(user, "two-factor reset by admin");
+			Log(user, "關閉兩步驟驗證");
+		}
+
 		/// <summary>讓目前的登入失效：更新 SecurityStamp（後台 cookie 一分鐘內失效），並撤銷前台的 refresh token</summary>
 		public async Task SignOutAsync(ApplicationUser user, string reason)
 		{

@@ -69,7 +69,7 @@
 </template>
 
 <script setup>
-import { onBeforeUnmount, reactive, ref } from 'vue'
+import { onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { errorText } from '@/api/http'
 import { createTicket, getTicketCategories } from '@/api/modules/cs/tickets'
 import { useAuthStore } from '@/stores/auth'
@@ -83,6 +83,13 @@ const IMAGE_TYPES = '.jpg,.jpeg,.png,.gif,.webp,.bmp,.avif'
 const auth = useAuthStore()
 const emptyForm = () => ({ categoryId: '', email: auth.user?.email ?? '', subject: '', message: '' })
 const form = reactive(emptyForm())
+// 登出或換人時，信箱不能留著上一位會員的
+watch(
+  () => auth.user?.email ?? '',
+  (email, previous) => {
+    if (form.email === previous) form.email = email
+  },
+)
 const errors = ref({})
 const submitError = ref('')
 const sending = ref(false)

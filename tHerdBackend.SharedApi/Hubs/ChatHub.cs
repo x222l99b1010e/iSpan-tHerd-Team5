@@ -207,8 +207,16 @@ namespace tHerdBackend.SharedApi.Hubs
 
 		#endregion
 
+		public override Task OnConnectedAsync()
+		{
+			if (Context.User?.FindFirstValue("sub") is { } userId)
+				_presence.Connected(Context.ConnectionId, new SignedInConnection(userId, Context.User.FindFirstValue(JwtTokenService.StampClaim), Context.Abort));
+			return base.OnConnectedAsync();
+		}
+
 		public override async Task OnDisconnectedAsync(Exception? exception)
 		{
+			_presence.Disconnected(Context.ConnectionId);
 			if (State is { } state)
 			{
 				if (state.StaffId is { } staffId)

@@ -5,6 +5,7 @@
 using System;
 using System.ComponentModel.DataAnnotations;
 using System.Threading.Tasks;
+using tHerdBackend.Core.Abstractions.Security;
 using tHerdBackend.Core.DTOs.USER;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -17,15 +18,18 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account.Manage
     {
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly SignInManager<ApplicationUser> _signInManager;
+        private readonly IRefreshTokenService _refreshTokens;
         private readonly ILogger<Disable2faModel> _logger;
 
         public Disable2faModel(
             UserManager<ApplicationUser> userManager,
             SignInManager<ApplicationUser> signInManager,
+            IRefreshTokenService refreshTokens,
             ILogger<Disable2faModel> logger)
         {
             _userManager = userManager;
             _signInManager = signInManager;
+            _refreshTokens = refreshTokens;
             _logger = logger;
         }
 
@@ -78,6 +82,8 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account.Manage
                 return RedirectToPage("./TwoFactorAuthentication");
             }
 
+            // 前後台共用帳號，前台的登入也一起失效
+            await _refreshTokens.RevokeAllForUserAsync(user.Id, "two-factor disabled");
             // 停用會讓目前的登入失效，換發新的，本人不用重新登入
             await _signInManager.RefreshSignInAsync(user);
             _logger.LogInformation("員工 {UserNumberId} 停用雙因素驗證", user.UserNumberId);

@@ -42,7 +42,7 @@ function backToSignIn() {
 }
 
 onMounted(async () => {
-  window.history.replaceState(window.history.state, '', route.path)
+  await router.replace(route.path)
   if (!isMyGoogleSignIn(state)) {
     error.value = '這次登入不是從這個瀏覽器開始的，或已經用過了，請重新登入'
     return

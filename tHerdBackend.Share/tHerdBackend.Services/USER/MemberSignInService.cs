@@ -14,13 +14,16 @@ namespace tHerdBackend.Services.USER
 		private static readonly string UnknownUserHash = new PasswordHasher<ApplicationUser>().HashPassword(null!, "unknown-user");
 
 		private readonly UserManager<ApplicationUser> _users;
+		private readonly LockoutGuard _guard;
 		private readonly MemberAccountService _accounts;
 		private readonly TwoFactorService _twoFactor;
 		private readonly OneTimeTickets _tickets;
 
-		public MemberSignInService(UserManager<ApplicationUser> users, MemberAccountService accounts, TwoFactorService twoFactor, OneTimeTickets tickets)
+		public MemberSignInService(UserManager<ApplicationUser> users, LockoutGuard guard, MemberAccountService accounts,
+			TwoFactorService twoFactor, OneTimeTickets tickets)
 		{
 			_users = users;
+			_guard = guard;
 			_accounts = accounts;
 			_twoFactor = twoFactor;
 			_tickets = tickets;
@@ -36,14 +39,10 @@ namespace tHerdBackend.Services.USER
 				_users.PasswordHasher.VerifyHashedPassword(null!, UnknownUserHash, password);
 				throw WrongPassword();
 			}
-			if (!await _users.CheckPasswordAsync(user, password))
-			{
-				await _users.AccessFailedAsync(user);
-				throw WrongPassword();
-			}
-			EnsureActive(user);
 			// 有兩步驟驗證的要等驗證碼也通過才歸零，否則知道密碼的人可以一直重來猜驗證碼
-			if (!user.TwoFactorEnabled) await _users.ResetAccessFailedCountAsync(user);
+			if (await _guard.TryAsync(user, () => _users.CheckPasswordAsync(user, password), resetOnPass: !user.TwoFactorEnabled) != AttemptResult.Passed)
+				throw WrongPassword();
+			EnsureActive(user);
 			return user;
 		}
 

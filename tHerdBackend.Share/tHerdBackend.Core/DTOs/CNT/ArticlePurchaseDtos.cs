@@ -29,7 +29,9 @@ namespace tHerdBackend.Core.DTOs.CNT
 		/// <summary>可能已經扣款，但問不到結果，稍後會自動再確認</summary>
 		Pending,
 		Failed,
-		Cancelled
+		Cancelled,
+		/// <summary>付款途中文章改回草稿、移到回收桶或改成免費，沒有扣款</summary>
+		Withdrawn
 	}
 
 	/// <summary>會員中心「我購買的文章」的一筆</summary>

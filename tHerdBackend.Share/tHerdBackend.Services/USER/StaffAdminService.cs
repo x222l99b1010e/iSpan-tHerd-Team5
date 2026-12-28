@@ -135,11 +135,7 @@ namespace tHerdBackend.Services.USER
 		{
 			var user = await FindAsync(id);
 			if (!user.TwoFactorEnabled) throw new UserFacingException("這位員工沒有啟用雙因素驗證");
-
-			AccountEditor.Ensure(await _users.SetTwoFactorEnabledAsync(user, false));
-			AccountEditor.Ensure(await _users.ResetAuthenticatorKeyAsync(user));
-			await _editor.SignOutAsync(user, "two-factor reset by admin");
-			_editor.Log(user, "關閉雙因素驗證");
+			await _editor.CloseTwoFactorAsync(user);
 		}
 
 		private async Task<ApplicationUser> FindAsync(string? id)

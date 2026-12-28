@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using tHerdBackend.Core.Abstractions;
 using tHerdBackend.Core.Abstractions.Security;
+using tHerdBackend.Core.DTOs.Common;
 using tHerdBackend.Core.DTOs.USER;
 using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Interfaces.USER;
@@ -19,15 +20,18 @@ namespace tHerdBackend.Services.USER
 		private readonly ApplicationDbContext _app;
 		private readonly UserManager<ApplicationUser> _users;
 		private readonly AccountEditor _editor;
+		private readonly AccountMailer _mailer;
 		private readonly MemberRankService _ranks;
 		private readonly ICurrentUser _me;
 
-		public MemberAdminService(tHerdDBContext db, ApplicationDbContext app, UserManager<ApplicationUser> users, AccountEditor editor, MemberRankService ranks, ICurrentUser me)
+		public MemberAdminService(tHerdDBContext db, ApplicationDbContext app, UserManager<ApplicationUser> users, AccountEditor editor,
+			AccountMailer mailer, MemberRankService ranks, ICurrentUser me)
 		{
 			_db = db;
 			_app = app;
 			_users = users;
 			_editor = editor;
+			_mailer = mailer;
 			_ranks = ranks;
 			_me = me;
 		}
@@ -64,6 +68,8 @@ namespace tHerdBackend.Services.USER
 			form.RankExpireDate = rank.ExpireDate;
 			form.RankSpent = rank.Spent;
 			form.RankHistory = await _ranks.GetHistoryAsync(user.UserNumberId, ct);
+			form.TwoFactorEnabled = user.TwoFactorEnabled;
+			form.TwoFactorResets = await TwoFactorResetsAsync(user.UserNumberId, ct);
 
 			// 還沒開始的紀錄也帶出來，勾選狀態才不會在存檔時把預定的紀錄結束掉
 			if (await CurrentBlockAsync(_db.UserBlockHistories.AsNoTracking(), user.UserNumberId, ct) is { } block)
@@ -118,6 +124,46 @@ namespace tHerdBackend.Services.USER
 
 		public async Task<string> ResetPasswordAsync(string? id, CancellationToken ct = default)
 			=> await _editor.ResetPasswordAsync(await FindAsync(id, ct));
+
+		public async Task CloseTwoFactorAsync(string? id, string? reason, CancellationToken ct = default)
+		{
+			reason = reason?.Trim();
+			if (string.IsNullOrEmpty(reason)) throw new UserFacingException("請寫下原因");
+			if (reason.Length > MemberEditDto.MaxTwoFactorReasonLength) throw new UserFacingException($"原因最多 {MemberEditDto.MaxTwoFactorReasonLength} 字");
+			var user = await FindAsync(id, ct);
+			if (!user.TwoFactorEnabled) throw new UserFacingException("這位會員沒有啟用兩步驟驗證");
+
+			await _app.InTransactionAsync(_db, async () =>
+			{
+				await _editor.CloseTwoFactorAsync(user);
+				_db.UserTwoFactorResetHistories.Add(new UserTwoFactorResetHistory
+				{
+					UserNumberId = user.UserNumberId,
+					Reason = reason,
+					Creator = _me.UserNumberId,
+					CreatedDate = TaiwanTime.Now
+				});
+				await _db.SaveChangesAsync(ct);
+				return true;
+			}, ct);
+			_mailer.Notify(user, "兩步驟驗證已經關閉", "客服已經依照您的要求，關閉您帳號的兩步驟驗證，並登出所有裝置。現在用密碼或 Google 就能登入，建議登入後重新設定。");
+		}
+
+		private async Task<List<TwoFactorResetDto>> TwoFactorResetsAsync(int userNumberId, CancellationToken ct)
+		{
+			var rows = await _db.UserTwoFactorResetHistories.AsNoTracking()
+				.Where(h => h.UserNumberId == userNumberId)
+				.OrderByDescending(h => h.ResetHistoryId)
+				.Select(h => new
+				{
+					h.CreatedDate,
+					h.Creator,
+					CreatorName = _db.AspNetUsers.Where(u => u.UserNumberId == h.Creator).Select(u => u.LastName + u.FirstName).FirstOrDefault(),
+					h.Reason
+				})
+				.ToListAsync(ct);
+			return rows.ConvertAll(h => new TwoFactorResetDto(h.CreatedDate, AuditInfoDto.Person(h.Creator, h.CreatorName), h.Reason));
+		}
 
 		private async Task<ApplicationUser> FindAsync(string? id, CancellationToken ct)
 		{

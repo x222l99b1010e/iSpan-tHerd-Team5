@@ -13,6 +13,8 @@ namespace tHerdBackend.Services.ORD
 {
 	public class CartService : ICartService
 	{
+		// 每張沒付款、還沒出貨的訂單都會占住庫存，直到付款或過期自動取消
+		private const int MaxUnpaidOrders = 5;
 		private const string ItemNotFound = "購物車裡沒有這項商品，請重新整理";
 		private const string CartChanged = "購物車的內容有變動，請確認後再結帳";
 
@@ -140,6 +142,11 @@ namespace tHerdBackend.Services.ORD
 					.Select(i => new { i.CartItemId, SkuId = i.SkuId!.Value, i.Qty })
 					.ToDictionaryAsync(i => i.SkuId, ct);
 				if (cart.Count == 0) throw new UserFacingException("購物車是空的。如果剛才已經按過結帳，請到「我的訂單」付款");
+
+				var unpaid = await _db.OrdOrders.CountAsync(o => o.UserNumberId == userNumberId && o.IsVisibleToMember && o.OrderStatusId != OrderStatuses.Cancelled
+					&& ShippingStatuses.BeforeShipment.Contains(o.ShippingStatusId)
+					&& (o.PaymentStatus == PaymentStatuses.Pending || o.PaymentStatus == PaymentStatuses.Failed), ct);
+				if (unpaid >= MaxUnpaidOrders) throw new UserFacingException($"您已經有 {unpaid} 張訂單還沒付款，請先到「我的訂單」付款，或等它們過期自動取消後再下單");
 
 				if (seen.DistinctBy(i => i.SkuId).Count() != seen.Count || seen.Any(i => cart.GetValueOrDefault(i.SkuId)?.Qty != i.Quantity))
 					throw new UserFacingException(CartChanged);

@@ -17,9 +17,8 @@ namespace tHerdBackend.Services.ORD
 	{
 		public const string ItemName = "tHerd商品";
 
-		private const string Success = "success";
-		private const string Failed = "failed";
 		private const string Received = "1|OK";
+		private const string PaidTradeStatus = "1";
 
 		private readonly tHerdDBContext _db;
 		private readonly IECPayService _ecpay;
@@ -43,7 +42,20 @@ namespace tHerdBackend.Services.ORD
 				?? throw new UserFacingException("找不到這張訂單");
 			if (!OrderStatusRules.CanPay(order.PaymentStatus, order.OrderStatusId))
 				throw new UserFacingException(OrderState.Is(order.OrderStatusId, OrderStatuses.Cancelled) ? "這張訂單已經取消，不能付款" : "這張訂單不需要付款");
-			return _ecpay.CreatePaymentForm(OrderNumbers.RetryTradeNo(order.OrderNo), AmountOf(order), ItemName);
+
+			// 每次付款的交易編號都不同，要記下來，漏接通知時才知道要查哪幾筆
+			var tradeNo = OrderNumbers.RetryTradeNo(order.OrderNo);
+			_db.OrdPayments.Add(new OrdPayment
+			{
+				OrderId = order.OrderId,
+				PaymentConfigId = order.PaymentConfigId,
+				MerchantTradeNo = tradeNo,
+				Amount = AmountOf(order),
+				Status = PaymentResults.Waiting,
+				CreatedDate = TaiwanTime.Now
+			});
+			await _db.SaveChangesAsync(ct);
+			return _ecpay.CreatePaymentForm(tradeNo, AmountOf(order), ItemName);
 		}
 
 		#region 付款結果通知
@@ -58,6 +70,11 @@ namespace tHerdBackend.Services.ORD
 
 			var notice = PaymentNotice.From(fields);
 			_logger.LogInformation("收到綠界付款通知 {TradeNo}，結果 {RtnCode}，金額 {Amount}", notice.MerchantTradeNo, notice.RtnCode, notice.Amount);
+			return await ApplyNoticeAsync(notice, ct);
+		}
+
+		private async Task<string> ApplyNoticeAsync(PaymentNotice notice, CancellationToken ct)
+		{
 			await SaveNoticeAsync(notice, ct);
 
 			return await _db.InTransactionAsync(async () =>
@@ -78,7 +95,7 @@ namespace tHerdBackend.Services.ORD
 
 				var payment = await _db.OrdPayments.FirstOrDefaultAsync(p => p.MerchantTradeNo == notice.MerchantTradeNo, ct);
 				// 這筆款項已經處理過。綠界沒收到回應會重送，順序也不一定，之後到的都不再改狀態
-				if (payment is { Status: Success, SimulatePaid: false }) return Received;
+				if (payment is { Status: PaymentResults.Success, SimulatePaid: false }) return Received;
 
 				if (payment == null)
 				{
@@ -86,7 +103,7 @@ namespace tHerdBackend.Services.ORD
 					_db.OrdPayments.Add(payment);
 				}
 				payment.Amount = notice.Amount;
-				payment.Status = notice.IsSuccess ? Success : Failed;
+				payment.Status = notice.IsSuccess ? PaymentResults.Success : PaymentResults.Failed;
 				payment.TradeNo = notice.TradeNo;
 				payment.TradeDate = notice.PaymentDate;
 				payment.SimulatePaid = notice.IsSimulated;
@@ -100,6 +117,33 @@ namespace tHerdBackend.Services.ORD
 			}, ct);
 		}
 
+		public async Task<MissedPayment> CheckMissedAsync(int orderId, CancellationToken ct = default)
+		{
+			if (!_ecpay.IsConfigured) return MissedPayment.None;
+
+			var orderNo = await _db.OrdOrders.Where(o => o.OrderId == orderId).Select(o => o.OrderNo).FirstAsync(ct);
+			var payments = await _db.OrdPayments.AsNoTracking().Where(p => p.OrderId == orderId && p.MerchantTradeNo != null).ToListAsync(ct);
+			// 結帳時的那一次用訂單編號當交易編號。模擬付款沒有真的收到錢，不用查
+			var tradeNos = payments.Select(p => p.MerchantTradeNo).Append(orderNo).Distinct()
+				.Except(payments.Where(p => p.SimulatePaid).Select(p => p.MerchantTradeNo));
+
+			var result = MissedPayment.None;
+			foreach (var tradeNo in tradeNos)
+			{
+				if (await _ecpay.QueryAsync(tradeNo, ct) is not { } answer)
+				{
+					result = MissedPayment.Unknown;
+					continue;
+				}
+				if (answer.GetValueOrDefault("TradeStatus") != PaidTradeStatus) continue;
+
+				_logger.LogWarning("訂單 {OrderNo} 沒有收到綠界的付款通知，查詢後確認已經付款", orderNo);
+				await ApplyNoticeAsync(PaymentNotice.FromPaidQuery(answer), ct);
+				return MissedPayment.Found;
+			}
+			return result;
+		}
+
 		private async Task ApplyPaidAsync(OrdOrder order, PaymentNotice notice, CancellationToken ct)
 		{
 			if (OrderStatusRules.CanPay(order.PaymentStatus, order.OrderStatusId))
@@ -108,12 +152,25 @@ namespace tHerdBackend.Services.ORD
 				return;
 			}
 
-			// 商品可能已經賣給別人，不恢復訂單，交給客服退款
 			var cancelled = OrderState.Is(order.OrderStatusId, OrderStatuses.Cancelled);
+			if (!cancelled && await IsMarkedPaidByStaffAsync(order, notice, ct))
+			{
+				order.ChangePaymentStatus(PaymentStatuses.Paid, AuditInfoDto.SystemUserId,
+					$"訂單之前由人工改成已付款，現在才收到綠界的付款通知，交易編號 {notice.TradeNo}。沒有其他收款紀錄，當成同一筆");
+				return;
+			}
+
+			// 商品可能已經賣給別人，不恢復訂單，交給客服退款
 			if (cancelled) order.ChangePaymentStatus(PaymentStatuses.Refunding, AuditInfoDto.SystemUserId, $"訂單取消後收到款項，綠界交易編號 {notice.TradeNo}");
 			_logger.LogWarning("訂單 {OrderNo} 不需要付款卻收到款項 {TradeNo}，已開工單請客服退款", order.OrderNo, notice.MerchantTradeNo);
 			await OpenRefundTicketAsync(order, notice, cancelled ? "已經取消" : "已經付過款", ct);
 		}
+
+		/// <summary>訂單是不是漏接通知時由人工改成已付款的，也就是在這一筆之前沒有收款紀錄。用其他方式收款的，改狀態時就寫了一筆</summary>
+		private async Task<bool> IsMarkedPaidByStaffAsync(OrdOrder order, PaymentNotice notice, CancellationToken ct)
+			=> OrderState.Is(order.PaymentStatus, PaymentStatuses.Paid)
+				&& !await _db.OrdPayments.AnyAsync(p => p.OrderId == order.OrderId && p.MerchantTradeNo != notice.MerchantTradeNo
+					&& p.Status == PaymentResults.Success && !p.SimulatePaid, ct);
 
 		private async Task OpenRefundTicketAsync(OrdOrder order, PaymentNotice notice, string reason, CancellationToken ct)
 		{
@@ -179,6 +236,10 @@ namespace tHerdBackend.Services.ORD
 		private PaymentNotice(IReadOnlyDictionary<string, string> fields) => _fields = fields;
 
 		public static PaymentNotice From(IReadOnlyDictionary<string, string> fields) => new(fields);
+
+		/// <summary>查詢的回應和通知的欄位相同，只差用 TradeStatus 表示結果</summary>
+		public static PaymentNotice FromPaidQuery(IReadOnlyDictionary<string, string> fields)
+			=> new(new Dictionary<string, string>(fields) { ["RtnCode"] = SuccessCode.ToString(CultureInfo.InvariantCulture), ["RtnMsg"] = "沒有收到通知，查詢後確認已付款" });
 
 		public string MerchantTradeNo => Text("MerchantTradeNo", 20);
 		public string TradeNo => Text("TradeNo", 20);

@@ -59,17 +59,17 @@
             </div>
             <div class="col-md-3 col-6">
                 <label asp-for="ListPrice" class="form-label required" data-help="商品頁上劃掉的價格，不可低於單價。"></label>
-                <input asp-for="ListPrice" type="number" class="form-control" required min="0.01" step="0.01" />
+                <input asp-for="ListPrice" type="number" class="form-control" required min="1" step="1" />
                 <span asp-validation-for="ListPrice"></span>
             </div>
             <div class="col-md-3 col-6">
-                <label asp-for="UnitPrice" class="form-label required" data-help="平常的售價。"></label>
-                <input asp-for="UnitPrice" type="number" class="form-control" required min="0.01" step="0.01" />
+                <label asp-for="UnitPrice" class="form-label required" data-help="平常的售價，請填整數，綠界不收小數。"></label>
+                <input asp-for="UnitPrice" type="number" class="form-control" required min="1" step="1" />
                 <span asp-validation-for="UnitPrice"></span>
             </div>
             <div class="col-md-3 col-6">
                 <label asp-for="SalePrice" class="form-label" data-help="有填就用這個價格賣；沒有特價請留空。"></label>
-                <input asp-for="SalePrice" type="number" class="form-control" min="0" step="0.01" />
+                <input asp-for="SalePrice" type="number" class="form-control" min="0" step="1" />
                 <span asp-validation-for="SalePrice"></span>
             </div>
         </div>

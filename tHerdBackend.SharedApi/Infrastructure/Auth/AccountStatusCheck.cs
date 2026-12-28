@@ -38,6 +38,11 @@ namespace tHerdBackend.SharedApi.Infrastructure.Auth
 			return current == stamp;
 		}
 
+		/// <summary>這些帳號現在的指紋，直接查資料庫。停用或不存在的帳號不在裡面</summary>
+		public Task<Dictionary<string, string>> CurrentStampsAsync(IReadOnlyCollection<string> userIds, CancellationToken ct = default)
+			=> _db.Users.AsNoTracking().Where(u => userIds.Contains(u.Id) && u.IsActive)
+				.ToDictionaryAsync(u => u.Id, u => JwtTokenService.Fingerprint(u.SecurityStamp), ct);
+
 		/// <summary>帳號剛刪除時不等快取到期，憑證馬上失效</summary>
 		public void Forget(string userId) => _cache.Remove(CacheKey(userId));
 

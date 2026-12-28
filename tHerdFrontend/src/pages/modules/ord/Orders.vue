@@ -16,6 +16,7 @@
     </ul>
 
     <div v-if="tab === 'orders'">
+      <div v-if="payment.notice.value" class="alert text-center" :class="`alert-${payment.notice.value.style}`" role="status">{{ payment.notice.value.text }}</div>
       <div v-if="errorText" class="alert alert-danger text-center">
         {{ errorText }}
         <button type="button" class="btn btn-sm btn-primary ms-2" @click="load(paged.page)">再試一次</button>
@@ -47,9 +48,9 @@
                 </div>
 
                 <div class="col-md-5 d-flex flex-column gap-2">
-                  <button v-if="order.canPay" type="button" class="btn amber-btn fs-5" :disabled="payingOrderNo !== null" @click="pay(order)">
-                    <span v-if="payingOrderNo === order.orderNo" class="spinner-border spinner-border-sm me-2"></span>
-                    <i v-else class="bi bi-credit-card me-2"></i>去付款
+                  <button v-if="order.canPay" type="button" class="btn amber-btn fs-5" :disabled="payingOrderNo !== null || payment.isChecking(order)" @click="pay(order)">
+                    <span v-if="payingOrderNo === order.orderNo || payment.isChecking(order)" class="spinner-border spinner-border-sm me-2"></span>
+                    <i v-else class="bi bi-credit-card me-2"></i>{{ payment.isChecking(order) ? '正在確認付款…' : '去付款' }}
                   </button>
                   <div v-if="order.payBefore" class="text-center fw-semibold deadline">
                     <i class="bi bi-clock-history me-1"></i>請在 {{ formatDateTime(order.payBefore) }} 前付款，過了會自動取消
@@ -94,6 +95,7 @@ import OrderDetailModal from '@/components/modules/ord/OrderDetailModal.vue'
 import OrderStatusTag from '@/components/modules/ord/OrderStatusTag.vue'
 import ReturnFormModal from '@/components/modules/ord/ReturnFormModal.vue'
 import ReturnList from '@/components/modules/ord/ReturnList.vue'
+import { usePaymentResult } from '@/composables/modules/ord/usePaymentResult'
 import { usePagedList } from '@/composables/usePagedList'
 import { formatDate, formatDateTime } from '@/utils/dateFormat'
 import { submitEcpayForm } from '@/utils/ecpay'
@@ -103,15 +105,20 @@ import { error as showError } from '@/utils/sweetalert'
 defineOptions({ name: 'OrdersPage' })
 
 const { paged, loading, errorText, load } = usePagedList('/ord/orders', undefined, '讀取訂單失敗')
+const payment = usePaymentResult(
+  () => paged.value.items,
+  () => load(paged.value.page),
+)
 const tab = ref('orders')
 const returnsOf = ref(null)
 const payingOrderNo = ref(null)
 const detailModal = ref(null)
 const returnModal = ref(null)
 
-onMounted(() => {
+onMounted(async () => {
   window.addEventListener('pageshow', onPageShow)
-  load()
+  await load()
+  payment.start()
 })
 onBeforeUnmount(() => window.removeEventListener('pageshow', onPageShow))
 
@@ -134,7 +141,7 @@ async function pay(order) {
   payingOrderNo.value = order.orderNo
   try {
     const { data } = await http.post('/ord/payment/ecpay/create', { orderNo: order.orderNo })
-    submitEcpayForm(data.data)
+    submitEcpayForm(data.data, order.orderNo)
   } catch (err) {
     payingOrderNo.value = null
     await showError(err.response?.data?.message || '目前無法付款，請稍後再試')

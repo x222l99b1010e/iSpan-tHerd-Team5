@@ -106,16 +106,54 @@
         return ask(typeof options === 'string' ? { text: options } : (options || {})).then(function (result) { return result.isConfirmed; });
     };
 
-    // 確認的同時要寫原因，沒有寫不能送出
-    // tHerd.askReason({ title, text, label, placeholder, maxLength, confirmText, danger }) → Promise<string | null>，取消是 null
+    // 一組單選，放在確認視窗的輸入框上面
+    function choiceGroup(label, choices) {
+        var group = document.createElement('fieldset');
+        var legend = document.createElement('legend');
+        group.className = 'swal-choices';
+        legend.textContent = label;
+        group.append(legend);
+        choices.forEach(function (choice) {
+            var row = document.createElement('label');
+            var input = document.createElement('input');
+            var text = document.createElement('span');
+            var note = document.createElement('small');
+            input.type = 'radio';
+            input.name = 'swalChoice';
+            input.value = choice.value;
+            input.className = 'form-check-input';
+            text.textContent = choice.text;
+            note.textContent = choice.note || '';
+            text.append(note);
+            row.append(input, text);
+            group.append(row);
+        });
+        group.addEventListener('change', function () { Swal.resetValidationMessage(); });
+        return group;
+    }
+
+    // 確認的同時要寫原因，沒有寫不能送出。有給 choices 時，要先選一項
+    // tHerd.askReason({ title, text, choiceLabel, choices: [{ value, text, note }], label, placeholder, maxLength, confirmText, danger })
+    // → Promise<{ reason, choice } | null>，取消是 null
     tHerd.askReason = function (options) {
+        var choices = options.choices && options.choices.length ? choiceGroup(options.choiceLabel, options.choices) : null;
+        function chosen() {
+            var input = choices && choices.querySelector('input:checked');
+            return input ? input.value : null;
+        }
         return ask(options, {
+            // 多了單選會超出畫面，不放圖示
+            icon: choices ? undefined : 'warning',
+            didOpen: function (popup) { if (choices) popup.querySelector('.swal2-input-label').before(choices); },
             input: 'textarea',
             inputLabel: options.label || '原因',
             inputPlaceholder: options.placeholder || '',
             inputAttributes: options.maxLength ? { maxlength: options.maxLength } : {},
-            inputValidator: function (value) { return value.trim() ? null : '請寫下原因'; }
-        }).then(function (result) { return result.isConfirmed ? result.value.trim() : null; });
+            inputValidator: function (value) {
+                if (choices && !chosen()) return '請選擇' + options.choiceLabel;
+                return value.trim() ? null : '請寫下原因';
+            }
+        }).then(function (result) { return result.isConfirmed ? { reason: result.value.trim(), choice: chosen() } : null; });
     };
 
     // 只顯示一次的密碼之類：放在唯讀欄位裡，按「複製」帶到剪貼簿

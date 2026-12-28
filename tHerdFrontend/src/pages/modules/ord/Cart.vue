@@ -316,7 +316,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { http } from '@/api/http'
 import CouponHint from '@/components/modules/ord/CouponHint.vue'
@@ -343,7 +343,8 @@ const busy = ref(false)
 const checkingOut = ref(false)
 const couponInput = ref('')
 const couponMessage = ref('')
-const receiver = reactive({ name: '', phone: '', address: '' })
+const emptyReceiver = () => ({ name: '', phone: '', address: '' })
+const receiver = reactive(emptyReceiver())
 
 const items = computed(() => cart.value?.items ?? [])
 const amount = computed(() => cart.value?.amount ?? {})
@@ -355,6 +356,7 @@ const couponHint = computed(() => amount.value.betterCoupon ?? amount.value.next
 
 const maxQty = (item) => Math.min(MAX_QTY, item.stockQty)
 const messageOf = (err, fallback) => err.response?.data?.message || fallback
+const memberId = () => auth.user?.id
 
 // 金額一律用後端算好的，和結帳是同一支計算。只有真的折到的券會留著，結帳時才帶出去
 async function load({ code = amount.value.coupon?.couponCode ?? '', logistics = cart.value?.logisticsId } = {}) {
@@ -364,20 +366,24 @@ async function load({ code = amount.value.coupon?.couponCode ?? '', logistics = 
   }
   if (!cart.value) state.value = 'loading'
   busy.value = true
+  const member = memberId()
   try {
     const { data } = await http.get('/ord/cart/get', {
       params: { couponCode: code || undefined, logisticsId: logistics || undefined },
     })
+    if (member !== memberId()) return
     cart.value = data.data
     couponMessage.value = code ? (data.data.amount.couponMessage ?? '') : ''
     if (code) couponInput.value = data.data.amount.coupon ? '' : code
     state.value = 'ready'
   } catch (err) {
     console.error('載入購物車失敗', err)
+    if (member !== memberId()) return
     cart.value = null
-    state.value = auth.isAuthenticated ? 'error' : 'guest'
+    state.value = 'error'
   } finally {
-    busy.value = false
+    // 換人之後由新的那一次讀取接手
+    if (member === memberId()) busy.value = false
   }
 }
 
@@ -435,7 +441,7 @@ async function checkout() {
 
   // 訂單已經成立，離開這一頁之前不能再按
   try {
-    submitEcpayForm(result.ecpayFormHtml)
+    submitEcpayForm(result.ecpayFormHtml, result.orderNo)
   } catch (err) {
     console.error('無法前往綠界', err)
     await warning(`訂單 ${result.orderNo} 已成立，但是無法開啟付款頁，請到「我的訂單」按「去付款」`)
@@ -445,8 +451,10 @@ async function checkout() {
 
 async function prefillReceiver() {
   if (!auth.isAuthenticated) return
+  const id = memberId()
   try {
     const { data } = await http.get('/user/me/detail')
+    if (id !== memberId()) return
     const member = data.data
     receiver.name ||= member.name ?? ''
     receiver.phone ||= member.phoneNumber ?? ''
@@ -470,6 +478,17 @@ async function openCart() {
   await load(typeof coupon === 'string' ? { code: coupon } : undefined)
   if (coupon) router.replace({ query })
 }
+
+// 在別的分頁登出或換人時，商品與收件人都不能留著上一位會員的
+watch(memberId, () => {
+  cart.value = null
+  busy.value = false
+  couponInput.value = ''
+  couponMessage.value = ''
+  Object.assign(receiver, emptyReceiver())
+  load()
+  prefillReceiver()
+})
 
 // 從綠界按上一頁回來時，瀏覽器會還原離開前的畫面，要重新讀購物車
 function onPageShow(event) {

@@ -91,9 +91,9 @@ namespace tHerdBackend.Tests.CNT
 			var product = await ProductAsync();
 
 			// 大家都停在讀這個商品，放開後同時往下做
-			await using var productLocked = await Concurrently.LockAsync(database, $"UPDATE PROD_Product SET Weight = Weight WHERE ProductId = {product}");
+			await using var productLocked = await Concurrently.LockAsync(database, $"UPDATE PROD_Product SET Weight = ISNULL(Weight, 0) + 1 WHERE ProductId = {product}");
 			var adding = Concurrently.RunAsync(database, 8, (scope, _) => scope.Get<ITagAdminService>().AddProductsAsync(tag, [product]));
-			await Concurrently.WaitForBlockedAsync(database, 8);
+			await Concurrently.WaitForBlockedAsync(database, 8, adding);
 			await productLocked.DisposeAsync();
 			Assert.Equal(8, await adding);
 
