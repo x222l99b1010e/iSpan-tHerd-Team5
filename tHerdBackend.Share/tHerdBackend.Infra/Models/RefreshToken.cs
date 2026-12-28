@@ -27,7 +27,7 @@ namespace tHerdBackend.Infra.Models
 
 		public DateTime? RevokedAtUtc { get; set; }            // 被撤銷時間（旋轉或登出）
 
-		public long? ReplacedByTokenId { get; set; }           // 旋轉後指向新 token
+		public long? ReplacedByTokenId { get; set; }           // 旋轉後指向新 token；沒送到瀏覽器就被重發蓋掉的，指回原本那張
 
 		[Required]
 		public string JwtId { get; set; } = default!;          // access token 的 jti（用於重放/關聯）

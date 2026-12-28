@@ -11,7 +11,8 @@ namespace tHerdBackend.Core.Abstractions.Security
 		/// <summary>換一張新的，舊的作廢；不能換時丟 SecurityTokenException</summary>
 		Task<string> RotateAsync(RefreshTokenInfo current, string newJwtId, TimeSpan lifetime);
 
-		Task RevokeAsync(long tokenId, string reason = "revoked");
+		/// <summary>登出這個瀏覽器：這一張和之後換出來的都作廢。別的分頁可能剛好在續期</summary>
+		Task SignOutAsync(string refreshTokenPlain);
 
 		/// <summary>這個帳號的所有裝置都要重新登入</summary>
 		Task RevokeAllForUserAsync(string userId, string reason = "revoked");

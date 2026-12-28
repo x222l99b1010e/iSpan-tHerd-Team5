@@ -33,7 +33,7 @@ const REFRESH_TIMEOUT = 8000
 let starting: Promise<void> | null = null
 let refreshing: Promise<boolean> | null = null
 
-/** 同一個瀏覽器的分頁共用一張續期憑證，一次只讓一個分頁換 */
+/** 同一個瀏覽器的分頁共用一張續期憑證，續期和登出一次只讓一個分頁做 */
 function oneTabAtATime<T>(work: () => Promise<T>): Promise<T> {
   return navigator.locks ? navigator.locks.request('tHerd.refresh', work) : work()
 }
@@ -101,12 +101,12 @@ export const useAuthStore = defineStore('auth', {
       this.user = data.data
     },
 
-    async logout() {
-      try {
-        await http.post('/auth/logout')
-      } finally {
+    /** 伺服器撤銷成功才清掉畫面，失敗時讓人看得到還沒登出、可以再按一次 */
+    logout(): Promise<void> {
+      return oneTabAtATime(async () => {
+        await http.post('/auth/logout', null, { skipRefresh: true })
         this.end('logout')
-      }
+      })
     },
 
     /** 清掉這個瀏覽器的登入狀態與瀏覽紀錄，共用電腦的下一個人才不會看到 */

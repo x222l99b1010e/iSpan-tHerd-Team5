@@ -1,9 +1,11 @@
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using System.Text.RegularExpressions;
 using tHerdBackend.Core.Abstractions.Security;
 using tHerdBackend.Core.DTOs.USER;
 using tHerdBackend.Core.Interfaces.PROD;
+using tHerdBackend.Core.Utilities;
 using tHerdBackend.Services.USER;
 
 namespace tHerdBackend.SharedApi.Infrastructure.Auth
@@ -68,6 +70,8 @@ namespace tHerdBackend.SharedApi.Infrastructure.Auth
 			var (result, jti) = await CreateAsync(user);
 			WriteRefreshCookie(await _refreshTokens.IssueAsync(user.Id, jti, LifetimeOf(remember)), remember);
 			await MergeGuestCartAsync(user);
+			await _users.Users.Where(u => u.Id == user.Id).ExecuteUpdateAsync(set => set.SetProperty(u => u.LastLoginDate, TaiwanTime.Now));
+			_logger.LogInformation("帳號 {UserNumberId} 登入前台", user.UserNumberId);
 			return result;
 		}
 
@@ -94,7 +98,7 @@ namespace tHerdBackend.SharedApi.Infrastructure.Auth
 			return null;
 		}
 
-		/// <summary>改密碼之後其他裝置都要重新登入，這個瀏覽器換一張新的繼續用</summary>
+		/// <summary>改密碼、開關兩步驟驗證之後其他裝置都要重新登入，這個瀏覽器換一張新的繼續用</summary>
 		public async Task<SignInDto> RestartAsync(ApplicationUser user, string reason)
 		{
 			var remember = ReadRefreshCookie()?.remember ?? false;
@@ -106,17 +110,7 @@ namespace tHerdBackend.SharedApi.Infrastructure.Auth
 
 		public async Task EndAsync()
 		{
-			if (ReadRefreshCookie() is { } cookie)
-			{
-				try
-				{
-					await _refreshTokens.RevokeAsync((await _refreshTokens.ValidateAsync(cookie.token)).Id, "sign out");
-				}
-				catch (SecurityTokenException)
-				{
-					// 本來就失效了
-				}
-			}
+			if (ReadRefreshCookie() is { } cookie) await _refreshTokens.SignOutAsync(cookie.token);
 			DeleteRefreshCookie();
 		}
 
