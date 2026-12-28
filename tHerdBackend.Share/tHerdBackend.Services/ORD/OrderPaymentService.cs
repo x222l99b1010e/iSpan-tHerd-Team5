@@ -108,12 +108,25 @@ namespace tHerdBackend.Services.ORD
 				return;
 			}
 
-			// 商品可能已經賣給別人，不恢復訂單，交給客服退款
 			var cancelled = OrderState.Is(order.OrderStatusId, OrderStatuses.Cancelled);
+			if (!cancelled && await IsMarkedPaidByStaffAsync(order, notice, ct))
+			{
+				order.ChangePaymentStatus(PaymentStatuses.Paid, AuditInfoDto.SystemUserId,
+					$"訂單之前由人工改成已付款，現在才收到綠界的付款通知，交易編號 {notice.TradeNo}。沒有其他線上付款，當成同一筆");
+				return;
+			}
+
+			// 商品可能已經賣給別人，不恢復訂單，交給客服退款
 			if (cancelled) order.ChangePaymentStatus(PaymentStatuses.Refunding, AuditInfoDto.SystemUserId, $"訂單取消後收到款項，綠界交易編號 {notice.TradeNo}");
 			_logger.LogWarning("訂單 {OrderNo} 不需要付款卻收到款項 {TradeNo}，已開工單請客服退款", order.OrderNo, notice.MerchantTradeNo);
 			await OpenRefundTicketAsync(order, notice, cancelled ? "已經取消" : "已經付過款", ct);
 		}
+
+		/// <summary>訂單是不是漏接通知時由人工改成已付款的，也就是在這一筆之前沒有真的從綠界收到錢</summary>
+		private async Task<bool> IsMarkedPaidByStaffAsync(OrdOrder order, PaymentNotice notice, CancellationToken ct)
+			=> OrderState.Is(order.PaymentStatus, PaymentStatuses.Paid)
+				&& !await _db.OrdPayments.AnyAsync(p => p.OrderId == order.OrderId && p.MerchantTradeNo != notice.MerchantTradeNo
+					&& p.Status == Success && !p.SimulatePaid, ct);
 
 		private async Task OpenRefundTicketAsync(OrdOrder order, PaymentNotice notice, string reason, CancellationToken ct)
 		{

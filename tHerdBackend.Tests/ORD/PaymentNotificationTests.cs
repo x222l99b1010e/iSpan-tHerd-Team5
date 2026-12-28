@@ -113,6 +113,47 @@ namespace tHerdBackend.Tests.ORD
 			Assert.Contains(order.OrderNo, (await scope.Db.CsTickets.SingleAsync(t => t.UserId == order.UserNumberId)).Subject);
 		}
 
+		[Fact]
+		public async Task 人工改成已付款後才收到通知時不開退款工單()
+		{
+			var order = await OrderAsync(o => o.PaymentStatus = PaymentStatuses.Paid);
+
+			Assert.Equal(Received, await NotifyAsync(order));
+
+			Assert.Equal(PaymentStatuses.Paid, await PaymentStatusOfAsync(order));
+			Assert.Contains("人工改成已付款", Assert.Single(await _data.PaymentHistoryAsync(order.OrderId)).Reason);
+			Assert.Equal(0, await TicketCountAsync(order));
+		}
+
+		[Fact]
+		public async Task 同一張訂單付了兩次會開退款工單()
+		{
+			var order = await OrderAsync();
+
+			await NotifyAsync(order);
+			await NotifyAsync(order, fields => (fields["MerchantTradeNo"], fields["TradeNo"]) = (OrderNumbers.RetryTradeNo(order.OrderNo), $"T{order.OrderId}R"));
+
+			Assert.Equal(PaymentStatuses.Paid, await PaymentStatusOfAsync(order));
+			Assert.Equal(1, await TicketCountAsync(order));
+		}
+
+		[Fact]
+		public async Task 人工改成已付款後收到兩筆款項會開一張退款工單()
+		{
+			var order = await OrderAsync(o => o.PaymentStatus = PaymentStatuses.Paid);
+
+			await NotifyAsync(order);
+			await NotifyAsync(order, fields => (fields["MerchantTradeNo"], fields["TradeNo"]) = (OrderNumbers.RetryTradeNo(order.OrderNo), $"T{order.OrderId}R"));
+
+			Assert.Equal(1, await TicketCountAsync(order));
+		}
+
+		private async Task<int> TicketCountAsync(OrdOrder order)
+		{
+			await using var scope = database.NewScope();
+			return await scope.Db.CsTickets.CountAsync(t => t.UserId == order.UserNumberId);
+		}
+
 		private async Task<OrdOrder> OrderAsync(Action<OrdOrder>? change = null)
 		{
 			var sku = await _data.StockedSkuAsync();
