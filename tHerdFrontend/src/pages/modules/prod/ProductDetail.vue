@@ -30,6 +30,7 @@
                   :sku="sku"
                   :reactions="reactions"
                   :busy="busy"
+                  :adding="adding"
                   @add-to-cart="(qty) => addToCart(sku.skuId, product.productName, qty)"
                   @favorite="react(setFavorite, 'isFavorited', ['已加入我的最愛', '已取消收藏'])"
                   @like="react(setLike, 'isLiked', ['已按讚', '已收回讚'])"
@@ -71,7 +72,7 @@ import { error as showError, toast } from '@/utils/sweetalert'
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
-const addToCart = useAddToCart()
+const { adding, addToCart } = useAddToCart()
 
 const product = ref(null)
 const sku = ref(null)

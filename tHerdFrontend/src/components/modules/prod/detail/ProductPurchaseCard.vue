@@ -21,8 +21,8 @@
           <input id="purchase-qty" v-model.number="qty" type="number" min="1" :max="maxQty" :disabled="!canBuy" @change="fixQty" />
           <button type="button" class="btn-qty" aria-label="增加一件" :disabled="!canBuy || qty >= maxQty" @click="qty++"><i class="bi bi-plus"></i></button>
         </div>
-        <button type="button" class="btn btn-cart btn-lg w-100" :disabled="!canBuy" @click="add">
-          <i class="bi bi-cart-plus me-2"></i>{{ canBuy ? '加入購物車' : sku ? '暫無庫存' : '目前無法購買' }}
+        <button type="button" class="btn btn-cart btn-lg w-100" :disabled="!canBuy || adding" @click="add">
+          <i class="bi bi-cart-plus me-2"></i>{{ canBuy ? '加入購物車' : sku ? '已售完' : '目前無法購買' }}
         </button>
       </div>
     </div>
@@ -53,6 +53,8 @@ const props = defineProps({
   /** 還沒讀到時是 null，不顯示數字 */
   reactions: { type: Object, default: null },
   busy: { type: Boolean, default: false },
+  /** 加入購物車送出中 */
+  adding: { type: Boolean, default: false },
 })
 const emit = defineEmits(['add-to-cart', 'favorite', 'like'])
 

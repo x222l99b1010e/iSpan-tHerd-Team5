@@ -6,8 +6,8 @@
     <div class="product-image">
       <img :src="productImage(product.imageUrl)" alt="" loading="lazy" @error="useDefaultImage" />
       <!-- 主要規格目前不能買時，請客人到商品頁選其他規格 -->
-      <router-link v-if="!product.mainSkuId" :to="productLink" class="btn btn-cart cart-btn">選擇規格</router-link>
-      <button v-else type="button" class="btn btn-cart cart-btn" :disabled="adding" @click="add">加入購物車</button>
+      <router-link v-else-if="!product.mainSkuId" :to="productLink" class="btn btn-cart cart-btn">選擇規格</router-link>
+      <button v-else type="button" class="btn btn-cart cart-btn" :disabled="adding" @click="addToCart(product.mainSkuId, product.productName)">加入購物車</button>
     </div>
 
     <div class="product-info flex-grow-1 d-flex flex-column justify-content-between">
@@ -33,7 +33,7 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import ProductBadge from '@/components/modules/prod/card/ProductBadge.vue'
 import StarRating from '@/components/modules/prod/common/StarRating.vue'
 import { useAddToCart } from '@/composables/modules/prod/useAddToCart'
@@ -46,13 +46,7 @@ const props = defineProps({
 
 const productLink = computed(() => ({ name: 'product-detail', params: { id: props.product.productId } }))
 
-const addToCart = useAddToCart()
-const adding = ref(false)
-async function add() {
-  adding.value = true
-  await addToCart(props.product.mainSkuId, props.product.productName)
-  adding.value = false
-}
+const { adding, addToCart } = useAddToCart()
 </script>
 
 <style scoped>
