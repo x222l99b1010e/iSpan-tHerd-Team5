@@ -75,7 +75,8 @@
 import { onMounted, ref } from 'vue'
 import QRCode from 'qrcode'
 import { http, errorText } from '@/api/http'
-import { errorToast, toast } from '@/utils/sweetalert'
+import { copyText } from '@/utils/clipboard'
+import { toast } from '@/utils/sweetalert'
 
 const status = ref(null)
 const loadError = ref('')
@@ -135,14 +136,7 @@ const disable = () =>
     await load()
   })
 
-async function copyCodes() {
-  try {
-    await navigator.clipboard.writeText(recoveryCodes.value.join('\n'))
-    toast('已經複製')
-  } catch {
-    errorToast('瀏覽器不允許複製，請手動選取')
-  }
-}
+const copyCodes = () => copyText(recoveryCodes.value.join('\n'))
 
 onMounted(load)
 </script>

@@ -16,6 +16,7 @@ import instagramIcon from '@/assets/instagram.svg'
 import lineIcon from '@/assets/line.svg'
 import shareIcon from '@/assets/share.svg'
 import xIcon from '@/assets/x.svg'
+import { copyText } from '@/utils/clipboard'
 import { toast } from '@/utils/sweetalert'
 
 const props = defineProps({
@@ -38,14 +39,7 @@ const targets = computed(() => {
   ]
 })
 
-async function copy() {
-  try {
-    await navigator.clipboard.writeText(url.value)
-    toast('已複製網址')
-  } catch {
-    toast('無法複製網址，請從網址列複製', 'warning')
-  }
-}
+const copy = () => copyText(url.value, { done: '已複製網址', failed: '無法複製網址，請從網址列複製' })
 
 /** 手機打開系統的分享選單，其他裝置複製網址 */
 async function share() {

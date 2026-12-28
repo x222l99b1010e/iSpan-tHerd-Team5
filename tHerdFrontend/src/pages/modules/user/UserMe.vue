@@ -36,18 +36,26 @@
 
         <MemberRankCard />
 
-        <!-- 使用推薦碼 & 領券卡 -->
-        <section class="panel referral-card">
-
-          <div class="referral-card__body">
+        <section v-if="profile?.referralCode || profile?.usedReferralCode" class="panel referral-card">
+          <div v-if="profile.referralCode" class="referral">
             <div class="code-box">
-              <div class="label">已使用的推薦碼</div>
-              <div class="code">{{ profile?.usedReferralCode || '—' }}</div>
+              <div class="label">我的推薦碼</div>
+              <div class="code">{{ profile.referralCode }}</div>
             </div>
+            <div class="action">
+              <button type="button" class="btn btn-primary" @click="copyText(profile.referralCode, { done: '已複製推薦碼' })"><i class="bi bi-copy me-1"></i>複製</button>
+              <div class="hint">朋友註冊時填這組推薦碼，就能領一張優惠券。</div>
+            </div>
+          </div>
 
-            <div class="claim">
-              <button type="button" class="btn btn-primary" :disabled="!profile?.usedReferralCode || claiming" @click="claimReferralCoupon">領取推薦碼優惠券</button>
-              <div class="hint">＊需先有「已使用的推薦碼」才可領取。</div>
+          <div v-if="profile.usedReferralCode" class="referral">
+            <div class="code-box">
+              <div class="label">註冊時填的推薦碼</div>
+              <div class="code">{{ profile.usedReferralCode }}</div>
+            </div>
+            <div class="action">
+              <button type="button" class="btn btn-primary" :disabled="claiming" @click="claimReferralCoupon">領取推薦碼優惠券</button>
+              <div class="hint">每人限領一次，領到後在「我的優惠券」查看。</div>
             </div>
           </div>
         </section>
@@ -71,6 +79,7 @@ import AccountLayout from '@/components/account/AccountLayout.vue'
 import MemberRankCard from '@/components/modules/user/MemberRankCard.vue'
 import { http, errorText, UPLOAD_TIMEOUT } from '@/api/http'
 import { useSignOut } from '@/composables/useSignOut'
+import { copyText } from '@/utils/clipboard'
 import { formatDate } from '@/utils/dateFormat'
 import { errorToast, toast } from '@/utils/sweetalert'
 
@@ -199,8 +208,8 @@ onMounted(() => {
 .base-info .meta { display:flex; gap:14px; flex-wrap: wrap; font-size:14px; color: var(--bs-body-color); }
 
 /* 推薦卡：沿用淺青底與虛線邊 */
-.referral-card { margin-top:16px; padding:16px; }
-.referral-card__body { display:flex; justify-content:space-between; gap:16px; flex-wrap:wrap; }
+.referral-card { display:grid; gap:16px; margin-top:16px; padding:16px; }
+.referral { display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
 .code-box {
   background: rgba(77, 180, 193, 0.06);
   border: 1px dashed rgba(77, 180, 193, 0.5);
@@ -210,7 +219,7 @@ onMounted(() => {
 }
 .code-box .label { font-size:12px; color: var(--bs-secondary-color); }
 .code-box .code { font-size:20px; font-weight:700; margin-top:4px; letter-spacing:1px; color: var(--bs-body-color); }
-.claim { display:flex; align-items:center; gap:12px; }
+.action { display:flex; flex:1 1 280px; flex-wrap:wrap; align-items:center; gap:12px; }
 
 /* 功能磚：hover 與側欄 hover 呼應 */
 .feature-grid { margin-top:20px; display:grid; grid-template-columns: repeat(3, 1fr); gap:16px; }
