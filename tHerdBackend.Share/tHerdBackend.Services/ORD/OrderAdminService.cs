@@ -19,20 +19,25 @@ namespace tHerdBackend.Services.ORD
 	public class OrderAdminService : IOrderAdminService
 	{
 		private const int MaxBatch = 100;
+		// 綠界一直查不到結果時，最多比期限多等幾天
+		private const int MaxExtraDays = 4;
 		private const string NotFound = "找不到這張訂單，請重新整理";
 
 		private readonly tHerdDBContext _db;
 		private readonly IStockService _stock;
 		private readonly MemberRankService _ranks;
+		private readonly IOrderPaymentService _payments;
 		private readonly OrderSettings _settings;
 		private readonly ILogger<OrderAdminService> _logger;
 		private OrderCodeBook? _codes;
 
-		public OrderAdminService(tHerdDBContext db, IStockService stock, MemberRankService ranks, IOptions<OrderSettings> settings, ILogger<OrderAdminService> logger)
+		public OrderAdminService(tHerdDBContext db, IStockService stock, MemberRankService ranks, IOrderPaymentService payments,
+			IOptions<OrderSettings> settings, ILogger<OrderAdminService> logger)
 		{
 			_db = db;
 			_stock = stock;
 			_ranks = ranks;
+			_payments = payments;
 			_settings = settings.Value;
 			_logger = logger;
 		}
@@ -355,11 +360,18 @@ namespace tHerdBackend.Services.ORD
 			if (_settings.UnpaidCancelDays <= 0) return 0;
 
 			var cancelled = 0;
-			var overdue = Overdue(TaiwanTime.Now.AddDays(-_settings.UnpaidCancelDays));
-			foreach (var id in await overdue.OrderBy(o => o.OrderId).Select(o => o.OrderId).ToListAsync(ct))
+			var deadline = TaiwanTime.Now.AddDays(-_settings.UnpaidCancelDays);
+			var overdue = Overdue(deadline);
+			foreach (var (id, created) in await overdue.OrderBy(o => o.OrderId).Select(o => new ValueTuple<int, DateTime>(o.OrderId, o.CreatedDate)).ToListAsync(ct))
 			{
 				try
 				{
+					// 可能付過了，只是沒有收到通知。查到已付款的，下面再確認時就不會取消
+					if (await _payments.CheckMissedAsync(id, ct) == MissedPayment.Unknown && created > deadline.AddDays(-MaxExtraDays))
+					{
+						_logger.LogWarning("訂單 {OrderId} 超過付款期限，但是向綠界查不到結果，先不取消", id);
+						continue;
+					}
 					cancelled += await _db.InTransactionAsync(async () =>
 					{
 						var order = (await LockAsync([id], ct)).FirstOrDefault();

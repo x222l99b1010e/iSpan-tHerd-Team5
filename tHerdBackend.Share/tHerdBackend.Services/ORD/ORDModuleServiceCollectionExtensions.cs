@@ -23,7 +23,7 @@ namespace tHerdBackend.Services.ORD
 			services.AddScoped<OrderPlacer>();
 			services.AddScoped<ITestOrderService, TestOrderService>();
 			services.AddScoped<ICartService, CartService>();
-			services.AddScoped<IECPayService, ECPayService>();
+			services.AddHttpClient<IECPayService, ECPayService>();
 			services.AddScoped<IOrderPaymentService, OrderPaymentService>();
 
 			return services;

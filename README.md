@@ -124,12 +124,12 @@ dotnet test tHerdBackend.Tests
 | `SmtpSettings:smtpMailAddress`、`smtpMailPassword` | 正式必填 | 寄信帳號；`smtpHost`、`smtpPort` 預設 Gmail |
 | `ECPay:Payment:MerchantID`、`HashKey`、`HashIV`、`PaymentUrl` | 正式必填 | 綠界信用卡付款 |
 | `ECPay:Payment:OrderResultUrl` | 正式必填 | 綠界通知付款結果的網址：`{前台 API}/api/ord/payment/ecpay/notify`，要能從外面連到 |
-| `ECPay:Payment:ReturnUrl` | 正式必填 | 客人付款後按「返回商店」要去的前台頁面 |
+| `ECPay:Payment:ReturnUrl` | 正式必填 | 客人付款後按「返回商店」要去的頁面：`{前台}/order/complete` |
 | `LinePay:ChannelId`、`ChannelSecret`、`BaseUrl` | 正式必填 | 付費文章的付款 |
 | `LinePay:ConfirmUrl`、`CancelUrl` | 正式必填 | `{前台 API}/api/cnt/payments/linepay/confirm` 與 `/cancel` |
 | `ECPay:Logistics:MerchantID`、`MapUrl`、`ServerReplyUrl` | | 超商電子地圖，前台還沒有開放超商取貨 |
 | `Orders:CheckoutLogisticsIds` | | 結帳可以選的物流商編號，逗號分隔 |
-| `Orders:UnpaidCancelDays` | | 我的訂單顯示的付款期限，要和後台一樣 |
+| `Orders:UnpaidCancelDays` | | 幾天沒付款自動取消訂單，預設 3，0 是不取消。取消前會向綠界確認沒有付款，由前台 API 執行 |
 | `CustomerChat:KeepDays` | | 即時客服對話保留天數，預設 180。前台即時客服頁與後台客服頁的說明都寫 180 天，改了要一起改 |
 | `DataProtection:KeyPath` | | 信件連結與訪客客服對話的加密金鑰位置，預設在執行帳號的 LocalAppData |
 | `ReverseProxy:KnownProxies` | | 前面有反向代理時，填代理的 IP（陣列）；沒填的話所有人會共用同一個次數限制 |
@@ -145,7 +145,7 @@ dotnet test tHerdBackend.Tests
 | `CustomerChat:HubUrl` | 必填 | 聊天室網址：`{前台 API}/chatHub` |
 | `Auth:AdminPublicBaseUrl` | | 後台對外網址；沒填的話，正式環境不提供忘記密碼 |
 | `SmtpSettings` | | 同前台 API |
-| `Orders:UnpaidCancelDays` | | 幾天沒付款自動取消訂單，預設 3，0 是不取消 |
+| `Orders:UnpaidCancelDays` | | 訂單頁說明寫的付款期限，要和前台 API 一樣 |
 | `DataProtection:KeyPath` | | 登入 cookie 加密金鑰的位置，預設在執行帳號的 LocalAppData |
 | `SuperAdminAccount`、`SuperAdminPassword` | | 資料庫裡沒有啟用中的超級管理員時，用這組建立 |
 

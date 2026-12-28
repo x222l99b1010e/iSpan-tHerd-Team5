@@ -1,9 +1,15 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using tHerdBackend.Core.DTOs.ORD;
 using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Interfaces.ORD;
+using tHerdBackend.Core.Interfaces.SUP;
 using tHerdBackend.Core.Utilities;
 using tHerdBackend.Infra.Helpers;
 using tHerdBackend.Infra.Models;
+using tHerdBackend.Services.ORD;
+using tHerdBackend.Services.USER;
 using tHerdBackend.Tests.Support;
 
 namespace tHerdBackend.Tests.ORD
@@ -198,6 +204,88 @@ namespace tHerdBackend.Tests.ORD
 			await CancelOverdueAsync();
 
 			Assert.Equal(OrderStatuses.Pending, (await _data.FindOrderAsync(order.OrderId)).OrderStatusId);
+		}
+
+		[Fact]
+		public async Task 漏接通知但綠界說付過款的訂單改成已付款不取消()
+		{
+			var order = await PaidOrderAsync(change: o => (o.PaymentStatus, o.CreatedDate) = (PaymentStatuses.Pending, TaiwanTime.Now.AddDays(-4)));
+			var retry = OrderNumbers.RetryTradeNo(order.OrderNo);
+			await using (var scope = database.NewScope())
+			{
+				// 第一次沒付成功，按「去付款」再付的那一次成功
+				scope.Db.OrdPayments.Add(new OrdPayment
+				{
+					OrderId = order.OrderId, PaymentConfigId = order.PaymentConfigId, MerchantTradeNo = retry, Status = PaymentStatuses.Pending, CreatedDate = TaiwanTime.Now
+				});
+				await scope.Db.SaveChangesAsync();
+			}
+
+			await CancelOverdueAsync(tradeNo => Answer(order, tradeNo, tradeNo == retry ? "1" : "0"));
+
+			var saved = await _data.FindOrderAsync(order.OrderId);
+			Assert.Equal((OrderStatuses.Pending, PaymentStatuses.Paid), (saved.OrderStatusId, saved.PaymentStatus));
+			await using var check = database.NewScope();
+			Assert.Equal("success", await check.Db.OrdPayments.Where(p => p.MerchantTradeNo == retry).Select(p => p.Status).SingleAsync());
+		}
+
+		[Theory]
+		[InlineData(4, false)]
+		[InlineData(8, true)]
+		public async Task 向綠界查不到結果時多等幾天才取消(int days, bool isCancelled)
+		{
+			var order = await PaidOrderAsync(change: o => (o.PaymentStatus, o.CreatedDate) = (PaymentStatuses.Pending, TaiwanTime.Now.AddDays(-days)));
+
+			await CancelOverdueAsync(_ => null);
+
+			Assert.Equal(isCancelled ? OrderStatuses.Cancelled : OrderStatuses.Pending, (await _data.FindOrderAsync(order.OrderId)).OrderStatusId);
+		}
+
+		[Fact]
+		public async Task 檢查碼不對的查詢結果不採用()
+		{
+			var order = await PaidOrderAsync(change: o => (o.PaymentStatus, o.CreatedDate) = (PaymentStatuses.Pending, TaiwanTime.Now.AddDays(-4)));
+
+			await CancelOverdueAsync(tradeNo => Answer(order, tradeNo, "0").Replace("TradeStatus=0", "TradeStatus=1"));
+
+			var saved = await _data.FindOrderAsync(order.OrderId);
+			Assert.Equal((OrderStatuses.Pending, PaymentStatuses.Pending), (saved.OrderStatusId, saved.PaymentStatus));
+		}
+
+		/// <summary>用假的綠界執行自動取消。answer 收到交易編號，回傳回應的內容，null 是連不上</summary>
+		private async Task CancelOverdueAsync(Func<string, string?> answer)
+		{
+			await using var scope = database.NewScope();
+			var config = new ECPayConfigDTO { MerchantID = "test", PaymentUrl = "https://ecpay.test/Cashier/AioCheckOut/V5" };
+			(config.HashKey, config.HashIV) = (EcpaySignature.HashKey, EcpaySignature.HashIv);
+			var http = new FakeHttp(async request =>
+			{
+				Assert.Equal("/Cashier/QueryTradeInfo/V5", request.RequestUri!.AbsolutePath);
+				var form = await request.Content!.ReadAsStringAsync();
+				return answer(System.Web.HttpUtility.ParseQueryString(form)["MerchantTradeNo"]!);
+			});
+			var ecpay = new ECPayService(new HttpClient(http), Options.Create(config), NullLogger<ECPayService>.Instance);
+			var payments = new OrderPaymentService(scope.Db, ecpay, NullLogger<OrderPaymentService>.Instance);
+			var orders = new OrderAdminService(scope.Db, scope.Get<IStockService>(), scope.Get<MemberRankService>(), payments,
+				scope.Get<IOptions<OrderSettings>>(), NullLogger<OrderAdminService>.Instance);
+			await orders.CancelOverdueAsync();
+		}
+
+		private static string Answer(OrdOrder order, string tradeNo, string status)
+		{
+			var fields = new Dictionary<string, string>
+			{
+				["MerchantID"] = "test",
+				["MerchantTradeNo"] = tradeNo,
+				["TradeNo"] = $"Q{order.OrderId}{tradeNo.Length}",
+				["TradeAmt"] = OrderPaymentService.AmountOf(order).ToString(System.Globalization.CultureInfo.InvariantCulture),
+				["PaymentDate"] = status == "1" ? "2026/12/01 10:20:30" : "",
+				["PaymentType"] = "Credit",
+				["TradeDate"] = "2026/12/01 10:15:00",
+				["TradeStatus"] = status
+			};
+			fields["CheckMacValue"] = EcpaySignature.Of(fields);
+			return string.Join('&', fields.Select(f => $"{f.Key}={f.Value}"));
 		}
 
 		/// <summary>已付款、還沒出貨的訂單，商品原本有 10 件</summary>

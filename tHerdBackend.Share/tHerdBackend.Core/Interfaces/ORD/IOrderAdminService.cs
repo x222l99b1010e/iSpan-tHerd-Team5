@@ -21,7 +21,7 @@ namespace tHerdBackend.Core.Interfaces.ORD
 
 		/// <summary>
 		/// 取消超過付款期限（OrderSettings.UnpaidCancelDays）還沒付款、也還沒出貨的訂單，庫存與優惠券照一般取消處理。
-		/// 查得到收款紀錄的不取消，留給人員確認。回傳取消幾張
+		/// 取消前先向綠界確認沒有付款；查得到收款紀錄的不取消，留給人員確認。回傳取消幾張
 		/// </summary>
 		Task<int> CancelOverdueAsync(CancellationToken ct = default);
 

@@ -3,6 +3,7 @@ using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using System.Web;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using tHerdBackend.Core.DTOs.ORD;
 using tHerdBackend.Core.Interfaces.ORD;
@@ -14,9 +15,22 @@ namespace tHerdBackend.Services.ORD
 	{
 		private const string CheckMacField = "CheckMacValue";
 
-		private readonly ECPayConfigDTO _config;
+		// 查詢和付款頁在同一個網站，只有路徑不同
+		private const string QueryPath = "/Cashier/QueryTradeInfo/V5";
+		private static readonly TimeSpan QueryTimeout = TimeSpan.FromSeconds(20);
 
-		public ECPayService(IOptions<ECPayConfigDTO> config) => _config = config.Value;
+		private readonly HttpClient _http;
+		private readonly ECPayConfigDTO _config;
+		private readonly ILogger<ECPayService> _logger;
+
+		public ECPayService(HttpClient http, IOptions<ECPayConfigDTO> config, ILogger<ECPayService> logger)
+		{
+			_http = http;
+			_config = config.Value;
+			_logger = logger;
+		}
+
+		public bool IsConfigured => new[] { _config.PaymentUrl, _config.MerchantID, _config.HashKey, _config.HashIV }.All(value => !string.IsNullOrWhiteSpace(value));
 
 		public string CreatePaymentForm(string tradeNo, int totalAmount, string itemName)
 		{
@@ -49,6 +63,45 @@ namespace tHerdBackend.Services.ORD
 		public bool IsAuthentic(IReadOnlyDictionary<string, string> fields)
 			=> fields.TryGetValue(CheckMacField, out var received)
 				&& CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(received), Encoding.UTF8.GetBytes(CheckMac(fields)));
+
+		public async Task<IReadOnlyDictionary<string, string>?> QueryAsync(string tradeNo, CancellationToken ct = default)
+		{
+			var fields = new Dictionary<string, string>
+			{
+				["MerchantID"] = _config.MerchantID,
+				["MerchantTradeNo"] = tradeNo,
+				["TimeStamp"] = DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture)
+			};
+			fields[CheckMacField] = CheckMac(fields);
+
+			using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+			limit.CancelAfter(QueryTimeout);
+			try
+			{
+				using var response = await _http.PostAsync(new Uri(new Uri(_config.PaymentUrl), QueryPath), new FormUrlEncodedContent(fields), limit.Token);
+				response.EnsureSuccessStatusCode();
+				var answer = Parse(await response.Content.ReadAsStringAsync(limit.Token));
+				if (IsAuthentic(answer) && answer.GetValueOrDefault("MerchantTradeNo") == tradeNo) return answer;
+				_logger.LogWarning("綠界查詢交易 {TradeNo} 的回應看不懂或檢查碼不對", tradeNo);
+			}
+			catch (Exception ex) when (ex is HttpRequestException || (ex is OperationCanceledException && !ct.IsCancellationRequested))
+			{
+				_logger.LogWarning(ex, "綠界查詢交易 {TradeNo} 沒有成功", tradeNo);
+			}
+			return null;
+		}
+
+		// 綠界的回應是「欄位=值」用 & 串起來，值沒有編碼
+		private static Dictionary<string, string> Parse(string text)
+		{
+			var fields = new Dictionary<string, string>();
+			foreach (var part in text.Split('&'))
+			{
+				var pair = part.Split('=', 2);
+				if (pair.Length == 2) fields[pair[0]] = pair[1];
+			}
+			return fields;
+		}
 
 		/// <summary>綠界規定的檢查碼：欄位依名稱排序，前後加上金鑰，網址編碼轉小寫後取 SHA256</summary>
 		private string CheckMac(IEnumerable<KeyValuePair<string, string>> fields)
