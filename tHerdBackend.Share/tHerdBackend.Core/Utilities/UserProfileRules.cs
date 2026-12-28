@@ -27,6 +27,8 @@ namespace tHerdBackend.Core.Utilities
 		public const string DeletedLastName = "已刪除";
 		public const string DeletedFirstName = "會員";
 
+		private const int MinPhoneDigits = 8;
+
 		private static readonly Regex PhonePattern = new(@"^[0-9+\-\s()#]{1,20}$", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
 
 		public static string? CheckLastName(string? value) => CheckName("姓", value);
@@ -69,7 +71,8 @@ namespace tHerdBackend.Core.Utilities
 		public static string? CheckPhone(string? phone)
 		{
 			if (string.IsNullOrWhiteSpace(phone)) return null;
-			return PhonePattern.IsMatch(phone.Trim()) ? null : $"電話只能有數字、+、-、括號與空白，最多 {MaxPhoneLength} 字";
+			if (!PhonePattern.IsMatch(phone.Trim())) return $"電話只能有數字、+、-、括號與空白，最多 {MaxPhoneLength} 字";
+			return phone.Count(char.IsAsciiDigit) >= MinPhoneDigits ? null : $"電話至少要有 {MinPhoneDigits} 個數字";
 		}
 
 		public static string? CheckAddress(string? address)

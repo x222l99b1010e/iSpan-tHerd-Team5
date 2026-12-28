@@ -1,9 +1,11 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using tHerdBackend.Core.Interfaces.ORD;
 using tHerdBackend.Core.ValueObjects;
 using tHerdBackend.Services.Common;
+using tHerdBackend.SharedApi.Infrastructure;
 
 namespace tHerdBackend.SharedApi.Controllers.Module.ORD
 {
@@ -26,6 +28,7 @@ namespace tHerdBackend.SharedApi.Controllers.Module.ORD
 
 		/// <summary>待付款的訂單再付一次款，回傳綠界付款表單</summary>
 		[HttpPost("create")]
+		[EnableRateLimiting(RateLimits.Submit)]
 		public async Task<IActionResult> Create([FromBody] CreatePaymentRequest request, CancellationToken ct)
 			=> Ok(ApiResponse<string>.Ok(await _payment.CreateFormAsync(request.OrderNo?.Trim() ?? "", _current.GetRequiredUserNumberId(), ct)));
 
