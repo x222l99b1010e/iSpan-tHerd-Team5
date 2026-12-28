@@ -32,18 +32,20 @@ const LETTERS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ', '0-9']
   top: var(--header-height);
   z-index: 10;
   display: flex;
-  flex-wrap: wrap;
   justify-content: center;
-  gap: 6px;
+  gap: clamp(2px, 0.4vw, 6px);
   padding: 10px 12px;
   background: rgba(255, 255, 255, 0.92);
   border: 1px solid var(--hair);
   border-radius: var(--radius);
 }
+/* 一定要排成一排：跳到字母時停下的位置是照一排的高度算的 */
 .letter {
-  min-width: 36px;
+  flex: 1;
+  max-width: 44px;
+  white-space: nowrap;
   height: 34px;
-  padding: 0 8px;
+  padding: 0 2px;
   font-weight: 600;
   color: var(--ink);
   background: var(--soft);
@@ -67,12 +69,13 @@ const LETTERS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ', '0-9']
 @media (max-width: 767.98px) {
   .letter-nav {
     position: static;
-    flex-wrap: nowrap;
+    gap: 6px;
     justify-content: flex-start;
     overflow-x: auto;
   }
   .letter {
     flex: 0 0 auto;
+    min-width: 36px;
   }
 }
 </style>
