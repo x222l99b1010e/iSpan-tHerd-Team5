@@ -1,6 +1,6 @@
 <!-- 商品篩選：桌機固定在左邊，手機從側邊滑出。按「套用」才會重新查詢 -->
 <template>
-  <aside :id="PANEL_ID" class="filter-panel offcanvas-lg offcanvas-start" tabindex="-1" :aria-labelledby="`${PANEL_ID}-title`">
+  <aside :id="PANEL_ID" ref="element" class="filter-panel offcanvas-lg offcanvas-start" tabindex="-1" :aria-labelledby="`${PANEL_ID}-title`">
     <div class="offcanvas-header border-bottom">
       <span class="fw-bold fs-5">篩選條件</span>
       <button type="button" class="btn-close" data-bs-dismiss="offcanvas" :data-bs-target="`#${PANEL_ID}`" aria-label="關閉"></button>
@@ -23,13 +23,13 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { Offcanvas } from 'bootstrap'
 import BrandFilter from './BrandFilter.vue'
 import PriceFilter from './PriceFilter.vue'
 import RatingFilter from './RatingFilter.vue'
 import AttributeFilter from './AttributeFilter.vue'
+import { useOffcanvas } from '@/composables/useModal'
 import { emptyFilters } from '@/utils/productFilters'
 
 const PANEL_ID = 'product-filter'
@@ -51,7 +51,7 @@ const priceError = computed(() => {
   return minPrice !== null && maxPrice !== null && minPrice > maxPrice ? '最低價不能高於最高價' : ''
 })
 
-const close = () => Offcanvas.getInstance(`#${PANEL_ID}`)?.hide()
+const { element, hide: close } = useOffcanvas()
 function apply() {
   emit('apply', draft.value)
   close()
@@ -63,7 +63,6 @@ function clear() {
 
 // 手機版開著的時候換頁也要關掉，不然整頁會鎖住不能捲動
 watch(() => route.fullPath, close)
-onBeforeUnmount(close)
 </script>
 
 <style scoped>

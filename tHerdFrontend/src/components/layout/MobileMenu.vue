@@ -1,6 +1,6 @@
 <!-- 手機與平板的選單：帳戶、商品分類與快速連結。由頁首的按鈕打開 -->
 <template>
-  <div id="mobile-menu" ref="panel" class="mobile-menu offcanvas offcanvas-start" tabindex="-1" aria-labelledby="mobile-menu-title">
+  <div id="mobile-menu" ref="element" class="mobile-menu offcanvas offcanvas-start" tabindex="-1" aria-labelledby="mobile-menu-title">
     <div class="offcanvas-header deep-bar">
       <h2 id="mobile-menu-title" class="offcanvas-title h5 fw-bold text-white">選單</h2>
       <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="關閉選單"></button>
@@ -30,20 +30,18 @@
 </template>
 
 <script setup>
-import { onBeforeUnmount, ref, watch } from 'vue'
+import { watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { Offcanvas } from 'bootstrap'
+import { useOffcanvas } from '@/composables/useModal'
 import { useSignOut } from '@/composables/useSignOut'
 import { CATEGORIES, QUICK_LINKS, categoryLink } from '@/constants/navigation'
 import { useAuthStore } from '@/stores/auth'
 
 const route = useRoute()
 const auth = useAuthStore()
-const panel = ref(null)
+const { element, hide: close } = useOffcanvas()
 
-const close = () => Offcanvas.getInstance(panel.value)?.hide()
 watch(() => route.fullPath, close)
-onBeforeUnmount(() => Offcanvas.getInstance(panel.value)?.dispose())
 
 const confirmSignOut = useSignOut()
 function signOut() {
