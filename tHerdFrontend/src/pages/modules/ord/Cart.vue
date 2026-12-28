@@ -441,7 +441,7 @@ async function checkout() {
 
   // 訂單已經成立，離開這一頁之前不能再按
   try {
-    submitEcpayForm(result.ecpayFormHtml)
+    submitEcpayForm(result.ecpayFormHtml, result.orderNo)
   } catch (err) {
     console.error('無法前往綠界', err)
     await warning(`訂單 ${result.orderNo} 已成立，但是無法開啟付款頁，請到「我的訂單」按「去付款」`)
