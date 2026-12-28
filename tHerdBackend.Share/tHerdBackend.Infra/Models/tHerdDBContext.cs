@@ -223,6 +223,8 @@ public partial class tHerdDBContext : DbContext
 
     public virtual DbSet<UserRoleModule> UserRoleModules { get; set; }
 
+    public virtual DbSet<UserTwoFactorResetHistory> UserTwoFactorResetHistories { get; set; }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<AspNetRole>(entity =>
@@ -4113,6 +4115,24 @@ public partial class tHerdDBContext : DbContext
             entity.HasOne(d => d.AdminRole).WithMany(p => p.UserRoleModules)
                 .HasForeignKey(d => d.AdminRoleId)
                 .HasConstraintName("FK_USER_RoleModule_Role");
+        });
+
+        modelBuilder.Entity<UserTwoFactorResetHistory>(entity =>
+        {
+            entity.HasKey(e => e.ResetHistoryId);
+
+            entity.ToTable("USER_TwoFactorResetHistory", tb => tb.HasComment("後台替會員關閉兩步驟驗證的紀錄"));
+
+            entity.HasIndex(e => e.UserNumberId, "IX_USER_TwoFactorResetHistory_UserNumberId");
+
+            entity.Property(e => e.ResetHistoryId).HasComment("紀錄 ID");
+            entity.Property(e => e.CreatedDate).HasComment("關閉時間");
+            entity.Property(e => e.Creator).HasComment("關閉的人員");
+            entity.Property(e => e.Reason)
+                .IsRequired()
+                .HasMaxLength(200)
+                .HasComment("原因");
+            entity.Property(e => e.UserNumberId).HasComment("會員 ID");
         });
         modelBuilder.HasSequence("MemberRankIdSequence");
         modelBuilder.HasSequence<int>("UserNumberSequence").StartsAt(1001L);

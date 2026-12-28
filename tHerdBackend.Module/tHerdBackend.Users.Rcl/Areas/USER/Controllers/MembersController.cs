@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using tHerdBackend.Core.Abstractions.Security;
 using tHerdBackend.Core.DTOs.USER;
 using tHerdBackend.Core.Interfaces.USER;
 using tHerdBackend.Core.Web_Datatables;
@@ -63,5 +65,15 @@ namespace tHerdBackend.USER.Rcl.Areas.USER.Controllers
 		[ValidateAntiForgeryToken]
 		public async Task<IActionResult> ResetPassword(string id, CancellationToken ct)
 			=> this.SavedWithPassword("密碼已重設", await _members.ResetPasswordAsync(id, ct));
+
+		/// <summary>有會員模組的員工都能重設密碼，再加上這一個就能登入會員的帳號，所以只有超級管理員能用</summary>
+		[HttpPost]
+		[ValidateAntiForgeryToken]
+		[Authorize(Roles = RoleNames.SuperAdmin)]
+		public async Task<IActionResult> CloseTwoFactor(string id, string? twoFactorReason, CancellationToken ct)
+		{
+			await _members.CloseTwoFactorAsync(id, twoFactorReason, ct);
+			return this.Saved("兩步驟驗證已關閉，請會員登入後重新設定");
+		}
 	}
 }

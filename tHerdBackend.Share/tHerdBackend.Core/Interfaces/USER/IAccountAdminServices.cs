@@ -44,6 +44,9 @@ namespace tHerdBackend.Core.Interfaces.USER
 
 		/// <summary>換成隨機密碼並登出所有裝置，回傳新密碼（只有這一次看得到）</summary>
 		Task<string> ResetPasswordAsync(string? id, CancellationToken ct = default);
+
+		/// <summary>手機和復原碼都遺失的會員登不進來時，關掉兩步驟驗證並登出所有裝置，留下紀錄並寄信通知會員</summary>
+		Task CloseTwoFactorAsync(string? id, string? reason, CancellationToken ct = default);
 	}
 
 	/// <summary>角色與模組權限</summary>

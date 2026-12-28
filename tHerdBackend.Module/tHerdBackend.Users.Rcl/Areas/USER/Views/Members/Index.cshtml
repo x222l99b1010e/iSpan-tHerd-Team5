@@ -55,6 +55,21 @@
                     const show = () => { modal.querySelector('#blockFields').hidden = !toggle.checked; };
                     toggle.addEventListener('change', show);
                     show();
+                },
+                onSubmit: async (form, button) => {
+                    if (!button || !button.hasAttribute('data-close-two-factor')) return true;
+                    const answer = await tHerd.askReason({
+                        title: '關閉這位會員的兩步驟驗證？',
+                        text: '關閉後，會員用密碼或 Google 就能登入。請先確認是本人提出的要求',
+                        label: '原因（會員看不到）',
+                        placeholder: '例如：手機遺失，已核對最近一筆訂單編號與收件電話',
+                        maxLength: @MemberEditDto.MaxTwoFactorReasonLength,
+                        confirmText: '確定關閉',
+                        danger: true
+                    });
+                    if (!answer) return false;
+                    form.elements.twoFactorReason.value = answer.reason;
+                    return true;
                 }
             });
         });

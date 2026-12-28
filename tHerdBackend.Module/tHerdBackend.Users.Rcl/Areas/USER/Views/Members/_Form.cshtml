@@ -85,6 +85,46 @@
                         data-confirm="確定要重設這位會員的密碼？會產生新的隨機密碼，並登出該會員所有裝置。">重設密碼</button>
                 <span class="text-muted">系統會產生一組隨機密碼，只顯示一次，並登出該會員所有裝置。</span>
             </div>
+
+            @if (Model.TwoFactorEnabled || Model.TwoFactorResets.Count > 0)
+            {
+                <hr class="my-3" />
+                <div class="form-label" data-help="會員自己在前台開啟的。登入除了密碼，還要輸入手機驗證器或復原碼。">兩步驟驗證</div>
+                @if (!Model.TwoFactorEnabled)
+                {
+                    <p class="mb-2">目前沒有啟用。</p>
+                }
+                else if (User.IsInRole(RoleNames.SuperAdmin))
+                {
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                        <input type="hidden" name="twoFactorReason" />
+                        <button type="submit" asp-action="CloseTwoFactor" class="btn btn-outline-danger" formnovalidate data-close-two-factor>關閉兩步驟驗證</button>
+                        <span class="text-muted">會員的手機和復原碼都遺失、登不進來時使用。會登出該會員所有裝置，並寄信通知會員。</span>
+                    </div>
+                }
+                else
+                {
+                    <p class="mb-2">已啟用。會員的手機和復原碼都遺失、登不進來時，請超級管理員到這裡關閉。</p>
+                }
+                @if (Model.TwoFactorResets.Count > 0)
+                {
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0">
+                            <thead><tr><th>關閉時間</th><th>關閉的人員</th><th>原因</th></tr></thead>
+                            <tbody>
+                                @foreach (var row in Model.TwoFactorResets)
+                                {
+                                    <tr>
+                                        <td class="text-nowrap">@row.CreatedDate.ToString("yyyy/MM/dd HH:mm")</td>
+                                        <td class="text-nowrap">@row.By</td>
+                                        <td class="text-prewrap">@row.Reason</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            }
         }
     </div>
     <partial name="_DialogButtons" model='isNew ? "建立" : "儲存"' />
