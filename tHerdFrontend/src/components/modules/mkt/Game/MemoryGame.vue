@@ -1,6 +1,6 @@
 <!-- 翻牌記憶遊戲。牌面與分數都在後端，畫面只拿得到翻開的牌 -->
 <template>
-  <div class="memory-game">
+  <div ref="root" class="memory-game">
     <h1 class="game-title">翻牌記憶遊戲</h1>
 
     <div v-if="phase === 'loading'" class="py-5">
@@ -20,8 +20,10 @@
     <div v-else-if="phase === 'countdown'" class="countdown">{{ countdown > 0 ? countdown : 'GO!' }}</div>
 
     <template v-else-if="phase === 'playing'">
-      <p class="hint" role="timer">剩餘時間：{{ secondsLeft }} 秒</p>
-      <p class="hint">分數：{{ score }}</p>
+      <p class="hint d-flex justify-content-center gap-4">
+        <span role="timer">剩餘時間：{{ secondsLeft }} 秒</span>
+        <span>分數：{{ score }}</span>
+      </p>
       <div class="grid">
         <GameCard
           v-for="(card, index) in cards"
@@ -48,7 +50,7 @@
 </template>
 
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 import { http } from '@/api/http'
 import CouponCard from '@/components/modules/mkt/CouponCard.vue'
 import { useCouponClaim } from '@/composables/useCouponClaim'
@@ -58,6 +60,7 @@ const MISS_SHOW_MS = 800
 const SINGLE_CARD_MS = 3000
 const FLIP_MS = 600
 
+const root = useTemplateRef('root')
 const phase = ref('loading')
 const playSeconds = ref(30)
 const secondsLeft = ref(0)
@@ -76,8 +79,18 @@ let covering = null
 let isBusy = false
 let isLeft = false
 
-const imageOf = (number) => `/images/Game/game${String(number).padStart(2, '0')}.png`
+const CARD_IMAGES = 10
+const imageOf = (number) => `/images/Game/game${String(number).padStart(2, '0')}.webp`
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/** 先把牌面都載好，翻開才不會是空白的。載不到的圖不擋遊戲 */
+const imagesReady = Promise.allSettled(
+  Array.from({ length: CARD_IMAGES }, (_, i) => {
+    const image = new Image()
+    image.src = imageOf(i + 1)
+    return image.decode()
+  }),
+)
 
 onMounted(loadToday)
 onBeforeUnmount(() => {
@@ -128,6 +141,8 @@ function show(game) {
     cards.value = game.cards.map((image) => ({ image: image && imageOf(image), flipped: false, matched: image !== null }))
     isBusy = false
     startClock(game.secondsLeft)
+    // 標題捲到頁首下面，牌的大小是照這個位置剩下的高度算的
+    nextTick(() => root.value.scrollIntoView())
   }
   phase.value = game.status
 }
@@ -139,7 +154,8 @@ async function prepareStart() {
     if (isLeft) return
   }
   phase.value = 'loading'
-  start()
+  await imagesReady
+  if (!isLeft) start()
 }
 
 function startClock(seconds) {
@@ -212,7 +228,7 @@ function cover(card) {
 .memory-game {
   max-width: 640px;
   margin: 0 auto;
-  padding: 20px 12px;
+  padding: 0 12px 20px;
   text-align: center;
 }
 .hint {
@@ -236,10 +252,16 @@ function cover(card) {
     opacity: 0.7;
   }
 }
+/* 整副牌要在一個畫面裡放得下，不用邊倒數邊捲動。--heading 是標題與剩餘時間的高度，1.4 是牌的高寬比 */
 .grid {
+  --columns: 5;
+  --rows: 4;
+  --gap: 12px;
+  --heading: 150px;
+  --room: calc(100svh - var(--header-height) - 16px - var(--heading) - var(--gap) * var(--rows));
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 110px));
-  gap: 12px;
+  grid-template-columns: repeat(var(--columns), minmax(0, clamp(44px, var(--room) / var(--rows) / 1.4, 110px)));
+  gap: var(--gap);
   justify-content: center;
 }
 .result {
@@ -274,8 +296,10 @@ function cover(card) {
 }
 @media (max-width: 576px) {
   .grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 8px;
+    --columns: 4;
+    --rows: 5;
+    --gap: 8px;
+    --heading: 115px;
   }
   .game-title {
     font-size: 2rem;

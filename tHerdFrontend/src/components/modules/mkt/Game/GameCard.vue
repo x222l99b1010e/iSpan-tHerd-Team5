@@ -1,7 +1,7 @@
 <template>
   <button type="button" class="card" :class="{ flipped: isOpen }" :aria-label="isOpen ? '翻開的牌' : '蓋著的牌'" @click="isOpen || $emit('flip')">
     <span class="inner">
-      <span class="front"><img src="/images/Game/back.png" alt="" /></span>
+      <span class="front"><img src="/images/Game/back.webp" alt="" /></span>
       <span class="back"><img v-if="image" :src="image" alt="" /></span>
     </span>
   </button>

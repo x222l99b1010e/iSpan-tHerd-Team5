@@ -13,6 +13,5 @@ defineOptions({ name: 'GamePage' })
 <style scoped>
 .game-page {
   min-height: 100vh;
-  padding-top: 40px;
 }
 </style>
