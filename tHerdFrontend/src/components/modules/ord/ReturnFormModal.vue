@@ -52,7 +52,7 @@
                     <input :id="`item-${item.orderItemId}`" v-model="picks[item.orderItemId].checked" class="form-check-input" type="checkbox" :disabled="item.maxQty === 0" />
                     <label class="form-check-label fs-6" :for="`item-${item.orderItemId}`">
                       {{ item.productName }}
-                      <small class="d-block text-muted">{{ item.specName }}　買了 {{ item.qty }} 件<template v-if="item.maxQty === 0">，已經退過了</template></small>
+                      <small class="d-block text-muted"><template v-if="item.specName">{{ item.specName }}　</template>買了 {{ item.qty }} 件<template v-if="item.maxQty === 0">，已經退過了</template></small>
                     </label>
                   </div>
                   <div v-if="picks[item.orderItemId].checked" class="d-flex align-items-center gap-2 fs-6">

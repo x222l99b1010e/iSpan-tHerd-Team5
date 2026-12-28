@@ -27,7 +27,7 @@ namespace tHerdBackend.Services.ORD
 				.Where(s => s.IsOnSale && s.SellableQty > 0)
 				.OrderBy(s => s.SkuId)
 				.Take(SampleCount)
-				.Select(s => new TestCartItemDto(s.SkuId, s.ProductName, s.SpecName, s.UnitPrice, s.Price, s.SellableQty))
+				.Select(s => new TestCartItemDto(s.SkuId, s.ProductName, s.SpecCode, s.UnitPrice, s.Price, s.SellableQty))
 				.ToListAsync(ct);
 		}
 

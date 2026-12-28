@@ -42,7 +42,7 @@
               <li v-for="(item, index) in request.items" :key="index">
                 {{ item.productName }}
                 <span class="text-muted">
-                  {{ item.specName }}　申請 {{ item.qty }} 件<template v-if="item.approvedQty !== null && request.status !== 'rejected'">，核准 {{ item.approvedQty }} 件</template>
+                  <template v-if="item.specName">{{ item.specName }}　</template>申請 {{ item.qty }} 件<template v-if="item.approvedQty !== null && request.status !== 'rejected'">，核准 {{ item.approvedQty }} 件</template>
                 </span>
               </li>
             </ul>

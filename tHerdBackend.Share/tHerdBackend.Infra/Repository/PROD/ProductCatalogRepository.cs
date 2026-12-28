@@ -114,20 +114,12 @@ namespace tHerdBackend.Infra.Repository.PROD
 		{
 			var skus = _db.ProdProductSkus.AsNoTracking().Where(s => s.ProductId == productId);
 			var sale = await skus.SelectSaleInfo(TaiwanTime.Now).ToListAsync(ct);
-			var options = await skus
-				.Select(s => new
-				{
-					s.SkuId,
-					Names = s.SpecificationOptions
-						.OrderBy(o => o.SpecificationConfig.OrderSeq).ThenBy(o => o.SpecificationConfigId)
-						.Select(o => o.OptionName).ToList()
-				})
-				.ToDictionaryAsync(s => s.SkuId, s => string.Join(" / ", s.Names.Where(n => !string.IsNullOrWhiteSpace(n))), ct);
+			var specs = await skus.SpecNamesAsync(ct);
 
 			return sale.Where(s => s.IsOnSale).OrderBy(s => s.SkuId).Select(s => new ProductSpecDto
 			{
 				SkuId = s.SkuId,
-				OptionName = options.GetValueOrDefault(s.SkuId, ""),
+				OptionName = specs[s.SkuId],
 				BillingPrice = s.Price,
 				ListPrice = s.ListPrice,
 				StockQty = Math.Max(0, s.SellableQty)
