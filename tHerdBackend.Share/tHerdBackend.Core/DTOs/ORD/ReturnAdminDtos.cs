@@ -72,8 +72,11 @@ namespace tHerdBackend.Core.DTOs.ORD
 		public int Qty { get; set; }
 		public int ApprovedQty { get; set; }
 
-		/// <summary>核准前是試算值，核准後是當時記下的金額</summary>
-		public decimal RefundUnitAmount { get; set; }
+		/// <summary>核可的件數應退多少</summary>
+		public decimal RefundAmount { get; set; }
+
+		/// <summary>審核時試算用：核可 0 件、1 件…到申請的件數，各退多少</summary>
+		public List<decimal> RefundAmounts { get; set; } = new();
 
 		/// <summary>現在可以出貨的庫存，審核時才有</summary>
 		public int? SellableQty { get; set; }

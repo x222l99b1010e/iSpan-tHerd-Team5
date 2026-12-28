@@ -55,7 +55,7 @@
                             <th class="text-end">核可</th>
                             @if (showRefund)
                             {
-                                <th class="text-end" data-refund data-help="一件實付的金額，四捨五入到元。有品牌折扣的商品是結帳時的折扣價；訂單用優惠券時，按比例扣掉折抵的金額。">退款單價</th>
+                                <th class="text-end" data-refund data-help="這幾件實付的金額，四捨五入到元。有品牌折扣的商品照結帳時的折扣價；訂單用優惠券時，按比例扣掉折抵的金額。最後一件會補上尾差，全部退完剛好等於實付的金額。">應退</th>
                             }
                         </tr>
                     </thead>
@@ -77,7 +77,7 @@
                                     {
                                         <input type="hidden" name="Items[@i].RmaItemId" value="@item.RmaItemId" />
                                         <input type="number" class="form-control form-control-sm qty-input" name="Items[@i].ApprovedQty" value="@item.Qty" min="0" max="@item.Qty" step="1"
-                                               data-refund-unit="@item.RefundUnitAmount.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)" aria-label="@(item.ProductName)的核可數量" required />
+                                               data-refund-amounts="@string.Join(',', item.RefundAmounts.Select(a => a.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)))" aria-label="@(item.ProductName)的核可數量" required />
                                         <span data-valmsg-for="Items[@i].ApprovedQty" data-valmsg-replace="true"></span>
                                     }
                                     else
@@ -87,7 +87,7 @@
                                 </td>
                                 @if (showRefund)
                                 {
-                                    <td class="text-end text-nowrap" data-refund>@item.RefundUnitAmount.ToMoney()</td>
+                                    <td class="text-end text-nowrap" data-refund data-refund-row>@item.RefundAmount.ToMoney()</td>
                                 }
                             </tr>
                         }
@@ -100,7 +100,7 @@
             }
             else if (showRefund)
             {
-                <p class="text-end">應退金額 <strong>@Model.Items.Sum(i => i.ApprovedQty * i.RefundUnitAmount).ToMoney()</strong></p>
+                <p class="text-end">應退金額 <strong>@Model.Items.Sum(i => i.RefundAmount).ToMoney()</strong></p>
             }
         }
 

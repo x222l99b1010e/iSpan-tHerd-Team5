@@ -93,12 +93,17 @@
             function bindReview(modal) {
                 if (!modal.querySelector('[name="Handling"]')) return;
                 const total = modal.querySelector('#refundTotal');
-                const inputs = [...modal.querySelectorAll('[data-refund-unit]')];
+                const inputs = [...modal.querySelectorAll('[data-refund-amounts]')];
+                const showAmount = input => {
+                    const amount = Number(input.dataset.refundAmounts.split(',')[input.value]) || 0;
+                    input.closest('tr').querySelector('[data-refund-row]').textContent = tHerd.money(amount);
+                    return amount;
+                };
                 const show = () => {
                     const refund = modal.querySelector('[name="Handling"]:checked')?.value === '@ReturnCodes.Refund';
                     modal.querySelectorAll('[data-refund]').forEach(part => part.classList.toggle('d-none', !refund));
                     modal.querySelectorAll('[data-reship]').forEach(part => part.classList.toggle('d-none', refund));
-                    if (total) total.textContent = tHerd.money(inputs.reduce((sum, input) => sum + (Number(input.value) || 0) * Number(input.dataset.refundUnit), 0));
+                    if (total) total.textContent = tHerd.money(inputs.reduce((sum, input) => sum + showAmount(input), 0));
                 };
                 modal.addEventListener('input', show);
                 modal.addEventListener('change', show);

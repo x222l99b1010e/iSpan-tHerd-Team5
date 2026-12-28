@@ -124,7 +124,7 @@ namespace tHerdBackend.Services.ORD
 			var row = request.Row;
 			var codes = await CodesAsync(ct);
 			var order = (await _orders.GetDetailsAsync([row.OrderId], ct))[0];
-			var refundUnits = await RefundUnitsAsync(row.OrderId, ct);
+			var refunds = await RefundBasisAsync(row.OrderId, id, ct);
 			var details = new ReturnDetailsDto
 			{
 				ReturnRequestId = id,
@@ -156,7 +156,8 @@ namespace tHerdBackend.Services.ORD
 					OrderedQty = i.OrderedQty,
 					Qty = i.Qty,
 					ApprovedQty = i.ApprovedQty,
-					RefundUnitAmount = i.RefundUnitAmount ?? refundUnits[i.OrderItemId]
+					RefundAmount = i.RefundUnitAmount is { } unit ? AmountOf(unit, i.ApprovedQty) : refunds[i.OrderItemId].AmountOf(i.ApprovedQty),
+					RefundAmounts = Enumerable.Range(0, i.Qty + 1).Select(refunds[i.OrderItemId].AmountOf).ToList()
 				}),
 				Restock = await RestockRowsAsync(row, ct),
 				Reshipped = await ReshippedRowsAsync(row, ct)
@@ -214,30 +215,58 @@ namespace tHerdBackend.Services.ORD
 				.ToList();
 		}
 
+		/// <summary>訂單的一項商品實付多少、之前退過多少。最後一件補上尾差，全部退完剛好是實付的金額</summary>
+		private sealed record RefundBasis(decimal Paid, int Qty, int RefundedQty, decimal Refunded)
+		{
+			public decimal AmountOf(int qty)
+			{
+				var left = Math.Max(Paid - Refunded, 0);
+				if (qty <= 0) return 0;
+				return RefundedQty + qty >= Qty ? left : Math.Min(Math.Round(Paid * qty / Qty, 0, MidpointRounding.AwayFromZero), left);
+			}
+		}
+
+		// 資料庫存的是單價（兩位小數），除不盡時乘回來要四捨五入到元
+		private static decimal AmountOf(decimal unit, int qty) => Math.Round(unit * qty, 0, MidpointRounding.AwayFromZero);
+
 		/// <summary>
-		/// 訂單的每項商品退一件該退多少，四捨五入到元。
-		/// 品牌折扣照結帳時記在每項商品上的折扣算；優惠券折在整張訂單上，按比例扣
+		/// 訂單的每項商品該怎麼退，requestId 是正在處理、不算在「之前退過」裡的申請。
+		/// 品牌折扣照結帳時記在每項商品上的折扣算；優惠券折在整張訂單上，按比例分到每項商品
 		/// </summary>
-		private async Task<Dictionary<int, decimal>> RefundUnitsAsync(int orderId, CancellationToken ct)
+		private async Task<Dictionary<int, RefundBasis>> RefundBasisAsync(int orderId, int requestId, CancellationToken ct)
 		{
 			var order = await _db.OrdOrders.AsNoTracking().Where(o => o.OrderId == orderId)
 				.Select(o => new
 				{
 					o.Subtotal,
 					o.DiscountTotal,
-					Items = o.OrdOrderItems.Select(i => new
+					Items = o.OrdOrderItems.OrderBy(i => i.OrderItemId).Select(i => new
 					{
 						i.OrderItemId,
 						i.UnitPrice,
+						i.Qty,
+						Before = i.OrdReturnItems.Where(r => r.ReturnRequestId != requestId && r.ReturnRequest.Status != ReturnStatuses.Rejected && r.RefundQty > 0)
+							.Select(r => new { r.RefundQty, r.RefundUnitAmount }).ToList(),
 						BrandRate = i.OrdOrderItemAdjustments.Where(a => a.Kind == AdjustmentKinds.Brand).Select(a => a.DiscountRate).FirstOrDefault()
 					}).ToList()
 				})
 				.FirstAsync(ct);
 			var hasBrandDiscount = order.Items.Exists(i => i.BrandRate != null);
 			var paidRate = order.Subtotal > 0 ? 1 - Math.Clamp(order.DiscountTotal / order.Subtotal, 0, 1) : 1;
-			return order.Items.ToDictionary(i => i.OrderItemId, i => hasBrandDiscount
-				? BrandPricing.UnitPrice(i.UnitPrice, i.BrandRate ?? 1)
-				: Math.Round(i.UnitPrice * paidRate, 0, MidpointRounding.AwayFromZero));
+			var paid = hasBrandDiscount
+				? order.Items.ConvertAll(i => BrandPricing.UnitPrice(i.UnitPrice, i.BrandRate ?? 1) * i.Qty)
+				: Allocate(order.Items.ConvertAll(i => i.UnitPrice * i.Qty * paidRate));
+			return order.Items.Zip(paid).ToDictionary(i => i.First.OrderItemId, i => new RefundBasis(i.Second, i.First.Qty,
+				i.First.Before.Sum(r => r.RefundQty), i.First.Before.Sum(r => AmountOf(r.RefundUnitAmount ?? 0, r.RefundQty))));
+		}
+
+		/// <summary>每一項都取整數，而且加起來等於總額四捨五入：先捨去小數，差的幾元給小數最大的幾項</summary>
+		private static List<decimal> Allocate(List<decimal> amounts)
+		{
+			var result = amounts.ConvertAll(Math.Floor);
+			var rest = (int)(Math.Round(amounts.Sum(), 0, MidpointRounding.AwayFromZero) - result.Sum());
+			foreach (var index in Enumerable.Range(0, amounts.Count).OrderByDescending(i => amounts[i] - result[i]).Take(rest)) result[index]++;
+			return result;
 		}
 
 		#endregion
@@ -305,16 +334,17 @@ namespace tHerdBackend.Services.ORD
 			}
 			else
 			{
-				var refundUnits = await RefundUnitsAsync(order.OrderId, ct);
+				var refunds = await RefundBasisAsync(order.OrderId, request.ReturnRequestId, ct);
 				decimal amount = 0;
 				foreach (var item in items)
 				{
 					item.ApprovedQty = form.Items.First(i => i.RmaItemId == item.RmaItemId).ApprovedQty!.Value;
 					item.RefundQty = isRefund ? item.ApprovedQty : 0;
 					item.ReshipQty = isRefund ? 0 : item.ApprovedQty;
-					item.RefundUnitAmount = isRefund ? refundUnits[item.OrderItemId] : null;
+					var refund = refunds[item.OrderItemId].AmountOf(item.RefundQty);
+					item.RefundUnitAmount = item.RefundQty > 0 ? Math.Round(refund / item.RefundQty, 2, MidpointRounding.AwayFromZero) : null;
 					item.RevisedDate = now;
-					amount += item.RefundQty * (item.RefundUnitAmount ?? 0);
+					amount += refund;
 				}
 				var qty = items.Sum(i => i.ApprovedQty);
 				message = isRefund ? $"已核准退款 {qty} 件，應退 {amount.ToMoney()}" : "已核准補寄";

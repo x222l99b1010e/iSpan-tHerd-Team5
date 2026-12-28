@@ -164,8 +164,8 @@ namespace tHerdBackend.Tests.ORD
 			var (message, errors) = await ApproveAsync(request, approvedQty: 2, ReturnCodes.Refund);
 
 			Assert.Empty(errors);
-			var refunds = (await DetailsAsync(request)).Items.ToDictionary(i => i.ProductName, i => i.RefundUnitAmount);
-			Assert.Equal((235, 500), (refunds[discounted.Product.ProductName], refunds[full.Product.ProductName]));
+			var refunds = (await DetailsAsync(request)).Items.ToDictionary(i => i.ProductName, i => i.RefundAmount);
+			Assert.Equal((470, 1000), (refunds[discounted.Product.ProductName], refunds[full.Product.ProductName]));
 			Assert.Equal(1470, order.Subtotal - order.DiscountTotal);
 			Assert.Contains("應退 NT$1,470", message);
 		}
@@ -182,7 +182,45 @@ namespace tHerdBackend.Tests.ORD
 			await ApproveAsync(request, approvedQty: 1, ReturnCodes.Refund);
 
 			// 600 元折 100 元，每件實付 250 元；優惠券折得比較多，品牌的 9 折沒有用到
-			Assert.Equal(250, Assert.Single((await DetailsAsync(request)).Items).RefundUnitAmount);
+			Assert.Equal(250, Assert.Single((await DetailsAsync(request)).Items).RefundAmount);
+		}
+
+		[Fact]
+		public async Task 除不盡時分次退完剛好是實付的金額()
+		{
+			var member = await _data.MemberAsync();
+			var (first, second) = (await _data.StockedSkuAsync(price: 333), await _data.StockedSkuAsync(price: 101));
+			var coupon = await _data.OwnedCouponAsync(member);
+			var order = await DeliveredAsync(await _data.DraftAsync(member, coupon.CouponCode, null, (first.SkuId, 3), (second.SkuId, 1)));
+
+			decimal refunded = 0;
+			foreach (var item in order.OrdOrderItems.SelectMany(i => Enumerable.Repeat(i, i.Qty)))
+			{
+				var request = await AddAsync(order, r => r.OrdReturnItems.Add(Item(item, 1)));
+				var preview = Assert.Single((await DetailsAsync(request)).Items).RefundAmounts[1];
+				Assert.Empty((await ApproveAsync(request, approvedQty: 1, ReturnCodes.Refund)).Errors);
+				var saved = Assert.Single((await DetailsAsync(request)).Items).RefundAmount;
+				Assert.Equal(preview, saved);
+				refunded += saved;
+			}
+
+			Assert.Equal(1000, order.Subtotal - order.DiscountTotal);
+			Assert.Equal(1000, refunded);
+		}
+
+		[Fact]
+		public async Task 一次退三件除不盡時存檔後金額不會變()
+		{
+			var member = await _data.MemberAsync();
+			var sku = await _data.StockedSkuAsync(price: 333);
+			var coupon = await _data.OwnedCouponAsync(member);
+			var order = await DeliveredAsync(await _data.DraftAsync(member, coupon.CouponCode, null, (sku.SkuId, 3)));
+			var request = await AddAsync(order, r => r.OrdReturnItems.Add(Item(order.OrdOrderItems.Single(), 3)));
+
+			var (message, _) = await ApproveAsync(request, approvedQty: 3, ReturnCodes.Refund);
+
+			Assert.Contains("應退 NT$899", message);
+			Assert.Equal(899, Assert.Single((await DetailsAsync(request)).Items).RefundAmount);
 		}
 
 		private async Task MoveToBrandAsync(ProdProductSku sku, int brandId)
