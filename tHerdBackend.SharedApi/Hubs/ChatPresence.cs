@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+
 namespace tHerdBackend.SharedApi.Hubs
 {
 	/// <summary>
@@ -11,7 +13,19 @@ namespace tHerdBackend.SharedApi.Hubs
 
 		/// <summary>客人的代號，見 ChatHub 的 CustomerKey</summary>
 		public OnlinePeople<string> Customers { get; } = new();
+
+		private readonly ConcurrentDictionary<string, SignedInConnection> _signedIn = new();
+
+		/// <summary>有登入的連線，會員和客服都算</summary>
+		public IReadOnlyCollection<SignedInConnection> SignedIn => _signedIn.Values.ToList();
+
+		public void Connected(string connectionId, SignedInConnection connection) => _signedIn[connectionId] = connection;
+
+		public void Disconnected(string connectionId) => _signedIn.TryRemove(connectionId, out _);
 	}
+
+	/// <summary>一個有登入的連線。Stamp 是登入當時的帳號指紋，見 JwtTokenService.Fingerprint</summary>
+	public sealed record SignedInConnection(string UserId, string? Stamp, Action Abort);
 
 	/// <summary>同一個人可以同時開很多分頁，最後一個關掉才算離線</summary>
 	public sealed class OnlinePeople<TKey> where TKey : notnull

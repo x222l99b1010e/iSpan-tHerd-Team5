@@ -104,6 +104,7 @@ namespace tHerdBackend.SharedApi
 			builder.Services.AddSignalR();
 			builder.Services.AddSingleton<ChatPresence>();
 			builder.Services.AddHostedService<ChatRetentionWorker>();
+			builder.Services.AddHostedService<ChatAccountWorker>();
 
 			// === 綠界物流（金流設定在 AddORDModule） ===
 			builder.Services.Configure<ECPayLogisticsConfig>(builder.Configuration.GetSection("ECPay:Logistics"));
