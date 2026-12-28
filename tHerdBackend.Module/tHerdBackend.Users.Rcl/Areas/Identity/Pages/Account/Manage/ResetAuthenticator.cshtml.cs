@@ -5,6 +5,7 @@
 using System;
 using System.ComponentModel.DataAnnotations;
 using System.Threading.Tasks;
+using tHerdBackend.Core.Abstractions.Security;
 using tHerdBackend.Core.DTOs.USER;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -17,15 +18,18 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account.Manage
     {
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly SignInManager<ApplicationUser> _signInManager;
+        private readonly IRefreshTokenService _refreshTokens;
         private readonly ILogger<ResetAuthenticatorModel> _logger;
 
         public ResetAuthenticatorModel(
             UserManager<ApplicationUser> userManager,
             SignInManager<ApplicationUser> signInManager,
+            IRefreshTokenService refreshTokens,
             ILogger<ResetAuthenticatorModel> logger)
         {
             _userManager = userManager;
             _signInManager = signInManager;
+            _refreshTokens = refreshTokens;
             _logger = logger;
         }
 
@@ -67,6 +71,8 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account.Manage
 
             await _userManager.SetTwoFactorEnabledAsync(user, false);
             await _userManager.ResetAuthenticatorKeyAsync(user);
+            // 前後台共用帳號，前台的登入也一起失效
+            await _refreshTokens.RevokeAllForUserAsync(user.Id, "two-factor reset");
             _logger.LogInformation("員工 {UserNumberId} 重設驗證器金鑰", user.UserNumberId);
 
             await _signInManager.RefreshSignInAsync(user);

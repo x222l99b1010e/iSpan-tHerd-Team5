@@ -2,7 +2,7 @@
   <div class="container py-4 page">
     <h1 class="h2 page-title mb-2">兩步驟驗證</h1>
     <p class="text-muted">
-      登入時除了密碼，再輸入手機驗證器 App（Google Authenticator、Microsoft Authenticator、1Password 等）產生的 6 位數字。就算密碼被別人知道，沒有您的手機也登不進來。
+      登入時除了密碼，再輸入手機驗證器 App（Google Authenticator、Microsoft Authenticator、1Password 等）產生的 6 位數字。就算密碼被別人知道，沒有您的手機也登不進來。啟用或停用之後，其他裝置都要重新登入。
     </p>
 
     <div v-if="loadError" class="alert alert-danger" role="alert">

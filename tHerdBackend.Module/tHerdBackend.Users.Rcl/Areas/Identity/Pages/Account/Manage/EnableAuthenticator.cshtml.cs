@@ -9,6 +9,7 @@ using System.Linq;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Threading.Tasks;
+using tHerdBackend.Core.Abstractions.Security;
 using tHerdBackend.Core.DTOs.USER;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -21,6 +22,7 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account.Manage
     {
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly SignInManager<ApplicationUser> _signInManager;
+        private readonly IRefreshTokenService _refreshTokens;
         private readonly ILogger<EnableAuthenticatorModel> _logger;
         private readonly UrlEncoder _urlEncoder;
 
@@ -29,11 +31,13 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account.Manage
         public EnableAuthenticatorModel(
             UserManager<ApplicationUser> userManager,
             SignInManager<ApplicationUser> signInManager,
+            IRefreshTokenService refreshTokens,
             ILogger<EnableAuthenticatorModel> logger,
             UrlEncoder urlEncoder)
         {
             _userManager = userManager;
             _signInManager = signInManager;
+            _refreshTokens = refreshTokens;
             _logger = logger;
             _urlEncoder = urlEncoder;
         }
@@ -100,6 +104,8 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account.Manage
             }
 
             await _userManager.SetTwoFactorEnabledAsync(user, true);
+            // 前後台共用帳號，前台的登入也一起失效
+            await _refreshTokens.RevokeAllForUserAsync(user.Id, "two-factor enabled");
             _logger.LogInformation("員工 {UserNumberId} 啟用雙因素驗證", user.UserNumberId);
 
             StatusMessage = "驗證器設定完成。";
