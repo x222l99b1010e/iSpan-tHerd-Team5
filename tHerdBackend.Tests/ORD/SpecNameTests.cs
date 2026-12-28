@@ -8,7 +8,7 @@ using tHerdBackend.Tests.Support;
 
 namespace tHerdBackend.Tests.ORD
 {
-	/// <summary>購物車、訂單與退換貨顯示客人看得懂的規格名稱</summary>
+	/// <summary>購物車、訂單與退換貨顯示客人看得懂的規格名稱；頁首件數和購物車頁一致</summary>
 	[Collection(DatabaseCollection.Name)]
 	public class SpecNameTests(TestDatabase database)
 	{
@@ -55,6 +55,21 @@ namespace tHerdBackend.Tests.ORD
 			});
 			var request = Assert.Single((await orders.GetReturnsAsync(member, order.OrderId, 1)).Items);
 			Assert.Equal("30 單位", Assert.Single(request.Items).SpecName);
+		}
+
+		[Fact]
+		public async Task 沒有規格的舊項目不算件數()
+		{
+			var member = await _data.MemberAsync();
+			var sku = await SkuAsync();
+			var old = await SkuAsync();
+			await AddAsync(member, sku.SkuId, 2);
+			await using var scope = database.NewScope();
+			var cart = scope.Db.OrdShoppingCarts.Single(c => c.UserNumberId == member);
+			scope.Db.OrdShoppingCartItems.Add(new OrdShoppingCartItem { CartId = cart.CartId, ProductId = old.ProductId, SkuId = null, Qty = 3, CreatedDate = TaiwanTime.Now });
+			await scope.Db.SaveChangesAsync();
+
+			Assert.Equal(2, await scope.Get<IShoppingCartRepository>().CountAsync(member, null));
 		}
 
 		private async Task AddAsync(int member, int skuId, int qty = 1)
