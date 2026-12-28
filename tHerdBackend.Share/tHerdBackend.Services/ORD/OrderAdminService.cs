@@ -146,7 +146,10 @@ namespace tHerdBackend.Services.ORD
 					{
 						Row = h,
 						CreatorName = _db.AspNetUsers.Where(u => u.UserNumberId == h.Creator).Select(u => u.LastName + u.FirstName).FirstOrDefault()
-					}).ToList()
+					}).ToList(),
+					Receipts = o.OrdPayments.Where(p => p.Status == PaymentResults.Success && !p.SimulatePaid)
+						.OrderBy(p => p.TradeDate ?? p.CreatedDate).ThenBy(p => p.PaymentId)
+						.Select(p => new ReceiptRowDto(p.TradeDate ?? p.CreatedDate, p.Amount, p.TradeNo)).ToList()
 				})
 				.ToListAsync(ct);
 
@@ -164,6 +167,7 @@ namespace tHerdBackend.Services.ORD
 					OrderText = codes.Text(OrderStatusField.Order, state.Order),
 					IsBeforeShipment = state.IsBeforeShipment,
 					IsCancelled = state.IsCancelled,
+					IsPaid = state.IsPaid,
 					ReceiverName = o.Order.ReceiverName,
 					ReceiverPhone = o.Order.ReceiverPhone,
 					ReceiverAddress = o.Order.ReceiverAddress,
@@ -178,6 +182,7 @@ namespace tHerdBackend.Services.ORD
 					CouponName = o.CouponName,
 					Items = o.Items,
 					Returns = o.Returns.ConvertAll(r => new OrderReturnRefDto(r.ReturnRequestId, codes.Text(ReturnStatuses.CodeId, r.Status))),
+					Receipts = o.Receipts,
 					PaymentChanges = o.PaymentChanges.ConvertAll(h => new PaymentChangeRowDto(h.Row.CreatedDate, codes.Text(OrderStatusField.Payment, h.Row.FromStatus),
 						codes.Text(OrderStatusField.Payment, h.Row.ToStatus), AuditInfoDto.Person(h.Row.Creator, h.CreatorName), h.Row.Reason))
 				};
@@ -203,14 +208,38 @@ namespace tHerdBackend.Services.ORD
 				if (!OrderState.Is(state[change.Field], change.From))
 					throw new UserFacingException($"訂單 {order.OrderNo} 的{name}剛被改成「{codes.Text(change.Field, state[change.Field])}」，請重新整理再處理");
 				if (OrderStatusRules.WhyNot(state, change.Field, to.Value) is { } whyNot) throw new UserFacingException(whyNot);
-				if (change.Field == OrderStatusField.Payment && to.Value == PaymentStatuses.Paid && string.IsNullOrWhiteSpace(change.Reason))
-					throw new UserFacingException($"手動改成「{to.Text}」請寫下原因");
+				var reason = change.Reason;
+				if (change.Field == OrderStatusField.Payment && to.Value == PaymentStatuses.Paid)
+				{
+					if (string.IsNullOrWhiteSpace(reason)) throw new UserFacingException($"手動改成「{to.Text}」請寫下原因");
+					// 取消退款時款項早就收到了，不用再選
+					if (!OrderState.Is(state.Payment, PaymentStatuses.Refunding)) reason = $"{Receive(order, change.ReceivedVia)}：{reason.Trim()}";
+				}
 
-				var notes = await ApplyAsync(order, state, change.Field, to.Value, change.Reason, userId, ct);
+				var notes = await ApplyAsync(order, state, change.Field, to.Value, reason, userId, ct);
 				await _db.SaveChangesAsync(ct);
 				if (AffectsRank(change.Field, state, order) && await _ranks.RefreshAsync(order.UserNumberId, ct) is { } rank) notes.Add(rank);
 				return string.Join('\n', notes.Prepend($"{name}已改成「{to.Text}」"));
 			}, ct);
+		}
+
+		/// <summary>記下款項是怎麼收到的，回傳寫在原因前面的說明。用其他方式收款的寫一筆收款紀錄，之後又收到綠界的款項才看得出是多付的</summary>
+		private string Receive(OrdOrder order, ReceivedVia? via)
+		{
+			if (via == ReceivedVia.MissedNotice) return "綠界漏接通知";
+			if (via != ReceivedVia.Other) throw new UserFacingException("請選擇款項是怎麼收到的");
+
+			var now = TaiwanTime.Now;
+			_db.OrdPayments.Add(new OrdPayment
+			{
+				OrderId = order.OrderId,
+				PaymentConfigId = order.PaymentConfigId,
+				Amount = OrderPaymentService.AmountOf(order),
+				Status = PaymentResults.Success,
+				TradeDate = now,
+				CreatedDate = now
+			});
+			return "其他方式收款";
 		}
 
 		public async Task<OrderBulkResultDto> ChangeStatusAsync(OrderBulkStatusDto change, int userId, CancellationToken ct = default)

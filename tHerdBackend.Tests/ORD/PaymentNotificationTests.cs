@@ -125,6 +125,27 @@ namespace tHerdBackend.Tests.ORD
 			Assert.Equal(0, await TicketCountAsync(order));
 		}
 
+		[Theory]
+		[InlineData(ReceivedVia.MissedNotice, 0, 1)]
+		[InlineData(ReceivedVia.Other, 1, 2)]
+		public async Task 員工改成已付款後才收到通知時照當初選的收款方式處理(ReceivedVia via, int tickets, int receipts)
+		{
+			var order = await OrderAsync();
+			await using var scope = database.NewScope();
+			var orders = scope.Get<IOrderAdminService>();
+			await orders.ChangeStatusAsync(new OrderStatusChangeDto
+			{
+				OrderId = order.OrderId, Field = OrderStatusField.Payment, From = PaymentStatuses.Pending, To = PaymentStatuses.Paid, Reason = "測試", ReceivedVia = via
+			}, TestData.StaffId);
+
+			Assert.Equal(Received, await NotifyAsync(order));
+			Assert.Equal(Received, await NotifyAsync(order));
+
+			Assert.Equal(PaymentStatuses.Paid, await PaymentStatusOfAsync(order));
+			Assert.Equal(tickets, await TicketCountAsync(order));
+			Assert.Equal(receipts, Assert.Single(await orders.GetDetailsAsync([order.OrderId])).Receipts.Count);
+		}
+
 		[Fact]
 		public async Task 同一張訂單付了兩次會開退款工單()
 		{

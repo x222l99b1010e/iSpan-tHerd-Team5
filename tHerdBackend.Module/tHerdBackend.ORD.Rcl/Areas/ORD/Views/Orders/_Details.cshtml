@@ -39,6 +39,44 @@
     </dl>
     <h6 class="dialog-section">商品</h6>
     <partial name="_OrderItems" model="Model" />
+    @if (Model.IsPaid || Model.Receipts.Count > 0)
+    {
+        <h6 class="dialog-section" data-help="真的收到的每一筆款項。退款不會列在這裡，要用交易編號到綠界的特店後台查。">收款紀錄</h6>
+        @if (Model.Receipts.Count > 1)
+        {
+            <div class="alert alert-warning">這張訂單收到 @Model.Receipts.Count 筆款項，請確認多收的已經退給顧客。</div>
+        }
+        @if (Model.Receipts.Count == 0)
+        {
+            <p class="text-muted mb-0">沒有收款紀錄。可能是綠界漏接通知，由員工改成已付款；也可能是早期匯入或測試的訂單。</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>時間</th>
+                            <th>收款方式</th>
+                            <th class="text-end">金額</th>
+                            <th>綠界交易編號</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var receipt in Model.Receipts)
+                        {
+                            <tr>
+                                <td class="text-nowrap">@receipt.ReceivedDate.ToString("yyyy/MM/dd HH:mm")</td>
+                                <td class="text-nowrap">@(receipt.TradeNo == null ? "其他方式" : "綠界")</td>
+                                <td class="text-end text-nowrap">@(((decimal)receipt.Amount).ToMoney())</td>
+                                <td class="text-nowrap">@(receipt.TradeNo ?? "－")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    }
     @if (Model.PaymentChanges.Count > 0)
     {
         <h6 class="dialog-section" data-help="付款狀態每次修改都會記下來，會員看不到。修改人是「系統自動」的，是收到綠界通知改的。">付款狀態紀錄</h6>

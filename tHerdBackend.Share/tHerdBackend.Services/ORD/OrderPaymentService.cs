@@ -17,9 +17,6 @@ namespace tHerdBackend.Services.ORD
 	{
 		public const string ItemName = "tHerd商品";
 
-		private const string Waiting = "pending";
-		private const string Success = "success";
-		private const string Failed = "failed";
 		private const string Received = "1|OK";
 		private const string PaidTradeStatus = "1";
 
@@ -54,7 +51,7 @@ namespace tHerdBackend.Services.ORD
 				PaymentConfigId = order.PaymentConfigId,
 				MerchantTradeNo = tradeNo,
 				Amount = AmountOf(order),
-				Status = Waiting,
+				Status = PaymentResults.Waiting,
 				CreatedDate = TaiwanTime.Now
 			});
 			await _db.SaveChangesAsync(ct);
@@ -98,7 +95,7 @@ namespace tHerdBackend.Services.ORD
 
 				var payment = await _db.OrdPayments.FirstOrDefaultAsync(p => p.MerchantTradeNo == notice.MerchantTradeNo, ct);
 				// 這筆款項已經處理過。綠界沒收到回應會重送，順序也不一定，之後到的都不再改狀態
-				if (payment is { Status: Success, SimulatePaid: false }) return Received;
+				if (payment is { Status: PaymentResults.Success, SimulatePaid: false }) return Received;
 
 				if (payment == null)
 				{
@@ -106,7 +103,7 @@ namespace tHerdBackend.Services.ORD
 					_db.OrdPayments.Add(payment);
 				}
 				payment.Amount = notice.Amount;
-				payment.Status = notice.IsSuccess ? Success : Failed;
+				payment.Status = notice.IsSuccess ? PaymentResults.Success : PaymentResults.Failed;
 				payment.TradeNo = notice.TradeNo;
 				payment.TradeDate = notice.PaymentDate;
 				payment.SimulatePaid = notice.IsSimulated;
@@ -159,7 +156,7 @@ namespace tHerdBackend.Services.ORD
 			if (!cancelled && await IsMarkedPaidByStaffAsync(order, notice, ct))
 			{
 				order.ChangePaymentStatus(PaymentStatuses.Paid, AuditInfoDto.SystemUserId,
-					$"訂單之前由人工改成已付款，現在才收到綠界的付款通知，交易編號 {notice.TradeNo}。沒有其他線上付款，當成同一筆");
+					$"訂單之前由人工改成已付款，現在才收到綠界的付款通知，交易編號 {notice.TradeNo}。沒有其他收款紀錄，當成同一筆");
 				return;
 			}
 
@@ -169,11 +166,11 @@ namespace tHerdBackend.Services.ORD
 			await OpenRefundTicketAsync(order, notice, cancelled ? "已經取消" : "已經付過款", ct);
 		}
 
-		/// <summary>訂單是不是漏接通知時由人工改成已付款的，也就是在這一筆之前沒有真的從綠界收到錢</summary>
+		/// <summary>訂單是不是漏接通知時由人工改成已付款的，也就是在這一筆之前沒有收款紀錄。用其他方式收款的，改狀態時就寫了一筆</summary>
 		private async Task<bool> IsMarkedPaidByStaffAsync(OrdOrder order, PaymentNotice notice, CancellationToken ct)
 			=> OrderState.Is(order.PaymentStatus, PaymentStatuses.Paid)
 				&& !await _db.OrdPayments.AnyAsync(p => p.OrderId == order.OrderId && p.MerchantTradeNo != notice.MerchantTradeNo
-					&& p.Status == Success && !p.SimulatePaid, ct);
+					&& p.Status == PaymentResults.Success && !p.SimulatePaid, ct);
 
 		private async Task OpenRefundTicketAsync(OrdOrder order, PaymentNotice notice, string reason, CancellationToken ct)
 		{

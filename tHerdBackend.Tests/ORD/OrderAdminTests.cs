@@ -122,22 +122,81 @@ namespace tHerdBackend.Tests.ORD
 		}
 
 		[Theory]
-		[InlineData(PaymentStatuses.Pending)]
-		[InlineData(PaymentStatuses.Failed)]
-		[InlineData(PaymentStatuses.Refunding)]
-		public async Task 手動改成已付款要寫原因(string from)
+		[InlineData(PaymentStatuses.Pending, ReceivedVia.MissedNotice, "綠界漏接通知：綠界後台查得到款項")]
+		[InlineData(PaymentStatuses.Failed, ReceivedVia.Other, "其他方式收款：綠界後台查得到款項")]
+		[InlineData(PaymentStatuses.Refunding, null, "綠界後台查得到款項")]
+		public async Task 手動改成已付款要寫原因(string from, ReceivedVia? via, string saved)
 		{
 			var order = await PaidOrderAsync(change: o => o.PaymentStatus = from);
 
-			var error = await Assert.ThrowsAsync<UserFacingException>(() => ChangeAsync(order.OrderId, OrderStatusField.Payment, from, PaymentStatuses.Paid, reason: "  "));
+			var error = await Assert.ThrowsAsync<UserFacingException>(() => ChangeAsync(order.OrderId, OrderStatusField.Payment, from, PaymentStatuses.Paid, reason: "  ", via: via));
 			Assert.Contains("請寫下原因", error.Message);
 			Assert.Equal(from, (await _data.FindOrderAsync(order.OrderId)).PaymentStatus);
 			Assert.Empty(await _data.PaymentHistoryAsync(order.OrderId));
 
-			await ChangeAsync(order.OrderId, OrderStatusField.Payment, from, PaymentStatuses.Paid, reason: " 綠界後台查得到款項 ");
+			await ChangeAsync(order.OrderId, OrderStatusField.Payment, from, PaymentStatuses.Paid, reason: " 綠界後台查得到款項 ", via: via);
 			Assert.Equal(PaymentStatuses.Paid, (await _data.FindOrderAsync(order.OrderId)).PaymentStatus);
 			var row = Assert.Single(await _data.PaymentHistoryAsync(order.OrderId));
-			Assert.Equal((from, PaymentStatuses.Paid, "綠界後台查得到款項", TestData.StaffId), (row.FromStatus, row.ToStatus, row.Reason, row.Creator));
+			Assert.Equal((from, PaymentStatuses.Paid, saved, TestData.StaffId), (row.FromStatus, row.ToStatus, row.Reason, row.Creator));
+		}
+
+		[Theory]
+		[InlineData(PaymentStatuses.Pending)]
+		[InlineData(PaymentStatuses.Failed)]
+		public async Task 沒選款項怎麼收到的不能改成已付款(string from)
+		{
+			var order = await PaidOrderAsync(change: o => o.PaymentStatus = from);
+
+			var error = await Assert.ThrowsAsync<UserFacingException>(() => ChangeAsync(order.OrderId, OrderStatusField.Payment, from, PaymentStatuses.Paid, reason: "轉帳"));
+
+			Assert.Contains("怎麼收到的", error.Message);
+			Assert.Equal(from, (await _data.FindOrderAsync(order.OrderId)).PaymentStatus);
+			Assert.Empty((await DetailsAsync(order)).Receipts);
+		}
+
+		[Fact]
+		public async Task 用其他方式收款會列在收款紀錄()
+		{
+			var order = await PaidOrderAsync(change: o => o.PaymentStatus = PaymentStatuses.Pending);
+
+			await ChangeAsync(order.OrderId, OrderStatusField.Payment, PaymentStatuses.Pending, PaymentStatuses.Paid, reason: "轉帳", via: ReceivedVia.Other);
+
+			var receipt = Assert.Single((await DetailsAsync(order)).Receipts);
+			Assert.Equal((OrderPaymentService.AmountOf(order), null), (receipt.Amount, receipt.TradeNo));
+		}
+
+		[Fact]
+		public async Task 綠界漏接通知不會自己寫收款紀錄()
+		{
+			var order = await PaidOrderAsync(change: o => o.PaymentStatus = PaymentStatuses.Pending);
+
+			await ChangeAsync(order.OrderId, OrderStatusField.Payment, PaymentStatuses.Pending, PaymentStatuses.Paid, reason: "後台查得到", via: ReceivedVia.MissedNotice);
+
+			Assert.Empty((await DetailsAsync(order)).Receipts);
+		}
+
+		[Fact]
+		public async Task 收款紀錄只列真的收到的款項()
+		{
+			var order = await PaidOrderAsync();
+			await using (var scope = database.NewScope())
+			{
+				OrdPayment Payment(string status, string tradeNo, DateTime time, bool simulated = false) => new()
+				{
+					OrderId = order.OrderId, PaymentConfigId = order.PaymentConfigId, Amount = 100, Status = status,
+					TradeNo = tradeNo, TradeDate = time, CreatedDate = time, SimulatePaid = simulated
+				};
+				var day = new DateTime(2026, 1, 1);
+				scope.Db.OrdPayments.AddRange(
+					Payment(PaymentResults.Success, "SECOND", day.AddDays(2)),
+					Payment(PaymentResults.Success, "FIRST", day.AddDays(1)),
+					Payment(PaymentResults.Success, "SIMULATED", day, simulated: true),
+					Payment(PaymentResults.Failed, "FAILED", day),
+					Payment(PaymentResults.Waiting, "WAITING", day));
+				await scope.Db.SaveChangesAsync();
+			}
+
+			Assert.Equal(["FIRST", "SECOND"], (await DetailsAsync(order)).Receipts.Select(r => r.TradeNo));
 		}
 
 		[Fact]
@@ -148,8 +207,7 @@ namespace tHerdBackend.Tests.ORD
 			await ChangeAsync(order.OrderId, OrderStatusField.Payment, PaymentStatuses.Paid, PaymentStatuses.Refunding);
 			await ChangeAsync(order.OrderId, OrderStatusField.Payment, PaymentStatuses.Refunding, PaymentStatuses.Refunded);
 
-			await using var scope = database.NewScope();
-			var details = Assert.Single(await scope.Get<IOrderAdminService>().GetDetailsAsync([order.OrderId]));
+			var details = await DetailsAsync(order);
 			Assert.Equal([(PaymentStatuses.Paid, PaymentStatuses.Refunding, null), (PaymentStatuses.Refunding, PaymentStatuses.Refunded, null)],
 				details.PaymentChanges.Select(c => (c.FromText, c.ToText, c.Reason)));
 		}
@@ -306,10 +364,16 @@ namespace tHerdBackend.Tests.ORD
 			return scope.Db.OrdOrderItems.Single(i => i.OrderId == order.OrderId).SkuId;
 		}
 
-		private async Task ChangeAsync(int orderId, OrderStatusField field, string from, string to, string? reason = null)
+		private async Task ChangeAsync(int orderId, OrderStatusField field, string from, string to, string? reason = null, ReceivedVia? via = null)
 		{
 			await using var scope = database.NewScope();
-			await scope.Get<IOrderAdminService>().ChangeStatusAsync(new OrderStatusChangeDto { OrderId = orderId, Field = field, From = from, To = to, Reason = reason }, TestData.StaffId);
+			await scope.Get<IOrderAdminService>().ChangeStatusAsync(new OrderStatusChangeDto { OrderId = orderId, Field = field, From = from, To = to, Reason = reason, ReceivedVia = via }, TestData.StaffId);
+		}
+
+		private async Task<OrderDetailsDto> DetailsAsync(OrdOrder order)
+		{
+			await using var scope = database.NewScope();
+			return Assert.Single(await scope.Get<IOrderAdminService>().GetDetailsAsync([order.OrderId]));
 		}
 
 		private async Task CancelOverdueAsync()

@@ -29,6 +29,24 @@ namespace tHerdBackend.Core.DTOs.ORD
 		public static readonly string[] All = [Pending, Auth, Paid, Failed, Refunding, Refunded];
 	}
 
+	/// <summary>每一筆付款的結果（ORD_Payment.Status），和訂單的付款狀態是兩回事</summary>
+	public static class PaymentResults
+	{
+		public const string Waiting = "pending";
+		public const string Success = "success";
+		public const string Failed = "failed";
+	}
+
+	/// <summary>手動改成已付款時，款項是怎麼收到的</summary>
+	public enum ReceivedVia
+	{
+		/// <summary>綠界已經收款，只是網站漏接通知。之後補到的通知是同一筆錢</summary>
+		MissedNotice,
+
+		/// <summary>用綠界以外的方式收款。之後又收到綠界的款項就是多付的</summary>
+		Other
+	}
+
 	/// <summary>配送狀態（SYS_Code ORD/05）</summary>
 	public static class ShippingStatuses
 	{

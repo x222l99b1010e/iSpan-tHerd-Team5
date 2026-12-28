@@ -66,15 +66,22 @@ function initOrders(url) {
         const warning = CONFIRM[`${field}:${to}`];
         let ok = true;
         if (field === 'payment' && to === 'paid') {
-            change.reason = await tHerd.askReason({
+            const cancelRefund = from === 'refunding';
+            const answer = await tHerd.askReason({
                 title: title,
-                text: from === 'refunding' ? '這樣會取消退款，請先確認款項沒有退給顧客' : '綠界付款成功時系統會自動修改。要手動修改，請先確認款項已經收到',
+                text: cancelRefund ? '這樣會取消退款，請先確認款項沒有退給顧客' : '綠界付款成功時系統會自動修改。要手動修改，請先確認款項已經收到',
+                choiceLabel: '款項是怎麼收到的',
+                choices: cancelRefund ? [] : [
+                    { value: 'MissedNotice', text: '綠界漏接通知', note: '綠界後台查得到這筆款項，只是網站沒有收到通知' },
+                    { value: 'Other', text: '其他方式收款', note: '例如銀行轉帳。之後又收到綠界的款項時，會自動開工單請客服退款' }
+                ],
                 label: '原因（會記在訂單明細，會員看不到）',
-                placeholder: '例如：綠界後台查得到這筆款項，網站沒有收到通知',
-                maxLength: 200,
+                placeholder: cancelRefund ? '例如：顧客決定不退貨了' : '例如：綠界交易編號，或轉帳日期與帳號末五碼',
+                maxLength: 180,
                 confirmText: '確定修改'
             });
-            ok = change.reason !== null;
+            ok = answer !== null;
+            if (ok) Object.assign(change, { reason: answer.reason, receivedVia: answer.choice });
         } else if (warning) {
             ok = await tHerd.confirm({ title: title, text: warning, confirmText: '確定修改', danger: true });
         }

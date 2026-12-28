@@ -65,6 +65,12 @@ namespace tHerdBackend.Core.DTOs.ORD
 		public List<OrderItemRowDto> Items { get; set; } = new();
 		public List<OrderReturnRefDto> Returns { get; set; } = new();
 
+		/// <summary>付款狀態是已付款</summary>
+		public bool IsPaid { get; set; }
+
+		/// <summary>真的收到的每一筆款項，舊的在前。不含失敗、還沒付款與模擬付款</summary>
+		public List<ReceiptRowDto> Receipts { get; set; } = new();
+
 		/// <summary>付款狀態的修改紀錄，舊的在前</summary>
 		public List<PaymentChangeRowDto> PaymentChanges { get; set; } = new();
 
@@ -84,6 +90,9 @@ namespace tHerdBackend.Core.DTOs.ORD
 
 	public record OrderReturnRefDto(int ReturnRequestId, string StatusText);
 
+	/// <summary>收到的一筆款項。TradeNo 是綠界交易編號，用其他方式收款的沒有</summary>
+	public record ReceiptRowDto(DateTime ReceivedDate, int Amount, string? TradeNo);
+
 	/// <summary>付款狀態改過一次。By 是修改人員，綠界通知改的是「系統自動」</summary>
 	public record PaymentChangeRowDto(DateTime CreatedDate, string FromText, string ToText, string By, string? Reason);
 
@@ -99,8 +108,11 @@ namespace tHerdBackend.Core.DTOs.ORD
 		public string From { get; set; } = string.Empty;
 
 		/// <summary>付款狀態改成已付款時一定要填，由服務檢查</summary>
-		[StringLength(200, ErrorMessage = "原因最多 200 字")]
+		[StringLength(180, ErrorMessage = "原因最多 180 字")]
 		public string? Reason { get; set; }
+
+		/// <summary>還沒付款的訂單改成已付款時一定要選，由服務檢查</summary>
+		public ReceivedVia? ReceivedVia { get; set; }
 	}
 
 	/// <summary>批次修改狀態</summary>

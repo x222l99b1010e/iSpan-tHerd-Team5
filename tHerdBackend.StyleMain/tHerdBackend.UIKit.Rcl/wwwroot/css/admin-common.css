@@ -130,6 +130,20 @@
     color: var(--admin-neutral-text);
     border: 1px solid var(--admin-neutral-border);
 }
+.swal2-popup .swal-choices { display: grid; gap: .5rem; margin: 1rem 2em 0; text-align: left; font-size: 1rem; }
+.swal2-popup .swal-choices legend { margin-bottom: .5rem; font-size: 1em; text-align: center; }
+.swal2-popup .swal-choices label {
+    display: flex;
+    gap: .6rem;
+    padding: .6rem .75rem;
+    border: 1px solid var(--admin-neutral-border);
+    border-radius: .5rem;
+    cursor: pointer;
+}
+.swal2-popup .swal-choices label:has(:checked) { border-color: var(--admin-primary); background-color: rgba(var(--admin-primary-rgb), .08); }
+.swal2-popup .swal-choices input { flex-shrink: 0; }
+.swal2-popup .swal-choices small { display: block; color: var(--admin-neutral-text); }
+.swal2-popup .swal-choices ~ .swal2-textarea { height: 4.5em; }
 
 /* ---------- 按鈕 ---------- */
 .btn {
