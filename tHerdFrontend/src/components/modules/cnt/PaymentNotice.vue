@@ -15,6 +15,7 @@ const NOTICES = {
   paid: { style: 'success', text: '付款完成，可以閱讀全文了。' },
   pending: { style: 'warning', text: 'LINE Pay 還在確認這筆付款，請不要重複付款。確認後會自動開放全文，請過幾分鐘再重新整理。' },
   cancelled: { style: 'secondary', text: '已經取消付款，沒有扣款。' },
+  withdrawn: { style: 'warning', text: '這篇文章剛剛停止販售或改成免費了，沒有扣款。' },
   waiting: FAILED,
   failed: FAILED,
 }
