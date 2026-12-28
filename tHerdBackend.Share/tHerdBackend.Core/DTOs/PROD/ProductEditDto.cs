@@ -96,6 +96,10 @@ namespace tHerdBackend.Core.DTOs.PROD
 		private const double MaxPrice = 9999999;
 		private const string CodePattern = "^[A-Za-z0-9_-]+$";   // 資料庫欄位是 varchar，存中文會變成問號
 
+		// 綠界只收整數，價格有小數時實收會和畫面不同
+		private const string WholeNumber = @"^\d+(\.0+)?$";
+		private const string WholeNumberMessage = "{0}請填整數";
+
 		/// <summary>0 代表新的 SKU</summary>
 		public int SkuId { get; set; }
 
@@ -117,17 +121,20 @@ namespace tHerdBackend.Core.DTOs.PROD
 
 		[Display(Name = "原價")]
 		[Required(ErrorMessage = "請填寫{0}")]
-		[Range(0.01, MaxPrice, ErrorMessage = "{0}需介於 {1} 到 {2}")]
+		[Range(1, MaxPrice, ErrorMessage = "{0}需介於 {1} 到 {2}")]
+		[RegularExpression(WholeNumber, ErrorMessage = WholeNumberMessage)]
 		public decimal? ListPrice { get; set; }
 
 		[Display(Name = "單價")]
 		[Required(ErrorMessage = "請填寫{0}")]
-		[Range(0.01, MaxPrice, ErrorMessage = "{0}需介於 {1} 到 {2}")]
+		[Range(1, MaxPrice, ErrorMessage = "{0}需介於 {1} 到 {2}")]
+		[RegularExpression(WholeNumber, ErrorMessage = WholeNumberMessage)]
 		public decimal? UnitPrice { get; set; }
 
 		/// <summary>沒有特價就留空，前台會用單價</summary>
 		[Display(Name = "優惠價")]
 		[Range(0, MaxPrice, ErrorMessage = "{0}需介於 {1} 到 {2}")]
+		[RegularExpression(WholeNumber, ErrorMessage = WholeNumberMessage)]
 		public decimal? SalePrice { get; set; }
 
 		[Display(Name = "安全庫存量")]
