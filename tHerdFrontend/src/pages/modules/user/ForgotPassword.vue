@@ -16,7 +16,7 @@
       </div>
       <div v-if="mail.sentTo.value" class="alert alert-success mt-3 mb-0">
         如果 <strong>{{ mail.sentTo.value }}</strong> 有註冊過，幾分鐘內會收到信，請按信裡的連結設定新密碼，連結一天內有效。
-        沒收到的話，請看看垃圾信件匣，並確認信箱沒有打錯。
+        沒收到的話，請看看垃圾信件匣，並確認信箱沒有打錯。一直沒收到，請填<router-link :to="{ name: 'TicketCreate' }">客服表單</router-link>。
       </div>
       <div v-if="mail.error.value" class="alert alert-danger mt-3 mb-0" role="alert">{{ mail.error.value }}</div>
       <div class="d-grid gap-2 mt-3">
