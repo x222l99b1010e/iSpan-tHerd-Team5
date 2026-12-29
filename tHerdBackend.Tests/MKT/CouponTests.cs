@@ -173,6 +173,16 @@ namespace tHerdBackend.Tests.MKT
 		}
 
 		[Fact]
+		public async Task 遊戲玩過午夜時獎勵在玩完那一天可以領()
+		{
+			const int score = 70;
+			var coupon = await _data.CouponAsync(change: c => (c.CouponName, c.CouponCode) = ($"翻牌遊戲獎勵({score}分)", $"GAME{score}"));
+
+			await AssertClaimableAsync(await PlayedAsync(score, daysAgo: 1, finished: TaiwanTime.Today.AddSeconds(10)), coupon, true);
+			await AssertClaimableAsync(await PlayedAsync(score, daysAgo: 1, finished: TaiwanTime.Today.AddSeconds(-10)), coupon, false);
+		}
+
+		[Fact]
 		public async Task 最後一張同時被領時只有一個人領到()
 		{
 			const int count = 6;
@@ -397,7 +407,7 @@ namespace tHerdBackend.Tests.MKT
 			return (await scope.Get<IMktCouponService>().GetClaimableAsync(member)).Single(c => c.CouponId == coupon.CouponId).IsReceived;
 		}
 
-		private async Task<int> PlayedAsync(int score, int daysAgo)
+		private async Task<int> PlayedAsync(int score, int daysAgo, DateTime? finished = null)
 		{
 			var member = await _data.MemberAsync();
 			await using var scope = database.NewScope();
@@ -406,7 +416,7 @@ namespace tHerdBackend.Tests.MKT
 				UserNumberId = member,
 				Score = score,
 				PlayedDate = DateOnly.FromDateTime(TaiwanTime.Today.AddDays(-daysAgo)),
-				CreatedDate = TaiwanTime.Now
+				CreatedDate = finished ?? TaiwanTime.Today.AddDays(-daysAgo)
 			});
 			await scope.Db.SaveChangesAsync();
 			return member;

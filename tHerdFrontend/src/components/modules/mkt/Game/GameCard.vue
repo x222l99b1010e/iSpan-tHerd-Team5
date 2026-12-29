@@ -1,5 +1,5 @@
 <template>
-  <button type="button" class="card" :class="{ flipped: isOpen }" :aria-label="isOpen ? '翻開的牌' : '蓋著的牌'" @click="isOpen || $emit('flip')">
+  <button type="button" class="card" :class="{ flipped: isOpen }" :aria-label="`第 ${number} 張，${isOpen ? name : '蓋著'}`" @click="isOpen || $emit('flip')">
     <span class="inner">
       <span class="front"><img src="/images/Game/back.webp" alt="" /></span>
       <span class="back"><img v-if="image" :src="image" alt="" /></span>
@@ -11,7 +11,11 @@
 import { computed } from 'vue'
 
 const props = defineProps({
+  /** 第幾張 */
+  number: { type: Number, required: true },
   image: { type: String, default: null },
+  /** 圖案的名稱 */
+  name: { type: String, default: '' },
   isFlipped: { type: Boolean, default: false },
   isMatched: { type: Boolean, default: false },
 })

@@ -49,11 +49,12 @@ namespace tHerdBackend.Services.MKT
 		public static bool IsGameReward(string? name, string? code, int score)
 			=> KindOf(name, code) == CouponKind.Game && Normalize(name).Contains($"翻牌遊戲獎勵({score}分)");
 
-		private sealed record Member(DateTime? BirthDate, bool HasOrdered, string? RankId, bool IsInvited, int? TodayScore);
+		private sealed record Member(DateTime? BirthDate, bool HasOrdered, string? RankId, bool IsInvited, List<int> GameScores);
 
 		private async Task<Member> LoadMemberAsync(int userNumberId, CancellationToken ct)
 		{
-			var today = DateOnly.FromDateTime(TaiwanTime.Today);
+			var now = TaiwanTime.Today;
+			var today = DateOnly.FromDateTime(now);
 			return await _db.AspNetUsers.Where(u => u.UserNumberId == userNumberId)
 				.Select(u => new Member(
 					u.BirthDate,
@@ -61,7 +62,8 @@ namespace tHerdBackend.Services.MKT
 					_db.OrdOrders.Any(o => o.UserNumberId == userNumberId && o.OrderStatusId != OrderStatuses.Cancelled),
 					u.MemberRankId,
 					u.UsedReferralCode != null && u.UsedReferralCode != "" && _db.AspNetUsers.Any(i => i.ReferralCode == u.UsedReferralCode && i.Id != u.Id),
-					_db.MktGameRecords.Where(r => r.UserNumberId == userNumberId && r.PlayedDate == today).Select(r => (int?)r.Score).FirstOrDefault()))
+					// 午夜前開始、午夜後才玩完的，成績算前一天，獎勵在玩完那一天都可以領
+					_db.MktGameRecords.Where(r => r.UserNumberId == userNumberId && (r.PlayedDate == today || r.CreatedDate >= now)).Select(r => r.Score).ToList()))
 				.FirstOrDefaultAsync(ct)
 				?? throw new UserFacingException("找不到會員資料");
 		}
@@ -73,8 +75,8 @@ namespace tHerdBackend.Services.MKT
 			CouponKind.Birthday when member.BirthDate?.Month != TaiwanTime.Today.Month => "生日券只限生日當月領取",
 			CouponKind.NewCustomer when member.HasOrdered => "新客優惠只給第一次購物的會員，您的帳號已經有訂單",
 			CouponKind.Invite when !member.IsInvited => "註冊時填過推薦碼的會員才能領這張券",
-			CouponKind.Game when member.TodayScore == null => "請先完成今天的翻牌遊戲",
-			CouponKind.Game when !IsGameReward(coupon.CouponName, coupon.CouponCode, member.TodayScore.Value) => "這張券和今天的遊戲分數不同",
+			CouponKind.Game when member.GameScores.Count == 0 => "請先完成今天的翻牌遊戲",
+			CouponKind.Game when !member.GameScores.Exists(score => IsGameReward(coupon.CouponName, coupon.CouponCode, score)) => "這張券和今天的遊戲分數不同",
 			_ => null
 		};
 
