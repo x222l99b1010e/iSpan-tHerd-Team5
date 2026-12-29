@@ -63,6 +63,9 @@ namespace tHerdBackend.Core.DTOs.SUP.Brand
 
 		/// <summary>前台正在用的版面版本；沒有代表用預設版面</summary>
 		public string? LayoutVersion { get; set; }
+
+		/// <summary>上架中的商品數。停用品牌不會讓商品下架，停用前要提醒</summary>
+		public int PublishedCount { get; set; }
 	}
 
 	public class BrandDetailsDto : BrandRowDto
@@ -109,6 +112,9 @@ namespace tHerdBackend.Core.DTOs.SUP.Brand
 
 		[Display(Name = "啟用")]
 		public bool IsActive { get; set; } = true;
+
+		/// <summary>上架中的商品數，停用前提醒用</summary>
+		public int PublishedCount { get; set; }
 	}
 
 	/// <summary>設定品牌折扣的表單</summary>

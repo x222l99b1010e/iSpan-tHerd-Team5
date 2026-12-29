@@ -42,7 +42,7 @@
             <label asp-for="IsFeatured" class="form-check-label" data-help="精選品牌會出現在前台的精選品牌區。"></label>
         </div>
         <div class="form-check form-switch">
-            <input asp-for="IsActive" class="form-check-input" role="switch" />
+            <input asp-for="IsActive" class="form-check-input" role="switch" data-published="@Model.PublishedCount" />
             <label asp-for="IsActive" class="form-check-label" data-help="停用後前台找不到這個品牌的頁面，折扣也不會顯示；商品要另外下架。"></label>
         </div>
     </div>

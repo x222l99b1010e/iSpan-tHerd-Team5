@@ -42,7 +42,8 @@ namespace tHerdBackend.Services.SUP
 					IsFeatured = b.IsFeatured,
 					IsActive = b.IsActive,
 					Discount = new BrandDiscountInfoDto { Rate = b.DiscountRate, StartDate = b.StartDate, EndDate = b.EndDate },
-					LayoutVersion = b.SupBrandLayoutConfigs.Where(l => l.IsActive).Select(l => l.LayoutVersion).FirstOrDefault()
+					LayoutVersion = b.SupBrandLayoutConfigs.Where(l => l.IsActive).Select(l => l.LayoutVersion).FirstOrDefault(),
+					PublishedCount = b.ProdProducts.Count(p => p.IsPublished)
 				})
 				.ToListAsync(ct);
 			return (total, filtered, rows);
@@ -143,7 +144,8 @@ namespace tHerdBackend.Services.SUP
 				SideImgId = brand.SideImgId,
 				SideImageUrl = brand.SideImg?.FileUrl,
 				IsFeatured = brand.IsFeatured,
-				IsActive = brand.IsActive
+				IsActive = brand.IsActive,
+				PublishedCount = await _db.ProdProducts.CountAsync(p => p.BrandId == id && p.IsPublished, ct)
 			};
 		}
 
