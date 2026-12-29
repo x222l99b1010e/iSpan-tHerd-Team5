@@ -77,6 +77,7 @@ import ArticleToc from '@/components/modules/cnt/ArticleToc.vue'
 import PaymentNotice from '@/components/modules/cnt/PaymentNotice.vue'
 import SectionHeading from '@/components/ui/SectionHeading.vue'
 import ShareLinks from '@/components/ui/ShareLinks.vue'
+import { useBackToList } from '@/composables/useBackToList'
 import { usePageTitle } from '@/composables/usePageTitle'
 import { useAuthStore } from '@/stores/auth'
 import { parseArticle } from '@/utils/articleContent'
@@ -115,12 +116,7 @@ watch(
 // 登入或登出後，能不能看全文會不一樣
 watch(() => auth.isAuthenticated, load)
 
-/** 從清單點進來的就回到原本的位置，保留分類、關鍵字與頁碼 */
-function backToList() {
-  const list = router.resolve({ name: 'cnt-articles' }).path
-  if (String(window.history.state?.back ?? '').split('?')[0] === list) router.back()
-  else router.push(list)
-}
+const backToList = useBackToList('cnt-articles')
 
 function hideBrokenImage({ target }) {
   if (target.tagName === 'IMG') target.style.display = 'none'
