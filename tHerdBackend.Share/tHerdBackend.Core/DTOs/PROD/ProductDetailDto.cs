@@ -47,6 +47,9 @@ namespace tHerdBackend.Core.DTOs.PROD
 		public decimal BillingPrice { get; set; }
 		public decimal ListPrice { get; set; }
 
+		/// <summary>品牌折扣後一件多少，結帳時才折；沒有折扣是 null</summary>
+		public decimal? DiscountedPrice { get; set; }
+
 		/// <summary>可以出貨的件數，不含已過期的批號</summary>
 		public int StockQty { get; set; }
 	}

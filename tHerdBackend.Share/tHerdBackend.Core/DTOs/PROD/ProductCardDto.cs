@@ -22,6 +22,12 @@ namespace tHerdBackend.Core.DTOs.PROD
 		/// <summary>劃掉的原價</summary>
 		public decimal ListPrice { get; set; }
 
+		/// <summary>進行中的品牌折扣，0.8 是 8 折；沒有折扣是 null</summary>
+		public decimal? BrandDiscountRate { get; set; }
+
+		/// <summary>品牌折扣後一件多少，結帳時才折；沒有折扣是 null</summary>
+		public decimal? DiscountedPrice { get; set; }
+
 		public decimal AvgRating { get; set; }
 		public int ReviewCount { get; set; }
 		public int FavoriteCount { get; set; }

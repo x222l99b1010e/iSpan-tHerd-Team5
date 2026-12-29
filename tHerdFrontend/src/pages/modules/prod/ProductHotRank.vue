@@ -21,6 +21,7 @@
           <div class="fs-5 fw-bold text-danger number">
             {{ formatPrice(item.billingPrice) }}<span v-if="item.isSoldOut" class="badge text-bg-secondary fs-6 ms-2">已售完</span>
           </div>
+          <BrandPriceNote :rate="item.brandDiscountRate" :price="item.discountedPrice" />
         </div>
       </li>
     </ol>
@@ -31,6 +32,7 @@
 import { onMounted, ref } from 'vue'
 import { errorText } from '@/api/http'
 import { searchProducts } from '@/api/modules/prod/products'
+import BrandPriceNote from '@/components/modules/prod/common/BrandPriceNote.vue'
 import { formatPrice, productImage, useDefaultImage } from '@/utils/productUtils'
 
 const TOP = 20

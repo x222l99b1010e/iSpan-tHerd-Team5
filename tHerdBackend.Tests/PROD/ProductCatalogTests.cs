@@ -55,6 +55,28 @@ namespace tHerdBackend.Tests.PROD
 			Assert.True((await CardAsync(main.ProductId)).IsSoldOut);
 		}
 
+		[Theory]
+		[InlineData(860, 0.8, 688)]
+		[InlineData(99, 0.85, 84)] // 84.15，和結帳一樣四捨五入到元
+		[InlineData(1, 0.9, null)] // 四捨五入後沒有比較便宜
+		[InlineData(860, null, null)]
+		public async Task 品牌折扣時標示折後價(int price, double? rate, int? discounted)
+		{
+			var sku = await MainSkuAsync(s =>
+			{
+				s.UnitPrice = price;
+				if (rate != null) TestData.Discount(s, (decimal)rate);
+			});
+			await _data.StockInAsync(sku.SkuId, 1);
+
+			var card = await CardAsync(sku.ProductId);
+			await using var scope = database.NewScope();
+			var detail = (await scope.Get<IProductCatalogRepository>().GetDetailAsync(sku.ProductId))!;
+
+			Assert.Equal((price, (decimal?)rate, (decimal?)discounted), (card.BillingPrice, card.BrandDiscountRate, card.DiscountedPrice));
+			Assert.Equal(((decimal?)rate, (decimal?)discounted), (detail.BrandDiscountRate, Assert.Single(detail.Skus).DiscountedPrice));
+		}
+
 		[Fact]
 		public async Task 篩選欄只列有上架商品的品牌()
 		{
