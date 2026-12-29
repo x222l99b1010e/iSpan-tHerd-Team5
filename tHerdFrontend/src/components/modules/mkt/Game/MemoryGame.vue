@@ -284,11 +284,11 @@ function cover(card) {
   font-weight: 700;
   background: linear-gradient(
     120deg,
-    rgb(0, 90, 110) 0%,
-    rgb(0, 135, 150) 30%,
-    rgb(0, 180, 190) 45%,
-    var(--main-color) 60%,
-    rgb(0, 90, 110) 100%
+    rgb(0, 58, 72) 0%,
+    rgb(0, 96, 113) 30%,
+    var(--main-color) 45%,
+    rgb(0, 90, 106) 60%,
+    rgb(0, 58, 72) 100%
   );
   background-size: 300% 300%;
   background-clip: text;

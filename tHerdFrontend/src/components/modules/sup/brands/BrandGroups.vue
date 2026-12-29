@@ -92,10 +92,9 @@ const shown = computed(() =>
   padding: 2px 6px;
   font-size: 0.75rem;
   font-weight: 700;
-  color: var(--main-color);
+  color: #fff;
   white-space: nowrap;
-  background: rgba(0, 147, 171, 0.1);
-  border: 1px solid var(--main-color);
+  background: var(--main-color);
   border-radius: var(--radius-sm);
 }
 </style>

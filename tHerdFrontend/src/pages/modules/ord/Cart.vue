@@ -504,8 +504,7 @@ onMounted(() => {
   min-width: 96px;
 }
 .disabled-item {
-  opacity: 0.75;
-  background: var(--pale);
+  background: #e6edef;
 }
 .disabled-item img {
   opacity: 0.6;

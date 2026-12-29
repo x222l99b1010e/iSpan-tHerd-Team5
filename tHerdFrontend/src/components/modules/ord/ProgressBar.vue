@@ -1,8 +1,10 @@
-<!-- 離門檻還有多少的進度條 -->
+<!-- 離門檻還有多少的進度條。數字放在外面，進度條填到哪裡都看得清楚 -->
 <template>
-  <div class="progress-track" role="progressbar" :aria-valuenow="percent" aria-valuemin="0" aria-valuemax="100">
-    <div class="progress-fill" :class="color" :style="{ width: `${percent}%` }"></div>
-    <span class="progress-text">{{ percent }}%</span>
+  <div class="d-flex align-items-center gap-2">
+    <div class="progress-track" role="progressbar" :aria-label="label" :aria-valuenow="percent" aria-valuemin="0" aria-valuemax="100">
+      <div class="progress-fill" :class="color" :style="{ width: `${percent}%` }"></div>
+    </div>
+    <span class="progress-text number" aria-hidden="true">{{ percent }}%</span>
   </div>
 </template>
 
@@ -13,6 +15,7 @@ const props = defineProps({
   value: { type: Number, required: true },
   max: { type: Number, required: true },
   color: { type: String, default: 'teal' },
+  label: { type: String, default: '離門檻的進度' },
 })
 
 // 無條件捨去，還沒到門檻時不會顯示 100%
@@ -23,8 +26,8 @@ const percent = computed(() =>
 
 <style scoped>
 .progress-track {
-  position: relative;
-  height: 22px;
+  flex: 1;
+  height: 16px;
   background: rgba(0, 0, 0, 0.08);
   border-radius: var(--radius);
   overflow: hidden;
@@ -41,13 +44,10 @@ const percent = computed(() =>
   background: linear-gradient(90deg, #ffc107, #ff9800);
 }
 .progress-text {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.75rem;
+  min-width: 2.6rem;
+  font-size: 0.95rem;
   font-weight: 700;
+  text-align: right;
   color: var(--bs-body-color);
 }
 </style>

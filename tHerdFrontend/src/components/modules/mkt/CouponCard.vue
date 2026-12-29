@@ -54,7 +54,10 @@ const COLORS = [
   [/中秋|專屬/, 'rgb(123, 92, 168)'],
   [/限時|活動/, 'rgb(27, 42, 73)'],
 ]
+// 不能用的券整張是灰的，文字照樣看得清楚
+const DIMMED = { back: '#5c696c', text: 'white' }
 const color = computed(() => {
+  if (props.dimmed) return DIMMED
   const [, back = 'rgb(0, 112, 131)', text = 'white'] = COLORS.find(([words]) => words.test(props.coupon.couponName)) ?? []
   return { back, text }
 })
@@ -70,8 +73,7 @@ const color = computed(() => {
 }
 
 .ticket-coupon.received {
-  opacity: 0.6;
-  filter: grayscale(0.6);
+  background: #e6edef;
 }
 
 .ticket-info {

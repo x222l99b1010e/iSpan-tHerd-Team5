@@ -17,7 +17,7 @@
         {{ rank.year }} 年已消費 <strong>{{ formatPrice(rank.spent) }}</strong>，<template v-if="next">再消費 <strong>{{ formatPrice(next.upgradeAmount - rank.spent) }}</strong> 就升級為{{ next.name }}</template>
         <template v-else>已經是最高等級</template>
       </p>
-      <ProgressBar v-if="next" class="mb-2" :value="rank.spent" :max="next.upgradeAmount" aria-label="離下一個等級的進度" />
+      <ProgressBar v-if="next" class="mb-2" :value="rank.spent" :max="next.upgradeAmount" label="離下一個等級的進度" />
       <p v-if="keepText" class="mb-2">{{ keepText }}</p>
 
       <table class="table align-middle mt-3 mb-2">

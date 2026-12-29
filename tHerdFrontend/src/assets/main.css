@@ -13,7 +13,7 @@
   --hair: #cfe0e3;
   --pale: #f1f7f8;
 
-  --title-gradient: linear-gradient(100deg, rgb(0, 134, 153), var(--main-color-dark) 55%, #11806a);
+  --title-gradient: linear-gradient(100deg, var(--main-color), var(--main-color-dark) 55%, #0f7462);
   --cell-gradient: linear-gradient(145deg, #fff 35%, #e6f5f6);
   --bar-gradient: linear-gradient(120deg, var(--ink), var(--main-color-dark) 50%, #0f6f62);
   --panel-gradient:
@@ -301,6 +301,20 @@ body::before {
   cursor: not-allowed;
 }
 
+/* 用鍵盤移到按鈕時的外框：外圈深色、內圈白色，淺底和深底都看得到 */
+.btn:focus-visible,
+.btn-check:focus-visible + .btn,
+.arrow-button:focus-visible {
+  outline: 3px solid var(--main-color-dark);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px #fff;
+}
+.deep-panel .btn:focus-visible,
+.deep-bar .btn:focus-visible {
+  outline-color: #fff;
+  box-shadow: 0 0 0 2px var(--ink);
+}
+
 /* 整張卡片都可以點的按鈕：移動或縮放會讓可以點的範圍縮回按鈕本身 */
 .btn.stretched-link:hover,
 .btn.stretched-link:active {
@@ -354,6 +368,8 @@ body::before {
   --bs-btn-color: var(--ink);
   --bs-btn-hover-color: var(--ink);
   --bs-btn-active-color: var(--ink);
+  --bs-btn-disabled-color: var(--ink);
+  --bs-btn-disabled-opacity: 0.85;
   font-weight: 700;
   background: linear-gradient(135deg, #b8edf3, var(--glow));
 }
@@ -381,7 +397,7 @@ body::before {
   width: 40px;
   height: 40px;
   color: #fff;
-  background: linear-gradient(135deg, rgb(0, 134, 153), var(--main-color-dark));
+  background: linear-gradient(135deg, rgb(0, 124, 143), var(--main-color-dark));
   border: 0;
   border-radius: var(--radius);
   box-shadow: 0 2px 8px rgba(3, 52, 62, 0.22);

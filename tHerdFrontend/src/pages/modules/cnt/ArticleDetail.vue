@@ -178,7 +178,8 @@ function hideBrokenImage({ target }) {
   border-radius: var(--radius-sm);
 }
 a.tag:hover {
-  background-color: #b6e4d4;
+  background-color: #c6ecdf;
+  text-decoration: underline;
 }
 span.tag {
   background-color: #eef1f0;
