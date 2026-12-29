@@ -49,7 +49,7 @@ namespace tHerdBackend.Services.USER
 		private UserFacingException WrongPassword()
 		{
 			var lockout = _users.Options.Lockout;
-			return new($"信箱或密碼不正確。連續輸錯 {lockout.MaxFailedAccessAttempts} 次會鎖住 {lockout.DefaultLockoutTimeSpan.TotalMinutes:0} 分鐘，忘記的話可以重設密碼");
+			return new($"電子郵件或密碼不正確。連續輸錯 {lockout.MaxFailedAccessAttempts} 次會鎖住 {lockout.DefaultLockoutTimeSpan.TotalMinutes:0} 分鐘，忘記的話可以重設密碼");
 		}
 
 		private static void EnsureActive(ApplicationUser user)
@@ -65,7 +65,7 @@ namespace tHerdBackend.Services.USER
 			{
 				var email = info.Principal.FindFirstValue(ClaimTypes.Email);
 				var isVerified = string.Equals(info.Principal.FindFirstValue("email_verified"), "true", StringComparison.OrdinalIgnoreCase);
-				if (string.IsNullOrWhiteSpace(email) || !isVerified) throw new UserFacingException("Google 沒有確認過這個帳號的信箱，請改用信箱與密碼登入");
+				if (string.IsNullOrWhiteSpace(email) || !isVerified) throw new UserFacingException("Google 沒有確認過這個帳號的電子郵件，請改用電子郵件與密碼登入");
 
 				user = await _users.FindByEmailAsync(email);
 				if (user == null)
@@ -75,7 +75,7 @@ namespace tHerdBackend.Services.USER
 				else
 				{
 					EnsureActive(user);
-					if (RoleNames.IsStaff(await _users.GetRolesAsync(user))) throw new UserFacingException("員工帳號請用信箱與密碼登入");
+					if (RoleNames.IsStaff(await _users.GetRolesAsync(user))) throw new UserFacingException("員工帳號請用電子郵件與密碼登入");
 					await TakeOverUnconfirmedAsync(user);
 				}
 				AccountEditor.Ensure(await _users.AddLoginAsync(user, info));
@@ -95,20 +95,22 @@ namespace tHerdBackend.Services.USER
 		/// <summary>用轉址代碼換回帳號，代碼用一次就失效</summary>
 		public async Task<(ApplicationUser user, bool remember)> RedeemExternalAsync(string? code)
 		{
-			var ticket = await _tickets.FindAsync(OneTimeTickets.External, code) ?? throw new UserFacingException("登入逾時，請重新登入");
-			await _tickets.RemoveAsync(OneTimeTickets.External, code!);
+			var ticket = await _tickets.TakeAsync(OneTimeTickets.External, code) ?? throw new UserFacingException("登入逾時，請重新登入");
 			return (await FindAsync(ticket.UserId), ticket.RememberMe);
 		}
 
 		/// <summary>兩步驟登入的第二步</summary>
 		public async Task<(ApplicationUser user, bool remember)> CheckTwoFactorAsync(string? ticketCode, string? code)
 		{
-			var ticket = await _tickets.FindAsync(OneTimeTickets.TwoFactor, ticketCode) ?? throw new UserFacingException("輸入驗證碼的時間超過 5 分鐘，請重新登入");
+			var ticket = await _tickets.FindAsync(OneTimeTickets.TwoFactor, ticketCode) ?? throw TwoFactorExpired();
 			var user = await FindAsync(ticket.UserId);
 			await _twoFactor.RequireCodeAsync(user, code);
-			await _tickets.RemoveAsync(OneTimeTickets.TwoFactor, ticketCode!);
+			// 輸錯可以再試，所以驗證碼正確才作廢
+			_ = await _tickets.TakeAsync(OneTimeTickets.TwoFactor, ticketCode) ?? throw TwoFactorExpired();
 			return (user, ticket.RememberMe);
 		}
+
+		private static UserFacingException TwoFactorExpired() => new("輸入驗證碼的時間超過 5 分鐘，請重新登入");
 
 		private async Task<ApplicationUser> FindAsync(string userId)
 		{

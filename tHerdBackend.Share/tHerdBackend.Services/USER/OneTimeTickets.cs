@@ -18,6 +18,7 @@ namespace tHerdBackend.Services.USER
 		public sealed record Ticket(string UserId, bool RememberMe);
 
 		private readonly IDistributedCache _cache;
+		private readonly SemaphoreSlim _taking = new(1, 1);
 
 		public OneTimeTickets(IDistributedCache cache) => _cache = cache;
 
@@ -35,7 +36,21 @@ namespace tHerdBackend.Services.USER
 			return json == null ? null : JsonSerializer.Deserialize<Ticket>(json);
 		}
 
-		public Task RemoveAsync(Kind kind, string code) => _cache.RemoveAsync(Key(kind, code));
+		/// <summary>取出並作廢。同一個代碼同時送來兩次，只有一次拿得到</summary>
+		public async Task<Ticket?> TakeAsync(Kind kind, string? code)
+		{
+			await _taking.WaitAsync();
+			try
+			{
+				var ticket = await FindAsync(kind, code);
+				if (ticket != null) await _cache.RemoveAsync(Key(kind, code!));
+				return ticket;
+			}
+			finally
+			{
+				_taking.Release();
+			}
+		}
 
 		private static string Key(Kind kind, string code) => $"ticket:{kind.Name}:{code}";
 	}

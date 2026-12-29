@@ -2,6 +2,8 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
 using tHerdBackend.Core.DTOs.USER;
 using tHerdBackend.Core.Exceptions;
+using tHerdBackend.Infra.DBSetting;
+using tHerdBackend.Infra.Models;
 
 namespace tHerdBackend.Services.USER
 {
@@ -11,12 +13,14 @@ namespace tHerdBackend.Services.USER
 		private const string Issuer = "tHerd";
 		private const int RecoveryCodeCount = 10;
 
+		private readonly ApplicationDbContext _app;
 		private readonly UserManager<ApplicationUser> _users;
 		private readonly LockoutGuard _guard;
 		private readonly ILogger<TwoFactorService> _logger;
 
-		public TwoFactorService(UserManager<ApplicationUser> users, LockoutGuard guard, ILogger<TwoFactorService> logger)
+		public TwoFactorService(ApplicationDbContext app, UserManager<ApplicationUser> users, LockoutGuard guard, ILogger<TwoFactorService> logger)
 		{
+			_app = app;
 			_users = users;
 			_guard = guard;
 			_logger = logger;
@@ -50,9 +54,14 @@ namespace tHerdBackend.Services.USER
 			if (user.TwoFactorEnabled) throw new UserFacingException("兩步驟驗證已經啟用");
 			await _guard.RequireAsync(user, () => IsAuthenticatorCodeAsync(user, Clean(code)), "驗證碼不正確。請確認手機的時間是自動設定，再輸入目前顯示的 6 位數字");
 
-			AccountEditor.Ensure(await _users.SetTwoFactorEnabledAsync(user, true));
+			// 沒有復原碼就不能算啟用，手機遺失時會登不進來
+			var recoveryCodes = await _app.InTransactionAsync(async () =>
+			{
+				AccountEditor.Ensure(await _users.SetTwoFactorEnabledAsync(user, true));
+				return (await _users.GenerateNewTwoFactorRecoveryCodesAsync(user, RecoveryCodeCount))!.ToList();
+			});
 			_logger.LogInformation("帳號 {UserNumberId} 啟用兩步驟驗證", user.UserNumberId);
-			return (await _users.GenerateNewTwoFactorRecoveryCodesAsync(user, RecoveryCodeCount))!.ToList();
+			return recoveryCodes;
 		}
 
 		public async Task DisableAsync(ApplicationUser user, string? code)

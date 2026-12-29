@@ -13,6 +13,8 @@ namespace tHerdBackend.Services.USER
 	public class AccountMailer
 	{
 		private static readonly TimeSpan Interval = TimeSpan.FromMinutes(1);
+
+		/// <summary>前台登入、註冊、忘記密碼三頁的說明有寫這個次數，要一起改</summary>
 		private const int MaxPerHour = 5;
 
 		private readonly IEmailSender _email;
@@ -43,8 +45,9 @@ namespace tHerdBackend.Services.USER
 				"<p>如果不是您提出的要求，請馬上更改密碼，並聯絡客服。</p>");
 		}
 
+		// 信箱還沒驗證時，姓名是註冊的人隨便填的，可能拿來寄廣告給別人，信裡不帶
 		private static string Greeting(ApplicationUser user, string message)
-			=> $"<p>{WebUtility.HtmlEncode($"{user.LastName}{user.FirstName}")} 您好：</p><p>{WebUtility.HtmlEncode(message)}</p>";
+			=> $"<p>{(user.EmailConfirmed ? WebUtility.HtmlEncode($"{user.LastName}{user.FirstName} ") : "")}您好：</p><p>{WebUtility.HtmlEncode(message)}</p>";
 
 		private sealed class Quota
 		{
