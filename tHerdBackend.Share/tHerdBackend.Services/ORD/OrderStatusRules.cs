@@ -80,7 +80,7 @@ namespace tHerdBackend.Services.ORD
 			if (now.IsCancelled) return "訂單已經取消，不能再改";
 			return to switch
 			{
-				OrderStatuses.Cancelled when !now.IsBeforeShipment && !now.IsReturned => "商品已經出貨，等配送狀態改成退回之後才能取消",
+				OrderStatuses.Cancelled when !now.IsBeforeShipment && !now.IsReturned => "商品已經出貨，等配送狀態改成已退回之後才能取消",
 				OrderStatuses.Completed when !now.IsPaid => "還沒付款或已經退款，不能改成已完成",
 				OrderStatuses.Completed when !now.IsDelivered => "商品還沒送達，不能改成已完成",
 				OrderStatuses.Returning when now.IsBeforeShipment => "商品還沒出貨，不用退貨，請直接取消訂單",
