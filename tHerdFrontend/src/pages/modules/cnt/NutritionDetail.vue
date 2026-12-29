@@ -19,7 +19,7 @@
         </p>
         <p v-if="food.aliasName" class="mb-1">別名：{{ food.aliasName }}</p>
         <p v-if="food.description" class="mb-0">{{ food.description }}</p>
-        <p class="small text-muted mt-3 mb-0">數值以每 100 公克計算。「無資料」代表沒有這項檢驗數據，和 0 不同；含量是 0 的營養素不列出。</p>
+        <p class="small text-muted mt-3 mb-0">數值以每 100 公克計算。「無資料」代表沒有這項檢驗數據，和 0 不同；含量是 0 的營養素平常不列出，搜尋時會列出。</p>
       </section>
 
       <section class="panel p-4 mb-4">
@@ -34,7 +34,7 @@
               <option :value="5">前 5 項</option>
               <option :value="10">前 10 項</option>
             </select>
-            <button type="button" class="btn btn-sm btn-outline-primary" :disabled="!chartOption" @click="exportPng"><i class="bi bi-download"></i> 匯出 PNG</button>
+            <button type="button" class="btn btn-sm btn-outline-primary" :disabled="exporting || !chartOption" @click="exportPng"><i class="bi bi-download"></i> 匯出圖片</button>
           </div>
         </div>
         <EChart v-if="chartOption" :option="chartOption" :label="chartTitle" />
@@ -54,7 +54,7 @@
           </button>
         </div>
         <p v-if="!groups.length" class="text-center text-muted py-4 mb-0">找不到符合的營養素</p>
-        <NutrientGroup v-for="(group, i) in groups" :key="group.name" :name="group.name" :note="`${group.items.length} 項`" :index="i" :open="isOpen(group.name)" @toggle="toggle(group.name)">
+        <NutrientGroup v-for="group in groups" :key="group.name" :name="group.name" :note="`${group.items.length} 項`" :index="categories.indexOf(group.name)" :open="isOpen(group.name)" @toggle="toggle(group.name)">
           <div v-for="nutrient in group.items" :key="nutrient.analyteId" class="item">
             <span>{{ nutrient.name }}</span>
             <strong class="ms-auto text-nowrap" :class="{ 'fw-normal text-muted': nutrient.value === null }">{{ formatAmount(nutrient.value, nutrient.unit) }}</strong>
@@ -125,8 +125,11 @@ const canShowRadar = computed(() => topNutrients.value.length >= COMPARISON_CHAR
 const shownChart = computed(() => (canShowRadar.value ? chartType.value : 'bar'))
 const chartOption = computed(() => (topNutrients.value.length ? topNutrientsOption(shownChart.value, topNutrients.value) : null))
 const chartTitle = computed(() => `${food.value.name}：每 100 公克含量最多的 ${topNutrients.value.length} 項營養素`)
+
+const exporting = ref(false)
 async function exportPng() {
   const { name, nameEn } = food.value
+  exporting.value = true
   try {
     const image = await chartsToPng({
       title: name,
@@ -136,10 +139,14 @@ async function exportPng() {
     downloadBlob(image, `${name}_營養成分.png`)
   } catch {
     showError('圖片匯出失敗，請再試一次')
+  } finally {
+    exporting.value = false
   }
 }
 
 // ---- 分類清單 ----
+/** 全部的分類，決定顏色；用篩選後的順序，搜尋時同一類會變色 */
+const categories = computed(() => [...new Set(food.value.nutrients.map((nutrient) => nutrient.category))])
 const keyword = ref('')
 const sort = ref('desc')
 
@@ -157,7 +164,7 @@ function sortNutrients(items) {
 
 const groups = computed(() => {
   const text = keyword.value.toLowerCase()
-  const shown = food.value.nutrients.filter((nutrient) => nutrient.value !== 0 && `${nutrient.name} ${nutrient.category}`.toLowerCase().includes(text))
+  const shown = food.value.nutrients.filter((nutrient) => (text || nutrient.value !== 0) && `${nutrient.name} ${nutrient.category}`.toLowerCase().includes(text))
   return Array.from(groupBy(shown, (nutrient) => nutrient.category), ([name, items]) => ({ name, items: sortNutrients(items) }))
 })
 const { opened, isOpen, allOpen, toggle, toggleAll } = useOpenGroups(

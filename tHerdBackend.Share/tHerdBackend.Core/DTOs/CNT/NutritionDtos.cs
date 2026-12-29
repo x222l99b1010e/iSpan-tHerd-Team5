@@ -12,7 +12,7 @@ namespace tHerdBackend.Core.DTOs.CNT
 		public string? Keyword { get; set; }
 		public int? CategoryId { get; set; }
 
-		/// <summary>name（預設）、newest、category、match（名稱最符合關鍵字的在前面）</summary>
+		/// <summary>name（預設）、category、match（名稱最符合關鍵字的在前面）</summary>
 		public string? Sort { get; set; }
 
 		/// <summary>指定營養素時改用它的含量由高到低排，並且一起帶出含量</summary>

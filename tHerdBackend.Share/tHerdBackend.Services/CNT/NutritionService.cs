@@ -54,7 +54,6 @@ namespace tHerdBackend.Services.CNT
 					// 換成同一個單位再比；沒有填單位的用營養素的預設單位
 					.Max(m => m.ValuePer100g * ((m.Unit == null || m.Unit == "" ? m.Analyte.DefaultUnit : m.Unit) == "g" ? 1_000_000m
 						: (m.Unit == null || m.Unit == "" ? m.Analyte.DefaultUnit : m.Unit) == "mg" ? 1_000m : 1m))).ThenBy(s => s.SampleName),
-				"newest" => foods.OrderByDescending(s => s.CreatedDate),
 				"category" => foods.OrderBy(s => s.CategoryId).ThenBy(s => s.SampleName),
 				"match" when keyword != "" => foods.OrderByDescending(s => s.SampleName == keyword).ThenByDescending(s => s.SampleName.StartsWith(keyword)).ThenBy(s => s.SampleName),
 				_ => foods.OrderBy(s => s.SampleName)

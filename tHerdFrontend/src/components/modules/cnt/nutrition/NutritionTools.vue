@@ -44,19 +44,17 @@ const EXAMPLE = {
 
 // 數字與範例都是附帶的，讀不到就不顯示
 const counts = ref(null)
-Promise.all([searchFoods({ pageSize: 1 }), getAnalytes()]).then(
-  ([foods, analytes]) => (counts.value = { foods: foods.totalCount, analytes: analytes.length }),
-  () => {},
-)
+Promise.all([searchFoods({ pageSize: 1 }), getAnalytes()])
+  .then(([foods, analytes]) => (counts.value = { foods: foods.totalCount, analytes: analytes.length }))
+  .catch(() => {})
 
 const example = ref(null)
-compareFoods(FOOD_IDS, [PROTEIN_ID]).then(
-  ({ foods, analytes: [protein] }) => {
+compareFoods(FOOD_IDS, [PROTEIN_ID])
+  .then(({ foods, analytes: [protein] }) => {
     const rows = foods.map((food, i) => ({ ...food, value: protein.values[i] })).filter((food) => food.value > 0)
     if (rows.length) example.value = { foods: rows.sort((a, b) => b.value - a.value), unit: protein.unit }
-  },
-  () => {},
-)
+  })
+  .catch(() => {})
 </script>
 
 <style scoped>
