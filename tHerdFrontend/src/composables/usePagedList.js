@@ -1,5 +1,5 @@
 import { ref } from 'vue'
-import { http } from '@/api/http'
+import { http, errorText as messageOf } from '@/api/http'
 
 /**
  * 由後端分頁的清單
@@ -21,7 +21,7 @@ export function usePagedList(url, params = () => ({}), failText = '讀取失敗'
       const { data } = await http.get(typeof url === 'function' ? url() : url, { params: { ...params(), page } })
       if (current === latest) paged.value = data.data
     } catch (err) {
-      if (current === latest) errorText.value = err.response?.data?.message || `${failText}，請稍後再試`
+      if (current === latest) errorText.value = messageOf(err, `${failText}，請稍後再試`)
     } finally {
       if (current === latest) loading.value = false
     }

@@ -111,7 +111,7 @@
 
 <script setup>
 import { reactive, ref } from 'vue'
-import { http } from '@/api/http'
+import { http, errorText } from '@/api/http'
 import { useModal } from '@/composables/useModal'
 import { formatDate } from '@/utils/dateFormat'
 import { success } from '@/utils/sweetalert'
@@ -148,7 +148,7 @@ async function open(orderId) {
     picks.value = Object.fromEntries(loaded.items.map((item) => [item.orderItemId, { checked: false, qty: item.maxQty }]))
     form.value = loaded
   } catch (err) {
-    if (openedId === orderId) loadError.value = err.response?.data?.message || '讀取訂單失敗，請稍後再試'
+    if (openedId === orderId) loadError.value = errorText(err, '讀取訂單失敗，請稍後再試')
   }
 }
 defineExpose({ open })
@@ -186,7 +186,7 @@ async function submit() {
     emit('created')
     success(`申請單號 ${data.data}，審核結果會顯示在「退換貨申請」`, '已送出申請')
   } catch (err) {
-    submitError.value = err.response?.data?.message || '送出失敗，請稍後再試'
+    submitError.value = errorText(err, '送出失敗，請稍後再試')
   } finally {
     sending.value = false
   }

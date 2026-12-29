@@ -93,7 +93,7 @@
 
 <script setup>
 import { computed, ref } from 'vue'
-import { http } from '@/api/http'
+import { http, errorText as messageOf } from '@/api/http'
 import { useModal } from '@/composables/useModal'
 import OrderStatusTag from '@/components/modules/ord/OrderStatusTag.vue'
 import { formatDateTime } from '@/utils/dateFormat'
@@ -113,7 +113,7 @@ async function open(orderId) {
     const { data } = await http.get(`/ord/orders/${orderId}`)
     if (openedId === orderId) order.value = data.data
   } catch (err) {
-    if (openedId === orderId) errorText.value = err.response?.data?.message || '讀取訂單失敗，請稍後再試'
+    if (openedId === orderId) errorText.value = messageOf(err, '讀取訂單失敗，請稍後再試')
   }
 }
 defineExpose({ open })

@@ -51,7 +51,7 @@
 
 <script setup>
 import { nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
-import { http } from '@/api/http'
+import { http, errorText as messageOf } from '@/api/http'
 import CouponCard from '@/components/modules/mkt/CouponCard.vue'
 import { useCouponClaim } from '@/composables/useCouponClaim'
 import GameCard from './GameCard.vue'
@@ -111,7 +111,7 @@ async function send(request, fallback, retryLabel, action) {
   } catch (err) {
     console.error(fallback, err)
     if (isLeft) return
-    errorText.value = err.response?.data?.message || fallback
+    errorText.value = messageOf(err, fallback)
     retryText.value = retryLabel
     retryAction = action
     phase.value = 'error'

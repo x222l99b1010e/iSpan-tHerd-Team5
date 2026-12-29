@@ -318,7 +318,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { http } from '@/api/http'
+import { http, errorText as messageOf } from '@/api/http'
 import CouponHint from '@/components/modules/ord/CouponHint.vue'
 import ProgressBar from '@/components/modules/ord/ProgressBar.vue'
 import { useCartStore } from '@/composables/modules/prod/cartStore'
@@ -355,7 +355,6 @@ const locked = computed(() => busy.value || checkingOut.value)
 const couponHint = computed(() => amount.value.betterCoupon ?? amount.value.nextCoupon)
 
 const maxQty = (item) => Math.min(MAX_QTY, item.stockQty)
-const messageOf = (err, fallback) => err.response?.data?.message || fallback
 const memberId = () => auth.user?.id
 
 // 金額一律用後端算好的，和結帳是同一支計算。只有真的折到的券會留著，結帳時才帶出去
