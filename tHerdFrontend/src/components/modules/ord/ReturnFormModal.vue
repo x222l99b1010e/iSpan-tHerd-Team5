@@ -114,7 +114,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { http, errorText } from '@/api/http'
 import { useModal } from '@/composables/useModal'
 import { formatDate } from '@/utils/dateFormat'
-import { success } from '@/utils/sweetalert'
+import { errorToast, success } from '@/utils/sweetalert'
 
 const NOTE_MAX = 500
 const TYPE_HINTS = {
@@ -180,18 +180,22 @@ async function submit() {
   submitError.value = findProblem(items)
   if (submitError.value) return
 
+  // 等回應時可能關掉視窗，改開另一張訂單
+  const orderId = openedId
   sending.value = true
   try {
     const { data } = await http.post('/ord/orders/returns', {
       ...fields,
-      orderId: form.value.orderId,
+      orderId,
       items: items.map((item) => ({ orderItemId: item.orderItemId, qty: item.picked })),
     })
-    hide()
+    if (openedId === orderId) hide()
     emit('created')
     success(`申請單號 ${data.data}，審核結果會顯示在「退換貨申請」`, '已送出申請')
   } catch (err) {
-    submitError.value = errorText(err, '送出失敗，請稍後再試')
+    const message = errorText(err, '送出失敗，請稍後再試')
+    if (openedId === orderId) submitError.value = message
+    else errorToast(`剛才的退換貨申請沒有送出：${message}`)
   } finally {
     sending.value = false
   }
