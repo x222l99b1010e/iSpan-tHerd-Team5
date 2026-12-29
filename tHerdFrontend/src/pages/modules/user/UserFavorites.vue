@@ -1,5 +1,5 @@
 <template>
-  <AccountLayout title="我的最愛">
+  <AccountLayout title="我的收藏">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
       <h2 class="h4 fw-bold mb-0">已收藏的商品</h2>
       <form class="input-group search" role="search" @submit.prevent="go({ q: keyword })">

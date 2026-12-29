@@ -1,11 +1,11 @@
-<!-- 首頁的熱銷商品，只放前幾名 -->
+<!-- 首頁的暢銷商品，只放前幾名 -->
 <template>
   <section class="py-5">
     <div class="container">
-      <SectionHeading title="熱銷產品">
+      <SectionHeading title="暢銷排行">
         <router-link :to="{ name: 'product-hot-rank' }" class="btn btn-sm btn-outline-primary">查看全部</router-link>
       </SectionHeading>
-      <ProductList :products="products" :loading="loading" :error-text="failText" empty-text="目前沒有熱銷商品" @retry="load" />
+      <ProductList :products="products" :loading="loading" :error-text="failText" empty-text="目前沒有暢銷商品" @retry="load" />
     </div>
   </section>
 </template>
@@ -29,7 +29,7 @@ async function load() {
   try {
     products.value = (await searchProducts({ hot: true, pageSize: COUNT })).items
   } catch (err) {
-    failText.value = errorText(err, '讀不到熱銷商品，請稍後再試')
+    failText.value = errorText(err, '讀不到暢銷商品，請稍後再試')
   } finally {
     loading.value = false
   }

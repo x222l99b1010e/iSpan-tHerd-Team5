@@ -19,7 +19,7 @@ const GROUPS = [
       { name: 'userme', text: '儀表板' },
       { name: 'orders', text: '訂單' },
       { name: 'account', text: '帳號資訊' },
-      { name: 'user-favorites', text: '我的最愛' },
+      { name: 'user-favorites', text: '我的收藏' },
     ],
   },
   { title: '獎勵', links: [{ name: 'rewards', text: '我的優惠券' }] },

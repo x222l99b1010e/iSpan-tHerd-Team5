@@ -33,7 +33,7 @@
                   :busy="busy"
                   :adding="adding"
                   @add-to-cart="(qty) => addToCart(sku.skuId, cartName, qty)"
-                  @favorite="react(setFavorite, 'isFavorited', ['已加入我的最愛', '已取消收藏'])"
+                  @favorite="react(setFavorite, 'isFavorited', ['已加入我的收藏', '已取消收藏'])"
                   @like="react(setLike, 'isLiked', ['已按讚', '已收回讚'])"
                 />
               </div>
