@@ -1,7 +1,7 @@
 <!-- 一種食材的營養成分 -->
 <template>
   <div>
-    <router-link :to="{ name: 'cnt-nutrition' }" class="btn btn-sm btn-outline-primary mb-3"><i class="bi bi-arrow-left"></i> 查詢其他食材</router-link>
+    <button type="button" class="btn btn-sm btn-outline-primary mb-3" @click="backToList"><i class="bi bi-arrow-left"></i> 查詢其他食材</button>
 
     <div v-if="errorMessage" class="text-center py-5">
       <p class="fs-5">{{ errorMessage }}</p>
@@ -26,7 +26,7 @@
         <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
           <h2 class="h4 main-color-green-text mb-0">含量最多的營養素</h2>
           <div class="d-flex flex-wrap gap-2 ms-md-auto">
-            <select v-model="chartType" class="form-select form-select-sm w-auto" aria-label="圖表類型">
+            <select v-if="canShowRadar" v-model="chartType" class="form-select form-select-sm w-auto" aria-label="圖表類型">
               <option value="bar">長條圖</option>
               <option value="radar">雷達圖</option>
             </select>
@@ -49,7 +49,7 @@
           <select v-model="sort" class="form-select form-select-sm w-auto" aria-label="排序">
             <option v-for="(text, value) in SORTS" :key="value" :value="value">{{ text }}</option>
           </select>
-          <button type="button" class="btn btn-sm btn-outline-primary" @click="toggleAll">
+          <button type="button" class="btn btn-sm btn-outline-primary" :disabled="keyword !== ''" @click="toggleAll">
             <i class="bi" :class="allOpen ? 'bi-arrows-collapse' : 'bi-arrows-expand'"></i> {{ allOpen ? '全部收合' : '全部展開' }}
           </button>
         </div>
@@ -71,11 +71,13 @@ import { errorText } from '@/api/http'
 import { getFood } from '@/api/modules/cnt/nutrition'
 import NutrientGroup from '@/components/modules/cnt/nutrition/NutrientGroup.vue'
 import EChart from '@/components/ui/EChart.vue'
+import { useOpenGroups } from '@/composables/modules/cnt/useOpenGroups'
+import { useBackToList } from '@/composables/useBackToList'
 import { usePageTitle } from '@/composables/usePageTitle'
 import { chartsToPng } from '@/utils/chartImage'
 import { downloadBlob } from '@/utils/download'
 import { formatAmount, groupBy, toGrams } from '@/utils/nutrition'
-import { topNutrientsOption } from '@/utils/nutritionCharts'
+import { COMPARISON_CHARTS, topNutrientsOption } from '@/utils/nutritionCharts'
 import { error as showError } from '@/utils/sweetalert'
 
 const SORTS = { desc: '含量由高到低', asc: '含量由低到高', none: '依名稱' }
@@ -83,6 +85,8 @@ const SORTS = { desc: '含量由高到低', asc: '含量由低到高', none: '�
 const NOT_NUTRIENTS = ['水分', '灰分']
 
 const props = defineProps({ id: { type: Number, required: true } })
+
+const backToList = useBackToList('cnt-nutrition')
 
 const food = ref(null)
 const errorMessage = ref('')
@@ -96,7 +100,7 @@ async function load() {
     const found = await getFood(id)
     if (id !== props.id) return
     food.value = found
-    openGroups.value = found.nutrients.slice(0, 1).map((nutrient) => nutrient.category)
+    opened.value = found.nutrients.slice(0, 1).map((nutrient) => nutrient.category)
   } catch (error) {
     if (id !== props.id) return
     errorMessage.value = errorText(error, '營養成分讀取失敗，請稍後再試')
@@ -116,7 +120,10 @@ const topNutrients = computed(() =>
     .sort((a, b) => b.grams - a.grams)
     .slice(0, topCount.value),
 )
-const chartOption = computed(() => (topNutrients.value.length ? topNutrientsOption(chartType.value, topNutrients.value) : null))
+/** 項目太少時雷達圖只是一個點或一條線 */
+const canShowRadar = computed(() => topNutrients.value.length >= COMPARISON_CHARTS.radar.minAnalytes)
+const shownChart = computed(() => (canShowRadar.value ? chartType.value : 'bar'))
+const chartOption = computed(() => (topNutrients.value.length ? topNutrientsOption(shownChart.value, topNutrients.value) : null))
 const chartTitle = computed(() => `${food.value.name}：每 100 公克含量最多的 ${topNutrients.value.length} 項營養素`)
 async function exportPng() {
   const { name, nameEn } = food.value
@@ -124,7 +131,7 @@ async function exportPng() {
     const image = await chartsToPng({
       title: name,
       notes: [nameEn, `每 100 公克含量最多的 ${topNutrients.value.length} 項營養素，不同單位換算成公克比較。資料來源：tHerd 營養資料庫`].filter(Boolean),
-      panels: [{ option: chartOption.value, height: chartType.value === 'radar' ? 480 : topNutrients.value.length * 36 + 60 }],
+      panels: [{ option: chartOption.value, height: shownChart.value === 'radar' ? 480 : topNutrients.value.length * 36 + 60 }],
     })
     downloadBlob(image, `${name}_營養成分.png`)
   } catch {
@@ -135,7 +142,6 @@ async function exportPng() {
 // ---- 分類清單 ----
 const keyword = ref('')
 const sort = ref('desc')
-const openGroups = ref([])
 
 const amountOf = (nutrient) => toGrams(nutrient.value, nutrient.unit) ?? nutrient.value
 const COMPARE = {
@@ -154,11 +160,10 @@ const groups = computed(() => {
   const shown = food.value.nutrients.filter((nutrient) => nutrient.value !== 0 && `${nutrient.name} ${nutrient.category}`.toLowerCase().includes(text))
   return Array.from(groupBy(shown, (nutrient) => nutrient.category), ([name, items]) => ({ name, items: sortNutrients(items) }))
 })
-/** 搜尋時一律展開，才看得到找到的營養素 */
-const isOpen = (name) => keyword.value !== '' || openGroups.value.includes(name)
-const allOpen = computed(() => groups.value.every((group) => isOpen(group.name)))
-const toggle = (name) => (openGroups.value = openGroups.value.includes(name) ? openGroups.value.filter((open) => open !== name) : [...openGroups.value, name])
-const toggleAll = () => (openGroups.value = allOpen.value ? [] : groups.value.map((group) => group.name))
+const { opened, isOpen, allOpen, toggle, toggleAll } = useOpenGroups(
+  () => groups.value.map((group) => group.name),
+  () => keyword.value !== '',
+)
 
 watch(
   () => props.id,

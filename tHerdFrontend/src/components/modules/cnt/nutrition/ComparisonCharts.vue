@@ -53,9 +53,6 @@ import { COMPARISON_CHARTS, comparisonLegend, comparisonOption, splitForExport }
 import { error as showError } from '@/utils/sweetalert'
 
 const RATIO = '比值'
-/** 每根長條與每種營養素之間至少留多寬，螢幕太窄時左右捲動 */
-const BAR_WIDTH = 18
-const ANALYTE_GAP = 40
 
 const props = defineProps({
   /** 後端回傳的 { foods: [{ sampleId, name }], analytes: [{ name, unit, values }] } */
@@ -68,7 +65,7 @@ const charts = computed(() =>
   Array.from(groupBy(props.comparison.analytes, (analyte) => analyte.unit ?? RATIO), ([unit, analytes]) => ({
     unit,
     analytes,
-    minWidth: analytes.length * (foodNames.value.length * BAR_WIDTH + ANALYTE_GAP),
+    minWidth: COMPARISON_CHARTS[type.value].minWidth?.(foodNames.value.length, analytes.length) ?? 0,
     option: analytes.length < (COMPARISON_CHARTS[type.value].minAnalytes ?? 1) ? null : comparisonOption(type.value, foodNames.value, analytes, unit === RATIO ? null : unit),
   })),
 )

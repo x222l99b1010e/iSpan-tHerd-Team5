@@ -4,10 +4,10 @@ import { formatAmount, formatNumber } from '@/utils/nutrition'
 const MAIN = 'rgb(0, 112, 131)'
 
 /** 一種食材固定用一個顏色，最多比較八種 */
-const FOOD_COLORS = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647']
+const FOOD_COLORS = ['#1f6fcb', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#d63031']
 
 /** 深色的色塊放白字，淺色的放深色字 */
-const DARK_COLORS = ['#257de0', '#008a17', '#6a4ce2', '#ec4647']
+const DARK_COLORS = ['#1f6fcb', '#008a17', '#6a4ce2', '#d63031']
 const textOn = (color) => (DARK_COLORS.includes(color) ? '#fff' : '#212529')
 /** 堆疊圖的色塊小於這個比例時放不下數字 */
 const MIN_LABEL_PERCENT = 4
@@ -53,18 +53,22 @@ export function topNutrientsOption(type, items) {
   }
 }
 
+/** 放得下一個名稱的寬度 */
+const COLUMN = 90
+
 /**
  * 比較圖的種類
  * - byFood：一種食材一個顏色，需要圖例
  * - columnWidth：一種營養素要多寬，匯出圖片時用來決定一排放幾種
+ * - minWidth：螢幕上至少要多寬，太窄時左右捲動；沒有設定的跟著畫面縮小
  * - exportHeight：匯出圖片時一排多高
  */
 export const COMPARISON_CHARTS = {
-  bar: { text: '長條圖', byFood: true, columnWidth: (foods) => foods * 28 + 30, exportHeight: () => 280, build: barOption },
+  bar: { text: '長條圖', byFood: true, columnWidth: (foods) => foods * 28 + 30, minWidth: (foods, analytes) => analytes * (foods * 18 + 40), exportHeight: () => 280, build: barOption },
   radar: { text: '雷達圖', byFood: true, exportHeight: () => 460, minAnalytes: 3, note: '雷達圖的每一軸以選到的食材裡最高的含量當作最外圈，沒有資料的會落在中心點。', build: radarOption },
-  heatmap: { text: '熱圖', exportHeight: (analytes) => analytes * 34 + 120, build: heatmapOption },
-  stacked: { text: '百分比堆疊圖', byFood: true, columnWidth: () => 90, exportHeight: () => 360, note: '百分比堆疊圖是每種食材佔這項營養素合計的比例，不是含量。', build: stackedOption },
-  boxplot: { text: '箱型圖', columnWidth: () => 90, exportHeight: () => 320, note: '箱型圖是選到的食材在這項營養素的分布：最小值、四分位數、中位數與最大值。', build: boxplotOption },
+  heatmap: { text: '熱圖', minWidth: (foods) => foods * COLUMN + 100, exportHeight: (analytes) => analytes * 34 + 120, build: heatmapOption },
+  stacked: { text: '百分比堆疊圖', byFood: true, columnWidth: () => COLUMN, minWidth: (_, analytes) => analytes * COLUMN, exportHeight: () => 360, note: '百分比堆疊圖是每種食材佔這項營養素合計的比例，不是含量。', build: stackedOption },
+  boxplot: { text: '箱型圖', columnWidth: () => COLUMN, minWidth: (_, analytes) => analytes * COLUMN, exportHeight: () => 320, note: '箱型圖是選到的食材在這項營養素的分布：最小值、四分位數、中位數與最大值。', build: boxplotOption },
 }
 
 /**
@@ -165,7 +169,8 @@ function heatmapOption(foods, analytes, unit) {
 function stackedOption(foods, analytes) {
   const percents = analytes.map((analyte) => {
     const total = sum(valuesOf(analyte))
-    return analyte.values.map((value) => (value === null || !total ? null : (value / total) * 100))
+    // 合計是 0 代表每一種都是 0，不是沒有資料
+    return analyte.values.map((value) => (value === null ? null : total ? (value / total) * 100 : 0))
   })
   const percentText = (value) => (value == null ? '無資料' : `${value.toFixed(1)}%`)
   return {
