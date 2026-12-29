@@ -34,7 +34,6 @@ namespace tHerdBackend.Core.DTOs.SUP.Brand
 		/// <summary>已付款的訂單一共賣了幾件</summary>
 		public int SoldQty { get; set; }
 		public int FavoriteCount { get; set; }
-		public string? SupplierName { get; set; }
 
 		public List<BrandButtonDto> Buttons { get; set; } = new();
 

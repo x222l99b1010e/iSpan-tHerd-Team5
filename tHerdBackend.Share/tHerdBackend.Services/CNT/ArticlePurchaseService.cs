@@ -8,6 +8,7 @@ using tHerdBackend.Infra.DBSetting;
 using tHerdBackend.Infra.Helpers;
 using tHerdBackend.Infra.Models;
 using tHerdBackend.Services.CNT.Payments;
+using tHerdBackend.Services.CS;
 
 namespace tHerdBackend.Services.CNT
 {
@@ -25,6 +26,9 @@ namespace tHerdBackend.Services.CNT
 		private static readonly TimeSpan SettleAfter = TimeSpan.FromMinutes(2);
 		private static readonly TimeSpan SettleUntil = TimeSpan.FromDays(1);
 		private const int SettleBatch = 50;
+
+		// 自動退款試了這麼久還沒成功，就請客服處理
+		private static readonly TimeSpan RefundTicketAfter = TimeSpan.FromHours(1);
 
 		private readonly tHerdDBContext _db;
 		private readonly LinePayClient _linePay;
@@ -145,7 +149,11 @@ namespace tHerdBackend.Services.CNT
 			foreach (var purchase in purchases)
 			{
 				ct.ThrowIfCancellationRequested();
-				if (purchase.PaymentStatus == PurchaseStatus.RefundPending) settled += await RefundAsync(purchase) ? 1 : 0;
+				if (purchase.PaymentStatus == PurchaseStatus.RefundPending)
+				{
+					if (await RefundAsync(purchase)) settled++;
+					else if (LastChanged(purchase) < now - RefundTicketAfter) await OpenRefundTicketAsync(purchase, ct);
+				}
 				else if (await SettleAsync(purchase, approved: false, CancellationToken.None) is not (PurchaseOutcome.Pending or PurchaseOutcome.Waiting)) settled++;
 			}
 			return settled;
@@ -313,6 +321,19 @@ namespace tHerdBackend.Services.CNT
 				_logger.LogError(ex, "重複付款的退款還沒成功，稍後再試：PurchaseId={PurchaseId}", purchase.PurchaseId);
 				return false;
 			}
+		}
+
+		/// <summary>一筆退款只開一張工單，之後仍會繼續試著自動退款</summary>
+		private async Task OpenRefundTicketAsync(CntPurchase purchase, CancellationToken ct)
+		{
+			var subject = $"待退款：文章購買 {purchase.PurchaseId} 重複付款，自動退款沒有成功";
+			if (await _db.CsTickets.AnyAsync(t => t.UserId == purchase.UserNumberId && t.Subject == subject, ct)) return;
+
+			var title = await _db.CntPages.Where(p => p.PageId == purchase.PageId).Select(p => p.Title).FirstOrDefaultAsync(ct);
+			await _db.AddRefundTicketAsync(purchase.UserNumberId, subject,
+				$"系統會繼續試著自動退款。請先到 LINE Pay 後台確認交易 {purchase.GatewayTransactionId} 還沒有退款，再人工處理",
+				$"您購買的文章「{title}」重複付了一次款，多收了 {purchase.UnitPrice.ToMoney()}。", ct);
+			await _db.SaveChangesAsync(ct);
 		}
 
 		// 會員可能已經重新開始付款，換成別的交易，這時不能改到新的那一筆

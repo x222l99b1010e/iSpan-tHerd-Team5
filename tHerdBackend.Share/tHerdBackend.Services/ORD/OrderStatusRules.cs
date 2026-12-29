@@ -28,6 +28,11 @@ namespace tHerdBackend.Services.ORD
 		public static bool CanPay(string payment, string order)
 			=> (OrderState.Is(payment, PaymentStatuses.Pending) || OrderState.Is(payment, PaymentStatuses.Failed)) && !OrderState.Is(order, OrderStatuses.Cancelled);
 
+		/// <summary>會員可以自己取消：還沒付款也還沒出貨。已授權的款項還會請款，不算沒付款。條件和 OrderAdminService.Unpaid 相同</summary>
+		public static bool CanMemberCancel(OrderState now)
+			=> CanPay(now.Payment, now.Order) && now.IsBeforeShipment
+				&& new[] { OrderStatuses.Pending, OrderStatuses.Confirmed, OrderStatuses.Processing }.Contains(now.Order, StringComparer.OrdinalIgnoreCase);
+
 		/// <summary>不能改的原因；可以改時回傳 null</summary>
 		public static string? WhyNot(OrderState now, OrderStatusField field, string to)
 		{
@@ -48,8 +53,8 @@ namespace tHerdBackend.Services.ORD
 			var refund = to is PaymentStatuses.Refunding or PaymentStatuses.Refunded;
 			if (OrderState.Is(now.Payment, PaymentStatuses.Refunded)) return "已經退款，不能再改付款狀態";
 			if (OrderState.Is(now.Payment, PaymentStatuses.Refunding))
-				return refund || to == PaymentStatuses.Paid ? null : "退款處理中只能改成已退款，或取消退款改回已付款";
-			if (now.IsPaid) return refund ? null : "已經付款，只能改成退款處理中或已退款";
+				return refund || to == PaymentStatuses.Paid ? null : "退款中只能改成已退款，或取消退款改回已付款";
+			if (now.IsPaid) return refund ? null : "已經付款，只能改成退款中或已退款";
 			if (refund) return "還沒付款，沒有款項可以退";
 			return now.IsCancelled && to == PaymentStatuses.Paid ? "訂單已經取消，不能改成已付款" : null;
 		}
@@ -75,7 +80,7 @@ namespace tHerdBackend.Services.ORD
 			if (now.IsCancelled) return "訂單已經取消，不能再改";
 			return to switch
 			{
-				OrderStatuses.Cancelled when !now.IsBeforeShipment && !now.IsReturned => "商品已經出貨，等配送狀態改成退回之後才能取消",
+				OrderStatuses.Cancelled when !now.IsBeforeShipment && !now.IsReturned => "商品已經出貨，等配送狀態改成已退回之後才能取消",
 				OrderStatuses.Completed when !now.IsPaid => "還沒付款或已經退款，不能改成已完成",
 				OrderStatuses.Completed when !now.IsDelivered => "商品還沒送達，不能改成已完成",
 				OrderStatuses.Returning when now.IsBeforeShipment => "商品還沒出貨，不用退貨，請直接取消訂單",

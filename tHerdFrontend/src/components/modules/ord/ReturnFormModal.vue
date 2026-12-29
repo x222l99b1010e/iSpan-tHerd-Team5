@@ -74,7 +74,7 @@
               <label class="field-title" for="returnReason">原因</label>
               <select id="returnReason" v-model="fields.reasonCode" class="form-select fs-5">
                 <option value="" disabled>請選擇</option>
-                <option v-for="option in form.reasons" :key="option.value" :value="option.value">{{ option.text }}</option>
+                <option v-for="option in reasons" :key="option.value" :value="option.value">{{ option.text }}</option>
               </select>
             </div>
 
@@ -110,7 +110,7 @@
 </template>
 
 <script setup>
-import { reactive, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { http, errorText } from '@/api/http'
 import { useModal } from '@/composables/useModal'
 import { formatDate } from '@/utils/dateFormat'
@@ -133,6 +133,11 @@ const sending = ref(false)
 const fields = reactive({ type: '', scope: '', reasonCode: '', reasonText: '' })
 const picks = ref({})
 let openedId = null
+
+const reasons = computed(() => form.value?.reasons.filter((reason) => fields.type !== 'reship' || !reason.refundOnly) ?? [])
+watch(reasons, (options) => {
+  if (!options.some((option) => option.value === fields.reasonCode)) fields.reasonCode = ''
+})
 
 async function open(orderId) {
   openedId = orderId

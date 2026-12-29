@@ -28,6 +28,19 @@ namespace tHerdBackend.Tests.SUP
 		}
 
 		[Fact]
+		public async Task 停用前看得到還有幾個上架商品()
+		{
+			var shown = await _data.SkuAsync();
+			var hidden = await _data.SkuAsync(change: s => s.Product.IsPublished = false);
+
+			await using var scope = database.NewScope();
+			var brands = scope.Get<IBrandAdminService>();
+
+			Assert.Equal(1, (await brands.GetForEditAsync(shown.Product.BrandId))!.PublishedCount);
+			Assert.Equal(0, (await brands.GetForEditAsync(hidden.Product.BrandId))!.PublishedCount);
+		}
+
+		[Fact]
 		public async Task 移除之後前台不顯示()
 		{
 			var (brandId, _, _) = await BrandAsync();

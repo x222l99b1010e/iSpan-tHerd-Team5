@@ -24,6 +24,10 @@ namespace tHerdBackend.Services.ORD
 		private const int MaxExtraDays = 4;
 		private const string NotFound = "找不到這張訂單，請重新整理";
 
+		// 每筆付款要問一次綠界，會員不能等太久
+		private static readonly TimeSpan CheckLimit = TimeSpan.FromSeconds(10);
+		private static readonly TimeSpan RecheckFor = TimeSpan.FromHours(3);
+
 		private readonly tHerdDBContext _db;
 		private readonly IStockService _stock;
 		private readonly MemberRankService _ranks;
@@ -353,11 +357,16 @@ namespace tHerdBackend.Services.ORD
 			var notes = new List<string>();
 			if (state.IsBeforeShipment)
 			{
-				var remark = (userId == AuditInfoDto.SystemUserId ? "超過期限沒有付款，自動取消訂單 " : "取消訂單 ") + order.OrderNo;
+				// 結帳是先用掉優惠券再扣庫存，這裡照同樣的順序，兩邊同時進行才不會互等
+				var coupon = await ReturnCouponAsync(order, ct);
+				await _db.SaveChangesAsync(ct);
+
+				var byMember = userId == order.UserNumberId;
+				var remark = (userId == AuditInfoDto.SystemUserId ? "超過期限沒有付款，自動取消訂單 " : byMember ? "會員取消訂單 " : "取消訂單 ") + order.OrderNo;
 				var items = await _db.OrdOrderItems.Where(i => i.OrderId == order.OrderId).Select(i => new OrderStockLine(i.OrderItemId, i.SkuId, i.Qty)).ToListAsync(ct);
 				await _stock.RestoreUnshippedAsync(items, userId, remark, ct);
-				if (items.Count > 0) notes.Add($"已加回庫存：{items.Sum(i => i.Qty)} 件");
-				if (await ReturnCouponAsync(order, ct) is { } coupon) notes.Add(coupon);
+				if (items.Count > 0 && !byMember) notes.Add($"已加回庫存：{items.Sum(i => i.Qty)} 件");
+				if (coupon != null) notes.Add(coupon);
 			}
 			else
 			{
@@ -382,7 +391,73 @@ namespace tHerdBackend.Services.ORD
 			if (wallet == null) return null;
 			wallet.Status = WalletCoupons.Unused;
 			wallet.UsedDate = null;
-			return wallet.Coupon.ExpireDate(wallet.ClaimedDate) < TaiwanTime.Now ? "優惠券已退還會員，但是已經過期，不能再使用" : "優惠券已退還會員";
+			return wallet.Coupon.ExpireDate(wallet.ClaimedDate) < TaiwanTime.Now ? "優惠券已退還，但是已經過期，不能再使用" : "優惠券已退還";
+		}
+
+		public async Task<string> CancelUnpaidAsync(int orderId, int userNumberId, CancellationToken ct = default)
+		{
+			var state = await _db.OrdOrders.Where(o => o.OrderId == orderId && o.UserNumberId == userNumberId && o.IsVisibleToMember)
+				.Select(o => new OrderState(o.PaymentStatus, o.ShippingStatusId, o.OrderStatusId)).FirstOrDefaultAsync(ct)
+				?? throw new UserFacingException(NotFound);
+			if (state.IsCancelled) throw new UserFacingException("這張訂單已經取消了");
+			if (!OrderStatusRules.CanMemberCancel(state)) throw new UserFacingException("只有還沒付款的訂單可以自己取消，其他情形請填客服表單");
+
+			switch (await CheckMissedQuicklyAsync(orderId, ct))
+			{
+				case MissedPayment.Found:
+					throw new UserFacingException("這張訂單已經收到款項，所以沒有取消。要取消的話，請填客服表單");
+				case MissedPayment.Unknown:
+					throw new UserFacingException("現在問不到付款結果，先不取消，請過幾分鐘再試。沒有付款的訂單過了期限也會自動取消");
+			}
+
+			return await _db.InTransactionAsync(async () =>
+			{
+				var order = (await LockAsync([orderId], ct)).FirstOrDefault();
+				// 確認付款的時候可能剛好付款、被改狀態，或在另一個分頁取消了，鎖住再確認一次
+				if (order == null || !await Unpaid().AnyAsync(o => o.OrderId == orderId, ct))
+					throw new UserFacingException("這張訂單剛剛有變動，或已經有收款紀錄，沒有再取消。請重新整理看目前的狀態，有問題請填客服表單");
+				var notes = await ApplyAsync(order, StateOf(order), OrderStatusField.Order, OrderStatuses.Cancelled, null, userNumberId, ct);
+				await _db.SaveChangesAsync(ct);
+				return string.Join('。', notes.Prepend("這張訂單不用再付款了"));
+			}, ct);
+		}
+
+		/// <summary>向綠界確認有沒有付過款，太久沒有回答當成問不到</summary>
+		private async Task<MissedPayment> CheckMissedQuicklyAsync(int orderId, CancellationToken ct)
+		{
+			using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+			limit.CancelAfter(CheckLimit);
+			try
+			{
+				return await _payments.CheckMissedAsync(orderId, limit.Token);
+			}
+			catch (Exception ex) when (limit.IsCancellationRequested && !ct.IsCancellationRequested)
+			{
+				_logger.LogWarning(ex, "會員取消訂單 {OrderId} 時，綠界太久沒有回答", orderId);
+				return MissedPayment.Unknown;
+			}
+		}
+
+		public async Task<int> RecheckCancelledAsync(CancellationToken ct = default)
+		{
+			var since = TaiwanTime.Now - RecheckFor;
+			var ids = await _db.OrdOrders.Where(o => o.OrderStatusId == OrderStatuses.Cancelled && o.RevisedDate > since
+					&& (o.PaymentStatus == PaymentStatuses.Pending || o.PaymentStatus == PaymentStatuses.Failed))
+				.OrderBy(o => o.OrderId).Select(o => o.OrderId).ToListAsync(ct);
+
+			var found = 0;
+			foreach (var id in ids)
+			{
+				try
+				{
+					if (await _payments.CheckMissedAsync(id, ct) == MissedPayment.Found) found++;
+				}
+				catch (Exception ex) when (ex is not OperationCanceledException)
+				{
+					_logger.LogError(ex, "訂單 {OrderId} 取消後確認付款失敗，下一輪再試", id);
+				}
+			}
+			return found;
 		}
 
 		public async Task<int> CancelOverdueAsync(CancellationToken ct = default)
@@ -391,7 +466,7 @@ namespace tHerdBackend.Services.ORD
 
 			var cancelled = 0;
 			var deadline = TaiwanTime.Now.AddDays(-_settings.UnpaidCancelDays);
-			var overdue = Overdue(deadline);
+			var overdue = Unpaid().Where(o => o.CreatedDate < deadline);
 			foreach (var (id, created) in await overdue.OrderBy(o => o.OrderId).Select(o => new ValueTuple<int, DateTime>(o.OrderId, o.CreatedDate)).ToListAsync(ct))
 			{
 				try
@@ -421,9 +496,9 @@ namespace tHerdBackend.Services.ORD
 		}
 
 		// 已授權的款項還會請款，不算沒付款。金額對不上的付款通知不會改訂單狀態，但錢已經收了，也不能取消
-		private IQueryable<OrdOrder> Overdue(DateTime createdBefore)
-			=> _db.OrdOrders.AsNoTracking().Where(o => o.CreatedDate < createdBefore
-				&& (o.PaymentStatus == PaymentStatuses.Pending || o.PaymentStatus == PaymentStatuses.Failed)
+		private IQueryable<OrdOrder> Unpaid()
+			=> _db.OrdOrders.AsNoTracking().Where(o =>
+				(o.PaymentStatus == PaymentStatuses.Pending || o.PaymentStatus == PaymentStatuses.Failed)
 				&& ShippingStatuses.BeforeShipment.Contains(o.ShippingStatusId)
 				&& (o.OrderStatusId == OrderStatuses.Pending || o.OrderStatusId == OrderStatuses.Confirmed || o.OrderStatusId == OrderStatuses.Processing)
 				&& !o.OrdPayments.Any(p => p.Status != PaymentStatuses.Pending && p.Status != PaymentStatuses.Failed && !p.SimulatePaid)

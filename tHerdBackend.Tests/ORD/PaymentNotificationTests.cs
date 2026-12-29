@@ -101,7 +101,7 @@ namespace tHerdBackend.Tests.ORD
 		}
 
 		[Fact]
-		public async Task 取消後才收到款項會改成退款處理中並開工單()
+		public async Task 取消後才收到款項會改成退款中並開工單()
 		{
 			var order = await OrderAsync(o => o.OrderStatusId = OrderStatuses.Cancelled);
 

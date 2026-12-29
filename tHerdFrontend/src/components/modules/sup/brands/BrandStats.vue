@@ -2,7 +2,7 @@
   <section class="panel stats">
     <h2 class="h5 fw-bold text-center mb-4"><i class="bi bi-bar-chart-line-fill me-2"></i>品牌概況</h2>
     <dl class="row g-3 mb-0">
-      <div v-for="item in items" :key="item.label" class="col-sm-6 col-lg-3 item">
+      <div v-for="item in items" :key="item.label" class="col-sm-4 item">
         <span class="icon"><i class="bi" :class="item.icon"></i></span>
         <div>
           <dt>{{ item.label }}</dt>
@@ -21,13 +21,12 @@ const props = defineProps({
 })
 
 const items = computed(() => {
-  const { productCount, soldQty, favoriteCount, supplierName } = props.brand
+  const { productCount, soldQty, favoriteCount } = props.brand
   return [
     { label: '上架商品', value: `${productCount.toLocaleString()} 項`, icon: 'bi-box-seam' },
     { label: '總銷售量', value: `${soldQty.toLocaleString()} 件`, icon: 'bi-bag-check-fill' },
     { label: '收藏人數', value: `${favoriteCount.toLocaleString()} 人`, icon: 'bi-heart-fill' },
-    { label: '供應商', value: supplierName, icon: 'bi-building' },
-  ].filter((item) => item.value)
+  ]
 })
 </script>
 

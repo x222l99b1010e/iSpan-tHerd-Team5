@@ -6,8 +6,6 @@ namespace tHerdBackend.SharedApi.Infrastructure
 	/// </summary>
 	public static class SecurityHeaders
 	{
-		// 綠界電子地圖是一段會自己送出的表單，要能執行自己的程式碼、把表單送到綠界
-		private const string FormPage = "frame-ancestors 'none'; base-uri 'none'";
 		private const string DataOnly = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 
 		public static IApplicationBuilder UseSecurityHeaders(this IApplicationBuilder app) => app.Use((context, next) =>
@@ -15,8 +13,7 @@ namespace tHerdBackend.SharedApi.Infrastructure
 			context.Response.OnStarting(() =>
 			{
 				var headers = context.Response.Headers;
-				var isPage = context.Response.ContentType?.StartsWith("text/html", StringComparison.OrdinalIgnoreCase) == true;
-				headers.ContentSecurityPolicy = isPage ? FormPage : DataOnly;
+				headers.ContentSecurityPolicy = DataOnly;
 				headers.XContentTypeOptions = "nosniff";
 				headers.XFrameOptions = "DENY";
 				headers["Referrer-Policy"] = "strict-origin-when-cross-origin";

@@ -1,11 +1,13 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using tHerdBackend.Core.DTOs.Common;
 using tHerdBackend.Core.DTOs.ORD;
 using tHerdBackend.Core.Interfaces.ORD;
 using tHerdBackend.Core.ValueObjects;
 using tHerdBackend.Services.Common;
+using tHerdBackend.SharedApi.Infrastructure;
 
 namespace tHerdBackend.SharedApi.Controllers.Module.ORD
 {
@@ -16,11 +18,13 @@ namespace tHerdBackend.SharedApi.Controllers.Module.ORD
 	public class OrdersController : ControllerBase
 	{
 		private readonly IMemberOrderService _orders;
+		private readonly IOrderAdminService _changes;
 		private readonly ICurrentUserService _current;
 
-		public OrdersController(IMemberOrderService orders, ICurrentUserService current)
+		public OrdersController(IMemberOrderService orders, IOrderAdminService changes, ICurrentUserService current)
 		{
 			_orders = orders;
+			_changes = changes;
 			_current = current;
 		}
 
@@ -31,6 +35,12 @@ namespace tHerdBackend.SharedApi.Controllers.Module.ORD
 		[HttpGet("{orderId:int}")]
 		public async Task<IActionResult> GetOrder(int orderId, CancellationToken ct)
 			=> Ok(ApiResponse<MemberOrderDto>.Ok(await _orders.GetOrderAsync(_current.GetRequiredUserNumberId(), orderId, ct)));
+
+		/// <summary>取消還沒付款的訂單，回傳給會員看的說明；不能取消時回 400 與原因</summary>
+		[HttpPost("{orderId:int}/cancel")]
+		[EnableRateLimiting(RateLimits.Cancel)]
+		public async Task<IActionResult> Cancel(int orderId, CancellationToken ct)
+			=> Ok(ApiResponse<string>.Ok(await _changes.CancelUnpaidAsync(orderId, _current.GetRequiredUserNumberId(), ct)));
 
 		/// <summary>申請退換貨的表單資料；不能申請時回 400 與原因</summary>
 		[HttpGet("{orderId:int}/return-form")]

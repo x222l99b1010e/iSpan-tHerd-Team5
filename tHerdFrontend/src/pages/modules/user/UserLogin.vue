@@ -108,7 +108,7 @@ const { forgot, register } = useSignInLinks()
 
 const email = ref(typeof route.query.email === 'string' ? route.query.email : '')
 const password = ref('')
-const rememberMe = ref(true)
+const rememberMe = ref(false)
 const recaptcha = ref(null)
 const recaptchaToken = ref('')
 const busy = ref(false)

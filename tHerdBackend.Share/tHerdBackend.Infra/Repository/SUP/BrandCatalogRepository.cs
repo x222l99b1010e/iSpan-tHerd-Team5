@@ -98,8 +98,7 @@ SELECT TOP (@Top) b.BrandId, b.BrandName, logo.FileUrl AS LogoUrl
 						SideImageUrl = b.SideImg != null && b.SideImg.IsActive && !b.SideImg.IsDeleted ? b.SideImg.FileUrl : null,
 						ProductCount = b.ProdProducts.Count(p => p.IsPublished),
 						SoldQty = _db.OrdOrderItems.Where(i => i.Product.BrandId == b.BrandId && i.Order.PaymentStatus == PaymentStatuses.Paid).Sum(i => i.Qty),
-						FavoriteCount = b.SupBrandFavorites.Count,
-						SupplierName = b.Supplier.SupplierName
+						FavoriteCount = b.SupBrandFavorites.Count
 					}
 				})
 				.FirstOrDefaultAsync(ct);

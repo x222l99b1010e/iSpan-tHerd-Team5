@@ -1,15 +1,11 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
 using tHerdBackend.Core.DTOs.ORD;
 using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Interfaces.ORD;
-using tHerdBackend.Core.Interfaces.SUP;
 using tHerdBackend.Core.Utilities;
 using tHerdBackend.Infra.Helpers;
 using tHerdBackend.Infra.Models;
 using tHerdBackend.Services.ORD;
-using tHerdBackend.Services.USER;
 using tHerdBackend.Tests.Support;
 
 namespace tHerdBackend.Tests.ORD
@@ -68,8 +64,8 @@ namespace tHerdBackend.Tests.ORD
 		}
 
 		[Theory]
-		[InlineData(1, "優惠券已退還會員")]
-		[InlineData(25, "優惠券已退還會員，但是已經過期，不能再使用")]
+		[InlineData(1, "優惠券已退還")]
+		[InlineData(25, "優惠券已退還，但是已經過期，不能再使用")]
 		public async Task 退還的優惠券期限不變過期時會說明(int claimedHoursAgo, string message)
 		{
 			var member = await _data.MemberAsync();
@@ -300,7 +296,7 @@ namespace tHerdBackend.Tests.ORD
 				await scope.Db.SaveChangesAsync();
 			}
 
-			await CancelOverdueAsync(tradeNo => Answer(order, tradeNo, tradeNo == retry ? "1" : "0"));
+			await CancelOverdueAsync(tradeNo => FakeEcpay.Answer(order, tradeNo, tradeNo == retry ? FakeEcpay.Paid : FakeEcpay.Unpaid));
 
 			var saved = await _data.FindOrderAsync(order.OrderId);
 			Assert.Equal((OrderStatuses.Pending, PaymentStatuses.Paid), (saved.OrderStatusId, saved.PaymentStatus));
@@ -325,7 +321,7 @@ namespace tHerdBackend.Tests.ORD
 		{
 			var order = await PaidOrderAsync(change: o => (o.PaymentStatus, o.CreatedDate) = (PaymentStatuses.Pending, TaiwanTime.Now.AddDays(-4)));
 
-			await CancelOverdueAsync(tradeNo => Answer(order, tradeNo, "0").Replace("TradeStatus=0", "TradeStatus=1"));
+			await CancelOverdueAsync(tradeNo => FakeEcpay.Answer(order, tradeNo, FakeEcpay.Unpaid).Replace("TradeStatus=0", "TradeStatus=1"));
 
 			var saved = await _data.FindOrderAsync(order.OrderId);
 			Assert.Equal((OrderStatuses.Pending, PaymentStatuses.Pending), (saved.OrderStatusId, saved.PaymentStatus));
@@ -335,36 +331,7 @@ namespace tHerdBackend.Tests.ORD
 		private async Task CancelOverdueAsync(Func<string, string?> answer)
 		{
 			await using var scope = database.NewScope();
-			var config = new ECPayConfigDTO { MerchantID = "test", PaymentUrl = "https://ecpay.test/Cashier/AioCheckOut/V5" };
-			(config.HashKey, config.HashIV) = (EcpaySignature.HashKey, EcpaySignature.HashIv);
-			var http = new FakeHttp(async request =>
-			{
-				Assert.Equal("/Cashier/QueryTradeInfo/V5", request.RequestUri!.AbsolutePath);
-				var form = await request.Content!.ReadAsStringAsync();
-				return answer(System.Web.HttpUtility.ParseQueryString(form)["MerchantTradeNo"]!);
-			});
-			var ecpay = new ECPayService(new HttpClient(http), Options.Create(config), NullLogger<ECPayService>.Instance);
-			var payments = new OrderPaymentService(scope.Db, ecpay, NullLogger<OrderPaymentService>.Instance);
-			var orders = new OrderAdminService(scope.Db, scope.Get<IStockService>(), scope.Get<MemberRankService>(), payments,
-				scope.Get<IOptions<OrderSettings>>(), NullLogger<OrderAdminService>.Instance);
-			await orders.CancelOverdueAsync();
-		}
-
-		private static string Answer(OrdOrder order, string tradeNo, string status)
-		{
-			var fields = new Dictionary<string, string>
-			{
-				["MerchantID"] = "test",
-				["MerchantTradeNo"] = tradeNo,
-				["TradeNo"] = $"Q{order.OrderId}{tradeNo.Length}",
-				["TradeAmt"] = OrderPaymentService.AmountOf(order).ToString(System.Globalization.CultureInfo.InvariantCulture),
-				["PaymentDate"] = status == "1" ? "2026/12/01 10:20:30" : "",
-				["PaymentType"] = "Credit",
-				["TradeDate"] = "2026/12/01 10:15:00",
-				["TradeStatus"] = status
-			};
-			fields["CheckMacValue"] = EcpaySignature.Of(fields);
-			return string.Join('&', fields.Select(f => $"{f.Key}={f.Value}"));
+			await FakeEcpay.OrdersWith(scope, answer).CancelOverdueAsync();
 		}
 
 		/// <summary>已付款、還沒出貨的訂單，商品原本有 10 件</summary>

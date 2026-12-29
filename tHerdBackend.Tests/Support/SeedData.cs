@@ -25,7 +25,7 @@ namespace tHerdBackend.Tests.Support
 			AddCodes(db, "ORD", ShippingStatuses.CodeId, ShippingStatuses.All);
 			AddCodes(db, "ORD", OrderStatuses.CodeId, OrderStatuses.All);
 			AddCodes(db, "ORD", ReturnCodes.TypeCodeId, [ReturnCodes.Refund, ReturnCodes.Reship]);
-			AddCodes(db, "ORD", ReturnCodes.ReasonCodeId, ["broken"]);
+			AddCodes(db, "ORD", ReturnCodes.ReasonCodeId, ["broken", ReturnCodes.Unwanted]);
 			db.UserMemberRanks.AddRange(MemberRanks.Select(r => new UserMemberRank { MemberRankId = r.Id, RankName = r.Id, TotalSpentForUpgrade = r.Upgrade, TotalSpentForRenewal = r.Renewal, IsActive = true }));
 			db.OrdPaymentConfigs.Add(new OrdPaymentConfig { PaymentCode = CreditCardCode, PaymentName = "信用卡" });
 			db.AspNetRoles.AddRange(new[] { RoleNames.SuperAdmin, RoleNames.Member }.Select(NewRole));

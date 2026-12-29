@@ -42,7 +42,7 @@
           <ul class="mb-0">
             <li>一般宅配約 1～3 個工作天送達，不含例假日；偏遠地區、離島與天候不佳時會再晚一些。</li>
             <li>
-              訂單成立後不能更改配送方式。還沒付款的話，直接重新下單就好；已經付款、還沒出貨時，請填<router-link :to="{ name: 'TicketCreate' }">客服表單</router-link>，由客服取消後再重新下單。
+              訂單成立後不能更改配送方式。還沒付款的話，到<router-link :to="{ name: 'orders' }">我的訂單</router-link>取消後再重新下單；已經付款、還沒出貨時，請填<router-link :to="{ name: 'TicketCreate' }">客服表單</router-link>，由客服取消後再重新下單。
             </li>
             <li>請確認收件人的姓名、電話與地址，寫錯可能會被退件。</li>
           </ul>

@@ -24,7 +24,7 @@
         </div>
         <partial name="_ListTabs" model='("tab", ReturnFilter.TodoTab, new[] {
             (ReturnFilter.TodoTab, "待處理"), (ReturnStatuses.Refunding, "退款中"), (ReturnStatuses.Reshipping, "補寄中"),
-            (ReturnStatuses.Done, "處理完成"), (ReturnStatuses.Rejected, "駁回"), (ReturnFilter.AllTab, "全部") }.AsEnumerable())' />
+            (ReturnStatuses.Done, "已完成"), (ReturnStatuses.Rejected, "未通過"), (ReturnFilter.AllTab, "全部") }.AsEnumerable())' />
 
         <table id="returnTable" class="w-100">
             <thead>
@@ -46,7 +46,7 @@
 @section Scripts {
     <script>
         $(function () {
-            // 等待處理用黃、進行中用藍、完成用綠、駁回用紅（規範見 admin-common.css）
+            // 等待處理用黃、進行中用藍、完成用綠、未通過用紅（規範見 admin-common.css）
             const colors = { pending: 'warning', review: 'warning', refunding: 'info', reshipping: 'info', done: 'success', rejected: 'danger' };
 
             const table = tHerd.queryTable('#returnTable', '@Url.Action("List")', { tab: '#tab', keyword: '#keyword', type: '#type' }, {

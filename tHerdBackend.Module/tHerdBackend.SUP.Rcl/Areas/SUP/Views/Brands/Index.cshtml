@@ -136,13 +136,29 @@
                 tHerd.toast(result.message);
                 reload();
             };
-            const openForm = (title, query) => tHerd.dialog({ title: title, url: url.form + '?' + query, onSaved: refresh });
+            const disableWarning = (name, published) => `停用「${name}」後，前台找不到這個品牌的頁面，折扣也不會顯示。`
+                + (published ? `還有 ${published} 個上架中的商品，客人照樣可以買，不賣的話要另外下架` : '這個品牌沒有上架中的商品');
+
+            const openForm = (title, query, row) => tHerd.dialog({
+                title: title,
+                url: url.form + '?' + query,
+                onReady: modal => {
+                    if (!row) return;
+                    const active = modal.querySelector('[name=IsActive][type=checkbox]');
+                    const save = modal.querySelector('[type=submit]');
+                    active.addEventListener('change', () => {
+                        if (active.defaultChecked && !active.checked) save.dataset.confirm = disableWarning(row.brandName, Number(active.dataset.published));
+                        else delete save.dataset.confirm;
+                    });
+                },
+                onSaved: refresh
+            });
 
             // 正在看某個供應商的品牌時，新增的表單先選好那個供應商
             $('#btnCreate').on('click', () => openForm('新增品牌', 'supplierId=' + $('#supplierId').val()));
 
             tHerd.rowActions('#brandTable', {
-                edit: row => openForm('修改品牌', 'id=' + row.brandId),
+                edit: row => openForm('修改品牌', 'id=' + row.brandId, row),
                 details: row => tHerd.dialog({ title: '品牌詳細資料', url: url.details + '?id=' + row.brandId }),
                 layouts: row => location.assign(url.layouts + '/' + row.brandId + '?returnUrl=' + encodeURIComponent(location.pathname + location.search)),
                 discount: row => tHerd.dialog({
@@ -165,7 +181,7 @@
                 toggle: (row, input) => tHerd.toggleActive(input, {
                     url: url.toggle,
                     data: { id: row.brandId },
-                    confirm: on => on ? '' : `停用「${row.brandName}」後，前台找不到這個品牌的頁面，折扣也不會顯示。這個品牌的商品要另外下架`,
+                    confirm: on => on ? '' : disableWarning(row.brandName, row.publishedCount),
                     done: reload
                 }),
                 remove: async (row, button) => {

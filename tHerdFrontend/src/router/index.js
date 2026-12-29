@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory, START_LOCATION } from 'vue-router'
 import SiteLayout from '@/components/layout/SiteLayout.vue'
 import { setPageTitle } from '@/composables/usePageTitle'
+import { setNoindex } from '@/utils/robots'
 
 // 各模組的路由。meta.standalone 的頁面自成一頁，不放在有頁首、頁尾的 SiteLayout 裡
 const modules = import.meta.glob('./!(index).js', { eager: true })
@@ -24,7 +25,7 @@ const routes = [
         path: ':pathMatch(.*)*',
         name: 'not-found',
         component: () => import('@/pages/common/NotFound.vue'),
-        meta: { title: '找不到頁面' },
+        meta: { title: '找不到頁面', noindex: true },
       },
     ],
   },
@@ -61,7 +62,10 @@ const router = createRouter({
 })
 
 router.afterEach((to, from, failure) => {
-  if (!failure && to.path !== from.path) setPageTitle(to.meta.title)
+  if (failure || to.path === from.path) return
+  setPageTitle(to.meta.title)
+  // 要登入的頁面會轉到登入頁，登入頁屬於 standalone
+  setNoindex(Boolean(to.meta.noindex || to.meta.requiresAuth || to.meta.standalone))
 })
 
 // 網站更新後，舊分頁要的程式檔已經不在，換頁會沒有反應；改成整頁重新載入，拿到新版

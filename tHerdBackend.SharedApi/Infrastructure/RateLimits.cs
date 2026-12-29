@@ -15,6 +15,8 @@ namespace tHerdBackend.SharedApi.Infrastructure
 		public const string Mail = "mail";
 		/// <summary>會上傳檔案、讓客服處理，或向付款公司開單的</summary>
 		public const string Submit = "submit";
+		/// <summary>取消訂單，每次都要問付款公司。另外算，才不會用掉結帳的次數</summary>
+		public const string Cancel = "cancel";
 		/// <summary>常見問題有沒有幫助。訪客清掉 cookie 就是另一個人，只能限制同一個來源的次數</summary>
 		public const string Feedback = "feedback";
 
@@ -29,11 +31,12 @@ namespace tHerdBackend.SharedApi.Infrastructure
 				options.AddPolicy(SignIn, http => Limit(http, 20, ShortWindow));
 				options.AddPolicy(Mail, http => Limit(http, 10, LongWindow));
 				options.AddPolicy(Submit, http => Limit(http, 10, LongWindow));
+				options.AddPolicy(Cancel, http => Limit(http, 10, LongWindow));
 				options.AddPolicy(Feedback, http => Limit(http, 30, LongWindow));
 				options.OnRejected = async (context, ct) =>
 				{
 					var policy = context.HttpContext.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName;
-					var wait = policy is Mail or Submit or Feedback ? LongWindow : ShortWindow;
+					var wait = policy is Mail or Submit or Cancel or Feedback ? LongWindow : ShortWindow;
 					context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
 					context.HttpContext.Response.Headers.RetryAfter = wait.TotalSeconds.ToString("0");
 					await context.HttpContext.Response.WriteAsJsonAsync(ApiResponse<object>.Fail($"操作太頻繁，請 {wait.TotalMinutes:0} 分鐘後再試"), ct);

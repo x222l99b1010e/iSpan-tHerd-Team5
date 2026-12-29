@@ -111,6 +111,7 @@ namespace tHerdBackend.Services.ORD
 			dto.DeliveredDate = order.DeliveredDate;
 			dto.TrackingNumber = order.TrackingNumber;
 			dto.CanPay = OrderStatusRules.CanPay(order.PaymentStatus, order.OrderStatusId);
+			dto.CanCancel = OrderStatusRules.CanMemberCancel(new OrderState(order.PaymentStatus, order.ShippingStatusId, order.OrderStatusId));
 			if (dto.CanPay && _unpaidCancelDays > 0 && order.CreatedDate.AddDays(_unpaidCancelDays) is var deadline && deadline > TaiwanTime.Now) dto.PayBefore = deadline;
 			dto.HasReturns = facts.HasReturns;
 			dto.WhyNoReturn = facts.WhyNoReturn(today);
@@ -192,7 +193,7 @@ namespace tHerdBackend.Services.ORD
 				LastDay = ReturnPolicy.LastDay(facts.Order.DeliveredDate!.Value),
 				CanWholeOrder = facts.RefundedQty == 0,
 				Types = codes.Options(ReturnCodes.TypeCodeId),
-				Reasons = codes.Options(ReturnCodes.ReasonCodeId),
+				Reasons = [.. codes.Options(ReturnCodes.ReasonCodeId).OrderBy(r => r.Value == ReturnCodes.OtherReason).Select(r => new ReturnReasonOption(r.Value, r.Text, r.Value == ReturnCodes.Unwanted))],
 				Items = items.ConvertAll(i => new ReturnFormItemDto
 				{
 					OrderItemId = i.OrderItemId,
@@ -214,6 +215,7 @@ namespace tHerdBackend.Services.ORD
 				var form = await GetReturnFormAsync(userNumberId, dto.OrderId, ct);
 				var type = Pick(form.Types, dto.Type) ?? throw new UserFacingException("請選擇退款或補寄");
 				var reason = Pick(form.Reasons, dto.ReasonCode) ?? throw new UserFacingException("請選擇退換貨原因");
+				if (type == ReturnCodes.Reship && reason == ReturnCodes.Unwanted) throw new UserFacingException("商品沒有問題時只能退款，不能補寄");
 				var note = dto.ReasonText?.Trim();
 				if (note?.Length > ReasonMaxLength) throw new UserFacingException($"原因說明最多 {ReasonMaxLength} 個字");
 

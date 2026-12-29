@@ -30,8 +30,6 @@ namespace tHerdBackend.Services.SUP
 
 			services.AddScoped<ISysAssetFileService, SysAssetFileService>();
 
-			services.AddScoped<IECPayLogisticsService, ECPayLogisticsService>();
-
 			return services;
         }
     }
