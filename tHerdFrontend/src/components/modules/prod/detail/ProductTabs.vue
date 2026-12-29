@@ -21,8 +21,11 @@
     <div :id="`panel-${tab}`" class="tab-body p-4" role="tabpanel" :aria-labelledby="`tab-${tab}`">
       <template v-if="tab === 'description'">
         <h2 class="h4">商品說明</h2>
-        <p class="mb-3">{{ product.shortDesc }}</p>
-        <div class="full-desc">{{ product.fullDesc }}</div>
+        <template v-if="product.shortDesc?.trim() || product.fullDesc?.trim()">
+          <p class="mb-3">{{ product.shortDesc }}</p>
+          <div class="full-desc">{{ product.fullDesc }}</div>
+        </template>
+        <p v-else class="text-muted mb-0">暫無商品說明</p>
       </template>
 
       <template v-else-if="tab === 'ingredients'">

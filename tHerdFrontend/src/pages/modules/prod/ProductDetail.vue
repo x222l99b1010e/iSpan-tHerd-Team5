@@ -117,7 +117,7 @@ async function loadReactions(id) {
     const found = await getReactions(id)
     if (id === route.params.id) reactions.value = found
   } catch {
-    // 收藏數與按讚數讀不到時不顯示數字，不影響購買
+    // 收藏數與按讚數讀不到時不顯示數字，不影響購買；按收藏或按讚時會再讀一次
   }
 }
 
@@ -134,11 +134,13 @@ async function refresh() {
 const busy = ref(false)
 async function react(send, field, [onText, offText]) {
   if (!auth.isAuthenticated) return router.push({ name: 'userlogin', query: { redirect: route.fullPath } })
-  if (!reactions.value || busy.value) return
+  if (busy.value) return
 
   busy.value = true
   const { productId } = product.value
   try {
+    if (!reactions.value) await loadReactions(route.params.id)
+    if (!reactions.value) return showError('讀不到收藏與按讚的狀態，請稍後再試')
     const updated = await send(productId, !reactions.value[field])
     if (productId === product.value?.productId) reactions.value = updated
     toast(updated[field] ? onText : offText, updated[field] ? 'success' : 'info')
