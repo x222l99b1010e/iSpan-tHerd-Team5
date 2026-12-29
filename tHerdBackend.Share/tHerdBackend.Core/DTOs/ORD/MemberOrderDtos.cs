@@ -63,7 +63,7 @@ namespace tHerdBackend.Core.DTOs.ORD
 		public bool CanWholeOrder { get; set; }
 
 		public IReadOnlyList<StatusOption> Types { get; set; } = [];
-		public IReadOnlyList<StatusOption> Reasons { get; set; } = [];
+		public IReadOnlyList<ReturnReasonOption> Reasons { get; set; } = [];
 		public List<ReturnFormItemDto> Items { get; set; } = [];
 	}
 

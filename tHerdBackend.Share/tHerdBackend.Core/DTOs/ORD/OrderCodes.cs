@@ -92,6 +92,10 @@ namespace tHerdBackend.Core.DTOs.ORD
 
 		public const string ReasonCodeId = "09";
 
+		/// <summary>不想要了。商品沒有問題，所以只能退款，不能補寄</summary>
+		public const string Unwanted = "unwanted";
+		public const string OtherReason = "other";
+
 		public const string ScopeCodeId = "10";
 		public const string ScopeOrder = "order";
 		public const string ScopeItems = "items";
@@ -108,4 +112,7 @@ namespace tHerdBackend.Core.DTOs.ORD
 
 	/// <summary>狀態選項：代碼與中文</summary>
 	public record StatusOption(string Value, string Text);
+
+	/// <param name="RefundOnly">選這個原因時只能退款，不能補寄</param>
+	public record ReturnReasonOption(string Value, string Text, bool RefundOnly) : StatusOption(Value, Text);
 }

@@ -192,7 +192,7 @@ namespace tHerdBackend.Services.ORD
 				LastDay = ReturnPolicy.LastDay(facts.Order.DeliveredDate!.Value),
 				CanWholeOrder = facts.RefundedQty == 0,
 				Types = codes.Options(ReturnCodes.TypeCodeId),
-				Reasons = codes.Options(ReturnCodes.ReasonCodeId),
+				Reasons = [.. codes.Options(ReturnCodes.ReasonCodeId).OrderBy(r => r.Value == ReturnCodes.OtherReason).Select(r => new ReturnReasonOption(r.Value, r.Text, r.Value == ReturnCodes.Unwanted))],
 				Items = items.ConvertAll(i => new ReturnFormItemDto
 				{
 					OrderItemId = i.OrderItemId,
@@ -215,6 +215,7 @@ namespace tHerdBackend.Services.ORD
 				var type = Pick(form.Types, dto.Type) ?? throw new UserFacingException("請選擇退款或補寄");
 				var reason = Pick(form.Reasons, dto.ReasonCode) ?? throw new UserFacingException("請選擇退換貨原因");
 				var note = dto.ReasonText?.Trim();
+				if (type == ReturnCodes.Reship && reason == ReturnCodes.Unwanted) throw new UserFacingException("商品沒有問題時只能退款，不能補寄");
 				if (note?.Length > ReasonMaxLength) throw new UserFacingException($"原因說明最多 {ReasonMaxLength} 個字");
 
 				var now = TaiwanTime.Now;

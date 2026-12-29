@@ -1,4 +1,5 @@
 using tHerdBackend.Core.DTOs.ORD;
+using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Interfaces.ORD;
 using tHerdBackend.Core.Utilities;
 using tHerdBackend.Tests.Support;
@@ -29,6 +30,24 @@ namespace tHerdBackend.Tests.ORD
 			Assert.Equal(reason == null, order.CanReturn);
 			if (reason == null) Assert.Null(order.WhyNoReturn);
 			else Assert.Contains(reason, order.WhyNoReturn);
+		}
+
+		[Fact]
+		public async Task 不想要了只能退款不能補寄()
+		{
+			var member = await _data.MemberAsync();
+			var sku = await _data.StockedSkuAsync();
+			var order = await _data.OrderAsync(member, (sku.SkuId, 1), change: o =>
+				(o.PaymentStatus, o.OrderStatusId, o.ShippingStatusId, o.DeliveredDate) = (PaymentStatuses.Paid, OrderStatuses.Completed, ShippingStatuses.Delivered, TaiwanTime.Today));
+			await using var scope = database.NewScope();
+			var orders = scope.Get<IMemberOrderService>();
+
+			var reasons = (await orders.GetReturnFormAsync(member, order.OrderId)).Reasons;
+			Assert.Equal(ReturnCodes.Unwanted, Assert.Single(reasons, r => r.RefundOnly).Value);
+
+			Task<string> ApplyAsync(string type) => orders.CreateReturnAsync(member, new ReturnCreateDto { OrderId = order.OrderId, Type = type, ReasonCode = ReturnCodes.Unwanted, Scope = ReturnCodes.ScopeOrder });
+			Assert.Contains("不能補寄", (await Assert.ThrowsAsync<UserFacingException>(() => ApplyAsync(ReturnCodes.Reship))).Message);
+			Assert.NotEmpty(await ApplyAsync(ReturnCodes.Refund));
 		}
 	}
 }
