@@ -16,12 +16,8 @@
 
       <div class="p-3">
         <label for="purchase-qty" class="form-label fw-semibold">數量</label>
-        <div class="quantity-box mb-3">
-          <button type="button" class="btn-qty" aria-label="減少一件" :disabled="!canBuy || qty <= 1" @click="qty--"><i class="bi bi-dash"></i></button>
-          <input id="purchase-qty" v-model.number="qty" type="number" min="1" :max="maxQty" :disabled="!canBuy" @change="fixQty" />
-          <button type="button" class="btn-qty" aria-label="增加一件" :disabled="!canBuy || qty >= maxQty" @click="qty++"><i class="bi bi-plus"></i></button>
-        </div>
-        <button type="button" class="btn btn-cart btn-lg w-100" :disabled="!canBuy || adding" @click="add">
+        <QuantityInput id="purchase-qty" v-model="qty" :max="maxQty" :disabled="!canBuy" class="mb-3" />
+        <button type="button" class="btn btn-cart btn-lg w-100" :disabled="!canBuy || adding" @click="emit('add-to-cart', qty)">
           <i class="bi bi-cart-plus me-2"></i>{{ canBuy ? '加入購物車' : sku ? '已售完' : '目前無法購買' }}
         </button>
       </div>
@@ -43,7 +39,8 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import QuantityInput from '@/components/ui/QuantityInput.vue'
 import { MAX_QTY_PER_ITEM } from '@/constants/cart'
 import { discountPercent, formatPrice } from '@/utils/productUtils'
 
@@ -63,12 +60,8 @@ const maxQty = computed(() => Math.min(MAX_QTY_PER_ITEM, props.sku?.stockQty ?? 
 const canBuy = computed(() => maxQty.value > 0)
 
 const qty = ref(1)
-const fixQty = () => (qty.value = Math.min(Math.max(1, Math.trunc(qty.value) || 1), maxQty.value))
-
-function add() {
-  fixQty()
-  emit('add-to-cart', qty.value)
-}
+// 換到庫存比較少的規格時，數量不能超過
+watch(maxQty, (max) => (qty.value = Math.max(1, Math.min(qty.value, max))))
 </script>
 
 <style scoped>
@@ -83,41 +76,6 @@ function add() {
   font-size: 1.9rem;
   font-weight: 700;
   line-height: 1.1;
-}
-
-.quantity-box {
-  display: flex;
-  border: 1px solid var(--field-line);
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-}
-.btn-qty {
-  width: 48px;
-  height: 48px;
-  border: none;
-  font-size: 1.4rem;
-  color: #fff;
-  background: var(--main-color);
-}
-.btn-qty:hover:not(:disabled) {
-  background: var(--main-color-dark);
-}
-.btn-qty:disabled {
-  opacity: 0.4;
-}
-.quantity-box input {
-  flex: 1;
-  min-width: 0;
-  border: none;
-  font-size: 1.1rem;
-  font-weight: 600;
-  text-align: center;
-  appearance: textfield;
-}
-.quantity-box input::-webkit-outer-spin-button,
-.quantity-box input::-webkit-inner-spin-button {
-  appearance: none;
-  margin: 0;
 }
 
 .react-btn {

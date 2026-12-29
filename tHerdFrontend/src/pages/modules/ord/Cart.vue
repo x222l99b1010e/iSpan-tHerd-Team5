@@ -60,27 +60,15 @@
           </div>
 
           <div class="d-flex align-items-center item-actions">
-            <div class="quantity-row">
-              <button
-                type="button"
-                class="qty-btn"
-                aria-label="減少數量"
-                :disabled="locked"
-                @click="decrease(item)"
-              >
-                -
-              </button>
-              <span class="qty number" :class="{ 'text-muted': !item.isValid }">{{ item.quantity }}</span>
-              <button
-                type="button"
-                class="qty-btn"
-                aria-label="增加數量"
-                :disabled="locked || !item.isValid || item.quantity >= maxQty(item)"
-                @click="setQty(item, item.quantity + 1)"
-              >
-                +
-              </button>
-            </div>
+            <QuantityInput
+              class="qty"
+              :label="`${item.productName}的數量，0 是移除`"
+              :model-value="item.quantity"
+              :min="0"
+              :max="maxQty(item)"
+              :disabled="locked"
+              @update:model-value="setQty(item, $event)"
+            />
             <div
               class="fw-bold fs-4 text-end line-total number"
               :class="item.isValid ? 'main-color-green-text' : 'text-muted'"
@@ -321,6 +309,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { http, errorText as messageOf } from '@/api/http'
 import CouponHint from '@/components/modules/ord/CouponHint.vue'
 import ProgressBar from '@/components/modules/ord/ProgressBar.vue'
+import QuantityInput from '@/components/ui/QuantityInput.vue'
 import { useCartStore } from '@/composables/modules/prod/cartStore'
 import { useAuthStore } from '@/stores/auth'
 import { submitEcpayForm } from '@/utils/ecpay'
@@ -403,9 +392,7 @@ async function change(request, fallback) {
 }
 
 const setQty = (item, qty) =>
-  change(() => http.put(`/ord/cart/update/${item.cartItemId}`, { qty }), '數量沒有改成功，請再試一次')
-
-const decrease = (item) => (item.quantity === 1 ? remove(item) : setQty(item, item.quantity - 1))
+  qty === 0 ? remove(item) : change(() => http.put(`/ord/cart/update/${item.cartItemId}`, { qty }), '數量沒有改成功，請再試一次')
 
 async function remove(item) {
   if (!(await confirm(`要把「${item.productName}」移出購物車嗎？`, '移除商品'))) return
@@ -523,43 +510,11 @@ onBeforeUnmount(() => window.removeEventListener('pageshow', onPageShow))
   opacity: 0.75;
   background: var(--pale);
 }
-.quantity-row {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  height: 42px;
-}
-.qty-btn {
-  width: 42px;
-  height: 42px;
-  border-radius: var(--radius-sm);
-  border: none;
-  background: var(--main-color);
-  color: #fff;
-  font-size: 1.35rem;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.2s ease;
-}
-.qty-btn:hover:not(:disabled) {
-  background: var(--main-color-dark);
-}
-.qty-btn:disabled {
-  background: #b9cbcf;
-  cursor: not-allowed;
+.disabled-item img {
+  opacity: 0.6;
 }
 .qty {
-  width: 56px;
-  line-height: 39px;
-  text-align: center;
-  border: 1px solid var(--field-line);
-  border-radius: var(--radius-sm);
-  font-weight: 700;
-  font-size: 1.1rem;
-  background: #fff;
+  width: 160px;
 }
 .summary-row {
   display: flex;
