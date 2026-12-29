@@ -166,7 +166,7 @@ namespace tHerdBackend.Tests.PROD
 			await using var scope = database.NewScope();
 			var found = await scope.Get<ProductCatalogService>().SearchAsync(new ProductSearchDto { Keyword = keyword, BrandIds = [sku.Product.BrandId] }, new ProductScope());
 
-			Assert.Equal(isFound ? 1 : 0, found.TotalCount);
+			Assert.Equal(isFound ? 1 : 0, found.Total);
 		}
 
 		[Fact]

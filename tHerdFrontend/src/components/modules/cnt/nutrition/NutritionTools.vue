@@ -45,7 +45,7 @@ const EXAMPLE = {
 // 數字與範例都是附帶的，讀不到就不顯示
 const counts = ref(null)
 Promise.all([searchFoods({ pageSize: 1 }), getAnalytes()])
-  .then(([foods, analytes]) => (counts.value = { foods: foods.totalCount, analytes: analytes.length }))
+  .then(([foods, analytes]) => (counts.value = { foods: foods.total, analytes: analytes.length }))
   .catch(() => {})
 
 const example = ref(null)

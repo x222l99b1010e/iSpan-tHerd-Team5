@@ -1,8 +1,4 @@
 ﻿
-using System.Collections.Generic;
-using System.Linq;
-using System.Text.Json.Serialization;
-
 namespace tHerdBackend.Core.DTOs.Common
 {
 	public static class Paging
@@ -16,24 +12,17 @@ namespace tHerdBackend.Core.DTOs.Common
 	{
 		public PagedResult() { }
 
-		public PagedResult(IEnumerable<T> items, int totalCount, int pageIndex, int pageSize)
+		public PagedResult(IEnumerable<T> items, int total, int page, int pageSize)
 		{
-			Items = items?.ToList() ?? new List<T>();
-			TotalCount = totalCount;
-			PageIndex = pageIndex;
+			Items = items.ToList();
+			Total = total;
+			Page = page;
 			PageSize = pageSize;
 		}
 
-		public int TotalCount { get; set; }
-		public int PageIndex { get; set; }
+		public List<T> Items { get; set; } = [];
+		public int Total { get; set; }
+		public int Page { get; set; }
 		public int PageSize { get; set; }
-		public List<T> Items { get; set; } = new();
-
-		/// <summary>前台讀的是 total 與 page，和上面兩個是同一個值</summary>
-		[JsonPropertyName("total")]
-		public int Total => TotalCount;
-
-		[JsonPropertyName("page")]
-		public int Page => PageIndex;
 	}
 }
