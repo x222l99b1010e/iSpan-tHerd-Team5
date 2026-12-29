@@ -124,18 +124,6 @@
 .btn-link {
   --bs-btn-focus-shadow-rgb: 0, 112, 131;
 }
-.pagination {
-  --bs-pagination-color: var(--ink);
-  --bs-pagination-bg: var(--soft);
-  --bs-pagination-border-color: var(--button-line);
-  --bs-pagination-hover-color: var(--ink);
-  --bs-pagination-hover-bg: var(--button-tint);
-  --bs-pagination-hover-border-color: var(--button-line);
-  --bs-pagination-disabled-color: #52656a;
-  --bs-pagination-disabled-bg: #ccd9dc;
-  --bs-pagination-active-bg: var(--main-color);
-  --bs-pagination-active-border-color: var(--main-color);
-}
 .nav-pills {
   --bs-nav-pills-link-active-bg: var(--main-color);
 }
