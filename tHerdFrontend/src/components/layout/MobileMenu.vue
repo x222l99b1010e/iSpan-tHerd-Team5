@@ -18,7 +18,7 @@
       </template>
 
       <h3 class="menu-section">產品分類</h3>
-      <router-link v-for="item in CATEGORIES" :key="item.productTypeId" :to="categoryLink(item.slug, item.productTypeId)" class="menu-item">
+      <router-link v-for="item in CATEGORIES" :key="item.productTypeId" :to="categoryLink(item.slug)" class="menu-item">
         <img :src="item.icon" alt="" />{{ item.name }}
       </router-link>
 

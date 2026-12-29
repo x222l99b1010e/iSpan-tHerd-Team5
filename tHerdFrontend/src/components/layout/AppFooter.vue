@@ -77,7 +77,7 @@ import { formatPrice } from '@/utils/productUtils'
 
 const shippingPage = (tab) => ({ name: 'SupLogisticsInfo', query: { tab } })
 const LINKS = [
-  { title: '商品分類', links: CATEGORIES.map((item) => ({ text: item.name, to: categoryLink(item.slug, item.productTypeId) })) },
+  { title: '商品分類', links: CATEGORIES.map((item) => ({ text: item.name, to: categoryLink(item.slug) })) },
   {
     title: '會員專區',
     links: [

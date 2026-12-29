@@ -1,6 +1,12 @@
 <!-- 商品搜尋、分類與標籤（特價、新品、試用）共用這一頁。條件都在網址上 -->
 <template>
-  <div class="container-fluid search-page py-3">
+  <div v-if="categoryMissing" class="container text-center py-5">
+    <i class="bi bi-grid display-4 text-muted"></i>
+    <h1 class="h4 mt-3">找不到這個分類</h1>
+    <router-link :to="{ name: 'product-main-search' }" class="btn btn-primary mt-3">看所有商品</router-link>
+  </div>
+
+  <div v-else class="container-fluid search-page py-3">
     <div class="row g-4">
       <div class="col-lg-3">
         <ProductSidebar :filters="filters" @apply="applyFilters" />
@@ -13,10 +19,10 @@
         </div>
         <h1 v-else class="h2 page-title mb-4">{{ title }}</h1>
         <nav v-if="category && (category.parent || category.children.length)" class="d-flex flex-wrap gap-2 mb-4" aria-label="相關分類">
-          <router-link v-if="category.parent" :to="categoryLink(category.parent.slug, category.parent.id)" class="btn btn-sm btn-primary">
+          <router-link v-if="category.parent" :to="categoryLink(category.parent.slug)" class="btn btn-sm btn-primary">
             <i class="bi bi-arrow-up"></i> {{ category.parent.name }}
           </router-link>
-          <router-link v-for="child in category.children" :key="child.id" :to="categoryLink(child.slug, child.id)" class="btn btn-sm btn-outline-primary">{{ child.name }}</router-link>
+          <router-link v-for="child in category.children" :key="child.id" :to="categoryLink(child.slug)" class="btn btn-sm btn-outline-primary">{{ child.name }}</router-link>
         </nav>
 
         <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap">
@@ -56,7 +62,9 @@ import ProductList from '@/components/modules/prod/list/ProductList.vue'
 import ProductSidebar from '@/components/modules/prod/productFilters/ProductSidebar.vue'
 import { usePageTitle } from '@/composables/usePageTitle'
 import { categoryLink } from '@/constants/navigation'
+import { PRODUCT_BADGES } from '@/constants/productBadges'
 import { countFilters, readFilters, toQuery } from '@/utils/productFilters'
+import { pageOf } from '@/utils/routeQuery'
 
 const PAGE_SIZE = 40
 const ROUTES = ['product-main-search', 'product-type-search']
@@ -70,27 +78,24 @@ const SORTS = [
   { value: 'brand-asc', label: '品牌名稱 A→Z', sortBy: 'brand', sortDesc: false },
   { value: 'brand-desc', label: '品牌名稱 Z→A', sortBy: 'brand', sortDesc: true },
 ]
-/** 商品標籤代碼與後台相同 */
-const BANNERS = {
-  discount: { title: '特價商品', icon: 'bi-tags-fill', color: 'red' },
-  try: { title: '試用商品', icon: 'bi-gift-fill', color: 'coral' },
-  new: { title: '新產品', icon: 'bi-stars', color: 'blue' },
-}
 
 const route = useRoute()
 const router = useRouter()
 
 const keyword = computed(() => String(route.query.q ?? '').trim())
 const productTypeId = computed(() => Number(/(\d+)$/.exec(route.params.slug ?? '')?.[1]) || null)
-const page = computed(() => Math.max(1, Number.parseInt(route.query.page, 10) || 1))
+const page = computed(() => pageOf(route.query))
 const sort = computed(() => SORTS.find((option) => option.value === route.query.sort) ?? SORTS[0])
 const filters = computed(() => readFilters(route.query))
 const filterCount = computed(() => countFilters(filters.value))
-const banner = computed(() => BANNERS[route.query.badge])
+const banner = computed(() => PRODUCT_BADGES[route.query.badge])
 
 /** 目前的分類，連同上一層與下一層 */
 const category = ref(null)
+/** 分類編號不存在，或已經停用 */
+const categoryMissing = ref(false)
 const title = computed(() => {
+  if (categoryMissing.value) return '找不到這個分類'
   if (route.name === 'product-type-search') return category.value?.name ?? '商品分類'
   return keyword.value ? `搜尋「${keyword.value}」` : '所有商品'
 })
@@ -157,12 +162,14 @@ watch(
   productTypeId,
   async (id) => {
     category.value = null
+    categoryMissing.value = false
     if (!id) return
     try {
       const found = await getCategory(id)
       if (id === productTypeId.value) category.value = found
-    } catch {
-      // 只影響標題與分類連結，商品清單照樣顯示
+    } catch (err) {
+      // 其他錯誤只影響標題與分類連結，商品清單照樣顯示
+      if (id === productTypeId.value) categoryMissing.value = err.response?.status === 404
     }
   },
   { immediate: true },
@@ -190,5 +197,8 @@ watch(
 }
 .banner.blue {
   background: linear-gradient(120deg, #1d4f97, #3b7ddb);
+}
+.banner.green {
+  background: linear-gradient(120deg, #155c27, #25873c);
 }
 </style>

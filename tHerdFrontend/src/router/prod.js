@@ -24,9 +24,9 @@ export default [
     component: () => import('@/pages/modules/prod/ProductDetail.vue'),
     meta: { title: '商品' },
   },
-  // 只有結尾的分類編號有作用，例如 /products/supplements-2785
+  // 只有結尾的分類編號有作用，例如 /products/supplements-2785；沒有編號的是找不到頁面
   {
-    path: '/products/:slug',
+    path: '/products/:slug([^/]*\\d)',
     name: 'product-type-search',
     component: search,
     meta: { title: '商品分類' },
