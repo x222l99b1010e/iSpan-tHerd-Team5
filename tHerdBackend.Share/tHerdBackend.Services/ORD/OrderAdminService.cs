@@ -418,7 +418,7 @@ namespace tHerdBackend.Services.ORD
 					throw new UserFacingException("這張訂單剛剛有變動，或已經有收款紀錄，沒有再取消。請重新整理看目前的狀態，有問題請填客服表單");
 				var notes = await ApplyAsync(order, StateOf(order), OrderStatusField.Order, OrderStatuses.Cancelled, null, userNumberId, ct);
 				await _db.SaveChangesAsync(ct);
-				return string.Join('\n', notes.Prepend("這張訂單不用再付款了"));
+				return string.Join('。', notes.Prepend("這張訂單不用再付款了"));
 			}, ct);
 		}
 

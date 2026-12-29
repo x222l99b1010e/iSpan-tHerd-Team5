@@ -29,7 +29,7 @@ namespace tHerdBackend.Tests.ORD
 			var order = await _data.OrderAsync(member, (sku.SkuId, 3), coupon.CouponCode, o => o.PaymentStatus = payment);
 			Assert.True(await CanCancelAsync(order));
 
-			Assert.Equal("這張訂單不用再付款了\n優惠券已退還", await CancelAsync(order));
+			Assert.Equal("這張訂單不用再付款了。優惠券已退還", await CancelAsync(order));
 
 			Assert.Equal(OrderStatuses.Cancelled, (await _data.FindOrderAsync(order.OrderId)).OrderStatusId);
 			Assert.Equal(Stock, (await _data.StockOfAsync(sku.SkuId)).Total);
