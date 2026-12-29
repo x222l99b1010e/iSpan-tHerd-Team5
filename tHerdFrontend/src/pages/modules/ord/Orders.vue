@@ -28,7 +28,7 @@
 
       <div v-else class="row g-4" data-paged-list>
         <div v-for="order in paged.items" :key="order.orderId" class="col-12">
-          <div class="card panel-link order-card">
+          <div class="card order-card">
             <div class="card-body p-4">
               <div class="row align-items-center g-3">
                 <div class="col-md-7">

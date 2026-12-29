@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using tHerdBackend.Core.DTOs.Common;
 using tHerdBackend.Core.DTOs.MKT;
 using tHerdBackend.Core.DTOs.ORD;
@@ -22,8 +23,13 @@ namespace tHerdBackend.Services.MKT
 		private const string InviteCode = "INV800";
 
 		private readonly tHerdDBContext _db;
+		private readonly ILogger<MktCouponService> _logger;
 
-		public MktCouponService(tHerdDBContext db) => _db = db;
+		public MktCouponService(tHerdDBContext db, ILogger<MktCouponService> logger)
+		{
+			_db = db;
+			_logger = logger;
+		}
 
 		#region 領取資格
 
@@ -93,15 +99,25 @@ namespace tHerdBackend.Services.MKT
 
 		#region 領券
 
-		/// <summary>現在開放領取、還有剩的券，連同限定的等級</summary>
+		/// <summary>現在開放領取的券，連同限定的等級。不看還有沒有剩</summary>
 		private IQueryable<MktCoupon> OpenCoupons(DateTime now)
 			=> _db.MktCoupons.AsNoTracking().Include(c => c.MemberRanks)
-				.Where(c => c.IsActive && c.Status == ActiveStatus && c.LeftQty > 0 && c.StartDate <= now && (c.EndDate == null || c.EndDate >= now));
+				.Where(c => c.IsActive && c.Status == ActiveStatus && c.StartDate <= now && (c.EndDate == null || c.EndDate >= now));
+
+		/// <summary>門檻讀不出來的券領不到，也不列出來</summary>
+		private bool HasThreshold(MktCoupon coupon, string? condition)
+		{
+			if (MktPromotionService.Threshold(condition) != null) return true;
+			_logger.LogWarning("優惠券 {CouponId} 的使用門檻「{Condition}」讀不出來，沒有列給會員", coupon.CouponId, condition);
+			return false;
+		}
 
 		public async Task<List<MemberCouponDto>> GetClaimableAsync(int userNumberId, CancellationToken ct = default)
 		{
 			var member = await LoadMemberAsync(userNumberId, ct);
+			// 已經領到上限的券被領完了也列出來，會員才看得到自己領過
 			var coupons = await OpenCoupons(TaiwanTime.Now)
+				.Where(c => c.LeftQty > 0 || _db.UserCouponWallets.Any(w => w.CouponId == c.CouponId && w.UserNumberId == userNumberId))
 				.OrderByDescending(c => c.CreatedDate).ThenByDescending(c => c.CouponId)
 				.Select(c => new
 				{
@@ -111,8 +127,10 @@ namespace tHerdBackend.Services.MKT
 				})
 				.ToListAsync(ct);
 			return coupons
-				.Where(c => WhyNotEligible(c.Row, member) == null)
-				.Select(c => Fill(new MemberCouponDto(), c.Row, MktPromotionService.Threshold(c.Condition), WhyLimitReached(c.Row, c.Claimed) != null))
+				.Where(c => WhyNotEligible(c.Row, member) == null && HasThreshold(c.Row, c.Condition))
+				.Select(c => (c.Row, c.Condition, IsReceived: WhyLimitReached(c.Row, c.Claimed) != null))
+				.Where(c => c.IsReceived || c.Row.LeftQty > 0)
+				.Select(c => Fill(new MemberCouponDto(), c.Row, MktPromotionService.Threshold(c.Condition), c.IsReceived))
 				.OrderBy(c => c.IsReceived)
 				.ToList();
 		}
@@ -120,11 +138,14 @@ namespace tHerdBackend.Services.MKT
 		public async Task<List<RankOfferDto>> GetRankOffersAsync(CancellationToken ct = default)
 		{
 			var coupons = await OpenCoupons(TaiwanTime.Now)
-				.Where(c => c.MemberRanks.Any())
+				.Where(c => c.LeftQty > 0 && c.MemberRanks.Any())
 				.OrderBy(c => c.CouponId)
 				.Select(c => new { Row = c, Condition = c.Rule.DefaultCondition })
 				.ToListAsync(ct);
-			return coupons.ConvertAll(c => Fill(new RankOfferDto { RankIds = c.Row.MemberRanks.Select(r => r.MemberRankId).ToList() }, c.Row, MktPromotionService.Threshold(c.Condition), false));
+			return coupons
+				.Where(c => HasThreshold(c.Row, c.Condition))
+				.Select(c => Fill(new RankOfferDto { RankIds = c.Row.MemberRanks.Select(r => r.MemberRankId).ToList() }, c.Row, MktPromotionService.Threshold(c.Condition), false))
+				.ToList();
 		}
 
 		private static T Fill<T>(T dto, MktCoupon coupon, decimal? threshold, bool isReceived) where T : MemberCouponDto
@@ -185,7 +206,8 @@ namespace tHerdBackend.Services.MKT
 
 		public async Task<WalletPageDto> GetWalletAsync(int userNumberId, string? state, int page, CancellationToken ct = default)
 		{
-			var wallet = _db.WalletCouponsOf(userNumberId, TaiwanTime.Now).AsNoTracking();
+			var now = TaiwanTime.Now;
+			var wallet = _db.WalletCouponsOf(userNumberId, now).AsNoTracking();
 			var used = wallet.Where(x => x.Wallet.Status != WalletCoupons.Unused || x.Wallet.UsedDate != null);
 			var usable = wallet.Where(x => x.IsUsable);
 			var expired = wallet.Where(x => x.Wallet.Status == WalletCoupons.Unused && x.Wallet.UsedDate == null && !x.IsUsable);
@@ -220,6 +242,7 @@ namespace tHerdBackend.Services.MKT
 				dto.State = x.IsUsable ? WalletStates.Usable
 					: x.Wallet.Status != WalletCoupons.Unused || x.Wallet.UsedDate != null ? WalletStates.Used
 					: WalletStates.Expired;
+				dto.IsDisabled = dto.State == WalletStates.Expired && x.Coupon is not { IsActive: true, Status: ActiveStatus } && !(dto.ExpireDate < now);
 				return dto;
 			}), total, page, PageSize)
 			{ Counts = counts };

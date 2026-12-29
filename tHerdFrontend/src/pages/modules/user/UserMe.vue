@@ -82,7 +82,7 @@ import { useSignOut } from '@/composables/useSignOut'
 import { copyText } from '@/utils/clipboard'
 import { formatDate } from '@/utils/dateFormat'
 import { IMAGE_ACCEPT, IMAGE_FORMATS, imageError } from '@/utils/imageFiles'
-import { confirm, errorToast, toast } from '@/utils/sweetalert'
+import { confirm, error, errorToast, success, toast } from '@/utils/sweetalert'
 
 const MAX_AVATAR_MB = 5
 const FEATURES = [
@@ -121,9 +121,9 @@ async function claimReferralCoupon() {
   claiming.value = true
   try {
     const { data } = await http.post('/mkt/coupon/invite/claim')
-    toast(`已領取「${data.data}」，可以在我的優惠券或結帳時使用`)
+    success(`「${data.data}」已放進您的優惠券`, '領取成功')
   } catch (err) {
-    errorToast(errorText(err, '領取失敗，請稍後再試'))
+    error(errorText(err, '領取失敗，請稍後再試'), '沒有領到')
   } finally {
     claiming.value = false
   }

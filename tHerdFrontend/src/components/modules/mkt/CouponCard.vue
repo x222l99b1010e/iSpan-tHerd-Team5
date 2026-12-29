@@ -1,6 +1,6 @@
 <!-- 一張優惠券。右側按鈕可以用插槽換掉，沒有給就是「領取」 -->
 <template>
-  <div class="panel panel-link ticket-coupon" :class="{ received: dimmed }">
+  <div class="panel ticket-coupon" :class="{ received: dimmed }">
     <div class="ticket-info">
       <h3 class="h5 fw-bold mb-1">{{ coupon.couponName }}</h3>
       <p class="mb-1 text-muted">{{ coupon.couponCode }}</p>
@@ -158,7 +158,8 @@ const color = computed(() => {
     font-size: 1.6rem;
   }
 
-  .use-btn {
+  .use-btn,
+  :slotted(.use-btn) {
     margin-top: 8px;
     width: 100%;
     max-width: 280px;

@@ -197,6 +197,22 @@ namespace tHerdBackend.Tests.MKT
 			Assert.Single(await _data.WalletAsync(coupon.CouponId));
 		}
 
+		[Theory]
+		[InlineData(1, true)]
+		[InlineData(2, false)]
+		public async Task 被領完的優惠券只列給領到上限的會員(int limit, bool isListed)
+		{
+			var (member, other) = (await _data.MemberAsync(), await _data.MemberAsync());
+			var coupon = await _data.CouponAsync(change: c => (c.LeftQty, c.UserLimit) = (1, limit));
+			await ClaimAsync(member, coupon);
+
+			await using var scope = database.NewScope();
+			var coupons = scope.Get<IMktCouponService>();
+			Assert.Equal(isListed, (await coupons.GetClaimableAsync(member)).Exists(c => c.CouponId == coupon.CouponId && c.IsReceived));
+			Assert.DoesNotContain(await coupons.GetClaimableAsync(member), c => c.CouponId == coupon.CouponId && !c.IsReceived);
+			Assert.DoesNotContain(await coupons.GetClaimableAsync(other), c => c.CouponId == coupon.CouponId);
+		}
+
 		[Fact]
 		public async Task 同一位會員連按好幾下只領到一張()
 		{
@@ -238,8 +254,13 @@ namespace tHerdBackend.Tests.MKT
 		}
 
 		[Fact]
-		public async Task 門檻設定錯誤的優惠券不能領()
-			=> await AssertCannotClaimAsync(await _data.MemberAsync(), await _data.CouponAsync(threshold: "滿八百"), "設定有誤");
+		public async Task 門檻設定錯誤的優惠券不列出來也不能領()
+		{
+			var (member, coupon) = (await _data.MemberAsync(), await _data.CouponAsync(threshold: "滿八百"));
+
+			await AssertClaimableAsync(member, coupon, false);
+			await AssertCannotClaimAsync(member, coupon, "設定有誤");
+		}
 
 		[Fact]
 		public async Task 沒有記下門檻的券不會變成沒有門檻()
@@ -307,6 +328,24 @@ namespace tHerdBackend.Tests.MKT
 
 			var earliest = (await _data.WalletAsync(coupon.CouponId)).MinBy(w => w.ClaimedDate)!;
 			Assert.Equal(earliest.CouponWalletId, Assert.Single(await OffersAsync(member, 1000)).CouponWalletId);
+		}
+
+		[Fact]
+		public async Task 券夾分得出停用和過期()
+		{
+			Assert.Equal((WalletStates.Expired, true), await StateAsync(c => c.IsActive = false));
+			Assert.Equal((WalletStates.Expired, false), await StateAsync(c => (c.IsActive, c.EndDate) = (false, TaiwanTime.Now.AddMinutes(-1))));
+
+			async Task<(string, bool)> StateAsync(Action<MktCoupon> change)
+			{
+				var member = await _data.MemberAsync();
+				var coupon = await _data.OwnedCouponAsync(member);
+				await using var scope = database.NewScope();
+				change(scope.Db.MktCoupons.Single(c => c.CouponId == coupon.CouponId));
+				await scope.Db.SaveChangesAsync();
+				var owned = Assert.Single((await scope.Get<IMktCouponService>().GetWalletAsync(member, null, 1)).Items);
+				return (owned.State, owned.IsDisabled);
+			}
 		}
 
 		[Fact]
