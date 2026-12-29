@@ -3,6 +3,9 @@ namespace tHerdBackend.Core.Utilities
 	/// <summary>商品搜尋的同義詞。商品名稱通常只用一種寫法，客人用另一種寫法也要找得到</summary>
 	public static class SearchSynonyms
 	{
+		// 每多一組同義詞，寫法就變成 2～3 倍；每種寫法是一個查詢參數，太多會超過資料庫的上限
+		private const int MaxWords = 24;
+
 		// 換掉前一組之後可能會符合後一組，例如 綜合維他命 → 綜合維生素 → 複合維生素
 		private static readonly string[][] Groups =
 		[
@@ -22,12 +25,12 @@ namespace tHerdBackend.Core.Utilities
 			["嬰兒", "寶寶"]
 		];
 
-		/// <summary>原本的關鍵字，加上換成同義詞的寫法</summary>
+		/// <summary>原本的關鍵字，加上換成同義詞的寫法，最多 <see cref="MaxWords"/> 種</summary>
 		public static List<string> Expand(string keyword)
 		{
 			var words = new List<string> { keyword };
 			foreach (var group in Groups)
-				words.AddRange(words.SelectMany(word => Replace(word, group)).Except(words).ToList());
+				words.AddRange(words.SelectMany(word => Replace(word, group)).Except(words).Take(MaxWords - words.Count).ToList());
 			return words;
 		}
 

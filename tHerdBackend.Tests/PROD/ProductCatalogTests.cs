@@ -157,6 +157,18 @@ namespace tHerdBackend.Tests.PROD
 			Assert.Equal(isFound ? 1 : 0, found.TotalCount);
 		}
 
+		[Fact]
+		public async Task 關鍵字有很多同義詞時還是搜得到原本的寫法()
+		{
+			const string keyword = "綜合維他命胺基酸葡糖胺姜黃玻尿酸小紅莓瑪咖洗髮水沐浴乳潤髮乳護唇膏小孩寶寶";
+			var sku = await _data.SkuAsync(change: s => s.Product.ProductName = $"{keyword} {s.Product.ProductCode}");
+
+			await using var scope = database.NewScope();
+			var found = await scope.Get<ProductCatalogService>().SearchAsync(new ProductSearchDto { Keyword = keyword, BrandIds = [sku.Product.BrandId] }, new ProductScope());
+
+			Assert.Equal(sku.ProductId, Assert.Single(found.Items).ProductId);
+		}
+
 		private async Task<int> TypeAsync(string name, int? parent)
 		{
 			var type = new ProdProductTypeConfig { ProductTypeCode = $"T{Guid.NewGuid():N}"[..10], ProductTypeName = name, ParentId = parent, IsActive = true };
