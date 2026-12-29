@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -12,7 +11,7 @@ namespace tHerdBackend.SharedApi.Controllers.Module.ORD
 	/// <summary>訂單的綠界付款</summary>
 	[ApiController]
 	[Route("api/ord/payment/ecpay")]
-	[Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
+	[Authorize]
 	public class PaymentController : ControllerBase
 	{
 		private readonly IOrderPaymentService _payment;

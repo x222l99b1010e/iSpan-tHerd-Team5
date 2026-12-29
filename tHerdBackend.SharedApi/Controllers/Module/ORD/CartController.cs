@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -13,7 +12,7 @@ namespace tHerdBackend.SharedApi.Controllers.Module.ORD
 	/// <summary>會員的購物車與結帳。加入購物車在 ProductsController，訪客也能加</summary>
 	[ApiController]
 	[Route("api/ord/cart")]
-	[Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
+	[Authorize]
 	public class CartController : ControllerBase
 	{
 		private readonly ICartService _cart;
