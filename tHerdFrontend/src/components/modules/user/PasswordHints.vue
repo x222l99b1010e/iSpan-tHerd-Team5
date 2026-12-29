@@ -3,7 +3,7 @@
   <ul class="password-hints">
     <li v-for="rule in PASSWORD_RULES" :key="rule.text" :class="{ ok: rule.test(value) }">
       <i :class="rule.test(value) ? 'bi bi-check-circle-fill' : 'bi bi-circle'" aria-hidden="true"></i>
-      {{ rule.text }}
+      {{ rule.text }}<span class="visually-hidden">{{ rule.test(value) ? '，已符合' : '，還沒符合' }}</span>
     </li>
   </ul>
 </template>
