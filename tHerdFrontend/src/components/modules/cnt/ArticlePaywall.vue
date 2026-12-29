@@ -22,6 +22,7 @@ import { ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { errorText } from '@/api/http'
 import { startPurchase } from '@/api/modules/cnt/articles'
+import { usePageRestored } from '@/composables/usePageRestored'
 import { useAuthStore } from '@/stores/auth'
 import { formatPrice } from '@/utils/productUtils'
 import { error as showError } from '@/utils/sweetalert'
@@ -32,6 +33,7 @@ const emit = defineEmits(['purchased'])
 const auth = useAuthStore()
 const route = useRoute()
 const buying = ref(false)
+usePageRestored(() => (buying.value = false))
 
 async function buy() {
   buying.value = true

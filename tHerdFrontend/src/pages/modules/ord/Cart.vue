@@ -304,13 +304,14 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { http, errorText as messageOf } from '@/api/http'
 import CouponHint from '@/components/modules/ord/CouponHint.vue'
 import ProgressBar from '@/components/modules/ord/ProgressBar.vue'
 import QuantityInput from '@/components/ui/QuantityInput.vue'
 import { useCartStore } from '@/composables/modules/prod/cartStore'
+import { usePageRestored } from '@/composables/usePageRestored'
 import { useAuthStore } from '@/stores/auth'
 import { submitEcpayForm } from '@/utils/ecpay'
 import { foldText, formatPrice } from '@/utils/productUtils'
@@ -476,20 +477,16 @@ watch(memberId, () => {
   prefillReceiver()
 })
 
-// 從綠界按上一頁回來時，瀏覽器會還原離開前的畫面，要重新讀購物車
-function onPageShow(event) {
-  if (!event.persisted) return
+usePageRestored(() => {
   checkingOut.value = false
   load()
   cartStore.refreshCartCount()
-}
+})
 
 onMounted(() => {
-  window.addEventListener('pageshow', onPageShow)
   openCart()
   prefillReceiver()
 })
-onBeforeUnmount(() => window.removeEventListener('pageshow', onPageShow))
 </script>
 
 <style scoped>
