@@ -50,6 +50,7 @@ namespace tHerdBackend.Services.ORD
 				.SelectSaleInfo(TaiwanTime.Now)
 				.ToDictionaryAsync(s => s.SkuId, ct);
 			var specs = await _db.ProdProductSkus.Where(s => skuIds.Contains(s.SkuId)).SpecNamesAsync(ct);
+			var images = await MainImagesAsync(skus.Values.Select(s => s.ProductId).Distinct().ToList(), ct);
 			cart.Items = rows.ConvertAll(r =>
 			{
 				var sku = skus[r.SkuId];
@@ -60,6 +61,8 @@ namespace tHerdBackend.Services.ORD
 					SkuId = r.SkuId,
 					ProductName = sku.ProductName,
 					SkuName = specs[r.SkuId],
+					ImageUrl = images.GetValueOrDefault(sku.ProductId),
+					IsOnSale = sku.IsOnSale,
 					ListPrice = sku.ListPrice,
 					SalePrice = sku.Price,
 					Quantity = r.Qty,
@@ -123,6 +126,17 @@ namespace tHerdBackend.Services.ORD
 		private IQueryable<OrdShoppingCartItem> ItemsOf(int userNumberId)
 			=> _db.OrdShoppingCartItems.Where(i => i.Cart.UserNumberId == userNumberId && i.SkuId != null);
 
+		// 和商品卡片同一張圖：停用或刪除的不顯示
+		private async Task<Dictionary<int, string>> MainImagesAsync(List<int> productIds, CancellationToken ct)
+		{
+			var images = await _db.ProdProductImages.AsNoTracking()
+				.Where(i => productIds.Contains(i.ProductId) && i.Img.IsActive && !i.Img.IsDeleted)
+				.OrderByDescending(i => i.IsMain).ThenBy(i => i.OrderSeq).ThenBy(i => i.ImageId)
+				.Select(i => new { i.ProductId, i.Img.FileUrl })
+				.ToListAsync(ct);
+			return images.GroupBy(i => i.ProductId).ToDictionary(g => g.Key, g => g.First().FileUrl);
+		}
+
 		private async Task<List<CartLogisticsDto>> LogisticsAsync(decimal kilograms, CancellationToken ct)
 			=> (await _shipping.ListAsync(ct)).ConvertAll(l => new CartLogisticsDto(l.LogisticsId, $"{l.ShippingMethod}（{l.LogisticsName}）", ShippingRateDto.FeeFor(l.Rates, kilograms) != null));
 
@@ -133,6 +147,7 @@ namespace tHerdBackend.Services.ORD
 		public async Task<CheckoutResultDto> CheckoutAsync(int userNumberId, CheckoutRequest request, CancellationToken ct = default)
 		{
 			if (request.CartItems is not { Count: > 0 } seen) throw new UserFacingException("購物車是空的");
+			if (seen.Any(i => i is null)) throw new UserFacingException(CartChanged);
 			var (name, phone, address) = CheckReceiver(request);
 			if ((await _shipping.ListAsync(ct)).All(l => l.LogisticsId != request.LogisticsId)) throw new UserFacingException("請選擇配送方式");
 
@@ -153,7 +168,7 @@ namespace tHerdBackend.Services.ORD
 				if (seen.DistinctBy(i => i.SkuId).Count() != seen.Count || seen.Any(i => cart.GetValueOrDefault(i.SkuId)?.Qty != i.Quantity))
 					throw new UserFacingException(CartChanged);
 
-				var (order, amount) = await _placer.PlaceAsync(new OrderDraft
+				var (order, _) = await _placer.PlaceAsync(new OrderDraft
 				{
 					UserNumberId = userNumberId,
 					Items = seen,
@@ -170,7 +185,7 @@ namespace tHerdBackend.Services.ORD
 				var bought = seen.ConvertAll(i => cart[i.SkuId].CartItemId);
 				await _db.OrdShoppingCartItems.Where(i => bought.Contains(i.CartItemId)).ExecuteDeleteAsync(ct);
 
-				return new CheckoutResultDto(order.OrderId, order.OrderNo, amount.Total,
+				return new CheckoutResultDto(order.OrderNo,
 					_ecpay.CreatePaymentForm(order.OrderNo, OrderPaymentService.AmountOf(order), OrderPaymentService.ItemName));
 			}, ct);
 		}

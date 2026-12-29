@@ -15,7 +15,8 @@ const props = defineProps({
   value: { type: Number, required: true },
   max: { type: Number, required: true },
   color: { type: String, default: 'teal' },
-  label: { type: String, default: '離門檻的進度' },
+  /** 報讀軟體念的名稱，例如「離免運的進度」 */
+  label: { type: String, required: true },
 })
 
 // 無條件捨去，還沒到門檻時不會顯示 100%

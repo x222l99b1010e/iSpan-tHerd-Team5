@@ -14,6 +14,7 @@
     <div v-else-if="state === 'guest'" class="text-center py-5">
       <i class="bi bi-person-circle big-icon"></i>
       <p class="h4 mt-3 text-muted">登入後才能查看購物車與結帳</p>
+      <p v-if="cartStore.totalCount > 0" class="text-muted">您加入的 {{ cartStore.totalCount }} 件商品還在，登入後就會看到</p>
       <button type="button" class="btn btn-primary mt-3" @click="goLogin">登入</button>
     </div>
 
@@ -40,9 +41,11 @@
           class="panel p-4 mb-3 d-flex flex-wrap justify-content-between align-items-center gap-3"
           :class="{ 'disabled-item': !item.isValid }"
         >
+          <img :src="productImage(item.imageUrl)" alt="" class="item-image" loading="lazy" @error="useDefaultImage" />
           <div class="flex-grow-1 item-info">
             <h2 class="h5 fw-bold mb-1" :class="{ 'text-muted': !item.isValid }">
-              {{ item.productName }}
+              <router-link v-if="item.isOnSale" :to="{ name: 'product-detail', params: { id: item.productId } }" class="item-name">{{ item.productName }}</router-link>
+              <template v-else>{{ item.productName }}</template>
             </h2>
             <p v-if="item.skuName" class="text-muted mb-1">
               <i class="bi bi-tag"></i> 規格：{{ item.skuName }}
@@ -146,7 +149,7 @@
               @click="applyCoupon(amount.betterCoupon.couponCode)"
             >
               <i class="bi bi-lightning-charge"></i>
-              {{ amount.betterCoupon ? '自動套用最優惠券' : '目前沒有折更多的優惠券' }}
+              {{ amount.betterCoupon ? '套用最優惠的券' : '目前沒有折更多的優惠券' }}
             </button>
             <CouponHint
               v-if="couponHint"
@@ -195,7 +198,7 @@
                 <strong class="amount-highlight-shipping">{{ formatPrice(amount.needMoreForFreeShipping) }}</strong>
                 即可免運
               </div>
-              <ProgressBar :value="amount.subtotal" :max="amount.freeShippingThreshold" color="orange" />
+              <ProgressBar :value="amount.subtotal" :max="amount.freeShippingThreshold" color="orange" label="離免運的進度" />
             </div>
             <div v-else class="free-shipping-achieved mt-2 mb-3">
               <i class="bi bi-check-circle-fill me-2"></i>已達免運門檻！
@@ -314,7 +317,7 @@ import { useCartStore } from '@/composables/modules/prod/cartStore'
 import { usePageRestored } from '@/composables/usePageRestored'
 import { useAuthStore } from '@/stores/auth'
 import { submitEcpayForm } from '@/utils/ecpay'
-import { foldText, formatPrice } from '@/utils/productUtils'
+import { foldText, formatPrice, productImage, useDefaultImage } from '@/utils/productUtils'
 import { MAX_QTY_PER_ITEM as MAX_QTY } from '@/constants/cart'
 import { confirm, error as showError, warning } from '@/utils/sweetalert'
 
@@ -494,8 +497,23 @@ onMounted(() => {
   font-size: 4rem;
   color: #8fb8bf;
 }
+.item-image {
+  width: 88px;
+  height: 88px;
+  object-fit: contain;
+  background: #fff;
+  border-radius: var(--radius);
+}
+.item-name {
+  color: inherit;
+  text-decoration: none;
+}
+.item-name:hover {
+  color: var(--main-color);
+  text-decoration: underline;
+}
 .item-info {
-  flex-basis: 260px;
+  flex-basis: 220px;
 }
 .item-actions {
   gap: 16px;
@@ -557,6 +575,9 @@ onMounted(() => {
   .summary-card {
     position: sticky;
     top: calc(var(--header-height) + 24px);
+    /* 內容比畫面高時在卡片裡捲動，不用捲到頁尾才看得到結帳按鈕 */
+    max-height: calc(100vh - var(--header-height) - 48px);
+    overflow-y: auto;
   }
 }
 @media (max-width: 576px) {
