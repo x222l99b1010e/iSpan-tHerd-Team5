@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using tHerdBackend.Core.DTOs.Common;
 using tHerdBackend.Core.DTOs.ORD;
+using tHerdBackend.Core.DTOs.SUP.Stock;
 using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Interfaces.ORD;
 using tHerdBackend.Core.Interfaces.SUP;
@@ -353,9 +354,8 @@ namespace tHerdBackend.Services.ORD
 			if (state.IsBeforeShipment)
 			{
 				var remark = (userId == AuditInfoDto.SystemUserId ? "超過期限沒有付款，自動取消訂單 " : "取消訂單 ") + order.OrderNo;
-				var items = await _db.OrdOrderItems.AsNoTracking().Where(i => i.OrderId == order.OrderId).OrderBy(i => i.SkuId).ToListAsync(ct);
-				foreach (var item in items)
-					await _stock.RestoreUnshippedAsync(item.OrderItemId, item.SkuId, item.Qty, userId, remark, ct);
+				var items = await _db.OrdOrderItems.Where(i => i.OrderId == order.OrderId).Select(i => new OrderStockLine(i.OrderItemId, i.SkuId, i.Qty)).ToListAsync(ct);
+				await _stock.RestoreUnshippedAsync(items, userId, remark, ct);
 				if (items.Count > 0) notes.Add($"已加回庫存：{items.Sum(i => i.Qty)} 件");
 				if (await ReturnCouponAsync(order, ct) is { } coupon) notes.Add(coupon);
 			}

@@ -429,12 +429,9 @@ namespace tHerdBackend.Services.ORD
 		private async Task<int> DeductReshipAsync(OrdReturnRequest request, List<ReshipItem> reship, int userId, CancellationToken ct)
 		{
 			var no = NoOf(request);
-			// 依 SKU 順序鎖，和下單、取消訂單一樣，同時進行時才不會互等
-			foreach (var item in reship.OrderBy(i => i.SkuId))
-			{
-				await _stock.ReshipAsync(item.OrderItemId, item.SkuId, item.Qty, userId, $"補寄申請 {no}", ct);
+			await _stock.ReshipAsync(reship.ConvertAll(i => new OrderStockLine(i.OrderItemId, i.SkuId, i.Qty)), userId, $"補寄申請 {no}", ct);
+			foreach (var item in reship)
 				_logger.LogInformation("補寄申請 {ReturnRequestId} 扣庫存：SKU {SkuId} 共 {Qty} 件，審核人 {UserId}", request.ReturnRequestId, item.SkuId, item.Qty, userId);
-			}
 			return reship.Sum(i => i.Qty);
 		}
 
@@ -499,12 +496,9 @@ namespace tHerdBackend.Services.ORD
 		private async Task<int> RestockAsync(OrdReturnRequest request, List<(ReturnRestockRowDto Row, int Qty)> restock, int userId, CancellationToken ct)
 		{
 			var no = NoOf(request);
-			// 依 SKU 順序鎖，和取消訂單一樣，兩邊同時進行時才不會互等
-			foreach (var (row, qty) in restock.OrderBy(r => r.Row.SkuId))
-			{
-				await _stock.ReturnAsync(row.OrderItemId, row.SkuId, qty, userId, $"退貨申請 {no}", ct);
+			await _stock.ReturnAsync(restock.ConvertAll(r => new OrderStockLine(r.Row.OrderItemId, r.Row.SkuId, r.Qty)), userId, $"退貨申請 {no}", ct);
+			foreach (var (row, qty) in restock)
 				_logger.LogInformation("退貨申請 {ReturnRequestId} 加回庫存：SKU {SkuId} 共 {Qty} 件，處理人 {UserId}", request.ReturnRequestId, row.SkuId, qty, userId);
-			}
 			return restock.Sum(r => r.Qty);
 		}
 

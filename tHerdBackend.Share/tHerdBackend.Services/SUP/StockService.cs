@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using System.Text.Json;
 using tHerdBackend.Core.DTOs.SUP.Stock;
 using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Interfaces.SUP;
@@ -23,117 +24,146 @@ namespace tHerdBackend.Services.SUP
 				// 先鎖流水號再鎖 SKU，匯入也是同樣順序，兩邊同時進行時才不會互等
 				await LockBatchNumbersAsync(ct);
 				var sku = await LockSkuAsync(input.SkuId, ct);
-				if (!sku.IsActive) throw new UserFacingException($"SKU「{sku.SkuCode}」已停用，不能入庫");
-				if (input.Type == StockMovementTypes.Purchase) CheckSupplier(sku.Product.Brand);
-				CheckRoom(sku, input.Qty);
-
-				var batch = new SupStockBatch
-				{
-					SkuId = sku.SkuId,
-					BatchNumber = await NextBatchNumberAsync(sku.Product.Brand.BrandCode, ct),
-					ManufactureDate = input.ManufactureDate,
-					ExpireDate = input.ExpireDate,
-					Creator = userId,
-					CreatedDate = TaiwanTime.Now
-				};
-				_db.SupStockBatches.Add(batch);
-
-				var change = new StockChangeDto();
-				Apply(change, sku, batch, input.Qty, input.Type, userId, input.Remark, null);
+				CheckStockIn(sku, input);
+				var change = AddBatch(sku, input, await NextBatchSequenceAsync(ct), userId);
 				await _db.SaveChangesAsync(ct);
 				return change;
 			}, ct);
+
+		private static void CheckStockIn(ProdProductSku sku, StockInDto input)
+		{
+			if (!sku.IsActive) throw new UserFacingException($"SKU「{sku.SkuCode}」已停用，不能入庫");
+			if (input.Type == StockMovementTypes.Purchase) CheckSupplier(sku.Product.Brand);
+			CheckRoom(sku, input.Qty);
+		}
+
+		private StockChangeDto AddBatch(ProdProductSku sku, StockInDto input, int sequence, int userId)
+		{
+			var batch = new SupStockBatch
+			{
+				SkuId = sku.SkuId,
+				BatchNumber = $"{sku.Product.Brand.BrandCode.Trim()}{TaiwanTime.Today:yyyyMMdd}-{sequence:000}",
+				ManufactureDate = input.ManufactureDate,
+				ExpireDate = input.ExpireDate,
+				Creator = userId,
+				CreatedDate = TaiwanTime.Now
+			};
+			_db.SupStockBatches.Add(batch);
+			var change = new StockChangeDto();
+			Apply(change, sku, batch, input.Qty, input.Type, userId, input.Remark, null);
+			return change;
+		}
 
 		public Task<StockChangeDto> DecreaseAsync(int skuId, int qty, int userId, string? remark, CancellationToken ct = default)
-			=> DeductAsync(skuId, qty, StockMovementTypes.Adjust, userId, remark, null, ct);
-
-		public Task<StockChangeDto> SellAsync(int orderItemId, int skuId, int qty, int userId, string? remark, CancellationToken ct = default)
-			=> DeductAsync(skuId, qty, StockMovementTypes.Sale, userId, remark, orderItemId, ct);
-
-		public Task<StockChangeDto> ReshipAsync(int orderItemId, int skuId, int qty, int userId, string? remark, CancellationToken ct = default)
-			=> DeductAsync(skuId, qty, StockMovementTypes.Reship, userId, remark, orderItemId, ct);
-
-		private Task<StockChangeDto> DeductAsync(int skuId, int qty, string type, int userId, string? remark, int? orderItemId, CancellationToken ct)
 			=> _db.InTransactionAsync(async () =>
 			{
-				ArgumentOutOfRangeException.ThrowIfNegativeOrZero(qty);
 				var sku = await LockSkuAsync(skuId, ct);
-				var batches = await LoadBatchesAsync(skuId, ct);
-				var today = TaiwanTime.Today;
-				var usable = type is StockMovementTypes.Sale or StockMovementTypes.Reship ? batches.Where(b => !(b.ExpireDate < today)).ToList() : batches;
-
-				var available = Math.Min(usable.Sum(b => b.Qty), sku.StockQty);
-				if (available < qty)
-				{
-					var expired = batches.Sum(b => b.Qty) - usable.Sum(b => b.Qty);
-					throw new UserFacingException($"SKU「{sku.SkuCode}」庫存不足，最多只能減少 {available}"
-						+ (expired > 0 ? $"（另有 {expired} 件已過期，不能出貨）" : ""));
-				}
-
-				var change = new StockChangeDto();
-				var remaining = qty;
-				foreach (var batch in usable)
-				{
-					var taken = Math.Min(batch.Qty, remaining);
-					Apply(change, sku, batch, -taken, type, userId, remark, orderItemId);
-					remaining -= taken;
-					if (remaining == 0) break;
-				}
+				var change = Deduct(sku, (await LoadBatchesAsync([skuId], ct))[skuId], qty, StockMovementTypes.Adjust, userId, remark, null);
 				await _db.SaveChangesAsync(ct);
 				return change;
 			}, ct);
 
-		public Task ReturnAsync(int orderItemId, int skuId, int qty, int userId, string? remark, CancellationToken ct = default)
-			=> PutBackAsync(orderItemId, skuId, qty, allowExpired: false, userId, remark, ct);
+		public Task SellAsync(IReadOnlyList<OrderStockLine> lines, int userId, string? remark, CancellationToken ct = default)
+			=> ShipAsync(lines, StockMovementTypes.Sale, userId, remark, ct);
 
-		public Task RestoreUnshippedAsync(int orderItemId, int skuId, int qty, int userId, string? remark, CancellationToken ct = default)
-			=> PutBackAsync(orderItemId, skuId, qty, allowExpired: true, userId, remark, ct);
+		public Task ReshipAsync(IReadOnlyList<OrderStockLine> lines, int userId, string? remark, CancellationToken ct = default)
+			=> ShipAsync(lines, StockMovementTypes.Reship, userId, remark, ct);
+
+		private Task ShipAsync(IReadOnlyList<OrderStockLine> lines, string type, int userId, string? remark, CancellationToken ct)
+			=> _db.InTransactionAsync(async () =>
+			{
+				var skus = await LockSkusAsync(lines.Select(l => l.SkuId), ct);
+				var batches = await LoadBatchesAsync(skus.Keys, ct);
+				foreach (var line in lines)
+					Deduct(skus[line.SkuId], batches[line.SkuId], line.Qty, type, userId, remark, line.OrderItemId);
+				return await _db.SaveChangesAsync(ct);
+			}, ct);
+
+		/// <summary>batches 是這個 SKU 的批號，先扣的在前</summary>
+		private StockChangeDto Deduct(ProdProductSku sku, IEnumerable<SupStockBatch> batches, int qty, string type, int userId, string? remark, int? orderItemId)
+		{
+			ArgumentOutOfRangeException.ThrowIfNegativeOrZero(qty);
+			var today = TaiwanTime.Today;
+			var left = batches.Where(b => b.Qty > 0).ToList();
+			var usable = type is StockMovementTypes.Sale or StockMovementTypes.Reship ? left.Where(b => !(b.ExpireDate < today)).ToList() : left;
+
+			var available = Math.Min(usable.Sum(b => b.Qty), sku.StockQty);
+			if (available < qty)
+			{
+				var expired = left.Sum(b => b.Qty) - usable.Sum(b => b.Qty);
+				throw new StockShortageException(sku.SkuId, $"SKU「{sku.SkuCode}」庫存不足，最多只能減少 {available}"
+					+ (expired > 0 ? $"（另有 {expired} 件已過期，不能出貨）" : ""));
+			}
+
+			var change = new StockChangeDto();
+			var remaining = qty;
+			foreach (var batch in usable)
+			{
+				var taken = Math.Min(batch.Qty, remaining);
+				Apply(change, sku, batch, -taken, type, userId, remark, orderItemId);
+				remaining -= taken;
+				if (remaining == 0) break;
+			}
+			return change;
+		}
+
+		public Task ReturnAsync(IReadOnlyList<OrderStockLine> lines, int userId, string? remark, CancellationToken ct = default)
+			=> PutBackAsync(lines, allowExpired: false, userId, remark, ct);
+
+		public Task RestoreUnshippedAsync(IReadOnlyList<OrderStockLine> lines, int userId, string? remark, CancellationToken ct = default)
+			=> PutBackAsync(lines, allowExpired: true, userId, remark, ct);
+
+		private Task PutBackAsync(IReadOnlyList<OrderStockLine> lines, bool allowExpired, int userId, string? remark, CancellationToken ct)
+			=> _db.InTransactionAsync(async () =>
+			{
+				var skus = await LockSkusAsync(lines.Select(l => l.SkuId), ct);
+				var returnable = await ReturnableAsync(lines.Select(l => l.OrderItemId), ct);
+				foreach (var line in lines)
+					PutBack(skus[line.SkuId], returnable[line.OrderItemId].Where(r => r.Batch.SkuId == line.SkuId).ToList(), line, allowExpired, userId, remark);
+				return await _db.SaveChangesAsync(ct);
+			}, ct);
 
 		// 貨已經回來了，超過最大庫存量也要入帳
-		private Task PutBackAsync(int orderItemId, int skuId, int qty, bool allowExpired, int userId, string? remark, CancellationToken ct)
-			=> _db.InTransactionAsync(async () =>
-			{
-				ArgumentOutOfRangeException.ThrowIfNegativeOrZero(qty);
-				var sku = await LockSkuAsync(skuId, ct);
-				var returnable = await ReturnableAsync(orderItemId, skuId, ct);
-				var expired = allowExpired ? [] : returnable.Where(r => r.Batch.ExpireDate < TaiwanTime.Today).ToList();
-
-				var change = new StockChangeDto();
-				var remaining = qty;
-				foreach (var (batch, left) in returnable.Except(expired))
-				{
-					var back = Math.Min(left, remaining);
-					if (back == 0) break;
-					Apply(change, sku, batch, back, StockMovementTypes.Return, userId, remark, orderItemId);
-					remaining -= back;
-				}
-				if (remaining > 0 && expired.Count > 0)
-				{
-					var batch = expired[0].Batch;
-					throw new UserFacingException($"SKU「{sku.SkuCode}」出貨的批號 {batch.BatchNumber} 已經在 {batch.ExpireDate:yyyy/MM/dd} 過期，不能加回庫存"
-						+ (qty > remaining ? $"，最多只能加回 {qty - remaining} 件" : ""));
-				}
-				sku.StockQty += remaining;
-				await _db.SaveChangesAsync(ct);
-				return change;
-			}, ct);
-
-		/// <summary>這筆訂單明細賣出時從每個批號出庫、還沒退回的數量，依當初出庫的順序。補寄出庫的不算</summary>
-		private async Task<List<(SupStockBatch Batch, int Qty)>> ReturnableAsync(int orderItemId, int skuId, CancellationToken ct)
+		private void PutBack(ProdProductSku sku, List<(SupStockBatch Batch, int Qty)> returnable, OrderStockLine line, bool allowExpired, int userId, string? remark)
 		{
+			ArgumentOutOfRangeException.ThrowIfNegativeOrZero(line.Qty);
+			var expired = allowExpired ? [] : returnable.Where(r => r.Batch.ExpireDate < TaiwanTime.Today).ToList();
+
+			var change = new StockChangeDto();
+			var remaining = line.Qty;
+			foreach (var (batch, left) in returnable.Except(expired))
+			{
+				var back = Math.Min(left, remaining);
+				if (back == 0) break;
+				Apply(change, sku, batch, back, StockMovementTypes.Return, userId, remark, line.OrderItemId);
+				remaining -= back;
+			}
+			if (remaining > 0 && expired.Count > 0)
+			{
+				var batch = expired[0].Batch;
+				throw new UserFacingException($"SKU「{sku.SkuCode}」出貨的批號 {batch.BatchNumber} 已經在 {batch.ExpireDate:yyyy/MM/dd} 過期，不能加回庫存"
+					+ (line.Qty > remaining ? $"，最多只能加回 {line.Qty - remaining} 件" : ""));
+			}
+			sku.StockQty += remaining;
+		}
+
+		/// <summary>各筆訂單明細賣出時從每個批號出庫、還沒退回的數量，依當初出庫的順序。補寄出庫的不算</summary>
+		private async Task<ILookup<int, (SupStockBatch Batch, int Qty)>> ReturnableAsync(IEnumerable<int> orderItemIds, CancellationToken ct)
+		{
+			var items = orderItemIds.Distinct().ToList();
 			var movements = await _db.SupStockHistories.AsNoTracking()
-				.Where(h => h.OrderItemId == orderItemId && h.StockBatch.SkuId == skuId
+				.Where(h => h.OrderItemId != null && items.Contains(h.OrderItemId.Value) && h.StockBatchId != null
 					&& (h.ChangeType == StockMovementTypes.Sale || h.ChangeType == StockMovementTypes.Return))
 				.OrderBy(h => h.StockHistoryId)
-				.Select(h => new { BatchId = h.StockBatchId!.Value, Sold = (h.BeforeQty ?? 0) - (h.AfterQty ?? 0) })
+				.Select(h => new { Item = h.OrderItemId!.Value, BatchId = h.StockBatchId!.Value, Sold = (h.BeforeQty ?? 0) - (h.AfterQty ?? 0) })
 				.ToListAsync(ct);
-			var left = movements.GroupBy(m => m.BatchId)
-				.Select(g => (BatchId: g.Key, Qty: g.Sum(m => m.Sold)))
+			var left = movements.GroupBy(m => (m.Item, m.BatchId))
+				.Select(g => (g.Key.Item, g.Key.BatchId, Qty: g.Sum(m => m.Sold)))
 				.Where(b => b.Qty > 0)
 				.ToList();
-			var ids = left.ConvertAll(b => b.BatchId);
+			var ids = left.Select(b => b.BatchId).Distinct().ToList();
 			var batches = await _db.SupStockBatches.Where(b => ids.Contains(b.StockBatchId)).ToDictionaryAsync(b => b.StockBatchId, ct);
-			return left.ConvertAll(b => (batches[b.BatchId], b.Qty));
+			return left.ToLookup(b => b.Item, b => (batches[b.BatchId], b.Qty));
 		}
 
 		public Task<StockChangeDto> ChangeBatchAsync(StockBatchMoveDto form, int userId, CancellationToken ct = default)
@@ -174,15 +204,13 @@ namespace tHerdBackend.Services.SUP
 		public async Task ImportAsync(IReadOnlyList<StockImportRowDto> rows, int userId, CancellationToken ct = default)
 		{
 			var codes = rows.Select(r => r.SkuCode).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-			var skus = (await _db.ProdProductSkus.AsNoTracking()
-					.Where(s => codes.Contains(s.SkuCode))
-					.Select(s => new { s.SkuId, s.SkuCode, s.ShelfLifeDays })
-					.ToListAsync(ct))
-				.ToDictionary(s => s.SkuCode, StringComparer.OrdinalIgnoreCase);
+			var ids = await _db.ProdProductSkus.Where(s => codes.Contains(s.SkuCode)).Select(s => s.SkuId).ToListAsync(ct);
 
 			await _db.InTransactionAsync(async () =>
 			{
 				await LockBatchNumbersAsync(ct);
+				var skus = (await LockSkusAsync(ids, ct)).Values.ToDictionary(s => s.SkuCode, StringComparer.OrdinalIgnoreCase);
+				var sequence = await NextBatchSequenceAsync(ct);
 				var problems = new List<string>();
 				foreach (var row in rows)
 				{
@@ -194,14 +222,16 @@ namespace tHerdBackend.Services.SUP
 						var expireDate = row.ExpireDate ?? (sku.ShelfLifeDays > 0 ? row.ManufactureDate?.AddDays(sku.ShelfLifeDays) : null);
 						if (expireDate < TaiwanTime.Today) throw new UserFacingException($"{expireDate:yyyy/MM/dd} 已經過期，不能入庫");
 
-						await StockInAsync(new StockInDto
+						var input = new StockInDto
 						{
 							SkuId = sku.SkuId,
 							Qty = row.Qty,
 							ManufactureDate = row.ManufactureDate,
 							ExpireDate = expireDate,
 							Remark = row.Remark
-						}, userId, ct);
+						};
+						CheckStockIn(sku, input);
+						AddBatch(sku, input, sequence++, userId);
 					}
 					catch (UserFacingException ex)
 					{
@@ -209,7 +239,7 @@ namespace tHerdBackend.Services.SUP
 					}
 				}
 				if (problems.Count > 0) throw new UserFacingException(Summarize(problems));
-				return true;
+				return await _db.SaveChangesAsync(ct);
 			}, ct);
 		}
 
@@ -245,28 +275,44 @@ namespace tHerdBackend.Services.SUP
 
 		#region 交易、鎖與寫入
 
-		/// <summary>鎖住 SKU（同一個 SKU 的異動排隊執行）後讀最新資料</summary>
-		private async Task<ProdProductSku> LockSkuAsync(int skuId, CancellationToken ct)
+		private async Task<ProdProductSku> LockSkuAsync(int skuId, CancellationToken ct) => (await LockSkusAsync([skuId], ct))[skuId];
+
+		/// <summary>
+		/// 鎖住 SKU（同一個 SKU 的異動排隊執行）後讀最新資料。
+		/// 一律依編號由小到大鎖，結帳、取消、退貨與匯入同時進行時才不會互等
+		/// </summary>
+		private async Task<Dictionary<int, ProdProductSku>> LockSkusAsync(IEnumerable<int> skuIds, CancellationToken ct)
 		{
-			await _db.Database.ExecuteSqlAsync($"SELECT SkuId FROM PROD_ProductSku WITH (UPDLOCK, HOLDLOCK) WHERE SkuId = {skuId}", ct);
-			var sku = await _db.ProdProductSkus
-				.Include(s => s.Product).ThenInclude(p => p.Brand).ThenInclude(b => b.Supplier)
-				.FirstOrDefaultAsync(s => s.SkuId == skuId, ct)
-				?? throw new UserFacingException("找不到這個 SKU，請重新整理");
+			var ids = skuIds.Distinct().ToList();
+			await _db.Database.ExecuteSqlAsync($"""
+				DECLARE @ids TABLE (Id int PRIMARY KEY);
+				INSERT INTO @ids SELECT CAST(value AS int) FROM OPENJSON({JsonSerializer.Serialize(ids)});
+				DECLARE @id int = (SELECT MIN(Id) FROM @ids), @locked int;
+				WHILE @id IS NOT NULL
+				BEGIN
+					SELECT @locked = SkuId FROM PROD_ProductSku WITH (UPDLOCK, HOLDLOCK) WHERE SkuId = @id;
+					SET @id = (SELECT MIN(Id) FROM @ids WHERE Id > @id);
+				END
+				""", ct);
+
 			// 同一個請求先前讀過的 SKU 會拿到追蹤中的舊值，以鎖住之後的為準
-			await _db.Entry(sku).ReloadAsync(ct);
-			return sku;
+			foreach (var known in _db.ChangeTracker.Entries<ProdProductSku>().Where(e => ids.Contains(e.Entity.SkuId)).ToList())
+				await known.ReloadAsync(ct);
+			var skus = await _db.ProdProductSkus
+				.Include(s => s.Product).ThenInclude(p => p.Brand).ThenInclude(b => b.Supplier)
+				.Where(s => ids.Contains(s.SkuId))
+				.ToDictionaryAsync(s => s.SkuId, ct);
+			return skus.Count == ids.Count ? skus : throw new UserFacingException("找不到這個 SKU，請重新整理");
 		}
 
-		/// <summary>還有數量的批號，先到期的在前，沒有到期日的排最後</summary>
-		private async Task<List<SupStockBatch>> LoadBatchesAsync(int skuId, CancellationToken ct)
+		/// <summary>各個 SKU 還有數量的批號，先到期的在前，沒有到期日的排最後</summary>
+		private async Task<ILookup<int, SupStockBatch>> LoadBatchesAsync(IEnumerable<int> skuIds, CancellationToken ct)
 		{
-			// 查詢條件在資料庫比對，追蹤中的批號則保留這次交易改過的數量，所以載入後要再濾一次
-			var batches = await _db.SupStockBatches
-				.Where(b => b.SkuId == skuId && b.Qty > 0)
+			var ids = skuIds.ToList();
+			return (await _db.SupStockBatches
+				.Where(b => ids.Contains(b.SkuId) && b.Qty > 0)
 				.OrderBy(b => b.ExpireDate ?? DateTime.MaxValue).ThenBy(b => b.CreatedDate).ThenBy(b => b.StockBatchId)
-				.ToListAsync(ct);
-			return batches.Where(b => b.Qty > 0).ToList();
+				.ToListAsync(ct)).ToLookup(b => b.SkuId);
 		}
 
 		private async Task LockBatchNumbersAsync(CancellationToken ct)
@@ -280,16 +326,15 @@ namespace tHerdBackend.Services.SUP
 			if (result[0] < 0) throw new UserFacingException("現在有其他人正在入庫，請稍後再試");
 		}
 
-		/// <summary>批號：品牌簡碼＋日期＋當天流水號，流水號所有品牌共用</summary>
-		private async Task<string> NextBatchNumberAsync(string brandCode, CancellationToken ct)
+		/// <summary>批號是品牌簡碼＋日期＋當天流水號，流水號所有品牌共用。這是下一個可以用的流水號</summary>
+		private async Task<int> NextBatchSequenceAsync(CancellationToken ct)
 		{
 			var today = TaiwanTime.Today;
 			var numbers = await _db.SupStockBatches
 				.Where(b => b.CreatedDate >= today && b.CreatedDate < today.AddDays(1))
 				.Select(b => b.BatchNumber)
 				.ToListAsync(ct);
-			var last = numbers.Select(n => int.TryParse(n.Split('-').Last(), out var seq) ? seq : 0).DefaultIfEmpty(0).Max();
-			return $"{brandCode.Trim()}{today:yyyyMMdd}-{last + 1:000}";
+			return numbers.Select(n => int.TryParse(n.Split('-').Last(), out var sequence) ? sequence : 0).DefaultIfEmpty(0).Max() + 1;
 		}
 
 		/// <summary>批號、SKU 一起加減並寫異動紀錄。change 正數是增加；紀錄的 ChangeQty 一律存正數，方向看前後數量</summary>

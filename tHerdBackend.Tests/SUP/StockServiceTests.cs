@@ -62,7 +62,7 @@ namespace tHerdBackend.Tests.SUP
 		{
 			var sku = await _data.StockedSkuAsync(qty: 3);
 
-			await Assert.ThrowsAsync<UserFacingException>(() => RunAsync(s => s.DecreaseAsync(sku.SkuId, 4, TestData.StaffId, null)));
+			await Assert.ThrowsAsync<StockShortageException>(() => RunAsync(s => s.DecreaseAsync(sku.SkuId, 4, TestData.StaffId, null)));
 
 			var stock = await _data.StockOfAsync(sku.SkuId);
 			Assert.Equal((3, 3), (stock.Total, stock.Batches.Values.Sum()));
@@ -74,10 +74,11 @@ namespace tHerdBackend.Tests.SUP
 			var (sku, item) = await SoldAsync(expireInDays: 10);
 			var expired = await _data.StockInAsync(sku, 5, expireInDays: -1);
 
-			await RunAsync(s => s.SellAsync(item, sku, 2, TestData.StaffId, null));
-			var error = await Assert.ThrowsAsync<UserFacingException>(() => RunAsync(s => s.SellAsync(item, sku, 6, TestData.StaffId, null)));
+			await RunAsync(s => s.SellAsync([new(item, sku, 2)], TestData.StaffId, null));
+			var error = await Assert.ThrowsAsync<StockShortageException>(() => RunAsync(s => s.SellAsync([new(item, sku, 6)], TestData.StaffId, null)));
 
 			Assert.Contains("另有 5 件已過期", error.Message);
+			Assert.Equal(sku, error.SkuId);
 			Assert.Equal(5, (await _data.StockOfAsync(sku))[expired]);
 		}
 
@@ -87,7 +88,7 @@ namespace tHerdBackend.Tests.SUP
 			var (sku, item) = await SoldAsync(expireInDays: 10);
 			var other = await _data.StockInAsync(sku, 5, expireInDays: 5);
 
-			await RunAsync(s => s.ReturnAsync(item, sku, 3, TestData.StaffId, null));
+			await RunAsync(s => s.ReturnAsync([new(item, sku, 3)], TestData.StaffId, null));
 
 			var stock = await _data.StockOfAsync(sku);
 			Assert.Equal((15, 5), (stock.Total, stock[other]));
@@ -101,11 +102,39 @@ namespace tHerdBackend.Tests.SUP
 			await using (var scope = database.NewScope())
 				await scope.Db.SupStockBatches.Where(b => b.SkuId == sku).ExecuteUpdateAsync(set => set.SetProperty(b => b.ExpireDate, TaiwanTime.Today.AddDays(-1)));
 
-			await Assert.ThrowsAsync<UserFacingException>(() => RunAsync(s => s.ReturnAsync(item, sku, 3, TestData.StaffId, null)));
+			await Assert.ThrowsAsync<UserFacingException>(() => RunAsync(s => s.ReturnAsync([new(item, sku, 3)], TestData.StaffId, null)));
 			Assert.Equal(7, (await _data.StockOfAsync(sku)).Total);
 
-			await RunAsync(s => s.RestoreUnshippedAsync(item, sku, 3, TestData.StaffId, null));
+			await RunAsync(s => s.RestoreUnshippedAsync([new(item, sku, 3)], TestData.StaffId, null));
 			Assert.Equal(10, (await _data.StockOfAsync(sku)).Total);
+		}
+
+		[Fact]
+		public async Task 一次出庫多項時有一項不夠就全部不扣()
+		{
+			var (enough, first) = await SoldAsync(expireInDays: 10);
+			var (few, second) = await SoldAsync(expireInDays: 10);
+
+			var error = await Assert.ThrowsAsync<StockShortageException>(() => RunAsync(s => s.SellAsync([new(first, enough, 1), new(second, few, 8)], TestData.StaffId, null)));
+			Assert.Equal(few, error.SkuId);
+			Assert.Equal((7, 7), ((await _data.StockOfAsync(enough)).Total, (await _data.StockOfAsync(few)).Total));
+
+			await RunAsync(s => s.SellAsync([new(first, enough, 1), new(first, enough, 2), new(second, few, 7)], TestData.StaffId, null));
+			Assert.Equal((4, 0), ((await _data.StockOfAsync(enough)).Total, (await _data.StockOfAsync(few)).Total));
+		}
+
+		[Fact]
+		public async Task 同時出庫的項目順序相反也不會互等()
+		{
+			var (a, itemA) = await SoldAsync(expireInDays: 10);
+			var (b, itemB) = await SoldAsync(expireInDays: 10);
+			OrderStockLine[] lines = [new(itemA, a, 1), new(itemB, b, 1)];
+			OrderStockLine[] reversed = [.. lines.Reverse()];
+
+			var succeeded = await Concurrently.RunAsync(database, 7, (scope, i) => scope.Get<IStockService>().SellAsync(i % 2 == 0 ? lines : reversed, TestData.StaffId, null));
+
+			Assert.Equal(7, succeeded);
+			Assert.Equal((0, 0), ((await _data.StockOfAsync(a)).Total, (await _data.StockOfAsync(b)).Total));
 		}
 
 		[Theory]
@@ -153,6 +182,27 @@ namespace tHerdBackend.Tests.SUP
 
 			await RunAsync(s => s.ImportAsync(rows.Take(1).ToList(), TestData.StaffId));
 			Assert.Equal(5, (await _data.StockOfAsync(sku.SkuId)).Total);
+		}
+
+		[Fact]
+		public async Task 匯入每一列各建立一個批號並檢查加總後的最大庫存()
+		{
+			var sku = await _data.SkuAsync(change: s => s.MaxStockQty = 10);
+			var other = await _data.SkuAsync();
+			StockImportRowDto Row(int row, string code, int qty) => new() { Row = row, SkuCode = code, Qty = qty };
+
+			var error = await Assert.ThrowsAsync<UserFacingException>(() => RunAsync(s => s.ImportAsync([Row(2, sku.SkuCode, 6), Row(3, sku.SkuCode, 6)], TestData.StaffId)));
+			Assert.Contains("第 3 列", error.Message);
+			Assert.DoesNotContain("第 2 列", error.Message);
+
+			await RunAsync(s => s.ImportAsync([Row(2, other.SkuCode, 1), Row(3, sku.SkuCode.ToLowerInvariant(), 6), Row(4, sku.SkuCode, 4)], TestData.StaffId));
+
+			var stock = await _data.StockOfAsync(sku.SkuId);
+			Assert.Equal(10, stock.Total);
+			Assert.Equal([4, 6], stock.Batches.Values.Order());
+			Assert.Equal(1, (await _data.StockOfAsync(other.SkuId)).Total);
+			await using var scope = database.NewScope();
+			Assert.Equal(2, await scope.Db.SupStockHistories.CountAsync(h => h.StockBatch.SkuId == sku.SkuId));
 		}
 
 		[Fact]
