@@ -20,7 +20,7 @@ export function useAddToCart() {
     if (adding.value) return
     adding.value = true
     try {
-      await send({ skuId, qty, sessionId: await auth.ensureGuest() })
+      await send({ skuId, qty, sessionId: await auth.getGuestId() })
       cart.refreshCartCount()
       toast(`已加入購物車：${name} x ${qty}`, 'success', 2000)
     } catch (err) {

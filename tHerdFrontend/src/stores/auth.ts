@@ -131,8 +131,9 @@ export const useAuthStore = defineStore('auth', {
       }
     },
 
-    /** 訪客購物車的編號，由後端放在 cookie */
-    async ensureGuest(): Promise<string> {
+    /** 訪客的編號，由後端放在 cookie；會員的資料跟著帳號，不用編號 */
+    async getGuestId(): Promise<string | undefined> {
+      if (this.isAuthenticated) return undefined
       if (!this.guestId) {
         const { data } = await http.get('/auth/guest')
         this.guestId = data.data
