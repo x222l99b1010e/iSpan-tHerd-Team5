@@ -19,6 +19,9 @@ namespace tHerdBackend.Infra.Repository.SYS
 		private const long ChunkThreshold = 30L * 1024 * 1024;
 		private const int ChunkSize = 20 * 1024 * 1024;
 
+		// 前台上傳等 60 秒就放棄，要在那之前結束，才來得及說明圖片沒有存成。套件自己的 Timeout 對上傳沒有作用
+		private static readonly TimeSpan ImageTimeLimit = TimeSpan.FromSeconds(40);
+
 		private readonly Cloudinary _cloudinary;
 		private readonly tHerdDBContext _db;
 		private readonly IWebHostEnvironment _env;
@@ -144,7 +147,9 @@ namespace tHerdBackend.Infra.Repository.SYS
 
 			if (mimeType.StartsWith("image/"))
 			{
-				var image = await _cloudinary.UploadAsync(new ImageUploadParams { File = source, Folder = folder, PublicId = publicId }, ct);
+				using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+				limit.CancelAfter(ImageTimeLimit);
+				var image = await _cloudinary.UploadAsync(new ImageUploadParams { File = source, Folder = folder, PublicId = publicId }, limit.Token);
 				return new StoredFile(publicId, UrlOf(image), image.Width, image.Height);
 			}
 			if (mimeType.StartsWith("video/"))

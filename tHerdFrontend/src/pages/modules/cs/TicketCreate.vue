@@ -60,6 +60,11 @@
         </div>
 
         <div v-if="submitError" class="alert alert-danger" role="alert">{{ submitError }}</div>
+        <div v-if="noReply" class="alert alert-warning" role="alert">
+          沒有收到回應，您的問題可能已經送出了。填好的內容還在，
+          <template v-if="auth.isAuthenticated">請先到<router-link :to="{ name: 'TicketList' }" target="_blank">客服紀錄</router-link>確認，沒有看到再送一次。</template>
+          <template v-else>請檢查網路，過幾分鐘再送一次。</template>
+        </div>
         <button class="btn btn-primary px-5 mx-auto" :disabled="sending">
           <span v-if="sending" class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>{{ sending ? '送出中…' : '送出' }}
         </button>
@@ -92,6 +97,7 @@ watch(
 )
 const errors = ref({})
 const submitError = ref('')
+const noReply = ref(false)
 const sending = ref(false)
 const sent = ref(null)
 
@@ -145,6 +151,7 @@ function check() {
 
 async function submit() {
   submitError.value = ''
+  noReply.value = false
   if (sending.value || !check()) return
   sending.value = true
   try {
@@ -154,7 +161,9 @@ async function submit() {
     clearImage()
     window.scrollTo({ top: 0 })
   } catch (err) {
-    submitError.value = errorText(err, '沒有送出去，請稍後再試。填好的內容還在')
+    // 逾時或斷線時不知道有沒有成立，不能說沒有送出
+    if (err.response) submitError.value = errorText(err, '沒有送出去，請稍後再試。填好的內容還在')
+    else noReply.value = true
   } finally {
     sending.value = false
   }
