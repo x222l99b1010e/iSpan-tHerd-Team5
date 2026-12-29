@@ -3,7 +3,8 @@
   <div class="container" :style="colorVars(color)">
     <div v-if="failText" class="text-center py-5">
       <p class="text-danger fs-5 mb-3">{{ failText }}</p>
-      <router-link to="/brands" class="btn btn-primary">看所有品牌</router-link>
+      <button v-if="canRetry" type="button" class="btn btn-primary me-2" @click="loadBrand(brandId)">重新載入</button>
+      <router-link to="/brands" class="btn" :class="canRetry ? 'btn-outline-primary' : 'btn-primary'">看所有品牌</router-link>
     </div>
     <p v-else-if="!brand" class="text-center text-muted fs-5 py-5">載入中…</p>
     <template v-else>
@@ -59,26 +60,35 @@ import BrandHighlights from '@/components/modules/sup/brands/BrandHighlights.vue
 import BrandStats from '@/components/modules/sup/brands/BrandStats.vue'
 import { useFavoriteBrands } from '@/composables/modules/sup/useFavoriteBrands'
 import { usePageTitle } from '@/composables/usePageTitle'
-import { brandColor, colorVars } from '@/utils/brandColor'
+import { DEFAULT_COLOR, brandColor, colorVars } from '@/utils/brandColor'
 import { formatDate } from '@/utils/dateFormat'
 import { foldText } from '@/utils/productUtils'
+import { pageOf } from '@/utils/routeQuery'
 
 const PAGE_SIZE = 40
 
 const route = useRoute()
 const router = useRouter()
 const brandId = computed(() => Number(route.params.brandId))
-const page = computed(() => Math.max(1, Number.parseInt(route.query.page, 10) || 1))
+const page = computed(() => pageOf(route.query))
 const { ids, toggle } = useFavoriteBrands()
 
 const brand = ref(null)
 usePageTitle(() => brand.value?.brandName)
-const color = ref([0, 112, 131])
+const color = ref(DEFAULT_COLOR)
 const failText = ref('')
+/** 品牌不存在時，重新載入也沒有用 */
+const canRetry = ref(false)
 const showMore = ref(false)
 
+const NO_PRODUCTS = { items: [], total: 0, page: 1 }
+const products = ref(NO_PRODUCTS)
+
 async function loadBrand(id) {
+  // 前一個品牌的顏色與商品不能留在新的品牌頁上
   brand.value = null
+  color.value = DEFAULT_COLOR
+  products.value = NO_PRODUCTS
   failText.value = ''
   showMore.value = false
   try {
@@ -88,11 +98,12 @@ async function loadBrand(id) {
     const picked = await brandColor(result.bannerUrl)
     if (id === brandId.value) color.value = picked
   } catch (err) {
-    if (id === brandId.value) failText.value = errorText(err, '讀不到品牌，請稍後再試')
+    if (id !== brandId.value) return
+    failText.value = errorText(err, '讀不到品牌，請稍後再試')
+    canRetry.value = err.response?.status !== 404
   }
 }
 
-const products = ref({ items: [], total: 0, page: 1 })
 const loadingProducts = ref(false)
 const productsFailText = ref('')
 let latest = 0

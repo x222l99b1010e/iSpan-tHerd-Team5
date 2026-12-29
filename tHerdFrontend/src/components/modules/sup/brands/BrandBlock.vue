@@ -1,7 +1,7 @@
 <!-- 版面上的一塊：重點說明或文章，內容由後台的品牌版面編輯 -->
 <template>
   <section class="panel block">
-    <h2 class="h4 mb-3">{{ title }}</h2>
+    <h2 v-if="title" class="h4 mb-3">{{ title }}</h2>
     <!-- eslint-disable-next-line vue/no-v-html -->
     <div class="content" v-html="safeHtml(content, { rich: true })"></div>
   </section>
@@ -11,7 +11,7 @@
 import { safeHtml } from '@/utils/safeHtml'
 
 defineProps({
-  title: { type: String, required: true },
+  title: { type: String, default: '' },
   content: { type: String, required: true },
 })
 </script>

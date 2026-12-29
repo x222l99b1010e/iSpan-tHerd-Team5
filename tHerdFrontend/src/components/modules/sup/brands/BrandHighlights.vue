@@ -2,8 +2,8 @@
 <template>
   <section class="panel highlights row g-4 mx-0">
     <div :class="imageUrl ? 'col-lg-8' : 'col-12'">
-      <div v-for="highlight in highlights" :key="highlight.title" class="mb-3">
-        <h2 class="h4">{{ highlight.title }}</h2>
+      <div v-for="(highlight, order) in highlights" :key="order" class="mb-3">
+        <h2 v-if="highlight.title" class="h4">{{ highlight.title }}</h2>
         <ul class="mb-0">
           <!-- eslint-disable-next-line vue/no-v-html -->
           <li v-for="(item, index) in highlight.items" :key="index" v-html="safeHtml(item)"></li>

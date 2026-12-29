@@ -14,24 +14,33 @@
     </div>
     <p v-else-if="loading" class="text-center text-muted fs-5 py-5">載入中…</p>
     <template v-else>
-      <LetterNav class="mb-4" :letters="groups.map((group) => group.letter)" :active="active" @jump="jump" />
-      <BrandGroups ref="list" :groups="groups" />
+      <LetterNav class="mb-4" :letters="shown.map((group) => group.letter)" :active="active" @jump="jump" />
+      <BrandGroups v-model:only-favorites="onlyFavorites" :groups="shown" :favorite-ids="ids" :favorite-state="state" @toggle="toggle" @reload="loadFavorites" />
     </template>
   </div>
 </template>
 
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { errorText } from '@/api/http'
 import { getBrandGroups, getFeaturedBrands } from '@/api/modules/sup/brands'
 import BrandCarousel from '@/components/modules/sup/brands/BrandCarousel.vue'
 import BrandGroups from '@/components/modules/sup/brands/BrandGroups.vue'
 import LetterNav from '@/components/modules/sup/brands/LetterNav.vue'
 import SectionHeading from '@/components/ui/SectionHeading.vue'
+import { useFavoriteBrands } from '@/composables/modules/sup/useFavoriteBrands'
 import { letterId } from '@/utils/supSlugify'
 
 const featured = ref([])
 const groups = ref([])
+const { ids, state, load: loadFavorites, toggle } = useFavoriteBrands()
+const onlyFavorites = ref(false)
+/** 畫面上列出的品牌，字母列也用這一份 */
+const shown = computed(() =>
+  onlyFavorites.value
+    ? groups.value.map((group) => ({ ...group, brands: group.brands.filter((brand) => ids.value.has(brand.brandId)) })).filter((group) => group.brands.length)
+    : groups.value,
+)
 const loading = ref(false)
 const failText = ref('')
 
@@ -56,7 +65,7 @@ const jump = (letter) => document.getElementById(letterId(letter))?.scrollIntoVi
 const active = ref('')
 function markActive() {
   const pageOffset = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)
-  const passed = groups.value.filter(({ letter }) => {
+  const passed = shown.value.filter(({ letter }) => {
     const section = document.getElementById(letterId(letter))
     return section && section.getBoundingClientRect().top <= pageOffset + parseFloat(getComputedStyle(section).scrollMarginTop) + 1
   })
