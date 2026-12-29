@@ -1,5 +1,5 @@
 <template>
-  <DocumentPage title="隱私政策" intro="說明 tHerd 會留下哪些資料、用在哪裡，以及怎麼刪除。" updated="2026-12-23">
+  <DocumentPage title="隱私政策" intro="說明 tHerd 會留下哪些資料、用在哪裡，以及怎麼刪除。" updated="2026-12-29">
     <h2>一、會留下哪些資料</h2>
     <ul>
       <li><strong>帳戶：</strong>姓名、信箱、手機、性別，以及您自己填的生日、地址與大頭貼。密碼經過加密處理，我們看不到原本的內容。</li>
@@ -55,7 +55,7 @@
         </tbody>
       </table>
     </div>
-    <p>這些都是網站運作要用的，沒有用來追蹤您的 cookie。</p>
+    <p>這些都是網站運作要用的，本站沒有用來追蹤您的 cookie。</p>
 
     <h2>四、會用到的外部服務</h2>
     <ul>
@@ -63,6 +63,8 @@
       <li>綠界、LINE Pay：付款。</li>
       <li>Cloudinary：存放圖片，包含您上傳的大頭貼與附件。</li>
       <li>Unsplash：健康中心上方的背景照片。</li>
+      <li>iHerb：部分商品圖片。</li>
+      <li>YouTube、Vimeo：文章裡的影片。</li>
     </ul>
     <p>使用這些功能時，資料也會依他們自己的隱私政策處理。</p>
 
