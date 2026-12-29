@@ -31,8 +31,9 @@ namespace tHerdBackend.Infra.Repository.PROD
 
 			var sql = $@"
                 SELECT p.ProductId, p.ProductName, p.ProductCode, s.BrandName, su.SupplierName,
-                       p.IsPublished, p.Creator, p.CreatedDate, tc.ProductTypeName
+                       p.IsPublished, p.CreatedDate, CONCAT(u.LastName, u.FirstName) AS CreatorName, tc.ProductTypeName
                 {from}
+                  LEFT JOIN AspNetUsers u ON u.UserNumberId = p.Creator
                   OUTER APPLY (
                       SELECT STRING_AGG(CONCAT(c.ProductTypeName, N'（' + parent.ProductTypeName + N'）'), N'、')
                              WITHIN GROUP (ORDER BY t.IsPrimary DESC, c.ProductTypeName) AS ProductTypeName
@@ -63,10 +64,6 @@ namespace tHerdBackend.Infra.Repository.PROD
 
 				var list = (await multi.ReadAsync<ProdProductDto>()).ToList();
 				var total = await multi.ReadSingleAsync<int>();
-
-				var resolver = new UserNameResolver(_factory, _db);
-				await resolver.LoadAsync(list.Select(x => x.Creator), ct);
-				resolver.Apply(list);
 
 				return (list, total);
 			}
