@@ -122,7 +122,7 @@ namespace tHerdBackend.Services.CS
 			return new PagedResult<TicketSummaryDto>(rows.Select(t =>
 			{
 				var isStaff = t.Last?.SenderType == TicketCodes.SenderStaff;
-				return new TicketSummaryDto(t.TicketId, t.Subject, CategoryName(t.CategoryName), TicketCodes.StatusText(t.Status), t.CreatedDate,
+				return new TicketSummaryDto(t.TicketId, t.Subject, CategoryName(t.CategoryName), t.Status, TicketCodes.StatusText(t.Status), t.CreatedDate,
 					isStaff ? HtmlWhitelist.ToText(t.Last!.MessageText) : t.Last?.MessageText, isStaff);
 			}), total, page, PageSize);
 		}
@@ -148,6 +148,7 @@ namespace tHerdBackend.Services.CS
 				TicketId = ticketId,
 				Subject = ticket.Subject,
 				CategoryName = CategoryName(ticket.CategoryName),
+				StatusCode = ticket.Status,
 				Status = TicketCodes.StatusText(ticket.Status),
 				CreatedDate = ticket.CreatedDate,
 				ImageUrl = ticket.FileUrl != null && SafeLink.IsAllowed(ticket.FileUrl) ? ticket.FileUrl : null,

@@ -77,14 +77,10 @@
 import { onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { errorText } from '@/api/http'
 import { createTicket, getTicketCategories } from '@/api/modules/cs/tickets'
+import { IMAGE_MAX_MB, MESSAGE_MAX, MESSAGE_MIN, SUBJECT_MAX, SUBJECT_MIN } from '@/constants/ticket'
 import { useAuthStore } from '@/stores/auth'
 import { errorAttrs } from '@/utils/fieldError'
 import { IMAGE_ACCEPT, IMAGE_FORMATS, imageError } from '@/utils/imageFiles'
-
-const SUBJECT_MAX = 300
-const MESSAGE_MIN = 5
-const MESSAGE_MAX = 4000
-const IMAGE_MAX_MB = 5
 
 const auth = useAuthStore()
 const emptyForm = () => ({ categoryId: '', email: auth.user?.email ?? '', subject: '', message: '' })
@@ -145,7 +141,7 @@ function check() {
   const found = {}
   if (!form.categoryId) found.categoryId = '請選擇問題分類'
   if (!/^\S+@\S+$/.test(form.email.trim())) found.email = '請輸入收得到回覆的電子郵件'
-  if (form.subject.trim().length < 2) found.subject = '主旨至少 2 個字'
+  if (form.subject.trim().length < SUBJECT_MIN) found.subject = `主旨至少 ${SUBJECT_MIN} 個字`
   if (form.message.trim().length < MESSAGE_MIN) found.message = `問題描述至少 ${MESSAGE_MIN} 個字`
   errors.value = found
   return !Object.keys(found).length

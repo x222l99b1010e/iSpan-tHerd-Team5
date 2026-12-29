@@ -31,9 +31,13 @@ export function useLiveChat() {
     if (!messages.value.some((m) => m.messageId === message.messageId)) messages.value.push(message)
   }
 
+  /** 換成伺服器上的對話；等回應時收到的訊息接在後面，不然會被蓋掉 */
   async function enter() {
+    const known = messages.value.length
     const opened = await call('Open', auth.isAuthenticated ? null : sessionStorage.getItem(TICKET_KEY))
+    const arrived = messages.value.slice(known)
     messages.value = opened.messages
+    arrived.forEach(add)
     isStaffOnline.value = opened.isStaffOnline
     state.value = 'connected'
   }
