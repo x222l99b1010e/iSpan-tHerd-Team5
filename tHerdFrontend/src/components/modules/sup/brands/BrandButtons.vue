@@ -1,7 +1,7 @@
 <!-- 品牌頁的分類按鈕，點了看這個品牌在這個分類的商品 -->
 <template>
   <nav class="buttons" aria-label="這個品牌的商品分類">
-    <router-link v-for="button in buttons" :key="button.productTypeId" :to="linkOf(button)" class="button">{{ button.text }}</router-link>
+    <router-link v-for="button in buttons" :key="button.productTypeId" :to="linkOf(button)" class="btn btn-sm button">{{ button.text }}</router-link>
   </nav>
 </template>
 
@@ -24,19 +24,16 @@ const linkOf = ({ slug }) => ({ name: 'product-type-search', params: { slug }, q
   background: var(--brand);
   border-radius: var(--radius-sm);
 }
+/* 底色和後面的主色相反，每一種品牌色都看得出是按鈕 */
 .button {
   padding: 6px 14px;
-  font-size: 0.9rem;
   font-weight: 600;
-  color: var(--on-brand);
-  text-decoration: none;
-  border: 1px solid currentColor;
+  color: var(--brand);
+  background: var(--on-brand);
   border-radius: 999px;
-  transition: all 0.2s ease;
 }
 .button:hover {
-  color: #1f2937;
-  background: var(--pale);
-  border-color: #f8f9fa;
+  color: var(--brand);
+  background: color-mix(in srgb, var(--on-brand) 85%, var(--brand));
 }
 </style>

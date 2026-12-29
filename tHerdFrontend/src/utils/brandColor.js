@@ -44,13 +44,33 @@ export async function brandColor(imageUrl) {
   }
 }
 
+/** WCAG 的對比，一般大小的文字要 4.5 以上 */
+function contrast(a, b) {
+  const [light, dark] = [a, b]
+    .map((color) => luma(color.map((value) => value / 255).map((value) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4))))
+    .sort((x, y) => y - x)
+  return (light + 0.05) / (dark + 0.05)
+}
+
+const WHITE = [255, 255, 255]
+const BLACK = [0, 0, 0]
+/** 淡底色比白底暗一點，所以比 4.5 多留一些 */
+const READABLE = 5.2
+
+/** 太淺的主色加深到在白底上看得清楚 */
+function darken(color) {
+  let text = color
+  while (contrast(text, WHITE) < READABLE) text = text.map((value) => value * 0.92)
+  return text.map(Math.round)
+}
+
 /** 給 style 用的變數：主色、淡底色、放在主色上的文字，以及放在白底上的文字 */
 export function colorVars(color) {
   const rgb = color.join(', ')
   return {
     '--brand': `rgb(${rgb})`,
     '--brand-soft': `rgba(${rgb}, 0.1)`,
-    '--on-brand': luma(color) > 130 ? '#1f2937' : '#fff',
-    '--brand-text': luma(color) > 110 ? '#1f2937' : `rgb(${rgb})`,
+    '--on-brand': contrast(color, WHITE) >= contrast(color, BLACK) ? '#fff' : '#000',
+    '--brand-text': `rgb(${darken(color).join(', ')})`,
   }
 }
