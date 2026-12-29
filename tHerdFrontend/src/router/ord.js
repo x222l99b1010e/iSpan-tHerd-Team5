@@ -3,7 +3,7 @@ export default [
     path: '/cart',
     name: 'Cart',
     component: () => import('@/pages/modules/ord/Cart.vue'),
-    meta: { title: '購物車' },
+    meta: { title: '購物車', noindex: true },
   },
   {
     path: '/orders',
