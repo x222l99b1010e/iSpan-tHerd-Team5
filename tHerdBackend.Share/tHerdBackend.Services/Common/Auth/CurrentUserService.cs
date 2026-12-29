@@ -2,10 +2,11 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 using tHerdBackend.Core.DTOs.USER;
+using tHerdBackend.Core.Interfaces.USER;
 using tHerdBackend.Infra.Models;
 using tHerdBackend.Services.Common.Auth;
 
-namespace tHerdBackend.Services.Common
+namespace tHerdBackend.Services.Common.Auth
 {
 	public class CurrentUserService : ICurrentUserService
 	{

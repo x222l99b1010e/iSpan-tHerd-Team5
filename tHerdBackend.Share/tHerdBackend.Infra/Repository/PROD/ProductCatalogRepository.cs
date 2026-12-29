@@ -1,7 +1,7 @@
 using Dapper;
 using Microsoft.EntityFrameworkCore;
 using tHerdBackend.Core.DTOs.PROD;
-using tHerdBackend.Core.DTOs.PROD.sup;
+using tHerdBackend.Core.DTOs.PROD.SUP;
 using tHerdBackend.Core.Interfaces.PROD;
 using tHerdBackend.Core.Utilities;
 using tHerdBackend.Infra.DBSetting;
@@ -234,7 +234,7 @@ namespace tHerdBackend.Infra.Repository.PROD
 			=> _db.SupBrands.AsNoTracking()
 				.Where(b => b.IsActive && b.ProdProducts.Any(p => p.IsPublished))
 				.OrderBy(b => b.BrandName)
-				.Select(b => new SupBrandsDto { BrandId = b.BrandId, BrandName = b.BrandName, BrandCode = b.BrandCode })
+				.Select(b => new SupBrandsDto { BrandId = b.BrandId, BrandName = b.BrandName })
 				.ToListAsync(ct);
 
 		public Task<List<AttributeWithOptionsDto>> GetFilterAttributesAsync(CancellationToken ct = default)
@@ -246,11 +246,10 @@ namespace tHerdBackend.Infra.Repository.PROD
 				{
 					AttributeId = a.AttributeId,
 					AttributeName = a.AttributeName,
-					DataType = a.DataType,
 					Options = a.ProdAttributeOptions
 						.Where(o => o.OptionName != CustomOption && o.ProdProductAttributes.Any(p => p.Product.IsPublished))
 						.OrderBy(o => o.OrderSeq)
-						.Select(o => new AttributeOptionDto { AttributeOptionId = o.AttributeOptionId, OptionName = o.OptionName, OptionValue = o.OptionValue, OrderSeq = o.OrderSeq })
+						.Select(o => new AttributeOptionDto { AttributeOptionId = o.AttributeOptionId, OptionName = o.OptionName })
 						.ToList()
 				})
 				.ToListAsync(ct);

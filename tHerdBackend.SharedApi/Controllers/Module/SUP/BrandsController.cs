@@ -3,8 +3,8 @@ using Microsoft.AspNetCore.Mvc;
 using tHerdBackend.Core.DTOs.PROD;
 using tHerdBackend.Core.DTOs.SUP.Brand;
 using tHerdBackend.Core.Interfaces.SUP;
+using tHerdBackend.Core.Interfaces.USER;
 using tHerdBackend.Core.ValueObjects;
-using tHerdBackend.Services.Common;
 using tHerdBackend.Services.SUP;
 
 namespace tHerdBackend.SharedApi.Controllers.Module.SUP

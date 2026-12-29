@@ -3,11 +3,11 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using tHerdBackend.Core.DTOs.Common;
 using tHerdBackend.Core.DTOs.PROD;
-using tHerdBackend.Core.DTOs.PROD.ord;
-using tHerdBackend.Core.DTOs.PROD.sup;
+using tHerdBackend.Core.DTOs.PROD.ORD;
+using tHerdBackend.Core.DTOs.PROD.SUP;
 using tHerdBackend.Core.Interfaces.PROD;
+using tHerdBackend.Core.Interfaces.USER;
 using tHerdBackend.Core.ValueObjects;
-using tHerdBackend.Services.Common;
 using tHerdBackend.Services.PROD;
 using tHerdBackend.SharedApi.Infrastructure;
 

@@ -1,6 +1,6 @@
 using tHerdBackend.Core.DTOs.USER;
 
-namespace tHerdBackend.Services.Common
+namespace tHerdBackend.Core.Interfaces.USER
 {
 	/// <summary>前台 API 目前登入的會員</summary>
 	public interface ICurrentUserService

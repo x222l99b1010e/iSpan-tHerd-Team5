@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using tHerdBackend.Core.DTOs.CNT;
 using tHerdBackend.Core.DTOs.Common;
+using tHerdBackend.Core.Interfaces.USER;
 using tHerdBackend.Core.ValueObjects;
 using tHerdBackend.Services.CNT;
 using tHerdBackend.Services.Common;

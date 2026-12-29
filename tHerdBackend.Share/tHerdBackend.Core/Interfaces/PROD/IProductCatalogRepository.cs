@@ -1,5 +1,5 @@
 using tHerdBackend.Core.DTOs.PROD;
-using tHerdBackend.Core.DTOs.PROD.sup;
+using tHerdBackend.Core.DTOs.PROD.SUP;
 
 namespace tHerdBackend.Core.Interfaces.PROD
 {

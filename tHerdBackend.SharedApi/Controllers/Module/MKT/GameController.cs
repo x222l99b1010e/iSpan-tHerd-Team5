@@ -2,8 +2,8 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using tHerdBackend.Core.DTOs.MKT;
 using tHerdBackend.Core.Interfaces.MKT;
+using tHerdBackend.Core.Interfaces.USER;
 using tHerdBackend.Core.ValueObjects;
-using tHerdBackend.Services.Common;
 
 namespace tHerdBackend.SharedApi.Controllers.Module.MKT
 {

@@ -2,9 +2,10 @@ using System.Security.Cryptography;
 
 namespace tHerdBackend.Services.USER
 {
-	public class GenerateMailPassword
+	/// <summary>後台重設密碼時寄給員工的臨時密碼</summary>
+	public static class TempPassword
 	{
-		public static string GenerateTempPassword(int len)
+		public static string Generate(int length)
 		{
 			// 避免易混淆字元（移除 l I 1 O 0）
 			const string lower = "abcdefghjkmnpqrstuvwxyz";
@@ -16,7 +17,7 @@ namespace tHerdBackend.Services.USER
 			string pool = lower + upper + digits + symbols;
 
 			// 至少 8 碼，且要能放下四個類別
-			int n = Math.Max(len, 8);
+			int n = Math.Max(length, 8);
 
 			var pwd = new char[n];
 
