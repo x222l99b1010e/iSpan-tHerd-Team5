@@ -5,7 +5,7 @@
       <h2 id="mobile-menu-title" class="offcanvas-title h5 fw-bold text-white">選單</h2>
       <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="關閉選單"></button>
     </div>
-    <nav class="offcanvas-body" aria-label="手機選單">
+    <nav class="offcanvas-body" aria-label="手機選單" @click="closeOnLink">
       <h3 class="menu-section">會員</h3>
       <template v-if="auth.isAuthenticated">
         <router-link :to="{ name: 'userme' }" class="menu-item"><i class="bi bi-person"></i>我的帳戶</router-link>
@@ -44,6 +44,10 @@ const auth = useAuthStore()
 const { element, hide: close } = useOffcanvas()
 
 watch(() => route.fullPath, close)
+/** 點到目前這一頁的連結時網址不會變，也要關閉 */
+function closeOnLink({ target }) {
+  if (target.closest('a')) close()
+}
 
 const confirmSignOut = useSignOut()
 function signOut() {

@@ -21,16 +21,16 @@
 <script setup>
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
-import Swal from 'sweetalert2'
 import ShareLinks from '@/components/ui/ShareLinks.vue'
 import { useShippingSummary } from '@/composables/modules/sup/useShippingSummary'
 import { useAuthStore } from '@/stores/auth'
 import { formatPrice } from '@/utils/productUtils'
+import { confirm } from '@/utils/sweetalert'
 
 const HELP = [
   { text: '常見問題', to: { name: 'FaqSearch' } },
   { text: '智能客服', to: { name: 'CsChat' } },
-  { text: '聯絡我們', to: { name: 'TicketCreate' } },
+  { text: '客服表單', to: { name: 'TicketCreate' } },
   { text: '關於 tHerd', to: { name: 'about' } },
 ]
 
@@ -50,18 +50,9 @@ const router = useRouter()
 const auth = useAuthStore()
 
 async function goToGame() {
-  if (auth.isAuthenticated) return router.push({ name: 'mkt-game' })
-
-  const { isConfirmed } = await Swal.fire({
-    icon: 'warning',
-    title: '請先登入會員',
-    text: '登入後才能參加遊戲活動並獲取專屬獎勵！',
-    confirmButtonText: '前往登入',
-    confirmButtonColor: 'rgb(0, 112, 131)',
-    showCancelButton: true,
-    cancelButtonText: '稍後再說',
-  })
-  if (isConfirmed) router.push({ name: 'userlogin', query: { redirect: '/mkt/game' } })
+  const canGo = auth.isAuthenticated || (await confirm('登入後才能參加遊戲活動並獲取專屬獎勵！', '請先登入會員', { confirmText: '前往登入', cancelText: '稍後再說' }))
+  // 還沒登入時路由會先帶去登入頁，登入後回到遊戲
+  if (canGo) router.push({ name: 'mkt-game' })
 }
 </script>
 

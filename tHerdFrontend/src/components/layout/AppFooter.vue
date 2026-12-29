@@ -93,8 +93,8 @@ const LINKS = [
     links: [
       { text: '健康文章', to: { name: 'cnt-articles' } },
       { text: '我買過的文章', to: { name: 'cnt-my-articles' } },
-      { text: '食材營養查詢', to: { name: 'cnt-nutrition' } },
-      { text: '食材營養比較', to: { name: 'cnt-nutrition-compare' } },
+      { text: '單項食材分析', to: { name: 'cnt-nutrition' } },
+      { text: '多項食材比較', to: { name: 'cnt-nutrition-compare' } },
     ],
   },
   {
@@ -102,7 +102,7 @@ const LINKS = [
     links: [
       { text: '常見問題', to: { name: 'FaqSearch' } },
       { text: '智能客服', to: { name: 'CsChat' } },
-      { text: '聯絡我們', to: { name: 'TicketCreate' } },
+      { text: '客服表單', to: { name: 'TicketCreate' } },
       { text: '配送資訊', to: shippingPage('info') },
       { text: '運費計算', to: shippingPage('fee') },
       { text: '退貨政策', to: { name: 'ReturnPolicy' } },
