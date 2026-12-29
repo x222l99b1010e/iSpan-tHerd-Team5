@@ -18,7 +18,10 @@ namespace tHerdBackend.Core.DTOs.ORD
 		public DateTime? PayBefore { get; set; }
 
 		public bool HasReturns { get; set; }
-		public bool CanReturn { get; set; }
+		public bool CanReturn => WhyNoReturn == null;
+
+		/// <summary>不能申請退換貨的原因；可以時是 null</summary>
+		public string? WhyNoReturn { get; set; }
 
 		/// <summary>可以申請退換貨的最後一天；還沒送達時是 null</summary>
 		public DateTime? ReturnLastDay { get; set; }

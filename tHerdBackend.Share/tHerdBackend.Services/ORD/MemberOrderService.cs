@@ -113,7 +113,7 @@ namespace tHerdBackend.Services.ORD
 			dto.CanPay = OrderStatusRules.CanPay(order.PaymentStatus, order.OrderStatusId);
 			if (dto.CanPay && _unpaidCancelDays > 0 && order.CreatedDate.AddDays(_unpaidCancelDays) is var deadline && deadline > TaiwanTime.Now) dto.PayBefore = deadline;
 			dto.HasReturns = facts.HasReturns;
-			dto.CanReturn = facts.WhyNoReturn(today) == null;
+			dto.WhyNoReturn = facts.WhyNoReturn(today);
 			if (order.DeliveredDate is { } delivered)
 			{
 				dto.ReturnLastDay = ReturnPolicy.LastDay(delivered);

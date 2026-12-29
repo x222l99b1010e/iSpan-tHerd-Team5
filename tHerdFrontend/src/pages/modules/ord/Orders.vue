@@ -67,8 +67,8 @@
                   <div v-if="order.canReturn" class="text-center fw-semibold deadline">
                     <i class="bi bi-clock-history me-1"></i>退換貨期限到 {{ formatDate(order.returnLastDay) }}（{{ daysLeftText(order.returnDaysLeft) }}）
                   </div>
-                  <div v-else-if="order.returnDaysLeft < 0 && !order.hasReturns" class="text-center text-muted">
-                    <i class="bi bi-clock-history me-1"></i>退換貨期限已過
+                  <div v-else-if="order.shippingStatus === 'delivered'" class="text-center text-muted">
+                    <i class="bi bi-info-circle me-1"></i>{{ order.whyNoReturn }}。<router-link :to="{ name: 'TicketCreate' }">填客服表單</router-link>
                   </div>
                 </div>
               </div>
