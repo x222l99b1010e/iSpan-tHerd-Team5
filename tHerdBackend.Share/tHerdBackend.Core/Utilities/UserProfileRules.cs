@@ -13,6 +13,9 @@ namespace tHerdBackend.Core.Utilities
 		public const int MaxEmailLength = 256;
 		public const int MaxPasswordLength = 100;
 
+		/// <summary>帳號（就是電子郵件）可以用的字元，信箱 @ 前面允許的符號都在裡面。前台、後台的 Identity 設定共用</summary>
+		public const string UserNameCharacters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._@+'!#$%&*/=?^`{|}~";
+
 		/// <summary>密碼規則的說明與樣式，和 Program.cs 的 Identity 密碼設定一致（最後由 Identity 檢查，畫面只先提醒）</summary>
 		public const string PasswordHint = "密碼需至少 8 碼，並同時包含英文大寫、英文小寫、數字與符號（例如 ! @ #）。";
 		public const string PasswordPattern = "^(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^A-Za-z0-9]).{8,}$";
@@ -43,10 +46,10 @@ namespace tHerdBackend.Core.Utilities
 
 		public static string? CheckEmail(string? email)
 		{
-			if (string.IsNullOrWhiteSpace(email)) return "Email 必填";
+			if (string.IsNullOrWhiteSpace(email)) return "請填寫電子郵件";
 			var e = email.Trim();
-			if (e.Length > MaxEmailLength) return $"Email 最多 {MaxEmailLength} 字";
-			if (!new System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(e)) return "Email 格式不正確";
+			if (e.Length > MaxEmailLength) return $"電子郵件最多 {MaxEmailLength} 字";
+			if (!new System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(e)) return "電子郵件格式不正確";
 			return null;
 		}
 

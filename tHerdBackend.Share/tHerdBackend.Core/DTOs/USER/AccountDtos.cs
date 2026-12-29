@@ -50,7 +50,7 @@ namespace tHerdBackend.Core.DTOs.USER
 		[Required(ErrorMessage = Required)]
 		public string? FirstName { get; set; }
 
-		[Display(Name = "Email")]
+		[Display(Name = "電子郵件")]
 		[Required(ErrorMessage = Required)]
 		public string? Email { get; set; }
 
@@ -170,7 +170,7 @@ namespace tHerdBackend.Core.DTOs.USER
 		[BindNever]
 		public bool TwoFactorEnabled { get; set; }
 
-		[Display(Name = "目前密碼（修改 Email 時需要）")]
+		[Display(Name = "目前密碼（修改電子郵件時需要）")]
 		public string? CurrentPassword { get; set; }
 	}
 

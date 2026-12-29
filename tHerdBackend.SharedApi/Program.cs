@@ -15,6 +15,7 @@ using tHerdBackend.Core.Abstractions.Security;
 using tHerdBackend.Core.DTOs.USER;
 using tHerdBackend.Core.Interfaces.PROD;
 using tHerdBackend.Core.Interfaces.SYS;
+using tHerdBackend.Core.Utilities;
 using tHerdBackend.Core.ValueObjects;
 using tHerdBackend.Infra.DBSetting;
 using tHerdBackend.Infra.Helpers;
@@ -62,6 +63,7 @@ namespace tHerdBackend.SharedApi
 					options.Lockout.AllowedForNewUsers = true;
 
 					options.User.RequireUniqueEmail = true;
+					options.User.AllowedUserNameCharacters = UserProfileRules.UserNameCharacters;
 				})
 				.AddEntityFrameworkStores<ApplicationDbContext>()
 				.AddDefaultTokenProviders()

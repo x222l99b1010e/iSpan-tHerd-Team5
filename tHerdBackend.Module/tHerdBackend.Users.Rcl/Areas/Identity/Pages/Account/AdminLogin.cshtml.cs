@@ -32,7 +32,7 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account
         public class InputModel
         {
             [Required(ErrorMessage = "請填寫{0}。")]
-            [EmailAddress(ErrorMessage = "Email 格式不正確。")]
+            [EmailAddress(ErrorMessage = "電子郵件格式不正確。")]
             [Display(Name = "電子郵件")]
             public string Email { get; set; }
 

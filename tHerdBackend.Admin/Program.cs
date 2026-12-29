@@ -12,6 +12,7 @@ using tHerdBackend.Composition;
 using tHerdBackend.Core.Abstractions;
 using tHerdBackend.Core.Abstractions.Security;
 using tHerdBackend.Core.DTOs.USER;
+using tHerdBackend.Core.Utilities;
 using tHerdBackend.CS.Rcl.Areas.CS.Controllers;
 using tHerdBackend.Infra;
 using tHerdBackend.Infra.Models;
@@ -76,7 +77,7 @@ namespace tHerdBackend.Admin
 				options.Lockout.MaxFailedAccessAttempts = 5;
 				options.Lockout.AllowedForNewUsers = true;
 
-				options.User.AllowedUserNameCharacters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._@+";
+				options.User.AllowedUserNameCharacters = UserProfileRules.UserNameCharacters;
 				options.User.RequireUniqueEmail = true;
 				options.SignIn.RequireConfirmedEmail = false;
 			});

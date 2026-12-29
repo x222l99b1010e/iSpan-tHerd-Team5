@@ -46,7 +46,7 @@ namespace tHerdBackend.Services.USER
 			if (AccountEditor.IsNewEmail(user, form.Email!))
 			{
 				if (string.IsNullOrEmpty(form.CurrentPassword))
-					throw new UserFacingException("修改 Email 需要輸入目前密碼", nameof(form.CurrentPassword));
+					throw new UserFacingException("修改電子郵件需要輸入目前密碼", nameof(form.CurrentPassword));
 				if (!(await _signIn.CheckPasswordSignInAsync(user, form.CurrentPassword, lockoutOnFailure: true)).Succeeded)
 					throw new UserFacingException("目前密碼不正確，或帳號因連續輸錯而暫時鎖定", nameof(form.CurrentPassword));
 			}

@@ -34,7 +34,7 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 		[EnableRateLimiting(RateLimits.SignIn)]
 		public async Task<IActionResult> Login([FromBody] LoginDto dto, [FromServices] RecaptchaVerifier recaptcha, CancellationToken ct)
 		{
-			if (string.IsNullOrWhiteSpace(dto.Email) || string.IsNullOrEmpty(dto.Password)) throw new UserFacingException("請輸入信箱與密碼");
+			if (string.IsNullOrWhiteSpace(dto.Email) || string.IsNullOrEmpty(dto.Password)) throw new UserFacingException("請輸入電子郵件與密碼");
 			try
 			{
 				if (!await recaptcha.IsHumanAsync(dto.RecaptchaToken, ct)) throw new UserFacingException("請重新勾選「我不是機器人」");
