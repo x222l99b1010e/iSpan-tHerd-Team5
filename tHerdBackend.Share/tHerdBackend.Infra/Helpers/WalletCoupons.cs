@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using tHerdBackend.Infra.Models;
 
 namespace tHerdBackend.Infra.Helpers
@@ -27,11 +28,17 @@ namespace tHerdBackend.Infra.Helpers
 
 		/// <summary>一位會員的券</summary>
 		public static IQueryable<WalletCoupon> WalletCouponsOf(this tHerdDBContext db, int userNumberId, DateTime now)
-			=> db.AllWalletCoupons(now).Where(x => x.Wallet.UserNumberId == userNumberId);
+			=> db.WithCoupon(db.UserCouponWallets, now).Where(x => x.Wallet.UserNumberId == userNumberId);
 
-		/// <summary>所有會員的券</summary>
+		/// <summary>
+		/// 所有會員的券，給後台統計用。正在領取、還沒確定的先略過：
+		/// 領券是先鎖優惠券再寫入券夾，這裡讀的順序相反，等它的話會互相卡住，資料庫會中斷其中一邊
+		/// </summary>
 		public static IQueryable<WalletCoupon> AllWalletCoupons(this tHerdDBContext db, DateTime now)
-			=> from w in db.UserCouponWallets
+			=> db.WithCoupon(db.UserCouponWallets.FromSql($"SELECT * FROM USER_CouponWallet WITH (READPAST)"), now);
+
+		private static IQueryable<WalletCoupon> WithCoupon(this tHerdDBContext db, IQueryable<UserCouponWallet> wallets, DateTime now)
+			=> from w in wallets
 			   join c in db.MktCoupons on w.CouponId equals c.CouponId
 			   select new WalletCoupon
 			   {

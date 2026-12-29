@@ -107,6 +107,20 @@ namespace tHerdBackend.Tests.MKT
 		}
 
 		[Fact]
+		public async Task 打開表單時不等正在寫入的領券紀錄()
+		{
+			var coupon = await _data.OwnedCouponAsync(await _data.MemberAsync());
+			var claiming = await _data.MemberAsync();
+			await _data.ClaimedAsync(claiming, coupon, TaiwanTime.Now);
+			await using var writing = await Concurrently.LockAsync(database, $"UPDATE USER_CouponWallet SET ClaimedDate = DATEADD(second, 1, ClaimedDate) WHERE UserNumberId = {claiming}");
+
+			await using var scope = database.NewScope();
+			var form = await scope.Get<ICampaignAdminService>().GetFormAsync(coupon.CampaignId).WaitAsync(TimeSpan.FromSeconds(10));
+
+			Assert.Equal(1, form!.UsableClaimedQty);
+		}
+
+		[Fact]
 		public async Task 會員正在領券時停用活動不會互相卡住()
 		{
 			const int rounds = 10;
