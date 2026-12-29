@@ -2,9 +2,7 @@
 <template>
   <section class="py-5">
     <div class="container">
-      <SectionHeading title="暢銷排行">
-        <router-link :to="{ name: 'product-hot-rank' }" class="btn btn-sm btn-outline-primary">查看全部</router-link>
-      </SectionHeading>
+      <SectionHeading title="暢銷排行" :more-to="{ name: 'product-hot-rank' }" />
       <ProductList :products="products" :loading="loading" :error-text="failText" empty-text="目前沒有暢銷商品" @retry="load" />
     </div>
   </section>
