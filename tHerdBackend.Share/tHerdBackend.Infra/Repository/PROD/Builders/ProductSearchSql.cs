@@ -11,6 +11,10 @@ namespace tHerdBackend.Infra.Repository.PROD.Builders
 	/// </summary>
 	public class ProductSearchSql
 	{
+		/// <summary>商品標籤在 SYS_Code 的位置</summary>
+		public const string BadgeModule = "PROD";
+		public const string BadgeCodeId = "02";
+
 		private const string Price = "COALESCE(NULLIF(ps.SalePrice, 0), NULLIF(ps.UnitPrice, 0), 0)";
 
 		/// <summary>可以排序的欄位，沒列在這裡的名稱會被擋下</summary>
@@ -71,7 +75,7 @@ INSERT INTO @TypeChain (BaseTypeId, ProductTypeId, TypeName) SELECT BaseTypeId, 
  WHERE {(_scope.FavoriteUserNumberId == null ? "p.IsPublished = 1" : "1 = 1")}{_where}";
 
 			return $@"{(NeedsTypeChain ? TypeChain : "")}
-SELECT p.ProductId, p.ProductName, b.BrandName, code.CodeDesc AS BadgeName, img.FileUrl AS ImageUrl, p.IsPublished,
+SELECT p.ProductId, p.ProductName, b.BrandName, p.Badge, code.CodeDesc AS BadgeName, img.FileUrl AS ImageUrl, p.IsPublished,
        ISNULL(p.MainSkuId, 0) AS MainSkuId, {Price} AS BillingPrice, ISNULL(ps.ListPrice, 0) AS ListPrice,
        ISNULL(p.AvgRating, 0) AS AvgRating, ISNULL(p.ReviewCount, 0) AS ReviewCount,
        (SELECT COUNT(*) FROM PROD_ProductFavorite f WHERE f.ProductId = p.ProductId) AS FavoriteCount,
@@ -84,7 +88,7 @@ SELECT p.ProductId, p.ProductName, b.BrandName, code.CodeDesc AS BadgeName, img.
   JOIN PROD_Product p ON p.ProductId = page.ProductId
   JOIN SUP_Brand b ON b.BrandId = p.BrandId
   LEFT JOIN PROD_ProductSku ps ON ps.SkuId = p.MainSkuId
-  LEFT JOIN SYS_Code code ON code.ModuleId = 'PROD' AND code.CodeId = '02' AND code.CodeNo = p.Badge
+  LEFT JOIN SYS_Code code ON code.ModuleId = '{BadgeModule}' AND code.CodeId = '{BadgeCodeId}' AND code.CodeNo = p.Badge
   OUTER APPLY (
 	SELECT TOP 1 asset.FileUrl
 	  FROM PROD_ProductImage i

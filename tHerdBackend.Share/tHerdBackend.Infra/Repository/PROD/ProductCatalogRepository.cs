@@ -17,9 +17,6 @@ namespace tHerdBackend.Infra.Repository.PROD
 		/// <summary>商品頁最多帶幾則評價</summary>
 		private const int MaxReviews = 500;
 
-		private const string BadgeModule = "PROD";
-		private const string BadgeCode = "02";
-
 		/// <summary>屬性選了這個選項時，內容寫在 AttributeValue</summary>
 		private const string CustomOption = "自訂值";
 
@@ -45,7 +42,7 @@ namespace tHerdBackend.Infra.Repository.PROD
 			}
 		}
 
-		/// <summary>能不能買與品牌折扣。主規格不能買時拿掉，卡片就不會直接加入購物車；每個規格都不能買才算售完</summary>
+		/// <summary>能不能買與品牌折扣。只有主規格一種可以買時，卡片才直接加入購物車，其他情況要選規格；每個規格都不能買才算售完</summary>
 		private async Task FillSaleInfoAsync(List<ProductCardDto> cards, CancellationToken ct)
 		{
 			var productIds = cards.ConvertAll(c => c.ProductId);
@@ -58,7 +55,7 @@ namespace tHerdBackend.Infra.Repository.PROD
 			foreach (var card in cards)
 			{
 				card.IsSoldOut = !buyable.Contains(card.ProductId);
-				if (!buyable[card.ProductId].Contains(card.MainSkuId)) card.MainSkuId = 0;
+				if (buyable[card.ProductId].Any(id => id != card.MainSkuId) || card.IsSoldOut) card.MainSkuId = 0;
 				card.BrandDiscountRate = brandRates[card.ProductId].FirstOrDefault();
 				card.DiscountedPrice = BrandPricing.DiscountedPrice(card.BillingPrice, card.BrandDiscountRate);
 			}
@@ -81,7 +78,8 @@ namespace tHerdBackend.Infra.Repository.PROD
 						ProductCode = p.ProductCode,
 						BrandId = p.BrandId,
 						BrandName = p.Brand.BrandName,
-						BadgeName = _db.SysCodes.Where(c => c.ModuleId == BadgeModule && c.CodeId == BadgeCode && c.CodeNo == p.Badge).Select(c => c.CodeDesc).FirstOrDefault(),
+						Badge = p.Badge,
+						BadgeName = _db.SysCodes.Where(c => c.ModuleId == ProductSearchSql.BadgeModule && c.CodeId == ProductSearchSql.BadgeCodeId && c.CodeNo == p.Badge).Select(c => c.CodeDesc).FirstOrDefault(),
 						ShortDesc = p.ShortDesc,
 						FullDesc = p.FullDesc,
 						Weight = p.Weight,

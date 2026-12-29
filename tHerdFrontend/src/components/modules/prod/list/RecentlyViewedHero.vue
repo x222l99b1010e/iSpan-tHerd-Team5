@@ -23,6 +23,11 @@ import ProductCard from '@/components/modules/prod/card/ProductCard.vue'
 import SectionHeading from '@/components/ui/SectionHeading.vue'
 import { RECENTLY_VIEWED_CHANGED, readRecentlyViewed } from '@/utils/recentlyViewed'
 
+const props = defineProps({
+  /** 不要列出的商品，放在商品頁時是正在看的這一個 */
+  exclude: { type: Number, default: null },
+})
+
 const products = ref([])
 const track = ref(null)
 /** 商品放得下時不用顯示左右按鈕 */
@@ -31,7 +36,7 @@ const scrollable = ref(false)
 let latest = 0
 async function load() {
   const current = ++latest
-  const ids = readRecentlyViewed()
+  const ids = readRecentlyViewed().filter((id) => id !== props.exclude)
   try {
     const { items } = ids.length ? await searchProducts({ productIds: ids, pageSize: ids.length }) : { items: [] }
     // 已經下架的查不到，就不列出來
@@ -40,6 +45,8 @@ async function load() {
     // 附帶的區塊，讀不到就保留原本的
   }
 }
+watch(() => props.exclude, load)
+
 const measure = () => (scrollable.value = track.value?.scrollWidth > track.value?.clientWidth + 1)
 watch(products, measure, { flush: 'post' })
 const scroll = (left) => track.value.scrollBy({ left, behavior: 'smooth' })

@@ -8,6 +8,9 @@ namespace tHerdBackend.Core.DTOs.PROD
 		public string? ProductCode { get; set; }
 		public int BrandId { get; set; }
 		public string BrandName { get; set; } = "";
+
+		/// <summary>標籤代碼，畫面用它決定顏色</summary>
+		public string? Badge { get; set; }
 		public string? BadgeName { get; set; }
 		public string? ShortDesc { get; set; }
 		public string? FullDesc { get; set; }

@@ -26,7 +26,7 @@
           <span v-else class="name line-clamp-2">{{ item.productName }}</span>
           <div class="small text-muted">
             {{ formatDate(item.favoritedDate) }} 收藏
-            <span v-if="item.badgeName && item.isPublished" class="badge text-bg-success ms-2">{{ item.badgeName }}</span>
+            <ProductBadge v-if="item.badgeName && item.isPublished" class="ms-2" :badge="item.badge" :name="item.badgeName" />
           </div>
           <BrandPriceNote v-if="item.isPublished" :rate="item.brandDiscountRate" :price="item.discountedPrice" />
         </div>
@@ -47,6 +47,7 @@ import { useRoute } from 'vue-router'
 import { errorText as messageOf } from '@/api/http'
 import { setFavorite } from '@/api/modules/prod/products'
 import AccountLayout from '@/components/account/AccountLayout.vue'
+import ProductBadge from '@/components/modules/prod/card/ProductBadge.vue'
 import BrandPriceNote from '@/components/modules/prod/common/BrandPriceNote.vue'
 import PagerBar from '@/components/ui/PagerBar.vue'
 import { useRoutedList } from '@/composables/useRoutedList'

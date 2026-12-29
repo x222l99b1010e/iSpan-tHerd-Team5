@@ -10,7 +10,7 @@
           class="nav-link"
           :class="{ active: tab === item.key }"
           :aria-selected="tab === item.key"
-          :aria-controls="`panel-${item.key}`"
+          :aria-controls="tab === item.key ? `panel-${item.key}` : null"
           @click="tab = item.key"
         >
           {{ item.label }}<template v-if="item.key === 'reviews'"> ({{ product.reviewCount }})</template>

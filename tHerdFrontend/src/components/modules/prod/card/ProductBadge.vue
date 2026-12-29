@@ -1,30 +1,25 @@
-<!-- 商品卡片右上角的標籤，文字是後台設定的商品標籤名稱 -->
+<!-- 商品標籤。文字是後台設定的名稱，顏色看代碼 -->
 <template>
-  <div class="product-badge" :class="COLORS[badge] || 'gray'">{{ badge }}</div>
+  <span class="product-badge" :class="PRODUCT_BADGES[badge]?.color ?? 'gray'">{{ name }}</span>
 </template>
 
 <script setup>
-defineProps({ badge: { type: String, required: true } })
+import { PRODUCT_BADGES } from '@/constants/productBadges'
 
-const COLORS = {
-  '特價!': 'red',
-  '只限 tHerd': 'green',
-  新品搶先購: 'blue',
-  '好物試用!': 'coral',
-}
+defineProps({
+  badge: { type: String, required: true },
+  name: { type: String, required: true },
+})
 </script>
 
 <style scoped>
 .product-badge {
-  position: absolute;
-  z-index: 1;
-  top: 10px;
-  right: 10px;
+  display: inline-block;
   padding: 0.25rem 0.5rem;
   border-radius: 4px;
   font-size: 0.75rem;
   font-weight: bold;
-  color: white;
+  color: #fff;
 }
 .red {
   background-color: #dc3545;

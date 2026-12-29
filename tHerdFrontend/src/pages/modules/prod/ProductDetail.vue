@@ -32,7 +32,7 @@
                   :reactions="reactions"
                   :busy="busy"
                   :adding="adding"
-                  @add-to-cart="(qty) => addToCart(sku.skuId, product.productName, qty)"
+                  @add-to-cart="(qty) => addToCart(sku.skuId, cartName, qty)"
                   @favorite="react(setFavorite, 'isFavorited', ['已加入我的最愛', '已取消收藏'])"
                   @like="react(setLike, 'isLiked', ['已按讚', '已收回讚'])"
                 />
@@ -45,7 +45,7 @@
           <ProductTabs v-model:tab="tab" :product="product" @reviewed="refresh" />
         </div>
       </div>
-      <RecentlyViewedHero class="mt-4" />
+      <RecentlyViewedHero class="mt-4" :exclude="product.productId" />
     </template>
 
     <div v-else class="text-center text-muted py-5">載入中…</div>
@@ -77,6 +77,8 @@ const { adding, addToCart } = useAddToCart()
 
 const product = ref(null)
 const sku = ref(null)
+/** 加入購物車的訊息用的名稱，有好幾種規格時寫出是哪一種 */
+const cartName = computed(() => (product.value.skus.length > 1 ? `${product.value.productName}（${sku.value.optionName}）` : product.value.productName))
 const reactions = ref(null)
 const notFound = ref(false)
 const failText = ref('')
@@ -88,6 +90,8 @@ const breadcrumbs = computed(() => [
   { name: product.value.brandName, path: toBrandSlug(product.value.brandName, product.value.brandId) },
   { name: product.value.productName },
 ])
+
+const findSku = ({ skus }, skuId) => skus.find((item) => item.skuId === skuId) ?? null
 
 let latest = 0
 async function load() {
@@ -102,7 +106,7 @@ async function load() {
     const found = await getProduct(id)
     if (current !== latest) return
     product.value = found
-    sku.value = found.skus.find((item) => item.skuId === found.mainSkuId) ?? null
+    sku.value = findSku(found, found.mainSkuId)
     addRecentlyViewed(found.productId)
   } catch (err) {
     if (current !== latest) return
@@ -126,7 +130,10 @@ async function loadReactions(id) {
 async function refresh() {
   try {
     const found = await getProduct(product.value.productId)
-    if (found.productId === product.value?.productId) product.value = found
+    if (found.productId !== product.value?.productId) return
+    product.value = found
+    // 選好的規格留著，價格與庫存換成最新的
+    sku.value = findSku(found, sku.value?.skuId) ?? findSku(found, found.mainSkuId)
   } catch {
     // 評價已經送出，重新整理後就看得到
   }
