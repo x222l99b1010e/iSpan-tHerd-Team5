@@ -458,11 +458,11 @@ function fillDemo() {
 const goLogin = () => router.push({ name: 'userlogin', query: { redirect: route.fullPath } })
 const continueShopping = () => router.push({ name: 'home' })
 
-// 從我的優惠券按「去使用」過來時直接套用，網址上的代碼用過就拿掉
+// 從我的優惠券按「去使用」過來時直接套用，真的讀到購物車才把網址上的代碼拿掉
 async function openCart() {
   const { coupon, ...query } = route.query
   await load(typeof coupon === 'string' ? { code: coupon } : undefined)
-  if (coupon) router.replace({ query })
+  if (coupon && state.value === 'ready') router.replace({ query })
 }
 
 // 在別的分頁登出或換人時，商品與收件人都不能留著上一位會員的
@@ -472,7 +472,7 @@ watch(memberId, () => {
   couponInput.value = ''
   couponMessage.value = ''
   Object.assign(receiver, emptyReceiver())
-  load()
+  openCart()
   prefillReceiver()
 })
 
