@@ -1,4 +1,5 @@
-﻿using tHerdBackend.Infra.Models;
+﻿using tHerdBackend.Core.DTOs.MKT;
+using tHerdBackend.Infra.Models;
 
 namespace tHerdBackend.Infra.Helpers
 {
@@ -9,7 +10,7 @@ namespace tHerdBackend.Infra.Helpers
         public static IQueryable<MktAd> WhereLive(this IQueryable<MktAd> ads, DateTime now)
         {
             var today = now.Date;
-            return ads.Where(a => a.IsActive && a.Status == "aActive"
+            return ads.Where(a => a.IsActive && a.Status == MktCodes.AdActive
                 && a.StartDate <= now && (a.EndDate == null || a.EndDate >= today));
         }
     }

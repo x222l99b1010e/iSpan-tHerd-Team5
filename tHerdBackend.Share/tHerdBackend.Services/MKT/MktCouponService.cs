@@ -15,7 +15,6 @@ namespace tHerdBackend.Services.MKT
 	public class MktCouponService : IMktCouponService
 	{
 		private const int PageSize = 10;
-		private const string ActiveStatus = "pActive";
 
 		private const string BirthdayName = "會員生日禮優惠";
 		private const string NewCustomerName = "新客優惠";
@@ -102,7 +101,7 @@ namespace tHerdBackend.Services.MKT
 		/// <summary>現在開放領取的券，連同限定的等級。不看還有沒有剩</summary>
 		private IQueryable<MktCoupon> OpenCoupons(DateTime now)
 			=> _db.MktCoupons.AsNoTracking().Include(c => c.MemberRanks)
-				.Where(c => c.IsActive && c.Status == ActiveStatus && c.StartDate <= now && (c.EndDate == null || c.EndDate >= now));
+				.Where(c => c.IsActive && c.Status == MktCodes.CouponActive && c.StartDate <= now && (c.EndDate == null || c.EndDate >= now));
 
 		/// <summary>門檻讀不出來的券領不到，也不列出來</summary>
 		private bool HasThreshold(MktCoupon coupon, string? condition)
@@ -169,7 +168,7 @@ namespace tHerdBackend.Services.MKT
 				// 鎖住這張券，同時有人領時依序檢查剩餘數量與領取上限
 				var coupon = await _db.MktCoupons.FromSql($"SELECT * FROM MKT_Coupon WITH (UPDLOCK) WHERE CouponId = {couponId}").Include(c => c.MemberRanks).Include(c => c.Rule).AsNoTracking().FirstOrDefaultAsync(ct);
 				var now = TaiwanTime.Now;
-				if (coupon is not { IsActive: true, Status: ActiveStatus }) throw new UserFacingException("這張優惠券已經停用");
+				if (coupon is not { IsActive: true, Status: MktCodes.CouponActive }) throw new UserFacingException("這張優惠券已經停用");
 				if (coupon.StartDate > now) throw new UserFacingException("這張優惠券還沒開放領取");
 				if (coupon.EndDate < now) throw new UserFacingException("這張優惠券已經過期");
 				if (WhyNotEligible(coupon, await LoadMemberAsync(userNumberId, ct)) is { } reason) throw new UserFacingException(reason);
@@ -242,7 +241,7 @@ namespace tHerdBackend.Services.MKT
 				dto.State = x.IsUsable ? WalletStates.Usable
 					: x.Wallet.Status != WalletCoupons.Unused || x.Wallet.UsedDate != null ? WalletStates.Used
 					: WalletStates.Expired;
-				dto.IsDisabled = dto.State == WalletStates.Expired && x.Coupon is not { IsActive: true, Status: ActiveStatus } && !(dto.ExpireDate < now);
+				dto.IsDisabled = dto.State == WalletStates.Expired && x.Coupon is not { IsActive: true, Status: MktCodes.CouponActive } && !(dto.ExpireDate < now);
 				return dto;
 			}), total, page, PageSize)
 			{ Counts = counts };

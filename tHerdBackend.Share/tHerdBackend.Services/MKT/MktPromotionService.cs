@@ -78,7 +78,7 @@ namespace tHerdBackend.Services.MKT
 			var unused = owned.Where(x => x.Status == WalletCoupons.Unused && x.UsedDate == null).ToList();
 			if (unused.Count == 0) return "這張優惠券已經使用過";
 			var first = unused[0];
-			if (!first.IsActive || first.CouponStatus != "pActive") return "這張優惠券已經停用";
+			if (!first.IsActive || first.CouponStatus != MktCodes.CouponActive) return "這張優惠券已經停用";
 			return first.StartDate > now ? $"這張優惠券 {first.StartDate:yyyy/MM/dd HH:mm} 才開始" : "這張優惠券已經過期";
 		}
 
