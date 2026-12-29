@@ -7,9 +7,76 @@
     <meta name="description" content="tHerd 健康電商：保健食品、美容與生活用品，搭配健康文章與營養資料庫。學習網站開發的專題作品，無任何商業行為。" />
     <meta name="recaptcha-site-key" content="6LevOvwrAAAAAJ0bU3wZ4kMJ9n_U2aOONG4t-itF" />
     <title>tHerd</title>
+    <style>
+      .boot {
+        display: grid;
+        min-height: 100vh;
+        place-content: center;
+        justify-items: center;
+        gap: 1rem;
+        padding: 1rem;
+        font-family: system-ui, sans-serif;
+        font-size: 1.1rem;
+        color: #06323a;
+        text-align: center;
+        background: #f4fafb;
+      }
+      .boot-spinner {
+        width: 2.5rem;
+        height: 2.5rem;
+        border: 4px solid #cfe0e3;
+        border-top-color: rgb(0, 112, 131);
+        border-radius: 50%;
+        animation: boot-spin 0.9s linear infinite;
+      }
+      .boot button {
+        padding: 0.6rem 1.5rem;
+        font: inherit;
+        font-weight: 600;
+        color: #fff;
+        cursor: pointer;
+        background: rgb(0, 112, 131);
+        border: 0;
+        border-radius: 6px;
+      }
+      @keyframes boot-spin {
+        to {
+          transform: rotate(1turn);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .boot-spinner {
+          animation-duration: 4s;
+        }
+      }
+    </style>
+    <script>
+      // 第一頁顯示之前出錯時，畫面上只有「載入中」，要說明並讓人重新載入。main.js 也會用到
+      window.showBootError = function () {
+        var boot = document.getElementById('boot')
+        if (!boot) return
+        boot.innerHTML = '<div role="alert">網頁沒有載入完成，請檢查網路後重新載入。</div><button type="button">重新載入</button>'
+        boot.querySelector('button').onclick = function () {
+          location.reload()
+        }
+      }
+      // 網路不穩或網站剛更新時，程式檔會讀不到
+      window.addEventListener(
+        'error',
+        function (event) {
+          if (event.target.tagName === 'SCRIPT') window.showBootError()
+        },
+        true,
+      )
+    </script>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app">
+      <div id="boot" class="boot">
+        <div class="boot-spinner"></div>
+        <div role="status">載入中…</div>
+      </div>
+    </div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

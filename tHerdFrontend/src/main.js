@@ -48,6 +48,11 @@ watch(
   },
 )
 
-// 守門員註冊好才啟用路由，第一次進站的頁面也會被檢查
+// 守門員註冊好才啟用路由，第一次進站的頁面也會被檢查。讀好第一頁才換掉 index.html 的「載入中」
 app.use(router)
-app.mount('#app')
+try {
+  await router.isReady()
+  app.mount('#app')
+} catch {
+  window.showBootError()
+}
