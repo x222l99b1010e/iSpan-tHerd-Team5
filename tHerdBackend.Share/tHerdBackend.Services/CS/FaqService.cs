@@ -109,10 +109,10 @@ namespace tHerdBackend.Services.CS
 				return rows.ConvertAll(f => new FaqArticle(
 					new FaqDto(f.FaqId, f.Title, f.CategoryName, HtmlWhitelist.Sanitize(f.AnswerHtml)),
 					f.CategoryId,
-					FaqMatcher.Normalize(f.Title),
+					FaqMatcher.Simplify(f.Title),
 					FaqMatcher.Normalize(f.CategoryName),
 					FaqMatcher.Normalize(HtmlWhitelist.ToText(f.AnswerHtml)),
-					f.Keywords.Select(k => FaqMatcher.Normalize(k).Trim()).Where(k => k.Length > 0).ToList()));
+					f.Keywords.Select(FaqMatcher.Simplify).Where(k => k.Length > 0).Distinct().ToList()));
 			}))!;
 	}
 }
