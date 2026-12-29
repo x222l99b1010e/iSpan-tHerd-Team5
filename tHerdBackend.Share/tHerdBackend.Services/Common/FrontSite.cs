@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
+using tHerdBackend.Core.Utilities;
 
 namespace tHerdBackend.Services.Common
 {
@@ -27,8 +28,8 @@ namespace tHerdBackend.Services.Common
 
 		public string Url(string path) => _baseUrl + SafePath(path);
 
-		/// <summary>只接受站內路徑（「/」開頭，不能是「//」或「/\」），免得被導到別的網站</summary>
+		/// <summary>只接受站內路徑，其他的一律回首頁，免得被導到別的網站</summary>
 		public static string SafePath(string? path)
-			=> path != null && path.StartsWith('/') && !path.StartsWith("//") && !path.StartsWith("/\\") ? path : "/";
+			=> path != null && SafeLink.IsSitePath(path) ? path : "/";
 	}
 }

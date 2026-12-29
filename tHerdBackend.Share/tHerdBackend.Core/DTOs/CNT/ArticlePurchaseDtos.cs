@@ -34,7 +34,7 @@ namespace tHerdBackend.Core.DTOs.CNT
 		Withdrawn
 	}
 
-	/// <summary>會員中心「我購買的文章」的一筆</summary>
+	/// <summary>「我買過的文章」的一筆</summary>
 	public class PurchasedArticleDto
 	{
 		public int PurchaseId { get; set; }

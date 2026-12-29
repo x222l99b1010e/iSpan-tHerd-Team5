@@ -12,6 +12,7 @@ using tHerdBackend.Composition;
 using tHerdBackend.Core.Abstractions;
 using tHerdBackend.Core.Abstractions.Security;
 using tHerdBackend.Core.DTOs.USER;
+using tHerdBackend.Core.Utilities;
 using tHerdBackend.CS.Rcl.Areas.CS.Controllers;
 using tHerdBackend.Infra;
 using tHerdBackend.Infra.Models;
@@ -49,8 +50,6 @@ namespace tHerdBackend.Admin
 			// 電子郵件服務
 			builder.Services.AddTransient<IEmailSender, SmtpEmailSender>();
 
-			builder.Services.AddMemoryCache();
-
 			// 背景服務：執行到期的文章排程、會員等級到期後重算
 			builder.Services.AddHostedService<tHerdBackend.Services.CNT.ArticleScheduleWorker>();
 			builder.Services.AddHostedService<tHerdBackend.Services.USER.MemberRankWorker>();
@@ -76,7 +75,7 @@ namespace tHerdBackend.Admin
 				options.Lockout.MaxFailedAccessAttempts = 5;
 				options.Lockout.AllowedForNewUsers = true;
 
-				options.User.AllowedUserNameCharacters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._@+";
+				options.User.AllowedUserNameCharacters = UserProfileRules.UserNameCharacters;
 				options.User.RequireUniqueEmail = true;
 				options.SignIn.RequireConfirmedEmail = false;
 			});

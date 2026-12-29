@@ -28,7 +28,7 @@
       <CouponCard v-for="row in paged.items" :key="row.couponWalletId" :coupon="row" :dimmed="row.state !== 'usable'">
         <template #period>{{ periodText(row) }}</template>
         <button v-if="row.state === 'usable'" type="button" class="use-btn" @click="use(row)">去使用</button>
-        <span v-else>{{ row.state === 'used' ? '已使用' : '已失效' }}</span>
+        <span v-else>{{ row.state === 'used' ? '已使用' : row.isDisabled ? '已停用' : '已失效' }}</span>
       </CouponCard>
     </div>
     <PagerBar :page="paged.page" :page-size="paged.pageSize" :total="paged.total" :disabled="loading" @change="go({ page: $event })" />
@@ -61,6 +61,7 @@ const tabs = computed(() => {
 
 function periodText(row) {
   if (row.usedDate) return `${formatDateTime(row.usedDate)} 使用`
+  if (row.isDisabled) return '這張優惠券已經停用'
   return row.expireDate ? `使用期限 ${formatDateTime(row.expireDate)}` : '沒有使用期限'
 }
 

@@ -7,7 +7,8 @@
         <router-link :to="toBrandSlug(brand.brandName, brand.brandId)" class="panel panel-link brand-link">
           <span v-if="ranked" class="rank number" :class="RANKS[index]?.color">
             <i v-if="RANKS[index]" class="bi" :class="RANKS[index].icon"></i>
-            <template v-else>{{ index + 1 }}</template>
+            <template v-else><span aria-hidden="true">{{ index + 1 }}</span></template>
+            <span class="visually-hidden">第 {{ index + 1 }} 名</span>
           </span>
           <img :src="brand.logoUrl || FALLBACK_LOGO" alt="" loading="lazy" @error="useFallback" />
           <span class="brand-name">{{ brand.brandName }}</span>
@@ -15,11 +16,14 @@
       </li>
     </ul>
     <button type="button" class="arrow-button" aria-label="往後" @click="step(1)"><i class="bi bi-chevron-right"></i></button>
+    <button v-if="canPlay" type="button" class="arrow-button pause" :aria-label="paused ? '繼續輪播' : '暫停輪播'" :title="paused ? '繼續輪播' : '暫停輪播'" @click="paused = !paused">
+      <i class="bi" :class="paused ? 'bi-play-fill' : 'bi-pause-fill'"></i>
+    </button>
   </div>
 </template>
 
 <script setup>
-import { onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
+import { onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 import { toBrandSlug } from '@/utils/supSlugify'
 
 defineProps({
@@ -53,13 +57,15 @@ function step(direction) {
 
 // 系統設定「減少動態效果」的人不自動輪播
 const canPlay = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+/** 使用者按了暫停，滑鼠移開之後也不自動開始 */
+const paused = ref(false)
 let timer
 function stop() {
   clearInterval(timer)
 }
 function play() {
   stop()
-  if (canPlay) timer = setInterval(() => step(1), INTERVAL)
+  if (canPlay && !paused.value) timer = setInterval(() => step(1), INTERVAL)
 }
 onMounted(play)
 onBeforeUnmount(stop)
@@ -67,6 +73,7 @@ onBeforeUnmount(stop)
 
 <style scoped>
 .brand-carousel {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -133,8 +140,18 @@ onBeforeUnmount(stop)
   color: #b45309;
 }
 
+.pause {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  line-height: 1;
+}
+
 @media (max-width: 575.98px) {
-  .arrow-button {
+  .arrow-button:not(.pause) {
     display: none;
   }
 }

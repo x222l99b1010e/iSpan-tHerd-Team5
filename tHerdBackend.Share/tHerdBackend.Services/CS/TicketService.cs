@@ -78,7 +78,7 @@ namespace tHerdBackend.Services.CS
 		private static async Task CheckImageAsync(IFormFile image, CancellationToken ct)
 		{
 			if (!AssetUploadRules.Types.TryGetValue(AssetUploadRules.GetExtension(image.FileName), out var type) || !type.IsImage)
-				throw new UserFacingException("附件只能用圖片檔案");
+				throw new UserFacingException($"附件請用 {AssetUploadRules.ImageFormats} 圖片");
 			if (image.Length > MaxImageMegaBytes * 1024 * 1024) throw new UserFacingException($"圖片最多 {MaxImageMegaBytes} MB");
 			if (await AssetUploadRules.CheckFileAsync(image, ct) is { } error) throw new UserFacingException(error);
 		}
@@ -122,7 +122,7 @@ namespace tHerdBackend.Services.CS
 			return new PagedResult<TicketSummaryDto>(rows.Select(t =>
 			{
 				var isStaff = t.Last?.SenderType == TicketCodes.SenderStaff;
-				return new TicketSummaryDto(t.TicketId, t.Subject, CategoryName(t.CategoryName), TicketCodes.StatusText(t.Status), t.CreatedDate,
+				return new TicketSummaryDto(t.TicketId, t.Subject, CategoryName(t.CategoryName), t.Status, TicketCodes.StatusText(t.Status), t.CreatedDate,
 					isStaff ? HtmlWhitelist.ToText(t.Last!.MessageText) : t.Last?.MessageText, isStaff);
 			}), total, page, PageSize);
 		}
@@ -148,6 +148,7 @@ namespace tHerdBackend.Services.CS
 				TicketId = ticketId,
 				Subject = ticket.Subject,
 				CategoryName = CategoryName(ticket.CategoryName),
+				StatusCode = ticket.Status,
 				Status = TicketCodes.StatusText(ticket.Status),
 				CreatedDate = ticket.CreatedDate,
 				ImageUrl = ticket.FileUrl != null && SafeLink.IsAllowed(ticket.FileUrl) ? ticket.FileUrl : null,

@@ -1,5 +1,5 @@
 /** 讓瀏覽器下載一個檔案，檔名裡不能用的字元換成「-」 */
-export function downloadUrl(url, fileName) {
+function downloadUrl(url, fileName) {
   const link = document.createElement('a')
   link.href = url
   link.download = fileName.replace(/[\\/:*?"<>|]/g, '-')

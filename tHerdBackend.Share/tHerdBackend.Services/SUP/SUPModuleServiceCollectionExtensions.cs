@@ -1,8 +1,6 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
 using tHerdBackend.Core.Interfaces.SUP;
-using tHerdBackend.Core.Interfaces.SYS;
 using tHerdBackend.Infra.Repository.SUP;
-using tHerdBackend.Services.Common.SYS;
 
 namespace tHerdBackend.Services.SUP
 {
@@ -10,9 +8,6 @@ namespace tHerdBackend.Services.SUP
     {
 		public static IServiceCollection AddSUPModule(this IServiceCollection services)
 		{
-			services.AddAntiforgery();
-
-			// 註冊 Service
 			services.AddScoped<ISupplierService, SupplierService>();
 
 			services.AddScoped<IStockService, StockService>();
@@ -25,10 +20,7 @@ namespace tHerdBackend.Services.SUP
 			services.AddScoped<IBrandAdminService, BrandAdminService>();
 			services.AddScoped<IBrandLayoutService, BrandLayoutService>();
 
-			// 註冊 Repository
 			services.AddScoped<IBrandCatalogRepository, BrandCatalogRepository>();
-
-			services.AddScoped<ISysAssetFileService, SysAssetFileService>();
 
 			return services;
         }

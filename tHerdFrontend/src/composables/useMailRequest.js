@@ -1,34 +1,41 @@
-import { computed, onUnmounted, ref } from 'vue'
+import { computed, onUnmounted, reactive, ref } from 'vue'
 import { http, errorText } from '@/api/http'
 
-const COOLDOWN_SECONDS = 60
+const COOLDOWN = 60_000
 
 /**
- * 請後端寄信（驗證信、重設密碼）。同一種信一分鐘只寄一封，寄過之後按鈕倒數完才能再按
+ * 請後端寄信（驗證信、重設密碼）。同一個信箱的同一種信一分鐘只寄一封，寄過之後按鈕倒數完才能再按；換了信箱可以馬上寄
  * @param {string} url 後端端點，收 { email }
+ * @param {import('vue').Ref<string>} email 要寄到哪個信箱
  */
-export function useMailRequest(url) {
+export function useMailRequest(url, email) {
   const busy = ref(false)
   const error = ref('')
   const sentTo = ref('')
-  const secondsLeft = ref(0)
+  const readyAt = reactive(new Map())
+  const now = ref(0)
   let timer = null
 
+  const secondsLeft = computed(() => Math.max(0, Math.ceil(((readyAt.get(email.value.toLowerCase()) ?? 0) - now.value) / 1000)))
+
   function startCooldown() {
+    now.value = Date.now()
+    readyAt.set(email.value.toLowerCase(), now.value + COOLDOWN)
     clearInterval(timer)
-    secondsLeft.value = COOLDOWN_SECONDS
     timer = setInterval(() => {
-      if (--secondsLeft.value <= 0) clearInterval(timer)
+      now.value = Date.now()
+      if (now.value >= Math.max(...readyAt.values())) clearInterval(timer)
     }, 1000)
   }
 
-  async function send(email) {
+  async function send() {
     if (busy.value) return
     busy.value = true
     error.value = ''
+    sentTo.value = ''
     try {
-      await http.post(url, { email })
-      sentTo.value = email
+      await http.post(url, { email: email.value })
+      sentTo.value = email.value
       startCooldown()
     } catch (e) {
       error.value = errorText(e, '信件沒有寄出，請稍後再試')

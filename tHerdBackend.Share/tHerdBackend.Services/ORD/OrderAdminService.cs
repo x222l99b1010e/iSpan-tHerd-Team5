@@ -385,7 +385,7 @@ namespace tHerdBackend.Services.ORD
 
 			// 錢包沒有記錄用在哪張訂單，取使用時間和下單時間最接近的那一張
 			var wallet = (await _db.UserCouponWallets.Include(w => w.Coupon)
-					.Where(w => w.UserNumberId == order.UserNumberId && couponIds.Contains(w.CouponId) && w.Status == "used" && w.UsedDate != null)
+					.Where(w => w.UserNumberId == order.UserNumberId && couponIds.Contains(w.CouponId) && w.Status == WalletCoupons.Used && w.UsedDate != null)
 					.ToListAsync(ct))
 				.MinBy(w => (w.UsedDate!.Value - order.CreatedDate).Duration());
 			if (wallet == null) return null;

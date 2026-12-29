@@ -1,3 +1,5 @@
+import { MAIN_COLOR } from '@/constants/colors'
+
 /** 等級的代表色，會員中心的等級標籤和等級優惠券用同一組；文字都是白色 */
 export const RANK_COLORS = [
   [/青銅/, 'rgb(138, 90, 43)'],
@@ -7,4 +9,4 @@ export const RANK_COLORS = [
   [/鑽石/, 'rgb(47, 95, 168)'],
 ]
 
-export const rankColor = (name) => RANK_COLORS.find(([words]) => words.test(name))?.[1] ?? 'rgb(0, 112, 131)'
+export const rankColor = (name) => RANK_COLORS.find(([words]) => words.test(name))?.[1] ?? MAIN_COLOR

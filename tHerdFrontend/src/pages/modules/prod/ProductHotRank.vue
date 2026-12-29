@@ -1,7 +1,7 @@
-<!-- 暢銷排名：依已付款訂單的件數，先比近一年，一樣多再比全部 -->
+<!-- 暢銷排行：依已付款訂單的件數，先比近一年，一樣多再比全部 -->
 <template>
   <div class="container py-5">
-    <h1 class="h2 mb-4 text-center page-title">暢銷排名</h1>
+    <h1 class="h2 mb-4 text-center page-title">暢銷排行</h1>
 
     <div v-if="failText" class="text-center py-5">
       <p class="text-danger mb-3">{{ failText }}</p>

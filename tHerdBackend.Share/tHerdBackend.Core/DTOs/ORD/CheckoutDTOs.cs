@@ -10,6 +10,10 @@ namespace tHerdBackend.Core.DTOs.ORD
 		public int SkuId { get; set; }
 		public string ProductName { get; set; } = "";
 		public string SkuName { get; set; } = "";
+		public string? ImageUrl { get; set; }
+
+		/// <summary>還在賣，可以連到商品頁；已下架的沒有頁面可以看</summary>
+		public bool IsOnSale { get; set; }
 
 		/// <summary>劃掉的原價，和商品頁同一個欄位</summary>
 		public decimal ListPrice { get; set; }
@@ -77,7 +81,7 @@ namespace tHerdBackend.Core.DTOs.ORD
 		public decimal? ExpectedTotal { get; set; }
 	}
 
-	public record CheckoutResultDto(int OrderId, string OrderNo, decimal Total, string EcpayFormHtml);
+	public record CheckoutResultDto(string OrderNo, string EcpayFormHtml);
 
 	/// <summary>要成立的訂單。前台結帳與後台的購物車測試頁都用這一份</summary>
 	public class OrderDraft

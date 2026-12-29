@@ -104,13 +104,16 @@ namespace tHerdBackend.Services.Common
 
 		private static readonly Regex EndTagRegex = new(@"<\s*/\s*([A-Za-z][A-Za-z0-9]*)\s*>", RegexOptions.Compiled | RegexOptions.CultureInvariant, MatchTimeout);
 
+		// 字裡面的標籤，拿掉時前後的字要接在一起
+		private static readonly Regex InlineTagRegex = new(@"</?(?:a|b|code|em|i|mark|s|small|span|strong|sub|sup|u)(?=[\s/>])[^>]*>", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, MatchTimeout);
+
 		private static readonly Regex AnyTagRegex = new("<[^>]*>", RegexOptions.Compiled | RegexOptions.CultureInvariant, MatchTimeout);
 
 		public const int MaxLength = 200_000;
 
-		/// <summary>只留文字：拿掉標籤、還原 HTML 實體。用在清單預覽、檢查內容是不是空白，不能當成安全的 HTML 輸出</summary>
+		/// <summary>只留文字：拿掉標籤（換段、換行的地方留空白）、還原 HTML 實體。用在清單預覽、檢查內容是不是空白，不能當成安全的 HTML 輸出</summary>
 		public static string ToText(string? html)
-			=> WebUtility.HtmlDecode(AnyTagRegex.Replace(html ?? string.Empty, " ")).Trim();
+			=> WebUtility.HtmlDecode(AnyTagRegex.Replace(InlineTagRegex.Replace(html ?? string.Empty, ""), " ")).Trim();
 
 		/// <summary>一般模式。內容超過 <see cref="MaxLength"/> 會丟 ArgumentException。</summary>
 		public static string Sanitize(string? html) => Run(html, rich: false, enforceLength: true);
@@ -273,7 +276,7 @@ namespace tHerdBackend.Services.Common
 			return sb.ToString();
 		}
 
-		// 只允許 http、https、mailto（連結）與站內相對路徑；img 另外允許 data:image 以外的都擋
+		// 只收 http、https、相對路徑與「//」開頭的網址，連結另外可以是 mailto；javascript:、data: 等都不收
 		private static bool IsSafeUrl(string url, bool isImage)
 		{
 			if (url.Length == 0 || url.Length > 2048)

@@ -1,17 +1,16 @@
-using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using tHerdBackend.Core.DTOs.MKT;
 using tHerdBackend.Core.Interfaces.MKT;
+using tHerdBackend.Core.Interfaces.USER;
 using tHerdBackend.Core.ValueObjects;
-using tHerdBackend.Services.Common;
 
 namespace tHerdBackend.SharedApi.Controllers.Module.MKT
 {
 	/// <summary>翻牌遊戲，每人每天一局</summary>
 	[ApiController]
 	[Route("api/mkt/game")]
-	[Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
+	[Authorize]
 	public class GameController : ControllerBase
 	{
 		private readonly IMktGameService _game;

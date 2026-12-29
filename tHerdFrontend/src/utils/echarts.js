@@ -1,11 +1,11 @@
-import { BarChart, BoxplotChart, HeatmapChart, LineChart, RadarChart } from 'echarts/charts'
+import { BarChart, BoxplotChart, HeatmapChart, RadarChart } from 'echarts/charts'
 import { GridComponent, LegendComponent, RadarComponent, TooltipComponent, VisualMapComponent } from 'echarts/components'
 import { format, init, use } from 'echarts/core'
 import { LabelLayout } from 'echarts/features'
 import { CanvasRenderer } from 'echarts/renderers'
 
 use([
-  BarChart, BoxplotChart, HeatmapChart, LineChart, RadarChart,
+  BarChart, BoxplotChart, HeatmapChart, RadarChart,
   GridComponent, LegendComponent, RadarComponent, TooltipComponent, VisualMapComponent,
   LabelLayout, CanvasRenderer,
 ])

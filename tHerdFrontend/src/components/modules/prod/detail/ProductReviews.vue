@@ -111,10 +111,11 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRouter } from 'vue-router'
 import { errorText } from '@/api/http'
 import { submitReview, whyCannotReview } from '@/api/modules/prod/products'
 import StarRating from '@/components/modules/prod/common/StarRating.vue'
+import { useSignInLinks } from '@/composables/useSignInLinks'
 import { useAuthStore } from '@/stores/auth'
 import { formatDate } from '@/utils/dateFormat'
 import { useDefaultImage } from '@/utils/productUtils'
@@ -138,7 +139,7 @@ const TOPIC_WORDS = {
 const props = defineProps({ product: { type: Object, required: true } })
 const emit = defineEmits(['reviewed'])
 
-const route = useRoute()
+const { signIn } = useSignInLinks()
 const router = useRouter()
 const auth = useAuthStore()
 
@@ -180,7 +181,7 @@ const submitting = ref(false)
 const isComplete = computed(() => form.value.rating > 0 && form.value.title.trim() && form.value.content.trim())
 
 async function openForm() {
-  if (!auth.isAuthenticated) return router.push({ name: 'userlogin', query: { redirect: route.fullPath } })
+  if (!auth.isAuthenticated) return router.push(signIn.value)
   if (form.value) return
   checking.value = true
   try {

@@ -40,7 +40,7 @@ namespace tHerdBackend.PROD.Rcl.Areas.PROD.Controllers
 				data = list.Select(p => new
 				{
 					p.ProductId, p.ProductCode, p.ProductName, p.BrandName, p.SupplierName,
-					p.ProductTypeName, p.IsPublished, p.CreatorNm, p.FormateCreatedDate
+					p.ProductTypeName, p.IsPublished, p.CreatorName, CreatedDate = p.CreatedDate.ToString("yyyy/MM/dd HH:mm:ss")
 				})
 			});
 		}

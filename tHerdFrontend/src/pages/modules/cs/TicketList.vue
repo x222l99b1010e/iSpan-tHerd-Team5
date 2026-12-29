@@ -15,7 +15,7 @@
       <router-link v-for="ticket in paged.items" :key="ticket.ticketId" :to="{ name: 'TicketDetail', params: { id: ticket.ticketId } }" class="card panel-link text-body p-3">
         <div class="d-flex justify-content-between align-items-start gap-3">
           <span class="fw-bold text-break">{{ ticket.subject }}</span>
-          <span class="badge" :class="ticketBadge(ticket.status)">{{ ticket.status }}</span>
+          <span class="badge" :class="ticketBadge(ticket.statusCode)">{{ ticket.status }}</span>
         </div>
         <small class="text-muted my-1">{{ formatDateTime(ticket.createdDate) }}　{{ ticket.categoryName }}</small>
         <span v-if="ticket.lastMessage" class="line-clamp-2 small">{{ ticket.isLastFromStaff ? '客服：' : '' }}{{ ticket.lastMessage }}</span>

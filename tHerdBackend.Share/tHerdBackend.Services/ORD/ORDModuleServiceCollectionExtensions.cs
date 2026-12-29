@@ -13,7 +13,9 @@ namespace tHerdBackend.Services.ORD
 			services.AddHttpContextAccessor();
 
 			services.Configure<ECPayConfigDTO>(configuration.GetSection("ECPay:Payment"));
-			services.Configure<OrderSettings>(configuration.GetSection("Orders"));
+			services.AddOptions<OrderSettings>().Bind(configuration.GetSection("Orders"))
+				.Validate(settings => settings.ParseCheckoutLogisticsIds() != null, "設定檔的 Orders:CheckoutLogisticsIds 只能是物流商編號，用逗號分隔")
+				.ValidateOnStart();
 			services.AddScoped<MemberRankService>(); // 訂單完成與退款時重算會員等級
 			services.AddScoped<IOrderAdminService, OrderAdminService>();
 			services.AddScoped<IReturnAdminService, ReturnAdminService>();

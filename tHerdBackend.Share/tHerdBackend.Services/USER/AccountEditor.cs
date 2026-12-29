@@ -113,7 +113,7 @@ namespace tHerdBackend.Services.USER
 				};
 				Apply(user, form);
 
-				var password = GenerateMailPassword.GenerateTempPassword(TempPasswordLength);
+				var password = TempPassword.Generate(TempPasswordLength);
 				Ensure(await _users.CreateAsync(user, password));
 				Ensure(await _users.AddToRoleAsync(user, role));
 				if (role != RoleNames.Member) await _users.MarkHandedPasswordAsync(user);
@@ -134,7 +134,7 @@ namespace tHerdBackend.Services.USER
 
 		public async Task<string> ResetPasswordAsync(ApplicationUser user)
 		{
-			var password = GenerateMailPassword.GenerateTempPassword(TempPasswordLength);
+			var password = TempPassword.Generate(TempPasswordLength);
 			await SetPasswordAsync(user, password);
 			return password;
 		}

@@ -87,9 +87,7 @@ namespace tHerdBackend.Tests.USER
 			await AsAsync(id, async scope =>
 			{
 				var users = scope.Get<UserManager<ApplicationUser>>();
-				// 改密碼用不到圖片
-				var profiles = new MemberProfileService(users, new LockoutGuard(scope.Get<ApplicationDbContext>(), users, NullLogger<LockoutGuard>.Instance), null!, null!);
-				await profiles.ChangePasswordAsync((await users.FindByIdAsync(id))!, given, MyPassword);
+				await scope.Get<MemberProfileService>().ChangePasswordAsync((await users.FindByIdAsync(id))!, given, MyPassword);
 			});
 
 			Assert.False(await MustChangeAsync(id));

@@ -233,7 +233,7 @@ namespace tHerdBackend.Services.ORD
 				};
 				switch (dto.Scope)
 				{
-					// 整筆的申請不建明細，資料庫也會擋
+					// 整筆的申請不建明細
 					case ReturnCodes.ScopeOrder when form.CanWholeOrder:
 						request.RefundScope = ReturnCodes.ScopeOrder;
 						break;

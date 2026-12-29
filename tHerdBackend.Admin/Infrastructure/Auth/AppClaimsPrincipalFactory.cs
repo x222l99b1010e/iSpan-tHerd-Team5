@@ -23,17 +23,14 @@ public class AppClaimsPrincipalFactory
 
 		var first = user.FirstName ?? string.Empty;
 		var last = user.LastName ?? string.Empty;
-		var full = $"{last} {first}".Trim();
+		var full = (last + first).Trim();
 
-		if (user.UserNumberId > 0) // 有會員編號才發 claim
+		if (user.UserNumberId > 0)
 			identity.AddClaim(new Claim(AppClaimTypes.UserNumberId, user.UserNumberId.ToString(CultureInfo.InvariantCulture)));
 		if (!string.IsNullOrWhiteSpace(first)) identity.AddClaim(new Claim(AppClaimTypes.FirstName, first));
 		if (!string.IsNullOrWhiteSpace(last)) identity.AddClaim(new Claim(AppClaimTypes.LastName, last));
 		if (!string.IsNullOrWhiteSpace(full)) identity.AddClaim(new Claim(AppClaimTypes.FullName, full));
 
 		return identity;
-
-		//// 角色請確保用 "role"
-
 	}
 }

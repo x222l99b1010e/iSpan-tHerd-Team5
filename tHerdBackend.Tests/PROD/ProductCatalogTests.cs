@@ -36,6 +36,18 @@ namespace tHerdBackend.Tests.PROD
 		}
 
 		[Fact]
+		public async Task 不只一種規格可以買時要去選規格()
+		{
+			var main = await MainSkuAsync(s => { });
+			await _data.StockInAsync(main.SkuId, 1);
+			await _data.StockInAsync((await OtherSkuAsync(main)).SkuId, 1);
+
+			var card = await CardAsync(main.ProductId);
+
+			Assert.Equal((0, false), (card.MainSkuId, card.IsSoldOut));
+		}
+
+		[Fact]
 		public async Task 只剩過期的批號算售完()
 		{
 			var main = await MainSkuAsync(s => { });
@@ -154,7 +166,7 @@ namespace tHerdBackend.Tests.PROD
 			await using var scope = database.NewScope();
 			var found = await scope.Get<ProductCatalogService>().SearchAsync(new ProductSearchDto { Keyword = keyword, BrandIds = [sku.Product.BrandId] }, new ProductScope());
 
-			Assert.Equal(isFound ? 1 : 0, found.TotalCount);
+			Assert.Equal(isFound ? 1 : 0, found.Total);
 		}
 
 		[Fact]

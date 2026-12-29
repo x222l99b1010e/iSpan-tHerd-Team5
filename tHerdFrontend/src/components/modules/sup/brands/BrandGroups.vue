@@ -8,15 +8,15 @@
       </template>
     </div>
 
-    <div v-if="onlyFavorites && !shown.length" class="text-center text-muted fs-5 py-5">
+    <div v-if="onlyFavorites && !groups.length" class="text-center text-muted fs-5 py-5">
       <p>{{ emptyText }}</p>
-      <button v-if="state === 'failed'" type="button" class="btn btn-primary" @click="load">重新載入</button>
+      <button v-if="favoriteState === 'failed'" type="button" class="btn btn-primary" @click="$emit('reload')">重新載入</button>
     </div>
-    <div v-for="group in shown" :id="letterId(group.letter)" :key="group.letter" class="group">
+    <div v-for="group in groups" :id="letterId(group.letter)" :key="group.letter" class="group">
       <h2 class="letter">{{ group.letter }}</h2>
       <ul class="brand-list list-unstyled mb-0">
         <li v-for="brand in group.brands" :key="brand.brandId" class="brand">
-          <BrandFavoriteButton :on="ids.has(brand.brandId)" :brand-name="brand.brandName" @click="toggle(brand.brandId)" />
+          <BrandFavoriteButton :on="favoriteIds.has(brand.brandId)" :brand-name="brand.brandName" @click="$emit('toggle', brand.brandId)" />
           <router-link :to="toBrandSlug(brand.brandName, brand.brandId)" class="brand-name">{{ brand.brandName }}</router-link>
           <span v-if="brand.discountRate" class="discount">{{ foldText(brand.discountRate) }}</span>
         </li>
@@ -26,16 +26,21 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import BrandFavoriteButton from '@/components/modules/sup/brands/BrandFavoriteButton.vue'
-import { useFavoriteBrands } from '@/composables/modules/sup/useFavoriteBrands'
 import { useAuthStore } from '@/stores/auth'
 import { foldText } from '@/utils/productUtils'
 import { letterId, toBrandSlug } from '@/utils/supSlugify'
 
 const props = defineProps({
+  /** 要列出的品牌，依字母分組 */
   groups: { type: Array, required: true },
+  favoriteIds: { type: Set, required: true },
+  /** 'loading'、'failed'、'ready' */
+  favoriteState: { type: String, required: true },
 })
+defineEmits(['toggle', 'reload'])
+const onlyFavorites = defineModel('onlyFavorites', { type: Boolean, required: true })
 
 const OPTIONS = [
   { onlyFavorites: false, text: '所有品牌' },
@@ -43,17 +48,10 @@ const OPTIONS = [
 ]
 
 const auth = useAuthStore()
-const { ids, state, load, toggle } = useFavoriteBrands()
-const onlyFavorites = ref(false)
 const emptyText = computed(() => {
   if (!auth.isAuthenticated) return '登入後才看得到收藏的品牌'
-  return { loading: '載入中…', failed: '收藏的品牌讀取失敗，請再試一次' }[state.value] ?? '目前沒有收藏的品牌'
+  return { loading: '載入中…', failed: '收藏的品牌讀取失敗，請再試一次' }[props.favoriteState] ?? '目前沒有收藏的品牌'
 })
-const shown = computed(() =>
-  onlyFavorites.value
-    ? props.groups.map((group) => ({ ...group, brands: group.brands.filter((brand) => ids.value.has(brand.brandId)) })).filter((group) => group.brands.length)
-    : props.groups,
-)
 </script>
 
 <style scoped>

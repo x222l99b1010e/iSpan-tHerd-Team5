@@ -15,8 +15,8 @@
             <div class="d-flex flex-wrap gap-2 avatar-actions">
               <button type="button" class="btn btn-sm btn-primary" :disabled="uploading" @click="openFileDialog">{{ uploading ? '上傳中…' : '上傳/更換大頭貼' }}</button>
               <button type="button" class="btn btn-sm btn-outline-danger" :disabled="!avatarUrl || removing" @click="removeAvatar">移除</button>
-              <input ref="fileInput" class="d-none" type="file" accept="image/*" aria-label="選擇大頭貼" @change="onFileChange" />
-              <div class="w-100 text-muted small">支援圖片檔，最多 {{ MAX_AVATAR_MB }} MB。</div>
+              <input ref="fileInput" class="d-none" type="file" :accept="IMAGE_ACCEPT" aria-label="選擇大頭貼" @change="onFileChange" />
+              <div class="w-100 text-muted small">可以用 {{ IMAGE_FORMATS }}，最多 {{ MAX_AVATAR_MB }} MB。</div>
             </div>
 
             <div class="base-info">
@@ -81,7 +81,8 @@ import { http, errorText, UPLOAD_TIMEOUT } from '@/api/http'
 import { useSignOut } from '@/composables/useSignOut'
 import { copyText } from '@/utils/clipboard'
 import { formatDate } from '@/utils/dateFormat'
-import { errorToast, toast } from '@/utils/sweetalert'
+import { IMAGE_ACCEPT, IMAGE_FORMATS, imageError } from '@/utils/imageFiles'
+import { confirm, error, errorToast, success, toast } from '@/utils/sweetalert'
 
 const MAX_AVATAR_MB = 5
 const FEATURES = [
@@ -120,9 +121,9 @@ async function claimReferralCoupon() {
   claiming.value = true
   try {
     const { data } = await http.post('/mkt/coupon/invite/claim')
-    toast(`已領取「${data.data}」，可以在我的優惠券或結帳時使用`)
+    success(`「${data.data}」已放進您的優惠券`, '領取成功')
   } catch (err) {
-    errorToast(errorText(err, '領取失敗，請稍後再試'))
+    error(errorText(err, '領取失敗，請稍後再試'), '沒有領到')
   } finally {
     claiming.value = false
   }
@@ -144,13 +145,10 @@ async function onFileChange(e) {
   const input = e.target
   const file = input?.files?.[0]
   if (!file) return
-  if (!file.type?.startsWith('image/')) {
+  const problem = imageError(file, MAX_AVATAR_MB)
+  if (problem) {
     input.value = ''
-    return errorToast('大頭貼只能用圖片檔案')
-  }
-  if (file.size > MAX_AVATAR_MB * 1024 * 1024) {
-    input.value = ''
-    return errorToast(`圖片最多 ${MAX_AVATAR_MB} MB`)
+    return errorToast(problem)
   }
   const form = new FormData()
   form.append('file', file)
@@ -168,6 +166,7 @@ async function onFileChange(e) {
 }
 async function removeAvatar() {
   if (!avatarUrl.value) return
+  if (!(await confirm('移除之後不能復原，要用時請重新上傳。', '移除大頭貼？', { confirmText: '移除', danger: true }))) return
   try {
     removing.value = true
     await http.delete('/user/avatar')
@@ -187,32 +186,28 @@ onMounted(() => {
 </script>
 
 <style scoped>
-/* 基本資料卡視覺微調 */
 .base-card {
   display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:16px; padding:16px;
 }
 .base-card__left { display:flex; flex-wrap:wrap; align-items:center; gap:16px; }
 
-/* 頭像邊框與底色呼應側欄 */
 .avatar {
   width:98px; height:98px; flex-shrink:0; border-radius:50%; overflow:hidden;
-  background: rgba(77, 180, 193, 0.06);
-  border: 1px solid rgba(77, 180, 193, 0.35);
+  background: rgba(var(--cyan-rgb), 0.06);
+  border: 1px solid rgba(var(--cyan-rgb), 0.35);
   display:flex; align-items:center; justify-content:center;
 }
 .avatar img { width:98px; height:98px; object-fit:cover; border-radius:50%; }
 
-/* 文字色階與側欄一致 */
 .base-info .hello { font-weight:600; margin-bottom:4px; color: var(--bs-body-color); }
 .base-info .joined { font-size:12px; color: var(--bs-secondary-color); margin-bottom:6px; }
 .base-info .meta { display:flex; gap:14px; flex-wrap: wrap; font-size:14px; color: var(--bs-body-color); }
 
-/* 推薦卡：沿用淺青底與虛線邊 */
 .referral-card { display:grid; gap:16px; margin-top:16px; padding:16px; }
 .referral { display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
 .code-box {
-  background: rgba(77, 180, 193, 0.06);
-  border: 1px dashed rgba(77, 180, 193, 0.5);
+  background: rgba(var(--cyan-rgb), 0.06);
+  border: 1px dashed rgba(var(--cyan-rgb), 0.5);
   border-radius: var(--radius);
   padding: 12px 16px;
   min-width: 260px;
@@ -221,13 +216,12 @@ onMounted(() => {
 .code-box .code { font-size:20px; font-weight:700; margin-top:4px; letter-spacing:1px; color: var(--bs-body-color); }
 .action { display:flex; flex:1 1 280px; flex-wrap:wrap; align-items:center; gap:12px; }
 
-/* 功能磚：hover 與側欄 hover 呼應 */
 .feature-grid { margin-top:20px; display:grid; grid-template-columns: repeat(3, 1fr); gap:16px; }
 .feature { padding:16px; }
 .feature .title { font-weight:700; margin-bottom:6px; color: var(--bs-body-color); }
 .feature .desc { color: var(--bs-secondary-color); font-size:14px; }
 
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
   .feature-grid { grid-template-columns: 1fr; }
 }
 </style>

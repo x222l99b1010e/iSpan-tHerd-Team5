@@ -5,7 +5,8 @@
     <p v-if="tag" class="text-center text-muted">標籤 <span class="badge rounded-pill main-color-green">#{{ tag.tagName }}</span></p>
     <div v-if="tagError" class="text-center py-5">
       <p>{{ tagError }}</p>
-      <router-link :to="{ name: 'cnt-articles' }" class="btn btn-primary">看健康文章</router-link>
+      <button v-if="canRetry" type="button" class="btn btn-primary me-2" @click="loadTag">重新載入</button>
+      <router-link :to="{ name: 'cnt-articles' }" class="btn" :class="canRetry ? 'btn-outline-primary' : 'btn-primary'">看健康文章</router-link>
     </div>
 
     <template v-else>
@@ -36,7 +37,8 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { http, errorText as messageOf } from '@/api/http'
+import { errorText as messageOf } from '@/api/http'
+import { getTag } from '@/api/modules/cnt/articles'
 import ProductList from '@/components/modules/prod/list/ProductList.vue'
 import { usePageTitle } from '@/composables/usePageTitle'
 import { useRoutedList } from '@/composables/useRoutedList'
@@ -60,19 +62,21 @@ const { paged, loading, errorText, reload, go } = useRoutedList(
 
 const tag = ref(null)
 const tagError = ref('')
-watch(
-  () => props.tagId,
-  async (id) => {
-    tag.value = null
-    tagError.value = ''
-    try {
-      const { data } = await http.get(`/cnt/tags/${id}`)
-      if (id === props.tagId) tag.value = data.data
-    } catch (error) {
-      if (id === props.tagId) tagError.value = messageOf(error, '標籤讀取失敗，請稍後再試')
-    }
-  },
-  { immediate: true },
-)
+/** 標籤不存在時，重新載入也沒有用 */
+const canRetry = ref(false)
+async function loadTag() {
+  const { tagId } = props
+  tag.value = null
+  tagError.value = ''
+  try {
+    const found = await getTag(tagId)
+    if (tagId === props.tagId) tag.value = found
+  } catch (error) {
+    if (tagId !== props.tagId) return
+    tagError.value = messageOf(error, '標籤讀取失敗，請稍後再試')
+    canRetry.value = error.response?.status !== 404
+  }
+}
+watch(() => props.tagId, loadTag, { immediate: true })
 usePageTitle(() => tag.value && `${tag.value.tagName}相關商品`)
 </script>

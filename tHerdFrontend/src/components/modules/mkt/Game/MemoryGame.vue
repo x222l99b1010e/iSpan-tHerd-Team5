@@ -4,7 +4,7 @@
     <h1 class="game-title">翻牌記憶遊戲</h1>
 
     <div v-if="phase === 'loading'" class="py-5">
-      <div class="spinner-border main-color-green-text" role="status"><span class="visually-hidden">載入中</span></div>
+      <LoadingSpinner />
     </div>
 
     <div v-else-if="phase === 'error'" class="py-4">
@@ -56,6 +56,7 @@
 import { nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
 import { http, errorText as messageOf } from '@/api/http'
 import CouponCard from '@/components/modules/mkt/CouponCard.vue'
+import LoadingSpinner from '@/components/ui/LoadingSpinner.vue'
 import { useCouponClaim } from '@/composables/useCouponClaim'
 import GameCard from './GameCard.vue'
 
@@ -304,7 +305,7 @@ function cover(card) {
     background-position: -200% 0;
   }
 }
-@media (max-width: 576px) {
+@media (max-width: 575.98px) {
   .grid {
     --columns: 4;
     --rows: 5;

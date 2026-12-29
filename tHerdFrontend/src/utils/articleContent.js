@@ -2,15 +2,15 @@ import { safeHtml } from '@/utils/safeHtml'
 
 /**
  * 把後端給的內容區塊整理成畫面要用的樣子，並列出標題當目錄
- * @param {{ type: string, content: string }[]} blocks
+ * @param {{ type: string, content: string, alt: string }[]} blocks
  * @returns {{ blocks: object[], headings: { id: string, text: string, level: number }[] }}
  */
 export function parseArticle(blocks) {
   const headings = []
-  const parsed = blocks.map(({ type, content }) => {
+  const parsed = blocks.map(({ type, content, alt }) => {
     if (type === 'richtext') return { type, html: addHeadingIds(content, headings) }
     if (type === 'cta') return { type, link: parseCta(content) }
-    return { type, url: content }
+    return { type, url: content, alt }
   })
   return { blocks: parsed, headings }
 }

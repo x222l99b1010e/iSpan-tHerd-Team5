@@ -31,18 +31,17 @@ Promise.all([
   searchFoods({ pageSize: 1 }),
   searchFoods({ categoryId: RANKING.categoryId, analyteId: RANKING.analyteId, pageSize: RANKING.count }),
   getAnalytes(),
-]).then(
-  ([all, top, analytes]) => {
+])
+  .then(([all, top, analytes]) => {
     if (!top.items.length) return
     stats.value = {
-      foods: all.totalCount,
+      foods: all.total,
       analytes: analytes.length,
       ranking: top.items.map(({ sampleId, name, nutrientValue }) => ({ sampleId, name, value: nutrientValue })),
       unit: analytes.find((analyte) => analyte.analyteId === RANKING.analyteId)?.unit,
     }
-  },
-  () => {},
-)
+  })
+  .catch(() => {})
 </script>
 
 <style scoped>

@@ -1,4 +1,3 @@
-using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using tHerdBackend.Core.DTOs.ORD;
@@ -22,8 +21,7 @@ namespace tHerdBackend.Services.ORD
 
 		public async Task<List<ShippingOptionDto>> ListAsync(CancellationToken ct = default)
 		{
-			var ids = _settings.CheckoutLogisticsIds.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
-				.Select(id => int.Parse(id, CultureInfo.InvariantCulture)).ToList();
+			var ids = _settings.ParseCheckoutLogisticsIds() ?? [];
 			var logistics = await _db.SupLogistics.AsNoTracking().Include(l => l.SupLogisticsRates)
 				.Where(l => ids.Contains(l.LogisticsId) && l.IsActive)
 				.OrderBy(l => l.LogisticsId)

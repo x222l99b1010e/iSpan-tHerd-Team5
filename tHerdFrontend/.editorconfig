@@ -1,9 +1,6 @@
-# EditorConfig is awesome: https://EditorConfig.org
-
-# top-most EditorConfig file
 root = true
 
-# ©Ò¦³¤å¥óªºÀq??¸m
+# å…¨éƒ¨æª”æ¡ˆ
 [*]
 charset = utf-8
 end_of_line = lf
@@ -41,7 +38,7 @@ indent_size = 2
 indent_style = space
 indent_size = 2
 
-# °t¸m¤å¥ó
+# è¨­å®šæª”
 [{package.json,.prettierrc,.eslintrc}]
 indent_style = space
 indent_size = 2

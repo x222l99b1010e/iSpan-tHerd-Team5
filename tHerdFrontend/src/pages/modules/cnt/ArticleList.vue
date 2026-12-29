@@ -22,7 +22,7 @@
         class="btn"
         :class="tab.id === categoryId ? 'btn-primary' : 'btn-outline-primary'"
         :aria-pressed="tab.id === categoryId"
-        @click="go({ categoryId: tab.id })"
+        @click="go({ categoryId: tab.id, q: input.trim() })"
       >
         {{ tab.name }}<template v-if="tab.articleCount !== null"> ({{ tab.articleCount }})</template>
       </button>

@@ -2,10 +2,11 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 using tHerdBackend.Core.DTOs.USER;
+using tHerdBackend.Core.Interfaces.USER;
 using tHerdBackend.Infra.Models;
 using tHerdBackend.Services.Common.Auth;
 
-namespace tHerdBackend.Services.Common
+namespace tHerdBackend.Services.Common.Auth
 {
 	public class CurrentUserService : ICurrentUserService
 	{
@@ -42,27 +43,17 @@ namespace tHerdBackend.Services.Common
 				.Where(x => x.Id == id)
 				.Select(x => new UserDetailDto
 				{
-					Id = x.Id,
-					UserNumberId = x.UserNumberId,
 					Email = x.Email!,
 					LastName = x.LastName,
 					FirstName = x.FirstName,
 					Name = x.LastName + x.FirstName,
-					ImgId = x.ImgId,
+					PhoneNumber = x.PhoneNumber,
+					Address = x.Address,
 					Gender = x.Gender,
 					BirthDate = x.BirthDate,
-					Address = x.Address,
-					MemberRankId = x.MemberRankId,
 					ReferralCode = x.ReferralCode,
 					UsedReferralCode = x.UsedReferralCode,
-					CreatedDate = x.CreatedDate,
-					RevisedDate = x.RevisedDate,
-					LastLoginDate = x.LastLoginDate,
-					IsActive = x.IsActive,
-					ActivationDate = x.ActivationDate,
-					PhoneNumber = x.PhoneNumber,
-					EmailConfirmed = x.EmailConfirmed,
-					TwoFactorEnabled = x.TwoFactorEnabled
+					CreatedDate = x.CreatedDate
 				})
 				.FirstOrDefaultAsync(ct)
 				?? throw new UnauthorizedAccessException(NotSignedIn);

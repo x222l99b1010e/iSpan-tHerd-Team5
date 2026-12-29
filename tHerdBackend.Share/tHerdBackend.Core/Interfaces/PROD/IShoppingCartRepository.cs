@@ -1,4 +1,4 @@
-using tHerdBackend.Core.DTOs.PROD.ord;
+using tHerdBackend.Core.DTOs.PROD.ORD;
 
 namespace tHerdBackend.Core.Interfaces.PROD
 {

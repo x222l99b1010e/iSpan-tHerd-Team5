@@ -61,11 +61,10 @@ watch(() => auth.isAuthenticated, cart.refreshCartCount, { immediate: true })
 
 const SEARCH_PAGE = 'product-main-search'
 const keyword = ref('')
+// 其他頁面的網址也有 q（文章、收藏），那不是商品的關鍵字
 watch(
-  () => route.query.q,
-  (q) => {
-    if (route.name === SEARCH_PAGE) keyword.value = q ?? ''
-  },
+  () => [route.name, route.query.q],
+  ([name, q]) => (keyword.value = name === SEARCH_PAGE || name === 'product-type-search' ? String(q ?? '') : ''),
   { immediate: true },
 )
 
@@ -133,7 +132,7 @@ const search = () => router.push({ name: SEARCH_PAGE, query: { q: keyword.value.
 }
 
 /* 小螢幕搜尋欄換到第二行 */
-@media (max-width: 991px) {
+@media (max-width: 991.98px) {
   .logo img {
     height: 40px;
   }

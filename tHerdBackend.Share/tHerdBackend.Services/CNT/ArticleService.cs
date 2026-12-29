@@ -62,6 +62,13 @@ namespace tHerdBackend.Services.CNT
 			return new(rows.Select(ToCard), total, page, pageSize);
 		}
 
+		/// <summary>前台標籤頁的標籤；不存在或停用是 null</summary>
+		public Task<TagInfoDto?> FindTagAsync(int tagId, CancellationToken ct = default)
+			=> _db.CntTags.AsNoTracking()
+				.Where(t => t.TagId == tagId && t.IsActive)
+				.Select(t => new TagInfoDto { TagId = t.TagId, TagName = t.TagName })
+				.FirstOrDefaultAsync(ct);
+
 		/// <summary>一篇文章與三篇推薦文章；不存在或這位會員不能看是 null</summary>
 		public async Task<ArticleViewDto?> FindAsync(int pageId, int? userNumberId, CancellationToken ct = default)
 		{
@@ -96,7 +103,7 @@ namespace tHerdBackend.Services.CNT
 			var blocks = await _db.CntPageBlocks.AsNoTracking()
 				.Where(b => b.PageId == pageId && b.Content != null && b.Content != "" && (b.Img == null || (b.Img.IsActive && !b.Img.IsDeleted)))
 				.OrderBy(b => b.OrderSeq).ThenBy(b => b.PageBlockId)
-				.Select(b => new ArticleContentDto { Type = b.BlockType, Content = b.Content })
+				.Select(b => new ArticleContentDto { Type = b.BlockType, Content = b.Content, Alt = b.Img.AltText ?? "" })
 				.ToListAsync(ct);
 			if (article.CanView)
 			{

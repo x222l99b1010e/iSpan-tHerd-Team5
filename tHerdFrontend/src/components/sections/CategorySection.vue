@@ -3,7 +3,7 @@
     <div class="container">
       <SectionHeading title="商品分類" />
       <div class="panel cells">
-        <router-link v-for="category in CATEGORIES" :key="category.productTypeId" :to="categoryLink(category.slug, category.productTypeId)" class="category">
+        <router-link v-for="category in CATEGORIES" :key="category.productTypeId" :to="categoryLink(category.slug)" class="category">
           <img :src="category.icon" alt="" width="52" height="52" />
           <span>{{ category.name }}</span>
           <i class="bi bi-chevron-right ms-auto"></i>

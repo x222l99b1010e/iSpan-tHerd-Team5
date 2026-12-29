@@ -1,14 +1,23 @@
 <!-- 商品卡片，整張可以點進商品頁。compact 是小卡，不顯示收藏與按讚數 -->
 <template>
   <article class="panel panel-link product-card d-flex flex-column" :class="{ compact }">
-    <ProductBadge v-if="product.badgeName" :badge="product.badgeName" />
+    <ProductBadge v-if="product.badgeName" class="badge-corner" :badge="product.badge" :name="product.badgeName" />
 
     <div class="product-image" :class="{ 'sold-out': product.isSoldOut }">
       <img :src="productImage(product.imageUrl)" alt="" loading="lazy" @error="useDefaultImage" />
       <span v-if="product.isSoldOut" class="sold-out-text">已售完</span>
-      <!-- 主要規格目前不能買時，請客人到商品頁選其他規格 -->
-      <router-link v-else-if="!product.mainSkuId" :to="productLink" class="btn btn-cart cart-btn">選擇規格</router-link>
-      <button v-else type="button" class="btn btn-cart cart-btn" :disabled="adding" @click="addToCart(product.mainSkuId, product.productName)">加入購物車</button>
+      <!-- 有好幾種規格可以買，或主要規格不能買時，請客人到商品頁選 -->
+      <router-link v-else-if="!product.mainSkuId" :to="productLink" class="btn btn-cart cart-btn" :aria-label="`選擇規格：${product.productName}`">選擇規格</router-link>
+      <button
+        v-else
+        type="button"
+        class="btn btn-cart cart-btn"
+        :aria-label="`加入購物車：${product.productName}`"
+        :disabled="adding"
+        @click="addToCart(product.mainSkuId, product.productName)"
+      >
+        加入購物車
+      </button>
     </div>
 
     <div class="product-info flex-grow-1 d-flex flex-column justify-content-between">
@@ -59,6 +68,13 @@ const { adding, addToCart } = useAddToCart()
   width: 100%;
   height: 100%;
   overflow: hidden;
+}
+
+.badge-corner {
+  position: absolute;
+  z-index: 1;
+  top: 10px;
+  right: 10px;
 }
 
 .product-image {

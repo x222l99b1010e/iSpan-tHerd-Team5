@@ -5,7 +5,7 @@
     <template v-else-if="error">
       <div class="alert alert-danger" role="alert">{{ error }}</div>
       <button type="button" class="btn btn-primary" @click="backToSignIn">
-        <span class="main-color-white-text">回到登入</span>
+        回到登入
       </button>
     </template>
     <p v-else class="text-center text-muted mb-0">正在登入，請稍候…</p>

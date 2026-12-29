@@ -13,7 +13,7 @@
       </div>
     </div>
 
-    <span v-if="product.badgeName" class="badge bg-warning text-dark mb-3">{{ product.badgeName }}</span>
+    <ProductBadge v-if="product.badgeName" class="mb-3" :badge="product.badge" :name="product.badgeName" />
 
     <h1 class="product-title">{{ product.productName }}</h1>
     <p class="text-muted mb-2">
@@ -66,6 +66,7 @@
 
 <script setup>
 import { computed } from 'vue'
+import ProductBadge from '@/components/modules/prod/card/ProductBadge.vue'
 import StarRating from '@/components/modules/prod/common/StarRating.vue'
 import { formatDate } from '@/utils/dateFormat'
 import { foldText, formatPrice } from '@/utils/productUtils'
@@ -103,6 +104,7 @@ const promotion = computed(() => {
   font-weight: 600;
   color: var(--bs-body-color);
   line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 
 .spec-options {
@@ -189,11 +191,24 @@ const promotion = computed(() => {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .brand-promo-marquee,
+  .promo-content {
+    height: auto;
+  }
   .promo-track {
+    width: auto;
     animation: none;
   }
+  .promo-content {
+    flex-wrap: wrap;
+    padding: 4px 0.5rem;
+    white-space: normal;
+  }
+  .promo-content + .promo-content {
+    display: none;
+  }
 }
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
   .product-info {
     padding: 16px;
   }

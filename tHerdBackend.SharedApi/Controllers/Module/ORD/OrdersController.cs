@@ -1,12 +1,11 @@
-using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using tHerdBackend.Core.DTOs.Common;
 using tHerdBackend.Core.DTOs.ORD;
 using tHerdBackend.Core.Interfaces.ORD;
+using tHerdBackend.Core.Interfaces.USER;
 using tHerdBackend.Core.ValueObjects;
-using tHerdBackend.Services.Common;
 using tHerdBackend.SharedApi.Infrastructure;
 
 namespace tHerdBackend.SharedApi.Controllers.Module.ORD
@@ -14,7 +13,7 @@ namespace tHerdBackend.SharedApi.Controllers.Module.ORD
 	/// <summary>登入會員自己的訂單與退換貨申請</summary>
 	[ApiController]
 	[Route("api/ord/orders")]
-	[Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
+	[Authorize]
 	public class OrdersController : ControllerBase
 	{
 		private readonly IMemberOrderService _orders;

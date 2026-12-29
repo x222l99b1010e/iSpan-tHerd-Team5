@@ -3,11 +3,8 @@
     <h2 class="h5 fw-bold text-center mb-4"><i class="bi bi-bar-chart-line-fill me-2"></i>品牌概況</h2>
     <dl class="row g-3 mb-0">
       <div v-for="item in items" :key="item.label" class="col-sm-4 item">
-        <span class="icon"><i class="bi" :class="item.icon"></i></span>
-        <div>
-          <dt>{{ item.label }}</dt>
-          <dd>{{ item.value }}</dd>
-        </div>
+        <dt><span class="icon"><i class="bi" :class="item.icon"></i></span>{{ item.label }}</dt>
+        <dd>{{ item.value }}</dd>
       </div>
     </dl>
   </section>
@@ -37,13 +34,19 @@ const items = computed(() => {
   border-top: 4px solid var(--brand);
 }
 .item {
+  --side: calc(var(--bs-gutter-x) * 0.5);
+  position: relative;
   display: flex;
-  align-items: center;
-  gap: 12px;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 46px;
+  padding-left: calc(var(--side) + 58px);
 }
 .icon {
+  position: absolute;
+  top: calc(50% - 23px);
+  left: var(--side);
   display: flex;
-  flex: 0 0 auto;
   align-items: center;
   justify-content: center;
   width: 46px;

@@ -137,5 +137,3 @@ export function safeHtml(html, opts = {}) {
   cleanNode(doc.body, opts.rich === true)
   return doc.body.innerHTML
 }
-
-export default safeHtml

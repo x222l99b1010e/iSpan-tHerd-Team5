@@ -6,12 +6,14 @@
 </template>
 
 <script setup>
+import { categoryLink } from '@/constants/navigation'
+
 const props = defineProps({
   brandId: { type: Number, required: true },
   buttons: { type: Array, required: true },
 })
 
-const linkOf = ({ slug }) => ({ name: 'product-type-search', params: { slug }, query: { brands: props.brandId } })
+const linkOf = ({ slug }) => ({ ...categoryLink(slug), query: { brands: props.brandId } })
 </script>
 
 <style scoped>

@@ -1,17 +1,16 @@
-using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using tHerdBackend.Core.DTOs.MKT;
 using tHerdBackend.Core.Interfaces.MKT;
+using tHerdBackend.Core.Interfaces.USER;
 using tHerdBackend.Core.ValueObjects;
-using tHerdBackend.Services.Common;
 
 namespace tHerdBackend.SharedApi.Controllers.Module.MKT
 {
 	/// <summary>登入會員的領券與券夾</summary>
 	[ApiController]
 	[Route("api/mkt/coupon")]
-	[Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
+	[Authorize]
 	public class CouponController : ControllerBase
 	{
 		private readonly IMktCouponService _coupons;

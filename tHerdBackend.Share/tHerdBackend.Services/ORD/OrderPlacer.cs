@@ -91,7 +91,7 @@ namespace tHerdBackend.Services.ORD
 					Kind = AdjustmentKinds.Brand,
 					Scope = AdjustmentKinds.Brand,
 					BrandId = brand.BrandId,
-					Method = "percentage",
+					Method = AdjustmentKinds.ByPercentage,
 					DiscountRate = brand.Rate,
 					AdjustmentAmount = -brand.Amount,
 					CreatedDate = now
@@ -103,7 +103,7 @@ namespace tHerdBackend.Services.ORD
 					OrderId = order.OrderId,
 					OrderItemId = i.OrderItemId,
 					Kind = AdjustmentKinds.Brand,
-					Method = "percentage",
+					Method = AdjustmentKinds.ByPercentage,
 					DiscountRate = brand.Rate,
 					Amount = (BrandPricing.UnitPrice(i.UnitPrice, brand.Rate) - i.UnitPrice) * i.Qty,
 					CreatedDate = now
@@ -115,17 +115,17 @@ namespace tHerdBackend.Services.ORD
 				{
 					OrderId = order.OrderId,
 					Kind = AdjustmentKinds.Coupon,
-					Scope = "order",
+					Scope = AdjustmentKinds.WholeOrder,
 					CouponId = coupon.CouponId,
 					Code = coupon.CouponCode,
-					Method = "fixed",
+					Method = AdjustmentKinds.ByAmount,
 					AdjustmentAmount = -coupon.DiscountAmount,
 					CreatedDate = now
 				});
 				// 同一張券被兩筆結帳同時使用時，只有一筆會成功
 				var used = await _db.UserCouponWallets
 					.Where(w => w.CouponWalletId == coupon.CouponWalletId && w.UserNumberId == order.UserNumberId && w.Status == WalletCoupons.Unused)
-					.ExecuteUpdateAsync(set => set.SetProperty(w => w.Status, "used").SetProperty(w => w.UsedDate, now), ct);
+					.ExecuteUpdateAsync(set => set.SetProperty(w => w.Status, WalletCoupons.Used).SetProperty(w => w.UsedDate, now), ct);
 				if (used == 0) throw new UserFacingException("這張優惠券剛剛用在別的訂單了，請重新選擇");
 			}
 			await _db.SaveChangesAsync(ct);
@@ -147,10 +147,16 @@ namespace tHerdBackend.Services.ORD
 		}
 	}
 
-	/// <summary>折扣的來源（ORD_OrderAdjustment 與 ORD_OrderItemAdjustment 的 Kind）</summary>
+	/// <summary>訂單折扣（ORD_OrderAdjustment 與 ORD_OrderItemAdjustment）的來源、範圍與算法</summary>
 	public static class AdjustmentKinds
 	{
 		public const string Brand = "brand";
 		public const string Coupon = "coupon";
+
+		/// <summary>範圍是整張訂單；品牌折扣的範圍寫的是 Brand</summary>
+		public const string WholeOrder = "order";
+
+		public const string ByPercentage = "percentage";
+		public const string ByAmount = "fixed";
 	}
 }

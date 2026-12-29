@@ -51,13 +51,10 @@ namespace tHerdBackend.Services.ORD
 			};
 			fields[CheckMacField] = CheckMac(fields);
 
-			var html = new StringBuilder("<!DOCTYPE html><html><head><meta charset='utf-8'><title>跳轉中...</title></head><body>");
-			html.Append("<h3>正在跳轉至綠界金流，請稍候...</h3>");
-			html.Append($"<form id='ecpayForm' method='post' action='{WebUtility.HtmlEncode(_config.PaymentUrl)}'>");
+			var form = new StringBuilder($"<form method='post' action='{WebUtility.HtmlEncode(_config.PaymentUrl)}'>");
 			foreach (var (name, value) in fields)
-				html.Append($"<input type='hidden' name='{name}' value='{WebUtility.HtmlEncode(value)}' />");
-			html.Append("</form><script>document.getElementById('ecpayForm').submit();</script></body></html>");
-			return html.ToString();
+				form.Append($"<input type='hidden' name='{name}' value='{WebUtility.HtmlEncode(value)}' />");
+			return form.Append("</form>").ToString();
 		}
 
 		public bool IsAuthentic(IReadOnlyDictionary<string, string> fields)

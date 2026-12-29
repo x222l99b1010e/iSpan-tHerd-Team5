@@ -1,5 +1,10 @@
 <template>
   <div class="container register-page py-4">
+    <div class="text-center mb-3">
+      <router-link :to="{ name: 'home' }">
+        <img src="/homePageIcon/tHerd-header.png" alt="tHerd 首頁" class="logo img-fluid" />
+      </router-link>
+    </div>
     <h1 class="h2 page-title mb-1">建立帳戶</h1>
     <p class="text-muted mb-4">
       輕鬆管理訂單、快速結帳、取得專屬優惠。已經有帳戶了嗎？
@@ -10,12 +15,12 @@
       <div class="col-lg-8">
         <section v-if="isSent" class="card p-3 p-md-4">
           <h2 class="h5">還差一步：請到信箱收信</h2>
-          <p>我們寄了一封信到 <strong>{{ email }}</strong>，請按信裡的連結完成註冊。沒收到的話，請看看垃圾信件匣，並確認信箱沒有打錯。</p>
+          <p>我們寄了一封信到 <strong>{{ email }}</strong>，請按信裡的連結完成註冊。沒收到的話，請看看垃圾信件匣，並確認信箱沒有打錯；同一個信箱一小時最多寄 5 封。</p>
           <div v-if="confirmMail.sentTo.value" class="alert alert-success">已經重新寄出，幾分鐘內會收到。</div>
           <div v-if="confirmMail.error.value" class="alert alert-danger" role="alert">{{ confirmMail.error.value }}</div>
           <div class="d-flex flex-wrap gap-2">
             <button type="button" class="btn btn-primary" @click="goToSignIn">前往登入</button>
-            <button type="button" class="btn btn-outline-secondary" :disabled="!confirmMail.canSend.value" @click="confirmMail.send(email)">
+            <button type="button" class="btn btn-outline-secondary" :disabled="!confirmMail.canSend.value" @click="confirmMail.send()">
               {{ confirmMail.buttonText('重新寄送驗證信') }}
             </button>
             <button type="button" class="btn btn-outline-secondary" @click="isSent = false">信箱打錯了，回去修改</button>
@@ -36,10 +41,10 @@
                   class="form-control"
                   maxlength="20"
                   autocomplete="family-name"
-                  :class="{ 'is-invalid': touched.lastName && lastNameError }"
+                  v-bind="errorAttrs('reg-last-name', touched.lastName && lastNameError)"
                   @blur="touch('lastName')"
                 />
-                <div class="invalid-feedback">{{ lastNameError }}</div>
+                <div id="reg-last-name-error" class="invalid-feedback">{{ lastNameError }}</div>
               </div>
 
               <div class="col-sm-6">
@@ -50,10 +55,10 @@
                   class="form-control"
                   maxlength="20"
                   autocomplete="given-name"
-                  :class="{ 'is-invalid': touched.firstName && firstNameError }"
+                  v-bind="errorAttrs('reg-first-name', touched.firstName && firstNameError)"
                   @blur="touch('firstName')"
                 />
-                <div class="invalid-feedback">{{ firstNameError }}</div>
+                <div id="reg-first-name-error" class="invalid-feedback">{{ firstNameError }}</div>
               </div>
 
               <div class="col-12">
@@ -66,25 +71,15 @@
                   placeholder="you@example.com"
                   maxlength="256"
                   autocomplete="email"
-                  :class="{ 'is-invalid': touched.email && emailError }"
+                  v-bind="errorAttrs('reg-email', touched.email && emailError)"
                   @blur="touch('email')"
                 />
-                <div class="invalid-feedback">{{ emailError }}</div>
+                <div id="reg-email-error" class="invalid-feedback">{{ emailError }}</div>
               </div>
 
               <div class="col-12">
                 <label class="form-label" for="reg-password">密碼 <span class="text-danger">*</span></label>
-                <input
-                  id="reg-password"
-                  v-model="password"
-                  class="form-control"
-                  type="password"
-                  maxlength="100"
-                  autocomplete="new-password"
-                  :class="{ 'is-invalid': touched.password && passwordMessage }"
-                  @blur="touch('password')"
-                />
-                <div class="invalid-feedback">{{ passwordMessage }}</div>
+                <PasswordInput id="reg-password" v-model="password" :invalid="touched.password ? passwordMessage : ''" autocomplete="new-password" @blur="touch('password')" />
                 <PasswordHints :value="password" />
               </div>
 
@@ -98,10 +93,10 @@
                   maxlength="10"
                   inputmode="numeric"
                   autocomplete="tel-national"
-                  :class="{ 'is-invalid': touched.phoneNumber && phoneError }"
+                  v-bind="errorAttrs('reg-phone', touched.phoneNumber && phoneError)"
                   @blur="touch('phoneNumber')"
                 />
-                <div class="invalid-feedback">{{ phoneError }}</div>
+                <div id="reg-phone-error" class="invalid-feedback">{{ phoneError }}</div>
               </div>
 
               <div class="col-sm-6">
@@ -156,18 +151,19 @@
 import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import PasswordHints from '@/components/modules/user/PasswordHints.vue'
+import PasswordInput from '@/components/modules/user/PasswordInput.vue'
 import { useMailRequest } from '@/composables/useMailRequest'
-import { useSignInLinks } from '@/composables/useSignInLinks'
+import { typedEmail, useSignInLinks } from '@/composables/useSignInLinks'
 import { http, errorText } from '@/api/http'
+import { GENDERS } from '@/constants/member'
 import { devRegistration } from '@/utils/devData'
+import { errorAttrs } from '@/utils/fieldError'
 import { passwordError } from '@/utils/passwordRules'
-
-const GENDERS = ['男', '女', '不透露']
 
 const router = useRouter()
 const { signIn } = useSignInLinks()
 
-const email = ref('')
+const email = ref(typedEmail())
 const password = ref('')
 const lastName = ref('')
 const firstName = ref('')
@@ -178,7 +174,7 @@ const usedReferralCode = ref('')
 const busy = ref(false)
 const error = ref('')
 const isSent = ref(false)
-const confirmMail = useMailRequest('/auth/resend-confirm')
+const confirmMail = useMailRequest('/auth/resend-confirm', email)
 
 // 離開欄位之後才顯示那一欄的錯誤；按註冊時全部顯示
 const touched = reactive({ lastName: false, firstName: false, email: false, password: false, phoneNumber: false, gender: false })
@@ -241,11 +237,14 @@ function fillTestData() {
   gender.value = gender.value || '男'
 }
 
-const goToSignIn = () => router.replace({ ...signIn.value, query: { ...signIn.value.query, email: email.value } })
+const goToSignIn = () => router.replace({ ...signIn.value, state: { email: email.value } })
 </script>
 
 <style scoped>
 .register-page {
   max-width: 1100px;
+}
+.logo {
+  max-height: 50px;
 }
 </style>

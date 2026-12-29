@@ -39,9 +39,10 @@ const props = defineProps({ filters: { type: Object, required: true } })
 const emit = defineEmits(['apply'])
 
 const draft = ref(emptyFilters())
+// 換頁、換排序時網址也會變，條件真的不同才蓋掉勾到一半的內容
 watch(
-  () => props.filters,
-  (filters) => (draft.value = JSON.parse(JSON.stringify(filters))),
+  () => JSON.stringify(props.filters),
+  (filters) => (draft.value = JSON.parse(filters)),
   { immediate: true },
 )
 

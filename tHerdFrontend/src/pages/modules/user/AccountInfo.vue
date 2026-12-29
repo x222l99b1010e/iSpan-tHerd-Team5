@@ -15,12 +15,12 @@
               :id="`account-${field.key}`"
               v-model.trim="form[field.key]"
               class="form-control"
-              :class="{ 'is-invalid': profileErrors[field.key] }"
+              v-bind="errorAttrs(`account-${field.key}`, profileErrors[field.key])"
               :maxlength="field.max"
               :placeholder="field.placeholder"
               :autocomplete="field.autocomplete"
             />
-            <div class="invalid-feedback">{{ profileErrors[field.key] }}</div>
+            <div :id="`account-${field.key}-error`" class="invalid-feedback">{{ profileErrors[field.key] }}</div>
           </div>
         </template>
 
@@ -33,7 +33,7 @@
         <label class="col-form-label" for="account-gender">性別</label>
         <div>
           <select id="account-gender" v-model="form.gender" class="form-select short">
-            <option v-for="gender in ['男', '女', '不透露']" :key="gender">{{ gender }}</option>
+            <option v-for="gender in GENDERS" :key="gender">{{ gender }}</option>
           </select>
         </div>
 
@@ -45,12 +45,12 @@
             v-model="form.birthDate"
             type="date"
             class="form-control short"
-            :class="{ 'is-invalid': birthdayError }"
+            v-bind="errorAttrs('account-birthday', birthdayError)"
             :max="today"
             autocomplete="bday"
             @input="birthdayError = ''"
           />
-          <div class="invalid-feedback">{{ birthdayError }}</div>
+          <div id="account-birthday-error" class="invalid-feedback">{{ birthdayError }}</div>
         </div>
       </div>
       <button class="btn btn-primary mt-3" :disabled="saving || !email">{{ saving ? '儲存中…' : '儲存變更' }}</button>
@@ -87,7 +87,9 @@ import AccountLayout from '@/components/account/AccountLayout.vue'
 import DeleteAccountDialog from '@/components/modules/user/DeleteAccountDialog.vue'
 import PasswordHints from '@/components/modules/user/PasswordHints.vue'
 import PasswordInput from '@/components/modules/user/PasswordInput.vue'
+import { GENDERS } from '@/constants/member'
 import { useAuthStore } from '@/stores/auth'
+import { errorAttrs } from '@/utils/fieldError'
 import { passwordError } from '@/utils/passwordRules'
 import { errorToast, toast } from '@/utils/sweetalert'
 

@@ -12,7 +12,7 @@
           <div class="alert alert-danger mb-0">{{ loadError }}</div>
         </div>
         <div v-else-if="!form" class="modal-body text-center py-5">
-          <div class="spinner-border main-color-green-text" role="status"><span class="visually-hidden">載入中</span></div>
+          <LoadingSpinner />
         </div>
 
         <template v-else>
@@ -98,7 +98,7 @@
           <div class="modal-footer">
             <div v-if="submitError" class="alert alert-danger w-100 mb-2 py-2" role="alert">{{ submitError }}</div>
             <button type="button" class="btn btn-secondary px-4 py-2" data-bs-dismiss="modal">取消</button>
-            <button type="submit" form="returnForm" class="btn submit-amber px-4 py-2" :disabled="sending">
+            <button type="submit" form="returnForm" class="btn btn-amber px-4 py-2" :disabled="sending">
               <span v-if="sending" class="spinner-border spinner-border-sm me-2"></span>
               <i v-else class="bi bi-send me-2"></i>送出申請
             </button>
@@ -112,9 +112,10 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
 import { http, errorText } from '@/api/http'
+import LoadingSpinner from '@/components/ui/LoadingSpinner.vue'
 import { useModal } from '@/composables/useModal'
 import { formatDate } from '@/utils/dateFormat'
-import { success } from '@/utils/sweetalert'
+import { errorToast, success } from '@/utils/sweetalert'
 
 const NOTE_MAX = 500
 const TYPE_HINTS = {
@@ -180,18 +181,22 @@ async function submit() {
   submitError.value = findProblem(items)
   if (submitError.value) return
 
+  // 等回應時可能關掉視窗，改開另一張訂單
+  const orderId = openedId
   sending.value = true
   try {
     const { data } = await http.post('/ord/orders/returns', {
       ...fields,
-      orderId: form.value.orderId,
+      orderId,
       items: items.map((item) => ({ orderItemId: item.orderItemId, qty: item.picked })),
     })
-    hide()
+    if (openedId === orderId) hide()
     emit('created')
     success(`申請單號 ${data.data}，審核結果會顯示在「退換貨申請」`, '已送出申請')
   } catch (err) {
-    submitError.value = errorText(err, '送出失敗，請稍後再試')
+    const message = errorText(err, '送出失敗，請稍後再試')
+    if (openedId === orderId) submitError.value = message
+    else errorToast(`剛才的退換貨申請沒有送出：${message}`)
   } finally {
     sending.value = false
   }
@@ -205,8 +210,8 @@ function fillExample() {
 
 <style scoped>
 .head-amber {
-  background-color: rgb(255, 193, 7);
-  border-bottom: 2px solid rgb(255, 171, 0);
+  background-color: var(--amber);
+  border-bottom: 2px solid var(--amber-dark);
 }
 .field-title {
   display: block;
@@ -220,13 +225,5 @@ function fillExample() {
 .qty-input {
   width: 80px;
   text-align: center;
-}
-.submit-amber {
-  background-color: rgb(255, 193, 7);
-  color: #000;
-  font-weight: 600;
-}
-.submit-amber:hover:not(:disabled) {
-  background-color: rgb(255, 171, 0);
 }
 </style>

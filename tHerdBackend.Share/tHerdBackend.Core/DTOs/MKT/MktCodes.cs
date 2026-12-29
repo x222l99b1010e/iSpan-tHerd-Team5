@@ -10,9 +10,10 @@ namespace tHerdBackend.Core.DTOs.MKT
 		public const string CouponRuleType = "pmd";
 
 		public static string CampaignStatus(bool isActive) => isActive ? "cActive" : "cInactive";
-		public static string CouponStatus(bool isActive) => isActive ? "pActive" : "pInactive";
+		public static string CouponStatus(bool isActive) => isActive ? CouponActive : "pInactive";
 		public static string AdStatus(bool isActive) => isActive ? AdActive : "aInactive";
 
+		public const string CouponActive = "pActive";
 		public const string AdActive = "aActive";
 	}
 

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using tHerdBackend.Core.DTOs.MKT;
 using tHerdBackend.Infra.Models;
 
 namespace tHerdBackend.Infra.Helpers
@@ -17,6 +18,9 @@ namespace tHerdBackend.Infra.Helpers
 	{
 		/// <summary>還沒用掉的券，資料庫存的值</summary>
 		public const string Unused = "unuse";
+
+		/// <summary>用掉的券，資料庫存的值</summary>
+		public const string Used = "used";
 
 		/// <summary>這個時間領的券可以用到什麼時候；沒有期限是 null</summary>
 		public static DateTime? ExpireDate(this MktCoupon coupon, DateTime claimed)
@@ -46,7 +50,7 @@ namespace tHerdBackend.Infra.Helpers
 				   Coupon = c,
 				   // LeftQty 是「還能領的張數」，已經領到的人不受影響
 				   IsUsable = w.Status == Unused && w.UsedDate == null
-					   && c.IsActive && c.Status == "pActive"
+					   && c.IsActive && c.Status == MktCodes.CouponActive
 					   && c.StartDate <= now && (c.EndDate == null || c.EndDate >= now)
 					   && (c.ValidHours <= 0 || w.ClaimedDate.AddHours(c.ValidHours) >= now)
 			   };

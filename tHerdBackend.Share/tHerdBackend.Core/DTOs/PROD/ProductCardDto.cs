@@ -6,9 +6,12 @@ namespace tHerdBackend.Core.DTOs.PROD
 		public int ProductId { get; set; }
 		public string ProductName { get; set; } = "";
 		public string BrandName { get; set; } = "";
+
+		/// <summary>標籤代碼，畫面用它決定顏色</summary>
+		public string? Badge { get; set; }
 		public string? BadgeName { get; set; }
 
-		/// <summary>「加入購物車」直接加的規格。主規格現在不能買時是 0，要到商品頁選規格</summary>
+		/// <summary>「加入購物車」直接加的規格。主規格不能買，或還有其他規格可以買時是 0，要到商品頁選規格</summary>
 		public int MainSkuId { get; set; }
 
 		/// <summary>沒有任何規格可以買</summary>

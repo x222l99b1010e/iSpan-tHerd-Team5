@@ -5,12 +5,12 @@
     <!-- 密碼正確，但信箱還沒驗證 -->
     <div v-else-if="needsEmailConfirm">
       <h2 class="h5">請先完成信箱驗證</h2>
-      <p>註冊時寄了一封驗證信到 <strong>{{ email }}</strong>，按信裡的連結之後就可以登入。沒收到的話，請看看垃圾信件匣，或重新寄送。</p>
+      <p>註冊時寄了一封驗證信到 <strong>{{ email }}</strong>，按信裡的連結之後就可以登入。沒收到的話，請看看垃圾信件匣，或重新寄送；同一個信箱一小時最多寄 5 封。</p>
       <div v-if="confirmMail.sentTo.value" class="alert alert-success py-2">已經重新寄出，幾分鐘內會收到。</div>
       <div v-if="confirmMail.error.value" class="alert alert-danger py-2" role="alert">{{ confirmMail.error.value }}</div>
       <div class="d-grid gap-2">
-        <button type="button" class="btn btn-primary" :disabled="!confirmMail.canSend.value" @click="confirmMail.send(email)">
-          <span class="main-color-white-text">{{ confirmMail.buttonText('重新寄送驗證信') }}</span>
+        <button type="button" class="btn btn-primary" :disabled="!confirmMail.canSend.value" @click="confirmMail.send()">
+          {{ confirmMail.buttonText('重新寄送驗證信') }}
         </button>
         <button type="button" class="btn btn-outline-secondary" @click="needsEmailConfirm = false">回到登入</button>
       </div>
@@ -64,9 +64,9 @@
 
       <div class="d-grid gap-2">
         <button class="btn btn-primary" :disabled="busy || !email || !password || !recaptchaToken">
-          <span class="main-color-white-text">{{ busy ? '登入中…' : '登入' }}</span>
+          {{ busy ? '登入中…' : '登入' }}
         </button>
-        <router-link class="text-center py-2" :to="{ ...forgot, query: { ...forgot.query, email: email || undefined } }">忘記密碼？</router-link>
+        <router-link class="text-center py-2" :to="{ ...forgot, state: { email } }">忘記密碼？</router-link>
       </div>
 
       <div class="separator text-muted my-3"><span>或</span></div>
@@ -76,7 +76,7 @@
       </button>
 
       <p class="text-center mt-3 mb-0">
-        還沒有帳號？<router-link :to="register">註冊</router-link>
+        還沒有帳號？<router-link :to="{ ...register, state: { email } }">註冊</router-link>
       </p>
       <p class="small text-muted mt-3 mb-0">
         繼續操作代表您已經閱讀並同意我們的
@@ -95,7 +95,7 @@ import RecaptchaBox from '@/components/modules/user/RecaptchaBox.vue'
 import TwoFactorForm from '@/components/modules/user/TwoFactorForm.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useMailRequest } from '@/composables/useMailRequest'
-import { useSignInLinks } from '@/composables/useSignInLinks'
+import { typedEmail, useSignInLinks } from '@/composables/useSignInLinks'
 import { http, errorText } from '@/api/http'
 import { devAccounts } from '@/utils/devData'
 import { startGoogleSignIn } from '@/utils/googleSignIn'
@@ -106,7 +106,7 @@ const route = useRoute()
 const router = useRouter()
 const { forgot, register } = useSignInLinks()
 
-const email = ref(typeof route.query.email === 'string' ? route.query.email : '')
+const email = ref(typedEmail())
 const password = ref('')
 const rememberMe = ref(false)
 const recaptcha = ref(null)
@@ -115,7 +115,7 @@ const busy = ref(false)
 const error = ref('')
 const ticket = ref('')
 const needsEmailConfirm = ref(false)
-const confirmMail = useMailRequest('/auth/resend-confirm')
+const confirmMail = useMailRequest('/auth/resend-confirm', email)
 
 const back = computed(() => safePath(route.query.redirect))
 

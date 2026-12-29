@@ -12,29 +12,15 @@
     </div>
     <div v-else class="text-center text-muted py-5 fs-5">{{ loading ? '載入中…' : emptyText }}</div>
 
-    <nav v-if="!errorText && totalPages > 1" class="mt-5" aria-label="分頁">
-      <ul class="pagination justify-content-center flex-wrap mb-0">
-        <li v-for="button in pageButtons" :key="button.text" class="page-item" :class="{ disabled: button.disabled, active: button.active }">
-          <button type="button" class="page-link" :disabled="button.disabled" :aria-current="button.active ? 'page' : null" @click="go(button.page)">
-            {{ button.text }}
-          </button>
-        </li>
-      </ul>
-      <form class="d-flex justify-content-center align-items-center gap-2 mt-3" @submit.prevent="jump">
-        <label :for="jumpId" class="text-muted">跳至第</label>
-        <input :id="jumpId" v-model.number="jumpTo" type="number" class="form-control form-control-sm jump-input" min="1" :max="totalPages" required />
-        <span class="text-muted">/ {{ totalPages }} 頁</span>
-        <button class="btn btn-sm btn-primary">前往</button>
-      </form>
-    </nav>
+    <PagerBar v-if="!errorText" :page="page" :page-size="pageSize" :total="total" :disabled="loading" @change="$emit('page-change', $event)" />
   </section>
 </template>
 
 <script setup>
-import { computed, ref, useId } from 'vue'
 import ProductCard from '@/components/modules/prod/card/ProductCard.vue'
+import PagerBar from '@/components/ui/PagerBar.vue'
 
-const props = defineProps({
+defineProps({
   products: { type: Array, required: true },
   total: { type: Number, default: 0 },
   page: { type: Number, default: 1 },
@@ -43,44 +29,5 @@ const props = defineProps({
   errorText: { type: String, default: '' },
   emptyText: { type: String, default: '查無相關商品' },
 })
-const emit = defineEmits(['page-change', 'retry'])
-
-/** 一次列出幾個頁碼 */
-const VISIBLE_PAGES = 5
-
-const totalPages = computed(() => Math.ceil(props.total / props.pageSize))
-const pageButtons = computed(() => {
-  const { page } = props
-  const last = totalPages.value
-  const start = Math.max(1, Math.min(page - Math.floor(VISIBLE_PAGES / 2), last - VISIBLE_PAGES + 1))
-  const numbers = Array.from({ length: Math.min(VISIBLE_PAGES, last) }, (_, i) => start + i)
-  return [
-    { text: '第一頁', page: 1, disabled: page <= 1 },
-    { text: '上一頁', page: page - 1, disabled: page <= 1 },
-    ...numbers.map((number) => ({ text: String(number), page: number, active: number === page })),
-    { text: '下一頁', page: page + 1, disabled: page >= last },
-    { text: '最後一頁', page: last, disabled: page >= last },
-  ]
-})
-
-const jumpId = useId()
-const jumpTo = ref()
-function jump() {
-  go(jumpTo.value)
-  jumpTo.value = undefined
-}
-
-function go(page) {
-  if (page !== props.page) emit('page-change', page)
-}
+defineEmits(['page-change', 'retry'])
 </script>
-
-<style scoped>
-.page-link {
-  font-weight: 500;
-  padding: 0.4rem 0.75rem;
-}
-.jump-input {
-  width: 80px;
-}
-</style>

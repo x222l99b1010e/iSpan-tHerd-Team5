@@ -10,7 +10,7 @@
           class="nav-link"
           :class="{ active: tab === item.key }"
           :aria-selected="tab === item.key"
-          :aria-controls="`panel-${item.key}`"
+          :aria-controls="tab === item.key ? `panel-${item.key}` : null"
           @click="tab = item.key"
         >
           {{ item.label }}<template v-if="item.key === 'reviews'"> ({{ product.reviewCount }})</template>
@@ -119,7 +119,7 @@ const tab = defineModel('tab', { type: String, default: 'description' })
   top: 0;
   z-index: 2;
 }
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
   .nav-tabs {
     flex-wrap: nowrap;
     overflow-x: auto;

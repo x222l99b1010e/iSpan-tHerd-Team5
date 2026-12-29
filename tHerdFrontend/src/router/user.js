@@ -64,6 +64,6 @@ export default [
     path: '/user/favorites',
     name: 'user-favorites',
     component: () => import('@/pages/modules/user/UserFavorites.vue'),
-    meta: { title: '我的最愛', requiresAuth: true },
+    meta: { title: '我的收藏', requiresAuth: true },
   },
 ]

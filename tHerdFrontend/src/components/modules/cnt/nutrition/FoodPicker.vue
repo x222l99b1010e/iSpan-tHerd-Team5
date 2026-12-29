@@ -45,7 +45,7 @@
         {{ food.name }}
         <button type="button" class="btn-close remove" :aria-label="`移除${food.name}`" @click="remove(food.sampleId)"></button>
       </span>
-      <span v-if="!picked.length" class="text-muted">還沒有選，請選 2 到 {{ max }} 種</span>
+      <span v-if="!picked.length" class="text-muted">還沒有選，請選 {{ min }} 到 {{ max }} 種</span>
       <button v-else type="button" class="btn btn-sm btn-outline-secondary" @click="picked = []"><i class="bi bi-x-lg"></i> 清空</button>
     </div>
   </section>
@@ -60,7 +60,10 @@ const PAGE_SIZE = 30
 const TYPING_DELAY = 300
 
 const picked = defineModel({ type: Array, required: true })
-defineProps({ max: { type: Number, required: true } })
+defineProps({
+  min: { type: Number, required: true },
+  max: { type: Number, required: true },
+})
 
 const isPicked = (food) => picked.value.some(({ sampleId }) => sampleId === food.sampleId)
 const add = ({ sampleId, name }) => (picked.value = [...picked.value, { sampleId, name }])
@@ -116,5 +119,6 @@ onBeforeUnmount(() => clearTimeout(timer))
 .remove {
   width: 0.5em;
   height: 0.5em;
+  padding: 0.5em; /* 圖示不變，可以按的範圍加大到 24px */
 }
 </style>

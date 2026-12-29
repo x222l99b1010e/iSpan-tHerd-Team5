@@ -4,7 +4,6 @@
     {
         public int AttributeId { get; set; }
         public string AttributeName { get; set; } = string.Empty;
-        public string DataType { get; set; } = string.Empty;
         public List<AttributeOptionDto> Options { get; set; } = new();
     }
 
@@ -12,7 +11,5 @@
     {
         public int AttributeOptionId { get; set; }
         public string OptionName { get; set; } = string.Empty;
-        public string? OptionValue { get; set; }
-        public int? OrderSeq { get; set; }
     }
 }

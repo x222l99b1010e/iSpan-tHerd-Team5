@@ -6,20 +6,25 @@
         {{ isDone ? '密碼已經改好，請用新密碼登入。其他裝置也需要重新登入。' : '這個連結不完整。請從信件裡重新按一次，或重新申請。' }}
       </div>
       <router-link class="btn btn-primary" :to="{ name: isDone ? 'userlogin' : 'userforgot' }">
-        <span class="main-color-white-text">{{ isDone ? '前往登入' : '重新申請' }}</span>
+        {{ isDone ? '前往登入' : '重新申請' }}
       </router-link>
     </template>
 
     <form v-else @submit.prevent="submit">
       <div class="mb-3">
         <label class="form-label" for="reset-password">新密碼</label>
-        <input id="reset-password" v-model="password" type="password" class="form-control" autocomplete="new-password" maxlength="100" required />
+        <PasswordInput id="reset-password" v-model="password" autocomplete="new-password" required />
         <PasswordHints :value="password" />
       </div>
       <div class="mb-3">
         <label class="form-label" for="reset-confirm">再輸入一次</label>
-        <input id="reset-confirm" v-model="confirm" type="password" class="form-control" autocomplete="new-password" maxlength="100" required />
-        <div v-if="confirm && confirm !== password" class="text-danger small mt-1">兩次輸入的密碼不一樣</div>
+        <PasswordInput
+          id="reset-confirm"
+          v-model="confirm"
+          :invalid="confirm && confirm !== password ? '兩次輸入的密碼不一樣' : ''"
+          autocomplete="new-password"
+          required
+        />
       </div>
       <div v-if="error" class="alert alert-danger" role="alert">
         {{ error }}
@@ -27,7 +32,7 @@
       </div>
       <div class="d-grid">
         <button class="btn btn-primary" :disabled="busy || confirm !== password || Boolean(passwordError(password))">
-          <span class="main-color-white-text">{{ busy ? '儲存中…' : '儲存新密碼' }}</span>
+          {{ busy ? '儲存中…' : '儲存新密碼' }}
         </button>
       </div>
     </form>
@@ -38,6 +43,7 @@
 import { ref } from 'vue'
 import AuthCard from '@/components/modules/user/AuthCard.vue'
 import PasswordHints from '@/components/modules/user/PasswordHints.vue'
+import PasswordInput from '@/components/modules/user/PasswordInput.vue'
 import { useMailLink } from '@/composables/useMailLink'
 import { useAuthStore } from '@/stores/auth'
 import { http, errorText } from '@/api/http'
@@ -56,13 +62,19 @@ async function submit() {
   error.value = ''
   try {
     await http.post('/auth/reset-password', { ...link, newPassword: password.value })
-    // 後端已經把所有登入作廢，這個瀏覽器原本有登入的話也一起結束
-    if (auth.isAuthenticated) auth.end('logout')
     isDone.value = true
   } catch (e) {
     error.value = errorText(e, '密碼沒有儲存，請稍後再試')
+    return
   } finally {
     busy.value = false
+  }
+  if (!auth.isAuthenticated) return
+  try {
+    // 後端已經把所有登入作廢，這個瀏覽器的也要結束，續期憑證的 cookie 一起清掉
+    await auth.logout()
+  } catch {
+    auth.end('logout')
   }
 }
 </script>

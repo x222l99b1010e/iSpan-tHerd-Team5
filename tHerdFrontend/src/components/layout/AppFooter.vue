@@ -40,9 +40,9 @@
           </div>
           <div class="col-lg-5">
             <h2 class="h6 title">寄給我最新優惠</h2>
-            <form @submit.prevent="offer.send(email.trim())">
+            <form @submit.prevent="offer.send()">
               <div class="input-group">
-                <input v-model="email" type="email" class="form-control" placeholder="您的信箱" aria-label="您的信箱" autocomplete="email" maxlength="254" required />
+                <input v-model.trim="email" type="email" class="form-control" placeholder="您的信箱" aria-label="您的信箱" autocomplete="email" maxlength="254" required />
                 <button class="btn btn-glow" :disabled="!offer.canSend.value">{{ offer.buttonText('寄給我') }}</button>
               </div>
             </form>
@@ -77,7 +77,7 @@ import { formatPrice } from '@/utils/productUtils'
 
 const shippingPage = (tab) => ({ name: 'SupLogisticsInfo', query: { tab } })
 const LINKS = [
-  { title: '商品分類', links: CATEGORIES.map((item) => ({ text: item.name, to: categoryLink(item.slug, item.productTypeId) })) },
+  { title: '商品分類', links: CATEGORIES.map((item) => ({ text: item.name, to: categoryLink(item.slug) })) },
   {
     title: '會員專區',
     links: [
@@ -93,8 +93,8 @@ const LINKS = [
     links: [
       { text: '健康文章', to: { name: 'cnt-articles' } },
       { text: '我買過的文章', to: { name: 'cnt-my-articles' } },
-      { text: '食材營養查詢', to: { name: 'cnt-nutrition' } },
-      { text: '食材營養比較', to: { name: 'cnt-nutrition-compare' } },
+      { text: '單項食材分析', to: { name: 'cnt-nutrition' } },
+      { text: '多項食材比較', to: { name: 'cnt-nutrition-compare' } },
     ],
   },
   {
@@ -102,7 +102,7 @@ const LINKS = [
     links: [
       { text: '常見問題', to: { name: 'FaqSearch' } },
       { text: '智能客服', to: { name: 'CsChat' } },
-      { text: '聯絡我們', to: { name: 'TicketCreate' } },
+      { text: '客服表單', to: { name: 'TicketCreate' } },
       { text: '配送資訊', to: shippingPage('info') },
       { text: '運費計算', to: shippingPage('fee') },
       { text: '退貨政策', to: { name: 'ReturnPolicy' } },
@@ -113,7 +113,7 @@ const LINKS = [
 
 const shipping = useShippingSummary()
 const email = ref('')
-const offer = useMailRequest('/mkt/ads/mail-latest')
+const offer = useMailRequest('/mkt/ads/mail-latest', email)
 </script>
 
 <style scoped>

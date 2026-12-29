@@ -1,6 +1,6 @@
 <!-- 桌機的主選單。手機與平板用 MobileMenu -->
 <template>
-  <nav class="main-navigation d-none d-lg-block" aria-label="主選單" @keydown.esc="open = null" @mouseleave="closeSoon" @mouseenter="keepOpen">
+  <nav class="main-navigation d-none d-lg-block" aria-label="主選單" @keydown.esc="closeByKey" @focusout="closeWhenLeft" @mouseleave="closeSoon" @mouseenter="keepOpen">
     <ul class="nav justify-content-center align-items-stretch flex-nowrap">
       <li v-for="item in CATEGORIES" :key="item.productTypeId" class="nav-item">
         <button
@@ -8,8 +8,8 @@
           class="nav-link"
           :class="{ active: open === item.productTypeId }"
           :aria-expanded="open === item.productTypeId"
-          aria-controls="mega-menu"
-          @click="selectCategory(item)"
+          :aria-controls="open === item.productTypeId ? 'mega-menu' : null"
+          @click="selectCategory(item, $event)"
         >
           <img :src="item.icon" alt="" class="nav-icon" />
           {{ item.name }}
@@ -25,7 +25,7 @@
     </ul>
 
     <transition name="mega">
-      <div v-if="open" id="mega-menu" class="mega-menu">
+      <div v-if="open" id="mega-menu" ref="menu" class="mega-menu">
         <div v-if="failed" class="text-center text-danger p-3">
           選單讀取失敗
           <button type="button" class="btn btn-sm btn-primary ms-2" @click="load">重新載入</button>
@@ -59,13 +59,13 @@
 
         <template v-else>
           <h2 class="menu-title">
-            <router-link :to="categoryLink(current.slug, current.productTypeId)" class="menu-link" @click="open = null">
+            <router-link :to="categoryLink(current.slug)" class="menu-link" @click="open = null">
               全部{{ current.name }} <i class="bi bi-chevron-right small"></i>
             </router-link>
           </h2>
           <ul class="list-unstyled d-flex flex-wrap mb-0">
             <li v-for="child in content.children" :key="child.id" class="me-3">
-              <router-link :to="categoryLink(child.slug, child.id)" class="menu-link" @click="open = null">{{ child.name }}</router-link>
+              <router-link :to="categoryLink(child.slug)" class="menu-link" @click="open = null">{{ child.name }}</router-link>
             </li>
           </ul>
         </template>
@@ -75,7 +75,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getCategory } from '@/api/modules/prod/products'
 import { getFeaturedBrands, getTopBrands } from '@/api/modules/sup/brands'
@@ -112,14 +112,31 @@ async function load() {
 }
 
 /** 按一下展開，再按一下進入分類頁 */
-function selectCategory(item) {
+async function selectCategory(item, event) {
   if (open.value === item.productTypeId) {
     open.value = null
-    router.push(categoryLink(item.slug, item.productTypeId))
+    router.push(categoryLink(item.slug))
     return
   }
+  const button = event.currentTarget
   open.value = item.productTypeId
-  load()
+  await load()
+  // 用鍵盤打開的，游標移到選單的第一個連結；detail 是滑鼠按了幾下
+  if (event.detail !== 0 || open.value !== item.productTypeId) return
+  opener = button
+  await nextTick()
+  menu.value?.querySelector('a, button')?.focus()
+}
+
+const menu = useTemplateRef('menu')
+let opener = null
+function closeByKey() {
+  if (menu.value?.contains(document.activeElement)) opener?.focus()
+  open.value = null
+}
+/** 用 Tab 離開整個選單就收起來。點到空白處時沒有下一個焦點，不算離開 */
+function closeWhenLeft({ currentTarget, relatedTarget }) {
+  if (relatedTarget && !currentTarget.contains(relatedTarget)) open.value = null
 }
 
 function showBrands() {
@@ -204,7 +221,7 @@ function isActive({ to }) {
   background-color: var(--hair);
 }
 /* 再窄就把圖示放到字的上面，才放得下 */
-@media (max-width: 1199px) {
+@media (max-width: 1199.98px) {
   .nav-link {
     flex-direction: column;
     justify-content: center;

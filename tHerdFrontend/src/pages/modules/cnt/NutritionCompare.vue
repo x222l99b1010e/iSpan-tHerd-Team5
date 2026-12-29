@@ -4,7 +4,7 @@
     <h1 class="h2 page-title">多項食材比較</h1>
     <p class="text-muted">選 {{ MIN_FOODS }} 到 {{ MAX_FOODS }} 種食材與想比較的營養素，用圖表看出差異。</p>
 
-    <FoodPicker v-model="foods" :max="MAX_FOODS" class="mb-4" />
+    <FoodPicker v-model="foods" :min="MIN_FOODS" :max="MAX_FOODS" class="mb-4" />
     <NutrientPicker v-model="analyteIds" :max="MAX_ANALYTES" class="mb-4" />
 
     <div class="text-center mb-4">

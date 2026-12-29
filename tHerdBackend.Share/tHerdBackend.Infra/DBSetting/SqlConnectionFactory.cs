@@ -1,5 +1,5 @@
 ﻿using Microsoft.Data.SqlClient;
-using System.Data;
+using System.Data.Common;
 
 namespace tHerdBackend.Infra.DBSetting
 {
@@ -8,6 +8,6 @@ namespace tHerdBackend.Infra.DBSetting
         private readonly string _connStr;
         public SqlConnectionFactory(string connStr) => _connStr = connStr;
 
-        public IDbConnection Create() => new SqlConnection(_connStr);
+        public DbConnection Create() => new SqlConnection(_connStr);
     }
 }

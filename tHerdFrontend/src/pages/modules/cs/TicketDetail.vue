@@ -2,14 +2,17 @@
   <AccountLayout title="客服紀錄">
     <button type="button" class="btn btn-sm btn-primary mb-3" @click="backToList">← 回客服紀錄</button>
 
-    <div v-if="loadError" class="alert alert-danger" role="alert">{{ loadError }}</div>
+    <div v-if="loadError" class="alert alert-danger d-flex justify-content-between align-items-center" role="alert">
+      {{ loadError }}
+      <button v-if="canRetry" type="button" class="btn btn-sm btn-outline-danger" @click="load">重新載入</button>
+    </div>
     <p v-else-if="!ticket" class="text-center text-muted py-5">載入中…</p>
 
     <template v-else>
       <div class="card p-4 mb-3">
         <div class="d-flex justify-content-between align-items-start gap-3">
           <h2 class="h5 fw-bold text-break mb-1">{{ ticket.subject }}</h2>
-          <span class="badge" :class="ticketBadge(ticket.status)">{{ ticket.status }}</span>
+          <span class="badge" :class="ticketBadge(ticket.statusCode)">{{ ticket.status }}</span>
         </div>
         <small class="text-muted">表單編號 {{ ticket.ticketId }}　{{ formatDateTime(ticket.createdDate) }}　{{ ticket.categoryName }}</small>
         <a v-if="ticket.imageUrl" :href="ticket.imageUrl" target="_blank" rel="noopener noreferrer" class="mt-3"><img :src="ticket.imageUrl" alt="附上的圖片" class="attachment" /></a>
@@ -40,12 +43,11 @@ import { addTicketMessage, getTicket } from '@/api/modules/cs/tickets'
 import AccountLayout from '@/components/account/AccountLayout.vue'
 import ChatBubble from '@/components/modules/cs/ChatBubble.vue'
 import { useBackToList } from '@/composables/useBackToList'
+import { MESSAGE_MAX } from '@/constants/ticket'
 import { formatDateTime } from '@/utils/dateFormat'
 import { safeHtml } from '@/utils/safeHtml'
-import { toast } from '@/utils/sweetalert'
+import { errorToast, toast } from '@/utils/sweetalert'
 import { ticketBadge } from '@/utils/ticketStatus'
-
-const MESSAGE_MAX = 4000
 
 const props = defineProps({
   id: { type: Number, required: true },
@@ -55,20 +57,25 @@ const backToList = useBackToList('TicketList')
 
 const ticket = ref(null)
 const loadError = ref('')
+const canRetry = ref(false)
 async function load() {
   const { id } = props
+  loadError.value = ''
   try {
     const data = await getTicket(id)
     if (id === props.id) ticket.value = data
   } catch (err) {
-    if (id === props.id) loadError.value = errorText(err, '客服紀錄讀取失敗，請稍後再試')
+    if (id !== props.id) return
+    // 送出補充說明後的重讀失敗時，原本的內容留著
+    if (ticket.value) return errorToast('已經送出，但是畫面沒有更新，請重新整理')
+    loadError.value = errorText(err, '客服紀錄讀取失敗，請稍後再試')
+    canRetry.value = err.response?.status !== 404
   }
 }
 watch(
   () => props.id,
   () => {
     ticket.value = null
-    loadError.value = ''
     load()
   },
   { immediate: true },

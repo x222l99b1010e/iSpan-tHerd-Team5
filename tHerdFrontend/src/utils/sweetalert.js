@@ -1,6 +1,6 @@
 import Swal from 'sweetalert2'
+import { MAIN_COLOR } from '@/constants/colors'
 
-const MAIN_COLOR = '#007083'
 const DANGER_COLOR = '#dc3545'
 
 const dialog = (icon, defaultTitle) => (message, title = defaultTitle) =>

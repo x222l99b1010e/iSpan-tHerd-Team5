@@ -4,7 +4,7 @@
     <h1 class="h2 page-title">單項食材分析</h1>
     <p class="text-muted">查詢一種食材每 100 公克的營養成分。</p>
 
-    <form class="panel p-3 mb-3" role="search" @submit.prevent="go({ keyword: input.trim() })">
+    <form class="panel p-3 mb-3" role="search" @submit.prevent="go({})">
       <div class="row g-2 align-items-end">
         <div class="col-12 col-md">
           <label for="food-keyword" class="form-label small mb-1">食材名稱</label>
@@ -91,9 +91,10 @@ import PagerBar from '@/components/ui/PagerBar.vue'
 import { usePagedList } from '@/composables/usePagedList'
 import { formatAmount } from '@/utils/nutrition'
 
-const SORTS = { name: '名稱', newest: '最近新增', category: '分類' }
+const SORTS = { name: '名稱', category: '分類' }
 /** 依營養素排序時，排序的值是「analyte-編號」 */
 const ANALYTE_SORT = 'analyte-'
+const analyteOf = (sort) => (sort.startsWith(ANALYTE_SORT) && Number(sort.slice(ANALYTE_SORT.length))) || null
 const PAGE_SIZES = [12, 24, 48, 100]
 const DEFAULTS = { keyword: '', categoryId: null, sort: 'name', pageSize: 24, page: 1 }
 
@@ -101,20 +102,21 @@ const route = useRoute()
 const router = useRouter()
 
 const filters = computed(() => {
-  const { q, categoryId, sort, size, page } = route.query
+  const { q, categoryId, size, page } = route.query
+  const sort = String(route.query.sort ?? '')
   return {
     keyword: String(q ?? ''),
     categoryId: Number(categoryId) || null,
-    sort: String(sort ?? DEFAULTS.sort),
+    sort: Object.hasOwn(SORTS, sort) || analyteOf(sort) ? sort : DEFAULTS.sort,
     pageSize: PAGE_SIZES.includes(Number(size)) ? Number(size) : DEFAULTS.pageSize,
     page: Number(page) || 1,
   }
 })
-const analyteId = computed(() => Number(filters.value.sort.split(ANALYTE_SORT)[1]) || null)
+const analyteId = computed(() => analyteOf(filters.value.sort))
 
-/** 條件改變時從第一頁開始；和預設一樣的不放進網址 */
+/** 條件改變時從第一頁開始，打好還沒按搜尋的關鍵字一起帶上；和預設一樣的不放進網址 */
 function go(changes) {
-  const next = { ...filters.value, page: 1, ...changes }
+  const next = { ...filters.value, ...(changes.page ? {} : { keyword: input.value.trim(), page: 1 }), ...changes }
   const changed = (key) => (next[key] === DEFAULTS[key] ? undefined : next[key])
   router.push({ query: { q: changed('keyword'), categoryId: changed('categoryId'), sort: changed('sort'), size: changed('pageSize'), page: changed('page') } })
 }

@@ -54,7 +54,10 @@ namespace tHerdBackend.Services.USER
 			var existing = await _users.FindByEmailAsync(dto.Email!.Trim());
 			if (existing != null)
 			{
-				await SendAlreadyRegisteredAsync(existing);
+				// 新帳號要算一次密碼雜湊，這裡也算一次，才不能從回應快慢試出信箱有沒有註冊過
+				_users.PasswordHasher.HashPassword(existing, dto.Password!);
+				if (existing.IsActive) await SendAlreadyRegisteredAsync(existing);
+				else SendDisabled(existing);
 				return;
 			}
 
@@ -154,8 +157,8 @@ namespace tHerdBackend.Services.USER
 
 		public async Task ResendConfirmAsync(string? email)
 		{
-			var user = await FindActiveAsync(email);
-			if (user is { EmailConfirmed: false }) await SendConfirmAsync(user);
+			var user = await FindAsync(email);
+			if (user is { IsActive: true, EmailConfirmed: false }) await SendConfirmAsync(user);
 		}
 
 		private async Task SendConfirmAsync(ApplicationUser user)
@@ -170,17 +173,22 @@ namespace tHerdBackend.Services.USER
 
 		public async Task ForgotPasswordAsync(string? email)
 		{
-			var user = await FindActiveAsync(email);
-			if (user != null) await SendResetAsync(user, "重設 tHerd 帳號的密碼", "我們收到重設密碼的申請，請按下面的連結設定新密碼。連結一天內有效，用過一次就失效。");
+			var user = await FindAsync(email);
+			if (user is { IsActive: false }) SendDisabled(user);
+			else if (user != null) await SendResetAsync(user, "重設 tHerd 帳號的密碼", "我們收到重設密碼的申請，請按下面的連結設定新密碼。連結一天內有效，用過一次就失效。");
 		}
 
 		private Task SendAlreadyRegisteredAsync(ApplicationUser user)
 			=> SendResetAsync(user, "您已經有 tHerd 帳號", "剛才有人用這個信箱註冊，但您已經有帳號了，可以直接登入。如果忘記密碼，請按下面的連結設定新密碼。");
 
 		private async Task SendResetAsync(ApplicationUser user, string subject, string message)
+			=> _mailer.Send(user, subject, message, Link("/user/reset-password", user, await _users.GeneratePasswordResetTokenAsync(user)), "設定新密碼");
+
+		// 只有收得到信的本人會知道，不會透露信箱有沒有註冊
+		private void SendDisabled(ApplicationUser user)
 		{
-			if (!user.IsActive) return;
-			_mailer.Send(user, subject, message, Link("/user/reset-password", user, await _users.GeneratePasswordResetTokenAsync(user)), "設定新密碼");
+			if (UserProfileRules.IsDeletedEmail(user.Email)) return;
+			_mailer.Send(user, "您的 tHerd 帳號已經停用", "這個帳號已經停用，不能登入，也不能重設密碼。有疑問請填客服表單。", _site.Url("/cs/ticket"), "填寫客服表單");
 		}
 
 		/// <summary>用信件連結設定新密碼；其他裝置都要重新登入</summary>
@@ -188,24 +196,27 @@ namespace tHerdBackend.Services.USER
 		{
 			await CheckPasswordRulesAsync(dto.NewPassword);
 			var user = await FindByLinkAsync(dto);
-			if (user is not { IsActive: true } || !(await _users.ResetPasswordByLinkAsync(user, Decode(dto.Token), dto.NewPassword!)).Succeeded)
-				throw new UserFacingException("連結已經失效或用過了，請重新申請");
+			await _app.InTransactionAsync(async () =>
+			{
+				if (user is not { IsActive: true } || !(await _users.ResetPasswordByLinkAsync(user, Decode(dto.Token), dto.NewPassword!)).Succeeded)
+					throw new UserFacingException("連結已經失效或用過了，請重新申請");
 
-			// 收得到信就證明信箱是本人的
-			user.EmailConfirmed = true;
-			user.LockoutEnd = null;
-			user.AccessFailedCount = 0;
-			AccountEditor.Ensure(await _users.UpdateAsync(user));
-			await _refreshTokens.RevokeAllForUserAsync(user.Id, "password reset by email link");
+				// 收得到信就證明信箱是本人的
+				user.EmailConfirmed = true;
+				user.LockoutEnd = null;
+				user.AccessFailedCount = 0;
+				AccountEditor.Ensure(await _users.UpdateAsync(user));
+				await _refreshTokens.RevokeAllForUserAsync(user.Id, "password reset by email link");
+				return true;
+			});
 		}
 
 		#endregion
 
-		private async Task<ApplicationUser?> FindActiveAsync(string? email)
+		private async Task<ApplicationUser?> FindAsync(string? email)
 		{
 			if (UserProfileRules.CheckEmail(email) is { } error) throw new UserFacingException(error);
-			var user = await _users.FindByEmailAsync(email!.Trim());
-			return user is { IsActive: true } ? user : null;
+			return await _users.FindByEmailAsync(email!.Trim());
 		}
 
 		private async Task<ApplicationUser?> FindByLinkAsync(MailLinkDto link)

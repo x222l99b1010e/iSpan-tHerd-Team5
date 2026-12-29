@@ -18,13 +18,17 @@ namespace tHerdBackend.Core.DTOs.CS
 	/// <summary>表單送出的結果。圖片沒有存成時工單照樣成立，AttachmentFailed 會是 true</summary>
 	public sealed record TicketCreatedDto(int TicketId, bool AttachmentFailed);
 
-	public sealed record TicketSummaryDto(int TicketId, string Subject, string CategoryName, string Status, DateTime CreatedDate, string? LastMessage, bool IsLastFromStaff);
+	/// <summary>StatusCode 是 TicketCodes 的狀態代碼，畫面用它決定顏色；Status 是顯示的文字</summary>
+	public sealed record TicketSummaryDto(int TicketId, string Subject, string CategoryName, int StatusCode, string Status, DateTime CreatedDate, string? LastMessage, bool IsLastFromStaff);
 
 	public class TicketViewDto
 	{
 		public int TicketId { get; set; }
 		public string Subject { get; set; } = "";
 		public string CategoryName { get; set; } = "";
+
+		/// <summary>TicketCodes 的狀態代碼，畫面用它決定顏色</summary>
+		public int StatusCode { get; set; }
 		public string Status { get; set; } = "";
 		public DateTime CreatedDate { get; set; }
 		public string? ImageUrl { get; set; }

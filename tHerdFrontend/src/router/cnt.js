@@ -34,13 +34,13 @@ export default [
         path: 'nutrition',
         name: 'cnt-nutrition',
         component: () => import('@/pages/modules/cnt/NutritionList.vue'),
-        meta: { title: '營養資料庫' },
+        meta: { title: '單項食材分析' },
       },
       {
         path: 'nutrition/compare',
         name: 'cnt-nutrition-compare',
         component: () => import('@/pages/modules/cnt/NutritionCompare.vue'),
-        meta: { title: '營養比較', keepScroll: true }, // 按下比較後由頁面自己捲到結果
+        meta: { title: '多項食材比較', keepScroll: true }, // 按下比較後由頁面自己捲到結果
       },
       {
         path: 'nutrition/:id(\\d+)',

@@ -124,7 +124,7 @@
             })
             .then(function (result) {
                 if (current !== picker.request) return [];
-                picker.page = result.pageIndex;
+                picker.page = result.page;
                 picker.pageCount = Math.max(1, Math.ceil(result.total / result.pageSize));
                 part('picker', 'page').textContent = '第 ' + picker.page + '／' + picker.pageCount + ' 頁，共 ' + result.total + ' 張';
                 if (result.items.length) grid.replaceChildren.apply(grid, result.items.map(pickerTile));

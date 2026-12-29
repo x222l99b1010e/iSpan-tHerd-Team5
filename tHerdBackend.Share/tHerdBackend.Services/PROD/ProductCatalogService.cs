@@ -43,6 +43,7 @@ namespace tHerdBackend.Services.PROD
 			if (query.MinPrice < 0 || query.MaxPrice < 0) return "價格不能小於 0";
 			if (query.MinPrice > query.MaxPrice) return "最低價不能高於最高價";
 			if (!ProductSearchSql.CanSortBy(query.SortBy)) return "不支援這種排序";
+			if (query.Rating?.Any(star => star is < 1 or > 5) == true) return "星等只能是 1～5";
 			if (query.ProductIds?.Count > MaxPageSize) return $"商品最多指定 {MaxPageSize} 個";
 			if (query.BrandIds?.Count > MaxBrands) return $"品牌最多選 {MaxBrands} 個";
 			if (query.AttributeFilters?.Count > MaxAttributes) return $"屬性最多選 {MaxAttributes} 項";

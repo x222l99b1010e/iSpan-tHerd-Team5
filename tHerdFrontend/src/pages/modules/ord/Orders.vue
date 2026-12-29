@@ -1,7 +1,5 @@
 <template>
-  <div class="container my-5">
-    <h1 class="text-center page-title mb-4">我的訂單</h1>
-
+  <AccountLayout title="我的訂單">
     <ul class="nav nav-tabs justify-content-center mb-4">
       <li class="nav-item">
         <button type="button" class="nav-link fs-5 px-4" :class="{ active: tab === 'orders' }" @click="tab = 'orders'">
@@ -22,7 +20,7 @@
         <button type="button" class="btn btn-sm btn-primary ms-2" @click="reload">再試一次</button>
       </div>
       <div v-else-if="loading && !paged.items.length" class="text-center py-5">
-        <div class="spinner-border main-color-green-text" role="status"><span class="visually-hidden">載入中</span></div>
+        <LoadingSpinner />
       </div>
       <div v-else-if="!paged.items.length" class="alert alert-info text-center fs-5">
         <i class="bi bi-info-circle me-2"></i>目前沒有訂單
@@ -30,7 +28,7 @@
 
       <div v-else class="row g-4" data-paged-list>
         <div v-for="order in paged.items" :key="order.orderId" class="col-12">
-          <div class="card panel-link order-card">
+          <div class="card order-card">
             <div class="card-body p-4">
               <div class="row align-items-center g-3">
                 <div class="col-md-7">
@@ -48,7 +46,7 @@
                 </div>
 
                 <div class="col-md-5 d-flex flex-column gap-2">
-                  <button v-if="order.canPay" type="button" class="btn amber-btn fs-5" :disabled="payingOrderNo !== null || cancellingId !== null || payment.isChecking(order)" @click="pay(order)">
+                  <button v-if="order.canPay" type="button" class="btn btn-amber fs-5" :disabled="payingOrderNo !== null || cancellingId !== null || payment.isChecking(order)" @click="pay(order)">
                     <span v-if="payingOrderNo === order.orderNo || payment.isChecking(order)" class="spinner-border spinner-border-sm me-2"></span>
                     <i v-else class="bi bi-credit-card me-2"></i>{{ payment.isChecking(order) ? '正在確認付款…' : '去付款' }}
                   </button>
@@ -62,7 +60,7 @@
                     <span v-if="cancellingId === order.orderId" class="spinner-border spinner-border-sm me-2"></span>
                     <i v-else class="bi bi-x-circle me-2"></i>{{ cancellingId === order.orderId ? '取消中…' : '取消訂單' }}
                   </button>
-                  <button v-if="order.canReturn" type="button" class="btn amber-btn fs-5" @click="returnModal.open(order.orderId)">
+                  <button v-if="order.canReturn" type="button" class="btn btn-amber fs-5" @click="returnModal.open(order.orderId)">
                     <i class="bi bi-arrow-return-left me-2"></i>申請退換貨
                   </button>
                   <button v-if="order.hasReturns" type="button" class="btn btn-outline-primary fs-5" @click="showReturns(order)">
@@ -88,17 +86,19 @@
 
     <OrderDetailModal ref="detailModal" />
     <ReturnFormModal ref="returnModal" @created="reload" />
-  </div>
+  </AccountLayout>
 </template>
 
 <script setup>
 import { ref } from 'vue'
+import AccountLayout from '@/components/account/AccountLayout.vue'
 import { http, errorText as messageOf } from '@/api/http'
 import PagerBar from '@/components/ui/PagerBar.vue'
 import OrderDetailModal from '@/components/modules/ord/OrderDetailModal.vue'
 import OrderStatusTag from '@/components/modules/ord/OrderStatusTag.vue'
 import ReturnFormModal from '@/components/modules/ord/ReturnFormModal.vue'
 import ReturnList from '@/components/modules/ord/ReturnList.vue'
+import LoadingSpinner from '@/components/ui/LoadingSpinner.vue'
 import { usePaymentResult } from '@/composables/modules/ord/usePaymentResult'
 import { usePageRestored } from '@/composables/usePageRestored'
 import { useRoutedList } from '@/composables/useRoutedList'
@@ -169,17 +169,6 @@ async function cancel(order) {
 </script>
 
 <style scoped>
-.amber-btn {
-  background-color: rgb(255, 193, 7);
-  color: #000;
-  font-weight: 600;
-  transition: all 0.3s;
-}
-.amber-btn:hover:not(:disabled) {
-  background-color: rgb(255, 171, 0);
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(255, 193, 7, 0.4);
-}
 .deadline {
   color: #856404;
 }

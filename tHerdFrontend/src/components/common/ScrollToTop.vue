@@ -37,7 +37,7 @@ onUnmounted(() => window.removeEventListener('scroll', update))
 .scroll-to-top:hover {
   background: var(--main-color);
 }
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
   .scroll-to-top {
     right: 15px;
     bottom: 15px;

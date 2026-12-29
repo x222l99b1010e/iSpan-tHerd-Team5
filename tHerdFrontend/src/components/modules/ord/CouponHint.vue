@@ -29,6 +29,7 @@
       :value="subtotal"
       :max="offer.threshold"
       :color="kind === 'better' ? 'orange' : 'teal'"
+      label="離這張優惠券門檻的進度"
     />
     <button
       v-else
@@ -158,7 +159,7 @@ const icon = computed(
     animation: none;
   }
 }
-@media (max-width: 576px) {
+@media (max-width: 575.98px) {
   .coupon-hint {
     font-size: 0.9rem;
     padding: 12px;

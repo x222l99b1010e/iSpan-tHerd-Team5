@@ -1,4 +1,5 @@
-const DEFAULT = [0, 112, 131]
+import { MAIN_RGB } from '@/constants/colors'
+
 /** 圖片先縮小再數顏色，夠看出主色又不會慢 */
 const SAMPLE_SIZE = 64
 const luma = ([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b
@@ -31,16 +32,16 @@ function mostCommonColor(pixels) {
 
 /** 從橫幅圖片取出現最多的顏色當主色；沒有圖片或讀不到時用網站的主色 */
 export async function brandColor(imageUrl) {
-  if (!imageUrl) return DEFAULT
+  if (!imageUrl) return MAIN_RGB
   try {
     const image = await loadImage(imageUrl)
     const canvas = document.createElement('canvas')
     canvas.width = canvas.height = SAMPLE_SIZE
     const context = canvas.getContext('2d')
     context.drawImage(image, 0, 0, SAMPLE_SIZE, SAMPLE_SIZE)
-    return mostCommonColor(context.getImageData(0, 0, SAMPLE_SIZE, SAMPLE_SIZE).data) ?? DEFAULT
+    return mostCommonColor(context.getImageData(0, 0, SAMPLE_SIZE, SAMPLE_SIZE).data) ?? MAIN_RGB
   } catch {
-    return DEFAULT
+    return MAIN_RGB
   }
 }
 

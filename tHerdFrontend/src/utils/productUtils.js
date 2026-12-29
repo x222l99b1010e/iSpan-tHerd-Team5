@@ -1,7 +1,7 @@
-/** formatPrice(1280) 是「NT$ 1,280」 */
-export function formatPrice(price, currency = 'NT$') {
+/** formatPrice(1280) 是「NT$1,280」，和後端的訊息、信件同一種寫法 */
+export function formatPrice(price) {
   if (price === null || price === undefined) return ''
-  return `${currency} ${price.toLocaleString()}`
+  return `NT$${price.toLocaleString()}`
 }
 
 /** 比原價便宜幾 %，沒有便宜時是 0 */

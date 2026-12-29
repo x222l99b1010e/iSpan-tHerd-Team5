@@ -45,6 +45,9 @@ namespace tHerdBackend.Core.DTOs.MKT
 
 		/// <summary>實際的到期時間：活動結束，或領取後的有效時數到了，先到的算</summary>
 		public DateTime? ExpireDate { get; set; }
+
+		/// <summary>還沒到期，但是券被停用了</summary>
+		public bool IsDisabled { get; set; }
 	}
 
 	/// <summary>券夾的分類</summary>

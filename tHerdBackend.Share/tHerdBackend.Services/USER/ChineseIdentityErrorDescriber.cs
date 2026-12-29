@@ -23,16 +23,16 @@ namespace tHerdBackend.Services.USER
 			Error(nameof(InvalidToken), "連結無效或已過期，請重新申請。");
 
 		public override IdentityError InvalidUserName(string? userName) =>
-			Error(nameof(InvalidUserName), $"帳號「{userName}」格式不正確。");
+			Error(nameof(InvalidUserName), "電子郵件有不能使用的字元。");
 
 		public override IdentityError InvalidEmail(string? email) =>
-			Error(nameof(InvalidEmail), $"Email「{email}」格式不正確。");
+			Error(nameof(InvalidEmail), $"電子郵件「{email}」格式不正確。");
 
 		public override IdentityError DuplicateUserName(string userName) =>
-			Error(nameof(DuplicateUserName), $"帳號「{userName}」已經有人使用。");
+			Error(nameof(DuplicateUserName), $"電子郵件「{userName}」已經有人使用。");
 
 		public override IdentityError DuplicateEmail(string email) =>
-			Error(nameof(DuplicateEmail), $"Email「{email}」已經有人使用。");
+			Error(nameof(DuplicateEmail), $"電子郵件「{email}」已經有人使用。");
 
 		public override IdentityError InvalidRoleName(string? role) =>
 			Error(nameof(InvalidRoleName), $"角色名稱「{role}」不正確。");
