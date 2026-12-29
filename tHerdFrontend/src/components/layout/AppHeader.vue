@@ -23,8 +23,8 @@
               <li><button type="button" class="dropdown-item" @click="signOut">登出</button></li>
             </template>
             <template v-else>
-              <li><router-link class="dropdown-item" :to="{ name: 'userlogin', query: { redirect: route.fullPath } }">登入</router-link></li>
-              <li><router-link class="dropdown-item" :to="{ name: 'userregister' }">註冊</router-link></li>
+              <li><router-link class="dropdown-item" :to="signInLinks.signIn.value">登入</router-link></li>
+              <li><router-link class="dropdown-item" :to="signInLinks.register.value">註冊</router-link></li>
             </template>
           </ul>
         </div>
@@ -45,6 +45,7 @@
 import { ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useCartStore } from '@/composables/modules/prod/cartStore'
+import { useSignInLinks } from '@/composables/useSignInLinks'
 import { useSignOut } from '@/composables/useSignOut'
 import { useAuthStore } from '@/stores/auth'
 
@@ -52,6 +53,7 @@ const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const cart = useCartStore()
+const signInLinks = useSignInLinks()
 const signOut = useSignOut()
 
 // 登入、登出後換成另一個人的購物車

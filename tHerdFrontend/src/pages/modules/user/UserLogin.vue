@@ -66,7 +66,7 @@
         <button class="btn btn-primary" :disabled="busy || !email || !password || !recaptchaToken">
           <span class="main-color-white-text">{{ busy ? '登入中…' : '登入' }}</span>
         </button>
-        <router-link class="text-center py-2" :to="{ name: 'userforgot', query: email ? { email } : {} }">忘記密碼？</router-link>
+        <router-link class="text-center py-2" :to="{ ...forgot, query: { ...forgot.query, email: email || undefined } }">忘記密碼？</router-link>
       </div>
 
       <div class="separator text-muted my-3"><span>或</span></div>
@@ -76,7 +76,7 @@
       </button>
 
       <p class="text-center mt-3 mb-0">
-        還沒有帳號？<router-link :to="{ name: 'userregister' }">註冊</router-link>
+        還沒有帳號？<router-link :to="register">註冊</router-link>
       </p>
       <p class="small text-muted mt-3 mb-0">
         繼續操作代表您已經閱讀並同意我們的
@@ -95,6 +95,7 @@ import RecaptchaBox from '@/components/modules/user/RecaptchaBox.vue'
 import TwoFactorForm from '@/components/modules/user/TwoFactorForm.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useMailRequest } from '@/composables/useMailRequest'
+import { useSignInLinks } from '@/composables/useSignInLinks'
 import { http, errorText } from '@/api/http'
 import { devAccounts } from '@/utils/devData'
 import { startGoogleSignIn } from '@/utils/googleSignIn'
@@ -103,6 +104,7 @@ import { safePath } from '@/utils/safeLink'
 const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
+const { forgot, register } = useSignInLinks()
 
 const email = ref(typeof route.query.email === 'string' ? route.query.email : '')
 const password = ref('')

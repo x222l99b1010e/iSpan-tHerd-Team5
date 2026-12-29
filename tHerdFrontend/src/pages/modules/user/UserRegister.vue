@@ -3,7 +3,7 @@
     <h1 class="h2 page-title mb-1">建立帳戶</h1>
     <p class="text-muted mb-4">
       輕鬆管理訂單、快速結帳、取得專屬優惠。已經有帳戶了嗎？
-      <router-link :to="{ name: 'userlogin' }">前往登入</router-link>
+      <router-link :to="signIn">前往登入</router-link>
     </p>
 
     <div class="row g-4">
@@ -157,6 +157,7 @@ import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import PasswordHints from '@/components/modules/user/PasswordHints.vue'
 import { useMailRequest } from '@/composables/useMailRequest'
+import { useSignInLinks } from '@/composables/useSignInLinks'
 import { http, errorText } from '@/api/http'
 import { devRegistration } from '@/utils/devData'
 import { passwordError } from '@/utils/passwordRules'
@@ -164,6 +165,7 @@ import { passwordError } from '@/utils/passwordRules'
 const GENDERS = ['男', '女', '不透露']
 
 const router = useRouter()
+const { signIn } = useSignInLinks()
 
 const email = ref('')
 const password = ref('')
@@ -239,7 +241,7 @@ function fillTestData() {
   gender.value = gender.value || '男'
 }
 
-const goToSignIn = () => router.replace({ name: 'userlogin', query: { email: email.value } })
+const goToSignIn = () => router.replace({ ...signIn.value, query: { ...signIn.value.query, email: email.value } })
 </script>
 
 <style scoped>

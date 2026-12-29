@@ -7,7 +7,7 @@
 </template>
 
 <script setup>
-import { onMounted, onUnmounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 
 const token = defineModel({ type: String, default: '' })
 
@@ -68,8 +68,10 @@ onMounted(async () => {
   }
 })
 
-onUnmounted(() => {
+// 驗證結果只能用一次，離開時清掉，回來時才不會拿舊的送出
+onBeforeUnmount(() => {
   isUnmounted = true
+  token.value = ''
 })
 
 defineExpose({ reset })
