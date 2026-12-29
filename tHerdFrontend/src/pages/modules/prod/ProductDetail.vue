@@ -28,6 +28,7 @@
                 <ProductPurchaseCard
                   :key="sku?.skuId"
                   :sku="sku"
+                  :brand-rate="product.brandDiscountRate"
                   :reactions="reactions"
                   :busy="busy"
                   :adding="adding"

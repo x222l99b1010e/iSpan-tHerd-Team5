@@ -10,6 +10,7 @@
             <span v-if="percent" class="badge bg-danger">省 {{ percent }}%</span>
           </div>
           <div v-if="percent" class="text-muted text-decoration-line-through number">{{ formatPrice(sku.listPrice) }}</div>
+          <BrandPriceNote class="mt-1" :rate="brandRate" :price="sku.discountedPrice" />
         </template>
         <span v-else class="fw-bold text-muted">暫停販售</span>
       </div>
@@ -40,6 +41,7 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue'
+import BrandPriceNote from '@/components/modules/prod/common/BrandPriceNote.vue'
 import QuantityInput from '@/components/ui/QuantityInput.vue'
 import { MAX_QTY_PER_ITEM } from '@/constants/cart'
 import { discountPercent, formatPrice } from '@/utils/productUtils'
@@ -47,6 +49,8 @@ import { discountPercent, formatPrice } from '@/utils/productUtils'
 const props = defineProps({
   /** 沒有能賣的規格時是 null */
   sku: { type: Object, default: null },
+  /** 進行中的品牌折扣，沒有是 null */
+  brandRate: { type: Number, default: null },
   /** 還沒讀到時是 null，不顯示數字 */
   reactions: { type: Object, default: null },
   busy: { type: Boolean, default: false },

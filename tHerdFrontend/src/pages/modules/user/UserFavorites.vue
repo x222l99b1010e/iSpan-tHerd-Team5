@@ -28,8 +28,9 @@
             {{ formatDate(item.favoritedDate) }} 收藏
             <span v-if="item.badgeName && item.isPublished" class="badge text-bg-success ms-2">{{ item.badgeName }}</span>
           </div>
+          <BrandPriceNote v-if="item.isPublished" :rate="item.brandDiscountRate" :price="item.discountedPrice" />
         </div>
-        <div class="text-end">
+        <div class="text-end text-nowrap">
           <strong v-if="item.isPublished" class="d-block mb-1">{{ formatPrice(item.billingPrice) }}</strong>
           <span v-if="!item.isPublished || item.isSoldOut" class="badge text-bg-secondary d-block mb-2">{{ item.isPublished ? '已售完' : '已下架' }}</span>
           <button type="button" class="btn btn-sm btn-outline-danger" :disabled="removing === item.productId" @click="remove(item)">移除</button>
@@ -46,6 +47,7 @@ import { useRoute } from 'vue-router'
 import { errorText as messageOf } from '@/api/http'
 import { setFavorite } from '@/api/modules/prod/products'
 import AccountLayout from '@/components/account/AccountLayout.vue'
+import BrandPriceNote from '@/components/modules/prod/common/BrandPriceNote.vue'
 import PagerBar from '@/components/ui/PagerBar.vue'
 import { useRoutedList } from '@/composables/useRoutedList'
 import { formatDate } from '@/utils/dateFormat'

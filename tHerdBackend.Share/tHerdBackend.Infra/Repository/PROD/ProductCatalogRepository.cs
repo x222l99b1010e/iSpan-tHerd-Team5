@@ -36,7 +36,7 @@ namespace tHerdBackend.Infra.Repository.PROD
 				using var multi = await conn.QueryMultipleAsync(new CommandDefinition(sql.Build(), sql.Parameters, tx, cancellationToken: ct));
 				var items = (await multi.ReadAsync<ProductCardDto>()).ToList();
 				var total = await multi.ReadSingleAsync<int>();
-				await FillAvailabilityAsync(items, ct);
+				await FillSaleInfoAsync(items, ct);
 				return (items, total);
 			}
 			finally
@@ -45,8 +45,8 @@ namespace tHerdBackend.Infra.Repository.PROD
 			}
 		}
 
-		/// <summary>主規格不能買時拿掉，卡片就不會直接加入購物車；每個規格都不能買才算售完</summary>
-		private async Task FillAvailabilityAsync(List<ProductCardDto> cards, CancellationToken ct)
+		/// <summary>能不能買與品牌折扣。主規格不能買時拿掉，卡片就不會直接加入購物車；每個規格都不能買才算售完</summary>
+		private async Task FillSaleInfoAsync(List<ProductCardDto> cards, CancellationToken ct)
 		{
 			var productIds = cards.ConvertAll(c => c.ProductId);
 			var skus = await _db.ProdProductSkus.AsNoTracking()
@@ -54,10 +54,13 @@ namespace tHerdBackend.Infra.Repository.PROD
 				.SelectSaleInfo(TaiwanTime.Now)
 				.ToListAsync(ct);
 			var buyable = skus.Where(s => s.WhyNot(1) == null).ToLookup(s => s.ProductId, s => s.SkuId);
+			var brandRates = skus.ToLookup(s => s.ProductId, s => s.BrandRate);
 			foreach (var card in cards)
 			{
 				card.IsSoldOut = !buyable.Contains(card.ProductId);
 				if (!buyable[card.ProductId].Contains(card.MainSkuId)) card.MainSkuId = 0;
+				card.BrandDiscountRate = brandRates[card.ProductId].FirstOrDefault();
+				card.DiscountedPrice = BrandPricing.DiscountedPrice(card.BillingPrice, card.BrandDiscountRate);
 			}
 		}
 
@@ -140,6 +143,7 @@ namespace tHerdBackend.Infra.Repository.PROD
 				OptionName = specs[s.SkuId],
 				BillingPrice = s.Price,
 				ListPrice = s.ListPrice,
+				DiscountedPrice = BrandPricing.DiscountedPrice(s.Price, s.BrandRate),
 				StockQty = Math.Max(0, s.SellableQty)
 			}).ToList();
 		}

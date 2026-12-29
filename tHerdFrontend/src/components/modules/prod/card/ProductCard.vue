@@ -25,6 +25,7 @@
         <span v-if="product.listPrice > product.billingPrice" class="original-price">{{ formatPrice(product.listPrice) }}</span>
       </div>
 
+      <BrandPriceNote :rate="product.brandDiscountRate" :price="product.discountedPrice" />
       <div v-if="!compact" class="d-flex gap-3 mt-1 text-muted small number">
         <span :aria-label="`${product.favoriteCount} 人收藏`"><i class="bi bi-heart-fill text-danger me-1"></i>{{ product.favoriteCount }}</span>
         <span :aria-label="`${product.likeCount} 人按讚`"><i class="bi bi-hand-thumbs-up-fill text-primary me-1"></i>{{ product.likeCount }}</span>
@@ -36,6 +37,7 @@
 <script setup>
 import { computed } from 'vue'
 import ProductBadge from '@/components/modules/prod/card/ProductBadge.vue'
+import BrandPriceNote from '@/components/modules/prod/common/BrandPriceNote.vue'
 import StarRating from '@/components/modules/prod/common/StarRating.vue'
 import { useAddToCart } from '@/composables/modules/prod/useAddToCart'
 import { formatPrice, productImage, useDefaultImage } from '@/utils/productUtils'
