@@ -1572,8 +1572,6 @@ public partial class tHerdDBContext : DbContext
 
             entity.ToTable("MKT_GameRecord", tb => tb.HasComment("活動遊戲紀錄"));
 
-            entity.HasIndex(e => new { e.UserNumberId, e.PlayedDate }, "IX_MKT_GameRecord_UserNumberId_PlayedDate");
-
             entity.HasIndex(e => new { e.UserNumberId, e.PlayedDate }, "UQ_MKT_GameRecord_UserNumber_PlayedDate").IsUnique();
 
             entity.Property(e => e.GameRecordId).HasComment("主鍵，自動遞增 ID");
