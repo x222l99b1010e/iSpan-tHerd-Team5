@@ -9,7 +9,7 @@
     </summary>
     <ul class="list-unstyled px-3 pb-2 mb-0">
       <li v-for="heading in headings" :key="heading.id" :class="{ 'ps-3': heading.level === 3 }">
-        <a :href="`#${heading.id}`" :class="{ active: heading === current }" :aria-current="heading === current ? 'location' : undefined" @click.prevent="jump(heading)">{{ heading.text }}</a>
+        <a :href="`#${heading.id}`" :class="{ active: heading.id === current?.id }" :aria-current="heading.id === current?.id ? 'location' : undefined" @click.prevent="jump(heading)">{{ heading.text }}</a>
       </li>
     </ul>
   </details>

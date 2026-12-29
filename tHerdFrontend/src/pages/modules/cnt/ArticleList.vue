@@ -24,8 +24,12 @@
         :aria-pressed="tab.id === categoryId"
         @click="go({ categoryId: tab.id })"
       >
-        {{ tab.name }} ({{ tab.articleCount }})
+        {{ tab.name }}<template v-if="tab.articleCount !== null"> ({{ tab.articleCount }})</template>
       </button>
+      <span v-if="failed" class="d-flex align-items-center gap-2 text-danger">
+        分類讀取失敗
+        <button type="button" class="btn btn-sm btn-primary" @click="loadCategories">再試一次</button>
+      </span>
     </div>
 
     <div data-paged-list>
@@ -58,7 +62,7 @@ const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 
-const { categories, total } = useArticleCategories()
+const { categories, total, failed, load: loadCategories } = useArticleCategories()
 const tabs = computed(() => [{ id: null, name: '全部', articleCount: total.value }, ...categories.value])
 
 const categoryId = computed(() => Number(route.query.categoryId) || null)
