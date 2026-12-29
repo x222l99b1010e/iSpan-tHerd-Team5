@@ -12,7 +12,6 @@ using System.Text;
 using tHerdBackend.Composition;
 using tHerdBackend.Core.Abstractions;
 using tHerdBackend.Core.Abstractions.Security;
-using tHerdBackend.Core.DTOs.SUP.Brand;
 using tHerdBackend.Core.DTOs.USER;
 using tHerdBackend.Core.Interfaces.PROD;
 using tHerdBackend.Core.Interfaces.SYS;
@@ -106,9 +105,6 @@ namespace tHerdBackend.SharedApi
 			builder.Services.AddSingleton<ChatPresence>();
 			builder.Services.AddHostedService<ChatRetentionWorker>();
 			builder.Services.AddHostedService<ChatAccountWorker>();
-
-			// === 綠界物流（金流設定在 AddORDModule） ===
-			builder.Services.Configure<ECPayLogisticsConfig>(builder.Configuration.GetSection("ECPay:Logistics"));
 
 			// === Cloudinary ===
 			var cloudinarySection = builder.Configuration.GetSection("CloudinarySettings");

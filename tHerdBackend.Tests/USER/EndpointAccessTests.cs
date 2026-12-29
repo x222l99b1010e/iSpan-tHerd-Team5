@@ -29,14 +29,14 @@ namespace tHerdBackend.Tests.USER
 			"Products/AddToCart", "Products/GetAttributes", "Products/GetBrands", "Products/GetCartCount", "Products/GetCategory",
 			"Products/GetDetail", "Products/GetReactions", "Products/Search",
 			"Brands/GetFeatured", "Brands/GetGroups", "Brands/GetPage", "Brands/GetTopSelling",
-			"Ad/List", "Ad/MailLatest", "Logistics/Get", "Logistics/GetMapForm",
+			"Ad/List", "Ad/MailLatest", "Logistics/Get",
 			// 文章與營養資料
 			"Articles/Find", "Articles/GetCategories", "Articles/Search", "Tags/GetProducts", "Tags/GetTag",
 			"Nutrition/Compare", "Nutrition/Find", "Nutrition/GetAnalytes", "Nutrition/GetCategories", "Nutrition/Search",
 			// 常見問題與客服工單
 			"Faqs/AddFeedback", "Faqs/Ask", "Faqs/GetAll", "Faqs/Search", "Tickets/Create", "Tickets/GetCategories",
 			// 綠界與 LINE Pay 呼叫或導回的網址
-			"ArticlePurchases/Cancel", "ArticlePurchases/Confirm", "Logistics/OnMapReply", "Payment/Notify"
+			"ArticlePurchases/Cancel", "ArticlePurchases/Confirm", "Payment/Notify"
 		];
 
 		/// <summary>後台不用登入就能開的頁面</summary>
