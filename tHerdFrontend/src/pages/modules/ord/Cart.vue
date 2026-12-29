@@ -51,10 +51,10 @@
               <i class="bi bi-x-circle-fill"></i> {{ item.disabledReason }}
             </div>
             <div
-              v-if="item.unitPrice > item.salePrice"
+              v-if="item.listPrice > item.salePrice"
               class="text-muted text-decoration-line-through small"
             >
-              {{ formatPrice(item.unitPrice) }}
+              {{ formatPrice(item.listPrice) }}
             </div>
             <div class="text-danger fw-bold fs-5 mb-0 number">{{ formatPrice(item.salePrice) }}</div>
           </div>

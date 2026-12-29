@@ -60,7 +60,7 @@ namespace tHerdBackend.Services.ORD
 					SkuId = r.SkuId,
 					ProductName = sku.ProductName,
 					SkuName = specs[r.SkuId],
-					UnitPrice = sku.UnitPrice,
+					ListPrice = sku.ListPrice,
 					SalePrice = sku.Price,
 					Quantity = r.Qty,
 					StockQty = sku.SellableQty,
@@ -79,8 +79,8 @@ namespace tHerdBackend.Services.ORD
 			var usable = amount.CouponOffers.Where(o => o.DiscountAmount > amount.Discount).ToList();
 			cart.Amount = new CartAmountDto
 			{
-				// 優惠價比單價高的舊資料，不要顯示成負的優惠
-				ListTotal = cart.Items.Where(i => i.IsValid).Sum(i => Math.Max(i.UnitPrice, i.SalePrice) * i.Quantity),
+				// 售價比原價高的舊資料，不要顯示成負的優惠
+				ListTotal = cart.Items.Where(i => i.IsValid).Sum(i => Math.Max(i.ListPrice, i.SalePrice) * i.Quantity),
 				Subtotal = amount.Subtotal,
 				Discount = amount.Discount,
 				BrandDiscounts = amount.BrandDiscounts,
