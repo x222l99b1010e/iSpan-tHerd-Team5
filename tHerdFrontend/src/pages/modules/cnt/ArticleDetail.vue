@@ -7,7 +7,7 @@
       <router-link v-if="auth.isAuthenticated" :to="{ name: 'cnt-my-articles' }" class="btn btn-sm btn-primary">我買過的文章 →</router-link>
       <div v-if="article && !article.isArchived" class="d-flex align-items-center gap-2 ms-auto">
         <span class="text-muted small d-none d-sm-inline">分享：</span>
-        <ShareLinks :path="router.resolve({ name: 'cnt-article-detail', params: { id } }).href" />
+        <ShareLinks class="share-row" :path="router.resolve({ name: 'cnt-article-detail', params: { id } }).href" />
       </div>
     </div>
 
@@ -126,6 +126,11 @@ function hideBrokenImage({ target }) {
 <style scoped>
 .article-page {
   max-width: 960px;
+}
+@media (max-width: 575.98px) {
+  .share-row {
+    --share-columns: 5;
+  }
 }
 .article-content {
   line-height: 1.85;

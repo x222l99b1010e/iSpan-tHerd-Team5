@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.45" stop-color="#f1f5f7"/>
+      <stop offset="1" stop-color="#d3dde1"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="1.6" stdDeviation="1.8" flood-color="#33474d" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+  <path fill="url(#tile)" d="M0 23.25C0 9.5 9.5 0 23.25 0H76.75C90.5 0 100 9.5 100 23.25V76.75C100 90.5 90.5 100 76.75 100H23.25C9.5 100 0 90.5 0 76.75Z"/>
+  <g transform="translate(-22.96 -7) scale(0.76)" filter="url(#shadow)">
+    <path fill="#4285f4" d="M58 108h14V74L52 59v43c0 3.32 2.69 6 6 6"/>
+    <path fill="#34a853" d="M120 108h14c3.32 0 6-2.69 6-6V59l-20 15"/>
+    <path fill="#fbbc04" d="M120 48v26l20-15v-8c0-7.42-8.47-11.65-14.4-7.2"/>
+    <path fill="#ea4335" d="M72 74V48l24 18 24-18v26L96 92"/>
+    <path fill="#c5221f" d="M52 51v8l20 15V48l-5.6-4.2c-5.94-4.45-14.4-.22-14.4 7.2"/>
+  </g>
+</svg>

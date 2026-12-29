@@ -13,9 +13,7 @@
     </section>
 
     <section class="py-5">
-      <SectionHeading title="最新健康文章">
-        <router-link :to="{ name: 'cnt-articles' }" class="btn btn-sm btn-outline-primary">查看全部</router-link>
-      </SectionHeading>
+      <SectionHeading title="最新健康文章" :more-to="{ name: 'cnt-articles' }" />
       <p v-if="errorMessage" class="text-center py-5">
         <span class="text-danger d-block mb-3">{{ errorMessage }}</span>
         <button type="button" class="btn btn-primary" @click="load">重新載入</button>
