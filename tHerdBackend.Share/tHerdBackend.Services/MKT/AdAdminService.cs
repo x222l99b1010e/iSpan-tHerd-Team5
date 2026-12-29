@@ -35,8 +35,7 @@ namespace tHerdBackend.Services.MKT
 				EndDate = a.EndDate,
 				Type = a.AdType,
 				ImageUrl = a.Img.FileUrl,
-				// 只有輪播有按鈕，其他種類存的連結前台不會用
-				Link = a.AdType != AdTypes.Carousel || a.ButtonLink == NoLink ? null : a.ButtonLink
+				Link = a.ButtonLink == NoLink ? null : a.ButtonLink
 			});
 
 		public async Task<(int Total, int Filtered, List<AdRowDto> Rows, Dictionary<string, int> Counts)> GetListAsync(MktFilter filter, ListQuery list, CancellationToken ct = default)
@@ -121,11 +120,8 @@ namespace tHerdBackend.Services.MKT
 				ad.Title = form.Title.Trim();
 				if (AdTypes.HasImage(ad.AdType)) ad.ImgId = form.ImgId;
 				if (ad.AdType != AdTypes.Popup) ad.Content = string.IsNullOrWhiteSpace(form.Content) ? null : form.Content.Trim();
-				if (ad.AdType == AdTypes.Carousel)
-				{
-					ad.ButtonText = form.ButtonText!.Trim();
-					ad.ButtonLink = string.IsNullOrWhiteSpace(form.ButtonLink) ? NoLink : form.ButtonLink.Trim();
-				}
+				if (ad.AdType == AdTypes.Carousel) ad.ButtonText = form.ButtonText!.Trim();
+				ad.ButtonLink = string.IsNullOrWhiteSpace(form.ButtonLink) ? NoLink : form.ButtonLink.Trim();
 				ad.StartDate = form.StartDate!.Value.Date;
 				ad.EndDate = form.EndDate?.Date;
 				ad.IsActive = form.IsActive;
@@ -140,12 +136,10 @@ namespace tHerdBackend.Services.MKT
 			if (original == null && !AdTypes.All.Any(t => t.Value == form.AdType)) errors.Add(new FieldError(nameof(form.AdType), "請選擇廣告種類"));
 			if (form.EndDate < form.StartDate) errors.Add(new FieldError(nameof(form.EndDate), "結束日期不能早於開始日期"));
 
-			if (form.AdType == AdTypes.Carousel)
-			{
-				if (string.IsNullOrWhiteSpace(form.ButtonText)) errors.Add(new FieldError(nameof(form.ButtonText), "請填按鈕文字，前台一定會顯示按鈕"));
-				if (!string.IsNullOrWhiteSpace(form.ButtonLink) && !SafeLink.IsAllowed(form.ButtonLink.Trim()))
-					errors.Add(new FieldError(nameof(form.ButtonLink), "請填站內路徑（例如 /products）或 http://、https:// 開頭的網址"));
-			}
+			if (form.AdType == AdTypes.Carousel && string.IsNullOrWhiteSpace(form.ButtonText))
+				errors.Add(new FieldError(nameof(form.ButtonText), "請填按鈕文字，前台一定會顯示按鈕"));
+			if (!string.IsNullOrWhiteSpace(form.ButtonLink) && !SafeLink.IsAllowed(form.ButtonLink.Trim()))
+				errors.Add(new FieldError(nameof(form.ButtonLink), "請填站內路徑（例如 /prod/products/search）或 http://、https:// 開頭的網址"));
 
 			if (AdTypes.HasImage(form.AdType) && (form.ImgId == null || form.ImgId != original?.ImgId))
 			{
