@@ -24,6 +24,7 @@
 
 <script setup>
 import { computed } from 'vue'
+import { MAIN_COLOR } from '@/constants/colors'
 import { couponDiscount } from '@/utils/coupon'
 import { formatDateTime } from '@/utils/dateFormat'
 import { RANK_COLORS } from '@/utils/memberRank'
@@ -58,7 +59,7 @@ const COLORS = [
 const DIMMED = { back: '#5c696c', text: 'white' }
 const color = computed(() => {
   if (props.dimmed) return DIMMED
-  const [, back = 'rgb(0, 112, 131)', text = 'white'] = COLORS.find(([words]) => words.test(props.coupon.couponName)) ?? []
+  const [, back = MAIN_COLOR, text = 'white'] = COLORS.find(([words]) => words.test(props.coupon.couponName)) ?? []
   return { back, text }
 })
 </script>
@@ -136,7 +137,7 @@ const color = computed(() => {
 .ticket-coupon::before { left: -10px; }
 .ticket-coupon::after { right: -10px; }
 
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
   .ticket-coupon {
     flex-direction: column;
     align-items: stretch;

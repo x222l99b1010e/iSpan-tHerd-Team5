@@ -54,7 +54,7 @@ defineProps({
     gap: 60px;
   }
 }
-@media (max-width: 992px) {
+@media (max-width: 991.98px) {
   .columns {
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;

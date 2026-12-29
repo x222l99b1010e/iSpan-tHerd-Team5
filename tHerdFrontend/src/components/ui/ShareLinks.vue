@@ -25,7 +25,7 @@ const props = defineProps({
 })
 
 const route = useRoute()
-/** 會員頁的網址可能帶著重設密碼的代碼，改成分享首頁 */
+/** 會員頁要登入自己的帳號才看得到，改成分享首頁 */
 const url = computed(() => window.location.origin + (props.path || (route.path.startsWith('/user') ? '/' : route.fullPath)))
 
 const targets = computed(() => {

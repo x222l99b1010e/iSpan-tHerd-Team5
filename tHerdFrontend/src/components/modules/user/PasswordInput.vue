@@ -1,7 +1,7 @@
-<!-- 密碼欄位，右邊的按鈕可以顯示輸入的內容。autocomplete、required 這些屬性直接寫在元件上 -->
+<!-- 密碼欄位，右邊的按鈕可以顯示輸入的內容。autocomplete、required 這些屬性直接寫在元件上，會放到輸入框 -->
 <template>
   <div class="input-group" :class="{ 'has-validation': invalid }">
-    <input v-model="value" :id="id" :type="visible ? 'text' : 'password'" class="form-control" v-bind="{ ...$attrs, ...errorAttrs(id, invalid) }" maxlength="100" />
+    <input v-model="value" :id="id" :type="visible ? 'text' : 'password'" class="form-control" maxlength="100" v-bind="{ ...$attrs, ...errorAttrs(id, invalid) }" />
     <button type="button" class="btn btn-outline-secondary" :aria-label="visible ? '隱藏密碼' : '顯示密碼'" :aria-pressed="visible" @click="visible = !visible">
       <i class="bi" :class="visible ? 'bi-eye-slash' : 'bi-eye'"></i>
     </button>

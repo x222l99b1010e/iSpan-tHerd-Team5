@@ -109,7 +109,7 @@ onMounted(load)
   font-weight: 600;
 }
 .is-current > td {
-  background: rgba(77, 180, 193, 0.15);
+  background: rgba(var(--cyan-rgb), 0.15);
   font-weight: 600;
 }
 .rules {
@@ -117,7 +117,7 @@ onMounted(load)
 }
 
 /* 手機放不下四欄，一級排成一塊：名稱、升級與保級金額、優惠 */
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
   thead {
     display: none;
   }

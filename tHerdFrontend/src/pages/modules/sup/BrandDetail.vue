@@ -60,7 +60,8 @@ import BrandHighlights from '@/components/modules/sup/brands/BrandHighlights.vue
 import BrandStats from '@/components/modules/sup/brands/BrandStats.vue'
 import { useFavoriteBrands } from '@/composables/modules/sup/useFavoriteBrands'
 import { usePageTitle } from '@/composables/usePageTitle'
-import { DEFAULT_COLOR, brandColor, colorVars } from '@/utils/brandColor'
+import { MAIN_RGB } from '@/constants/colors'
+import { brandColor, colorVars } from '@/utils/brandColor'
 import { formatDate } from '@/utils/dateFormat'
 import { foldText } from '@/utils/productUtils'
 import { pageOf } from '@/utils/routeQuery'
@@ -75,7 +76,7 @@ const { ids, toggle } = useFavoriteBrands()
 
 const brand = ref(null)
 usePageTitle(() => brand.value?.brandName)
-const color = ref(DEFAULT_COLOR)
+const color = ref(MAIN_RGB)
 const failText = ref('')
 /** 品牌不存在時，重新載入也沒有用 */
 const canRetry = ref(false)
@@ -87,7 +88,7 @@ const products = ref(NO_PRODUCTS)
 async function loadBrand(id) {
   // 前一個品牌的顏色與商品不能留在新的品牌頁上
   brand.value = null
-  color.value = DEFAULT_COLOR
+  color.value = MAIN_RGB
   products.value = NO_PRODUCTS
   failText.value = ''
   showMore.value = false

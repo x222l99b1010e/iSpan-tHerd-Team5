@@ -38,7 +38,7 @@ const GROUPS = [
 .category {
   margin: 6px 0;
   padding: 6px 0;
-  border-bottom: 1px dashed rgba(77, 180, 193, 0.5);
+  border-bottom: 1px dashed rgba(var(--cyan-rgb), 0.5);
 }
 .category:last-child {
   border-bottom: none;
@@ -73,8 +73,8 @@ const GROUPS = [
 }
 
 .category-links a:hover {
-  background-color: rgba(77, 180, 193, 0.08);
-  border-color: rgba(77, 180, 193, 0.35);
+  background-color: rgba(var(--cyan-rgb), 0.08);
+  border-color: rgba(var(--cyan-rgb), 0.35);
   color: var(--bs-body-color);
   padding-left: 12px;
 }
@@ -89,7 +89,7 @@ const GROUPS = [
 }
 
 /* 小螢幕改成一排連結，內容不會被整份選單擠到下面 */
-@media (max-width: 992px) {
+@media (max-width: 991.98px) {
   .myaccount-sidebar {
     position: static;
     display: flex;

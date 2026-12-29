@@ -103,9 +103,3 @@ function exportCsv() {
   downloadCsv([['營養素（每 100 公克）', '單位', ...foodNames.value], ...rows], '營養比較.csv')
 }
 </script>
-
-<style scoped>
-.panel {
-  border: 1px solid var(--hair);
-}
-</style>

@@ -1,7 +1,6 @@
+import { MAIN_COLOR } from '@/constants/colors'
 import { escapeHtml } from '@/utils/echarts'
 import { formatAmount, formatNumber } from '@/utils/nutrition'
-
-const MAIN = 'rgb(0, 112, 131)'
 
 /** 一種食材固定用一個顏色，最多比較八種 */
 const FOOD_COLORS = ['#1f6fcb', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#d63031']
@@ -29,14 +28,14 @@ export function topNutrientsOption(type, items) {
   if (type === 'radar') {
     const max = Math.max(...items.map((item) => item.grams)) || 1
     return {
-      color: [MAIN],
+      color: [MAIN_COLOR],
       tooltip: { confine: true, formatter: () => items.map((item, index) => line('', item.name, amount(index))).join('') },
       radar: { radius: '65%', indicator: items.map(({ name }) => ({ name, max })) },
       series: [{ type: 'radar', areaStyle: { opacity: 0.16 }, data: [{ value: items.map((item) => item.grams) }] }],
     }
   }
   return {
-    color: [MAIN],
+    color: [MAIN_COLOR],
     grid: grid({ top: 8, right: 80, bottom: 36 }),
     tooltip: { trigger: 'axis', confine: true, formatter: ([{ dataIndex, marker, name }]) => line(marker, name, amount(dataIndex)) },
     xAxis: { type: 'value', name: '公克', nameLocation: 'middle', nameGap: 24, axisLabel: { formatter: formatNumber, hideOverlap: true } },
@@ -204,7 +203,7 @@ function boxplotOption(_, analytes, unit) {
   })
   const LABELS = ['最小值', '第一四分位數', '中位數', '第三四分位數', '最大值']
   return {
-    color: [MAIN],
+    color: [MAIN_COLOR],
     grid: grid({ bottom: 16 }),
     tooltip: { confine: true, formatter: ({ dataIndex, name }) => heading(name) + LABELS.map((label, index) => line('', label, formatAmount(boxes[dataIndex][index] ?? null, unit))).join('') },
     xAxis: nameAxis(analytes.map((analyte) => analyte.name)),

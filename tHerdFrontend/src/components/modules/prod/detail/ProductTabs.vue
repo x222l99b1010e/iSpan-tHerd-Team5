@@ -119,7 +119,7 @@ const tab = defineModel('tab', { type: String, default: 'description' })
   top: 0;
   z-index: 2;
 }
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
   .nav-tabs {
     flex-wrap: nowrap;
     overflow-x: auto;

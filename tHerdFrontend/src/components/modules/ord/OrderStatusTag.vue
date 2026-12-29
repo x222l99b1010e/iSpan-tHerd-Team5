@@ -56,7 +56,7 @@ const view = computed(() => {
 
 <style scoped>
 .tag-amber {
-  background-color: rgb(255, 193, 7);
+  background-color: var(--amber);
   color: #000;
 }
 .tag-teal {

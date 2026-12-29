@@ -12,7 +12,7 @@
           <div class="alert alert-danger mb-0">{{ loadError }}</div>
         </div>
         <div v-else-if="!form" class="modal-body text-center py-5">
-          <div class="spinner-border main-color-green-text" role="status"><span class="visually-hidden">載入中</span></div>
+          <LoadingSpinner />
         </div>
 
         <template v-else>
@@ -98,7 +98,7 @@
           <div class="modal-footer">
             <div v-if="submitError" class="alert alert-danger w-100 mb-2 py-2" role="alert">{{ submitError }}</div>
             <button type="button" class="btn btn-secondary px-4 py-2" data-bs-dismiss="modal">取消</button>
-            <button type="submit" form="returnForm" class="btn submit-amber px-4 py-2" :disabled="sending">
+            <button type="submit" form="returnForm" class="btn btn-amber px-4 py-2" :disabled="sending">
               <span v-if="sending" class="spinner-border spinner-border-sm me-2"></span>
               <i v-else class="bi bi-send me-2"></i>送出申請
             </button>
@@ -112,6 +112,7 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
 import { http, errorText } from '@/api/http'
+import LoadingSpinner from '@/components/ui/LoadingSpinner.vue'
 import { useModal } from '@/composables/useModal'
 import { formatDate } from '@/utils/dateFormat'
 import { errorToast, success } from '@/utils/sweetalert'
@@ -209,8 +210,8 @@ function fillExample() {
 
 <style scoped>
 .head-amber {
-  background-color: rgb(255, 193, 7);
-  border-bottom: 2px solid rgb(255, 171, 0);
+  background-color: var(--amber);
+  border-bottom: 2px solid var(--amber-dark);
 }
 .field-title {
   display: block;
@@ -224,13 +225,5 @@ function fillExample() {
 .qty-input {
   width: 80px;
   text-align: center;
-}
-.submit-amber {
-  background-color: rgb(255, 193, 7);
-  color: #000;
-  font-weight: 600;
-}
-.submit-amber:hover:not(:disabled) {
-  background-color: rgb(255, 171, 0);
 }
 </style>

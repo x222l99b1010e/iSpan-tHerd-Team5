@@ -10,7 +10,7 @@
       <div v-if="confirmMail.error.value" class="alert alert-danger py-2" role="alert">{{ confirmMail.error.value }}</div>
       <div class="d-grid gap-2">
         <button type="button" class="btn btn-primary" :disabled="!confirmMail.canSend.value" @click="confirmMail.send()">
-          <span class="main-color-white-text">{{ confirmMail.buttonText('重新寄送驗證信') }}</span>
+          {{ confirmMail.buttonText('重新寄送驗證信') }}
         </button>
         <button type="button" class="btn btn-outline-secondary" @click="needsEmailConfirm = false">回到登入</button>
       </div>
@@ -64,7 +64,7 @@
 
       <div class="d-grid gap-2">
         <button class="btn btn-primary" :disabled="busy || !email || !password || !recaptchaToken">
-          <span class="main-color-white-text">{{ busy ? '登入中…' : '登入' }}</span>
+          {{ busy ? '登入中…' : '登入' }}
         </button>
         <router-link class="text-center py-2" :to="{ ...forgot, state: { email } }">忘記密碼？</router-link>
       </div>

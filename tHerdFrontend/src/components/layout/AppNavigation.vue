@@ -221,7 +221,7 @@ function isActive({ to }) {
   background-color: var(--hair);
 }
 /* 再窄就把圖示放到字的上面，才放得下 */
-@media (max-width: 1199px) {
+@media (max-width: 1199.98px) {
   .nav-link {
     flex-direction: column;
     justify-content: center;

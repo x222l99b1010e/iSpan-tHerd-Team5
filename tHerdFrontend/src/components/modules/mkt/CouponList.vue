@@ -2,10 +2,10 @@
 <template>
   <div v-if="!auth.isAuthenticated" class="text-center py-3">
     <p class="text-muted fs-5">登入會員就可以查看和領取優惠券</p>
-    <router-link class="btn btn-primary" :to="{ name: 'userlogin', query: { redirect: route.fullPath } }">登入會員</router-link>
+    <router-link class="btn btn-primary" :to="signIn">登入會員</router-link>
   </div>
   <div v-else-if="state === 'loading'" class="text-center py-3">
-    <div class="spinner-border main-color-green-text" role="status"><span class="visually-hidden">載入中</span></div>
+    <LoadingSpinner />
   </div>
   <div v-else-if="state === 'error'" class="text-center py-3 text-muted">
     優惠券讀取失敗
@@ -20,14 +20,15 @@
 
 <script setup>
 import { ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
 import { http } from '@/api/http'
 import CouponCard from '@/components/modules/mkt/CouponCard.vue'
+import LoadingSpinner from '@/components/ui/LoadingSpinner.vue'
 import { useCouponClaim } from '@/composables/useCouponClaim'
+import { useSignInLinks } from '@/composables/useSignInLinks'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
-const route = useRoute()
+const { signIn } = useSignInLinks()
 const coupons = ref([])
 const state = ref('loading')
 const { claimingId, claim } = useCouponClaim()
@@ -61,7 +62,7 @@ watch(
   gap: 16px;
   margin-top: 16px;
 }
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
   .coupon-grid {
     grid-template-columns: 1fr;
   }

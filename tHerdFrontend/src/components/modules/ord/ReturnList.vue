@@ -10,7 +10,7 @@
     <button type="button" class="btn btn-sm btn-primary ms-2" @click="load(paged.page)">再試一次</button>
   </div>
   <div v-else-if="loading && !paged.items.length" class="text-center py-5">
-    <div class="spinner-border main-color-green-text" role="status"><span class="visually-hidden">載入中</span></div>
+    <LoadingSpinner />
   </div>
   <div v-else-if="!paged.items.length" class="alert alert-info text-center fs-5 py-4">
     <i class="bi bi-info-circle me-2"></i>目前沒有退換貨申請
@@ -64,6 +64,7 @@
 import { watch } from 'vue'
 import PagerBar from '@/components/ui/PagerBar.vue'
 import OrderStatusTag from '@/components/modules/ord/OrderStatusTag.vue'
+import LoadingSpinner from '@/components/ui/LoadingSpinner.vue'
 import { usePagedList } from '@/composables/usePagedList'
 import { formatDateTime } from '@/utils/dateFormat'
 
@@ -80,7 +81,7 @@ watch(
 
 <style scoped>
 .request-card {
-  border-left: 5px solid rgb(255, 193, 7);
+  border-left: 5px solid var(--amber);
 }
 .reason {
   line-height: 1.6;

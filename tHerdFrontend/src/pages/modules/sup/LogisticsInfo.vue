@@ -118,8 +118,8 @@ const fee = computed(() => {
   max-width: 800px;
 }
 .free-shipping {
-  color: #055160;
-  background: #e6f4f6;
+  color: var(--notice-text);
+  background: var(--notice);
   border: 1px solid var(--hair);
 }
 .panel {

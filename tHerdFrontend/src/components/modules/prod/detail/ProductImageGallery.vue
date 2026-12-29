@@ -79,7 +79,7 @@ a.main-image {
   height: 100%;
   object-fit: contain;
 }
-@media (max-width: 991px) {
+@media (max-width: 991.98px) {
   .gallery {
     position: static;
   }

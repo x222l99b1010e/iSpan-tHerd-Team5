@@ -132,7 +132,7 @@ const search = () => router.push({ name: SEARCH_PAGE, query: { q: keyword.value.
 }
 
 /* 小螢幕搜尋欄換到第二行 */
-@media (max-width: 991px) {
+@media (max-width: 991.98px) {
   .logo img {
     height: 40px;
   }

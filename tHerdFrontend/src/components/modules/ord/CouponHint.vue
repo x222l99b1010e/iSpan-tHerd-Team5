@@ -159,7 +159,7 @@ const icon = computed(
     animation: none;
   }
 }
-@media (max-width: 576px) {
+@media (max-width: 575.98px) {
   .coupon-hint {
     font-size: 0.9rem;
     padding: 12px;

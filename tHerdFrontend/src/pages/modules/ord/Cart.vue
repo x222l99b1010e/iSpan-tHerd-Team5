@@ -6,9 +6,7 @@
     </div>
 
     <div v-if="state === 'loading'" class="text-center py-5">
-      <div class="spinner-border main-color-green-text" role="status">
-        <span class="visually-hidden">載入中</span>
-      </div>
+      <LoadingSpinner />
     </div>
 
     <div v-else-if="state === 'guest'" class="text-center py-5">
@@ -312,9 +310,11 @@ import { useRoute, useRouter } from 'vue-router'
 import { http, errorText as messageOf } from '@/api/http'
 import CouponHint from '@/components/modules/ord/CouponHint.vue'
 import ProgressBar from '@/components/modules/ord/ProgressBar.vue'
+import LoadingSpinner from '@/components/ui/LoadingSpinner.vue'
 import QuantityInput from '@/components/ui/QuantityInput.vue'
 import { useCartStore } from '@/composables/modules/prod/cartStore'
 import { usePageRestored } from '@/composables/usePageRestored'
+import { useSignInLinks } from '@/composables/useSignInLinks'
 import { useAuthStore } from '@/stores/auth'
 import { submitEcpayForm } from '@/utils/ecpay'
 import { foldText, formatPrice, productImage, useDefaultImage } from '@/utils/productUtils'
@@ -326,6 +326,7 @@ defineOptions({ name: 'CartPage' })
 const isDev = import.meta.env.DEV
 
 const route = useRoute()
+const { signIn } = useSignInLinks()
 const router = useRouter()
 const auth = useAuthStore()
 const cartStore = useCartStore()
@@ -459,7 +460,7 @@ function fillDemo() {
   Object.assign(receiver, { name: '測試人員', phone: '0912345678', address: '桃園市中壢區新生路二段421號' })
 }
 
-const goLogin = () => router.push({ name: 'userlogin', query: { redirect: route.fullPath } })
+const goLogin = () => router.push(signIn.value)
 const continueShopping = () => router.push({ name: 'home' })
 
 // 從我的優惠券按「去使用」過來時直接套用，真的讀到購物車才把網址上的代碼拿掉
@@ -580,7 +581,7 @@ onMounted(() => {
     overflow-y: auto;
   }
 }
-@media (max-width: 576px) {
+@media (max-width: 575.98px) {
   .item-actions {
     gap: 8px;
     width: 100%;

@@ -65,8 +65,8 @@ const TECHNOLOGIES = [
   max-width: 1100px;
 }
 .notice {
-  color: #055160;
-  background: #e6f4f6;
+  color: var(--notice-text);
+  background: var(--notice);
   border: 1px solid #b6dde3;
 }
 .feature {

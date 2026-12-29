@@ -12,6 +12,13 @@
   --field-line: #5c8f97;
   --hair: #cfe0e3;
   --pale: #f1f7f8;
+  /* 淡青色，配不同的透明度用；說明框的底色與文字 */
+  --cyan-rgb: 77, 180, 193;
+  --notice: #e6f4f6;
+  --notice-text: #055160;
+  /* 琥珀色：待處理的狀態、付款與退換貨的按鈕 */
+  --amber: rgb(255, 193, 7);
+  --amber-dark: rgb(255, 171, 0);
 
   --title-gradient: linear-gradient(100deg, var(--main-color), var(--main-color-dark) 55%, #0f7462);
   --cell-gradient: linear-gradient(145deg, #fff 35%, #e6f5f6);
@@ -56,7 +63,7 @@
   /* 固定在上方的頁首高度；小螢幕的搜尋框在第二行 */
   --header-height: 66px;
 }
-@media (max-width: 991px) {
+@media (max-width: 991.98px) {
   :root {
     --header-height: 106px;
   }
@@ -157,7 +164,7 @@
   box-shadow: var(--shadow-soft);
 }
 .table {
-  --bs-table-hover-bg: #e6f4f6;
+  --bs-table-hover-bg: var(--notice);
   --bs-table-striped-bg: var(--pale);
 }
 .table-light {
@@ -280,9 +287,6 @@ body::before {
   color: rgb(248, 249, 250) !important;
   background: var(--main-color) !important;
 }
-.main-color-white-text {
-  color: rgb(248, 249, 250) !important;
-}
 .main-color-green-text {
   color: var(--main-color) !important;
 }
@@ -363,6 +367,22 @@ body::before {
   --bs-btn-disabled-color: #2b1a05;
   --bs-btn-disabled-bg: #f6942b;
   --bs-btn-disabled-border-color: #d9760c;
+}
+/* 付款與退換貨的按鈕 */
+.btn-amber {
+  --bs-btn-color: #000;
+  --bs-btn-bg: var(--amber);
+  --bs-btn-border-color: transparent;
+  --bs-btn-hover-color: #000;
+  --bs-btn-hover-bg: var(--amber-dark);
+  --bs-btn-hover-border-color: transparent;
+  --bs-btn-active-color: #000;
+  --bs-btn-active-bg: var(--amber-dark);
+  --bs-btn-active-border-color: transparent;
+  --bs-btn-disabled-color: #000;
+  --bs-btn-disabled-bg: var(--amber);
+  --bs-btn-disabled-border-color: transparent;
+  font-weight: 600;
 }
 /* 深色底上的主要按鈕 */
 .btn-glow {

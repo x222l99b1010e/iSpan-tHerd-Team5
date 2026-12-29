@@ -65,12 +65,14 @@ import ProductTabs from '@/components/modules/prod/detail/ProductTabs.vue'
 import RecentlyViewedHero from '@/components/modules/prod/list/RecentlyViewedHero.vue'
 import { useAddToCart } from '@/composables/modules/prod/useAddToCart'
 import { usePageTitle } from '@/composables/usePageTitle'
+import { useSignInLinks } from '@/composables/useSignInLinks'
 import { useAuthStore } from '@/stores/auth'
 import { addRecentlyViewed } from '@/utils/recentlyViewed'
 import { toBrandSlug } from '@/utils/supSlugify'
 import { error as showError, toast } from '@/utils/sweetalert'
 
 const route = useRoute()
+const { signIn } = useSignInLinks()
 const router = useRouter()
 const auth = useAuthStore()
 const { adding, addToCart } = useAddToCart()
@@ -141,7 +143,7 @@ async function refresh() {
 
 const busy = ref(false)
 async function react(send, field, [onText, offText]) {
-  if (!auth.isAuthenticated) return router.push({ name: 'userlogin', query: { redirect: route.fullPath } })
+  if (!auth.isAuthenticated) return router.push(signIn.value)
   if (busy.value) return
 
   busy.value = true

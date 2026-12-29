@@ -7,7 +7,7 @@
         {{ error || '信箱驗證完成，現在可以登入了。' }}
       </div>
       <router-link class="btn btn-primary" :to="{ name: 'userlogin' }">
-        <span class="main-color-white-text">前往登入</span>
+        前往登入
       </router-link>
     </template>
   </AuthCard>

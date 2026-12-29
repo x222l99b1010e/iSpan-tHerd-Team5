@@ -2,7 +2,7 @@
 <template>
   <div v-if="notice" class="alert alert-dismissible" :class="`alert-${notice.style}`" role="status">
     {{ notice.text }}
-    <router-link v-if="needsSignIn" :to="{ name: 'userlogin', query: { redirect: route.fullPath } }" class="btn btn-sm btn-primary ms-2">登入</router-link>
+    <router-link v-if="needsSignIn" :to="signIn" class="btn btn-sm btn-primary ms-2">登入</router-link>
     <button type="button" class="btn-close" aria-label="關閉" @click="closed = true"></button>
   </div>
 </template>
@@ -10,6 +10,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useSignInLinks } from '@/composables/useSignInLinks'
 import { useAuthStore } from '@/stores/auth'
 
 const FAILED = { style: 'danger', text: '付款沒有完成，也沒有扣款，可以重新購買。' }
@@ -24,6 +25,7 @@ const NOTICES = {
 
 const auth = useAuthStore()
 const route = useRoute()
+const { signIn } = useSignInLinks()
 const router = useRouter()
 const { payment, ...query } = route.query
 const closed = ref(false)

@@ -19,7 +19,7 @@
     <div v-if="error" class="alert alert-danger py-2 mt-3 mb-0" role="alert">{{ error }}</div>
     <div class="d-grid gap-2 mt-3">
       <button class="btn btn-primary" :disabled="busy || code.length < 6">
-        <span class="main-color-white-text">{{ busy ? '驗證中…' : '登入' }}</span>
+        {{ busy ? '驗證中…' : '登入' }}
       </button>
       <button type="button" class="btn btn-outline-primary" :disabled="busy" @click="switchKind">
         {{ useRecovery ? '改用驗證器的 6 位數字' : '手機不在身邊？改用復原碼' }}

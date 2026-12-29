@@ -1,3 +1,4 @@
+import { MAIN_COLOR } from '@/constants/colors'
 import { drawChart } from '@/utils/echarts'
 
 const WIDTH = 1200
@@ -7,7 +8,6 @@ const INNER = WIDTH - PADDING * 2
 const SCALE = 1.25
 /** 圖片太大時有些手機的瀏覽器畫不出來 */
 const MAX_PIXELS = 16_000_000
-const MAIN = 'rgb(0, 112, 131)'
 const TEXT = '#212529'
 const MUTED = '#5c636a'
 
@@ -59,7 +59,7 @@ export function chartsToPng({ title, notes, legend = [], panels }) {
     }
   }
 
-  addText(title, { size: 30, weight: 700, color: MAIN, lineHeight: 44 })
+  addText(title, { size: 30, weight: 700, color: MAIN_COLOR, lineHeight: 44 })
   for (const note of notes) addText(note, { size: 17, color: MUTED, lineHeight: 28 })
   if (legend.length) {
     y += 10

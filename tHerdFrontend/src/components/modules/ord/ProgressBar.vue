@@ -39,7 +39,7 @@ const percent = computed(() =>
   transition: width 0.6s ease;
 }
 .teal {
-  background: linear-gradient(90deg, var(--main-color), rgb(77, 180, 193));
+  background: linear-gradient(90deg, var(--main-color), rgb(var(--cyan-rgb)));
 }
 .orange {
   background: linear-gradient(90deg, #ffc107, #ff9800);

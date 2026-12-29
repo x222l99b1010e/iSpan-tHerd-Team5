@@ -72,7 +72,7 @@ load()
   max-width: 30rem;
   text-wrap: balance;
 }
-@media (max-width: 767px) {
+@media (max-width: 767.98px) {
   .hero {
     background:
       linear-gradient(120deg, rgba(2, 63, 75, 0.92), rgba(0, 112, 131, 0.86)),

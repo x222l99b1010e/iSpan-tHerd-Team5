@@ -11,7 +11,7 @@
       <button v-if="auth.isAuthenticated" type="button" class="btn btn-primary px-4" :disabled="buying" @click="buy">
         {{ buying ? '正在前往 LINE Pay…' : '用 LINE Pay 購買' }}
       </button>
-      <router-link v-else :to="{ name: 'userlogin', query: { redirect: route.fullPath } }" class="btn btn-primary px-4">登入後購買</router-link>
+      <router-link v-else :to="signIn" class="btn btn-primary px-4">登入後購買</router-link>
       <p class="small text-muted mt-3 mb-0">已經買過的話，請用當時的帳號登入。</p>
     </div>
   </div>
@@ -19,10 +19,10 @@
 
 <script setup>
 import { ref } from 'vue'
-import { useRoute } from 'vue-router'
 import { errorText } from '@/api/http'
 import { startPurchase } from '@/api/modules/cnt/articles'
 import { usePageRestored } from '@/composables/usePageRestored'
+import { useSignInLinks } from '@/composables/useSignInLinks'
 import { useAuthStore } from '@/stores/auth'
 import { formatPrice } from '@/utils/productUtils'
 import { error as showError } from '@/utils/sweetalert'
@@ -31,7 +31,7 @@ const props = defineProps({ article: { type: Object, required: true } })
 const emit = defineEmits(['purchased'])
 
 const auth = useAuthStore()
-const route = useRoute()
+const { signIn } = useSignInLinks()
 const buying = ref(false)
 usePageRestored(() => (buying.value = false))
 

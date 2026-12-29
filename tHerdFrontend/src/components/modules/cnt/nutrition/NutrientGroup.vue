@@ -11,7 +11,9 @@
 </template>
 
 <script setup>
-const COLORS = ['#007083', '#005bbb', '#b35c00', '#9a3fa8', '#5f6b6d']
+import { MAIN_COLOR } from '@/constants/colors'
+
+const COLORS = [MAIN_COLOR, '#005bbb', '#b35c00', '#9a3fa8', '#5f6b6d']
 
 defineProps({
   name: { type: String, required: true },

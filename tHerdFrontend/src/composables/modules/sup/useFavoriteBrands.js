@@ -1,14 +1,15 @@
 import { ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRouter } from 'vue-router'
 import { errorText } from '@/api/http'
 import { getFavoriteBrandIds, setBrandFavorite } from '@/api/modules/sup/brands'
+import { useSignInLinks } from '@/composables/useSignInLinks'
 import { useAuthStore } from '@/stores/auth'
 import { toast } from '@/utils/sweetalert'
 
 /** 自己收藏的品牌。沒有登入時是空的，按收藏會帶去登入 */
 export function useFavoriteBrands() {
   const auth = useAuthStore()
-  const route = useRoute()
+  const { signIn } = useSignInLinks()
   const router = useRouter()
   const ids = ref(new Set())
   /** 'loading'、'failed'、'ready' */
@@ -31,7 +32,7 @@ export function useFavoriteBrands() {
 
   async function toggle(brandId) {
     if (!auth.isAuthenticated) {
-      router.push({ name: 'userlogin', query: { redirect: route.fullPath } })
+      router.push(signIn.value)
       return
     }
     // 還不知道有沒有收藏過，先讀清楚再決定是加入還是取消

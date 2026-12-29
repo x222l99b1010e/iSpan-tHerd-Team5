@@ -10,7 +10,7 @@
         <div class="modal-body p-4 bg-light">
           <div v-if="errorText" class="alert alert-danger mb-0">{{ errorText }}</div>
           <div v-else-if="!order" class="text-center py-5">
-            <div class="spinner-border main-color-green-text" role="status"><span class="visually-hidden">載入中</span></div>
+            <LoadingSpinner />
           </div>
           <template v-else>
             <section class="panel block">
@@ -96,6 +96,7 @@ import { computed, ref } from 'vue'
 import { http, errorText as messageOf } from '@/api/http'
 import { useModal } from '@/composables/useModal'
 import OrderStatusTag from '@/components/modules/ord/OrderStatusTag.vue'
+import LoadingSpinner from '@/components/ui/LoadingSpinner.vue'
 import { formatDateTime } from '@/utils/dateFormat'
 import { formatPrice } from '@/utils/productUtils'
 
@@ -220,7 +221,7 @@ const steps = computed(() => {
 .done .timeline-date {
   color: var(--main-color);
 }
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
   .block {
     padding: 1rem;
   }

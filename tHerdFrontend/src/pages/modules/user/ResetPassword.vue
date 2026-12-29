@@ -6,7 +6,7 @@
         {{ isDone ? '密碼已經改好，請用新密碼登入。其他裝置也需要重新登入。' : '這個連結不完整。請從信件裡重新按一次，或重新申請。' }}
       </div>
       <router-link class="btn btn-primary" :to="{ name: isDone ? 'userlogin' : 'userforgot' }">
-        <span class="main-color-white-text">{{ isDone ? '前往登入' : '重新申請' }}</span>
+        {{ isDone ? '前往登入' : '重新申請' }}
       </router-link>
     </template>
 
@@ -32,7 +32,7 @@
       </div>
       <div class="d-grid">
         <button class="btn btn-primary" :disabled="busy || confirm !== password || Boolean(passwordError(password))">
-          <span class="main-color-white-text">{{ busy ? '儲存中…' : '儲存新密碼' }}</span>
+          {{ busy ? '儲存中…' : '儲存新密碼' }}
         </button>
       </div>
     </form>
