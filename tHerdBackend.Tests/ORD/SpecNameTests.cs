@@ -1,5 +1,5 @@
 using tHerdBackend.Core.DTOs.ORD;
-using tHerdBackend.Core.DTOs.PROD.ord;
+using tHerdBackend.Core.DTOs.PROD.ORD;
 using tHerdBackend.Core.Interfaces.ORD;
 using tHerdBackend.Core.Interfaces.PROD;
 using tHerdBackend.Core.Utilities;

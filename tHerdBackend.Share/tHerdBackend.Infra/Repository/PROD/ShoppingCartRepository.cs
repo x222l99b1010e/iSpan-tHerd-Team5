@@ -1,7 +1,7 @@
 ﻿using Dapper;
 using Microsoft.EntityFrameworkCore;
 using System.Text.RegularExpressions;
-using tHerdBackend.Core.DTOs.PROD.ord;
+using tHerdBackend.Core.DTOs.PROD.ORD;
 using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Interfaces.PROD;
 using tHerdBackend.Core.Utilities;
@@ -68,12 +68,10 @@ namespace tHerdBackend.Infra.Repository.PROD
             if (sku.WhyNot(dto.Qty) is { } problem)
                 throw new UserFacingException(problem);
 
-            var (conn, outerTran, needDispose) = await DbConnectionHelper.GetConnectionAsync(_db, _factory, ct);
-            var ownTran = outerTran == null;
-            var tran = outerTran ?? conn.BeginTransaction();
-
-            try
+            await _db.InTransactionAsync(async () =>
             {
+                var (conn, tran, _) = await DbConnectionHelper.GetConnectionAsync(_db, _factory, ct);
+
                 // 1. 找購物車（鎖住，避免同時加入時建立兩台購物車或數量算錯）
                 var cart = userNumberId != null
                     ? await conn.QueryFirstOrDefaultAsync<CartRow>(
@@ -141,19 +139,8 @@ namespace tHerdBackend.Infra.Repository.PROD
                 await conn.ExecuteAsync(
                     "UPDATE ORD_ShoppingCart SET RevisedDate = @Now WHERE CartId = @CartId",
                     new { cart.CartId, Now = now }, tran);
-
-                if (ownTran) tran.Commit();
-            }
-            catch
-            {
-                if (ownTran) tran.Rollback();
-                throw;
-            }
-            finally
-            {
-                if (ownTran) tran.Dispose();
-                if (needDispose) conn.Dispose();
-            }
+                return true;
+            }, ct);
         }
 
         public Task MergeGuestCartAsync(string sessionId, int userNumberId, CancellationToken ct = default)
