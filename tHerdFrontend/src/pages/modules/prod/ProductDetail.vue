@@ -102,7 +102,7 @@ async function load() {
     if (current !== latest) return
     product.value = found
     sku.value = found.skus.find((item) => item.skuId === found.mainSkuId) ?? null
-    remember(found)
+    addRecentlyViewed(found.productId)
   } catch (err) {
     if (current !== latest) return
     if (err.response?.status === 404) notFound.value = true
@@ -129,23 +129,6 @@ async function refresh() {
   } catch {
     // 評價已經送出，重新整理後就看得到
   }
-}
-
-function remember(p) {
-  const main = p.skus.find((item) => item.skuId === p.mainSkuId)
-  addRecentlyViewed({
-    productId: p.productId,
-    mainSkuId: main?.stockQty > 0 ? main.skuId : 0,
-    isSoldOut: !p.skus.some((item) => item.stockQty > 0),
-    productName: p.productName,
-    brandName: p.brandName,
-    badgeName: p.badgeName,
-    imageUrl: p.imageUrl,
-    avgRating: p.avgRating,
-    reviewCount: p.reviewCount,
-    billingPrice: main?.billingPrice ?? 0,
-    listPrice: main?.listPrice ?? 0,
-  })
 }
 
 const busy = ref(false)
