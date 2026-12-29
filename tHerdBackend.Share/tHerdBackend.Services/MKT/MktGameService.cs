@@ -17,8 +17,9 @@ namespace tHerdBackend.Services.MKT
 		// 時間快到時送出的翻牌，不能因為網路慢就不算
 		private static readonly TimeSpan NetworkDelay = TimeSpan.FromSeconds(2);
 
-		// 只翻開一張時，畫面 3 秒後會自動蓋回去
-		private static readonly TimeSpan SingleCardTime = TimeSpan.FromSeconds(3) + NetworkDelay;
+		/// <summary>只翻開一張時，畫面上幾秒後蓋回去</summary>
+		private const int OpenSeconds = 3;
+		private static readonly TimeSpan SingleCardTime = TimeSpan.FromSeconds(OpenSeconds) + NetworkDelay;
 
 		private readonly tHerdDBContext _db;
 		private readonly IMktCouponService _coupons;
@@ -45,6 +46,9 @@ namespace tHerdBackend.Services.MKT
 				_deck = Enumerable.Range(1, PairCount).SelectMany(image => new[] { image, image }).ToArray();
 				RandomNumberGenerator.Shuffle<int>(_deck);
 			}
+
+			/// <summary>開局那一天。玩過午夜也算開局當天的</summary>
+			public DateOnly PlayedOn { get; } = Today;
 
 			private TimeSpan Elapsed => DateTime.UtcNow - _startedAt;
 			private int Score => _matched.Count(m => m) / 2;
@@ -77,10 +81,11 @@ namespace tHerdBackend.Services.MKT
 					if (Elapsed > PlayTime + NetworkDelay) throw new UserFacingException("時間到了");
 					if (_matched[index]) throw new UserFacingException("這張牌已經配對了");
 
-					var result = new GameFlipDto { Image = _deck[index] };
+					var result = new GameFlipDto { Image = _deck[index], OpenSeconds = OpenSeconds };
 					if (_first is { } first && first != index && DateTime.UtcNow - _firstAt <= SingleCardTime)
 					{
 						result.PairIndex = first;
+						result.PairImage = _deck[first];
 						result.IsMatch = _deck[first] == _deck[index];
 						_matched[first] = _matched[index] = result.IsMatch;
 						_first = null;
@@ -97,13 +102,15 @@ namespace tHerdBackend.Services.MKT
 			}
 		}
 
+		private static DateOnly Today => DateOnly.FromDateTime(TaiwanTime.Today);
+
 		private static string CacheKey(int userNumberId) => $"memory-game:{userNumberId}";
 
 		private Game? Current(int userNumberId) => _cache.Get<Game>(CacheKey(userNumberId));
 
 		public async Task<GameStateDto> GetTodayAsync(int userNumberId, CancellationToken ct = default)
 		{
-			if (await FinishedAsync(userNumberId, ct) is { } finished) return finished;
+			if (await FinishedAsync(userNumberId, Today, ct) is { } finished) return finished;
 			var game = Current(userNumberId);
 			if (game == null) return new GameStateDto { PlaySeconds = (int)PlayTime.TotalSeconds };
 			// 上次離開時還沒結算，時間已經過了
@@ -127,8 +134,10 @@ namespace tHerdBackend.Services.MKT
 
 		public async Task<GameStateDto> FinishAsync(int userNumberId, CancellationToken ct = default)
 		{
-			if (await FinishedAsync(userNumberId, ct) is { } finished) return finished;
-			var game = Current(userNumberId) ?? throw new UserFacingException("找不到這一局，請重新整理再開始");
+			var current = Current(userNumberId);
+			var playedOn = current?.PlayedOn ?? Today;
+			if (await FinishedAsync(userNumberId, playedOn, ct) is { } finished) return finished;
+			var game = current ?? throw new UserFacingException("找不到這一局，請重新整理再開始");
 			var score = game.FinalScore ?? throw new UserFacingException("這一局還沒結束");
 
 			var rewards = await _db.MktCoupons.Where(c => c.CouponName.Contains("翻牌遊戲獎勵")).Select(c => new { c.CouponName, c.CouponCode, c.DiscountAmount }).ToListAsync(ct);
@@ -137,7 +146,7 @@ namespace tHerdBackend.Services.MKT
 				UserNumberId = userNumberId,
 				Score = score,
 				CouponAmount = (int)(rewards.Find(c => MktCouponService.IsGameReward(c.CouponName, c.CouponCode, score))?.DiscountAmount ?? 0),
-				PlayedDate = DateOnly.FromDateTime(TaiwanTime.Today),
+				PlayedDate = playedOn,
 				CreatedDate = TaiwanTime.Now
 			});
 			try
@@ -148,18 +157,17 @@ namespace tHerdBackend.Services.MKT
 			{
 				// 同時送出兩次結算時，會員加日期的唯一索引會擋下第二筆，用已經存好的那一筆
 				_db.ChangeTracker.Clear();
-				if (await FinishedAsync(userNumberId, ct) is not { } saved) throw;
+				if (await FinishedAsync(userNumberId, playedOn, ct) is not { } saved) throw;
 				return saved;
 			}
 			_cache.Remove(CacheKey(userNumberId));
-			return (await FinishedAsync(userNumberId, ct))!;
+			return (await FinishedAsync(userNumberId, playedOn, ct))!;
 		}
 
-		/// <summary>今天已經玩過的成績；還沒玩過是 null</summary>
-		private async Task<GameStateDto?> FinishedAsync(int userNumberId, CancellationToken ct)
+		/// <summary>這一天玩過的成績；還沒玩過是 null</summary>
+		private async Task<GameStateDto?> FinishedAsync(int userNumberId, DateOnly day, CancellationToken ct)
 		{
-			var today = DateOnly.FromDateTime(TaiwanTime.Today);
-			var score = await _db.MktGameRecords.Where(r => r.UserNumberId == userNumberId && r.PlayedDate == today).Select(r => (int?)r.Score).FirstOrDefaultAsync(ct);
+			var score = await _db.MktGameRecords.Where(r => r.UserNumberId == userNumberId && r.PlayedDate == day).Select(r => (int?)r.Score).FirstOrDefaultAsync(ct);
 			if (score == null) return null;
 			return new GameStateDto
 			{

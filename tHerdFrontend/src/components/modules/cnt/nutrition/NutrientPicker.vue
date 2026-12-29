@@ -10,10 +10,10 @@
     </div>
     <div class="d-flex flex-wrap gap-2 mb-3">
       <input v-model.trim="keyword" type="search" class="form-control form-control-sm search" placeholder="搜尋營養素" aria-label="搜尋營養素" />
-      <button type="button" class="btn btn-sm btn-outline-primary" @click="toggleAll">
+      <button type="button" class="btn btn-sm btn-outline-primary" :disabled="keyword !== ''" @click="toggleAll">
         <i class="bi" :class="allOpen ? 'bi-arrows-collapse' : 'bi-arrows-expand'"></i> {{ allOpen ? '全部收合' : '全部展開' }}
       </button>
-      <button type="button" class="btn btn-sm btn-outline-primary" :disabled="!canPickMore" @click="pickShown"><i class="bi bi-check2-all"></i> 勾選列出的</button>
+      <button type="button" class="btn btn-sm btn-outline-primary" :disabled="!canPickMore" @click="pickVisible"><i class="bi bi-check2-all"></i> 勾選展開的</button>
       <button type="button" class="btn btn-sm btn-outline-secondary" :disabled="!picked.length" @click="picked = []"><i class="bi bi-x-lg"></i> 清空勾選</button>
     </div>
 
@@ -48,6 +48,7 @@ import { computed, ref, useId } from 'vue'
 import { errorText } from '@/api/http'
 import { getAnalytes } from '@/api/modules/cnt/nutrition'
 import NutrientGroup from '@/components/modules/cnt/nutrition/NutrientGroup.vue'
+import { useOpenGroups } from '@/composables/modules/cnt/useOpenGroups'
 import { groupBy } from '@/utils/nutrition'
 
 const OPEN_BY_DEFAULT = ['一般成分', '礦物質', '維生素B群 & C', '維生素E']
@@ -86,15 +87,16 @@ function noteOf({ items }) {
   return `${items.length} 種${count ? `，已勾 ${count} 種` : ''}`
 }
 
-const openGroups = ref(OPEN_BY_DEFAULT)
-/** 搜尋時一律展開，才看得到找到的營養素 */
-const isOpen = (name) => keyword.value !== '' || openGroups.value.includes(name)
-const allOpen = computed(() => groups.value.every((group) => isOpen(group.name)))
-const toggle = (name) => (openGroups.value = openGroups.value.includes(name) ? openGroups.value.filter((open) => open !== name) : [...openGroups.value, name])
-const toggleAll = () => (openGroups.value = allOpen.value ? [] : allNames.value)
+const { opened, isOpen, allOpen, toggle, toggleAll } = useOpenGroups(
+  () => groups.value.map((group) => group.name),
+  () => keyword.value !== '',
+)
+opened.value = OPEN_BY_DEFAULT
 
-const canPickMore = computed(() => picked.value.length < props.max && shown.value.some((analyte) => !picked.value.includes(analyte.analyteId)))
-const pickShown = () => (picked.value = [...new Set([...picked.value, ...shown.value.map((analyte) => analyte.analyteId)])].slice(0, props.max))
+/** 只勾看得到的，收合的分類不算 */
+const visibleIds = computed(() => groups.value.filter(({ name }) => isOpen(name)).flatMap(({ items }) => items.map((analyte) => analyte.analyteId)))
+const canPickMore = computed(() => picked.value.length < props.max && visibleIds.value.some((id) => !picked.value.includes(id)))
+const pickVisible = () => (picked.value = [...new Set([...picked.value, ...visibleIds.value])].slice(0, props.max))
 </script>
 
 <style scoped>

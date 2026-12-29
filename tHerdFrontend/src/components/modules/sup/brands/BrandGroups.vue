@@ -8,7 +8,10 @@
       </template>
     </div>
 
-    <p v-if="onlyFavorites && !shown.length" class="text-center text-muted fs-5 py-5">{{ auth.isAuthenticated ? '目前沒有收藏的品牌' : '登入後才看得到收藏的品牌' }}</p>
+    <div v-if="onlyFavorites && !shown.length" class="text-center text-muted fs-5 py-5">
+      <p>{{ emptyText }}</p>
+      <button v-if="state === 'failed'" type="button" class="btn btn-primary" @click="load">重新載入</button>
+    </div>
     <div v-for="group in shown" :id="letterId(group.letter)" :key="group.letter" class="group">
       <h2 class="letter">{{ group.letter }}</h2>
       <ul class="brand-list list-unstyled mb-0">
@@ -40,8 +43,12 @@ const OPTIONS = [
 ]
 
 const auth = useAuthStore()
-const { ids, toggle } = useFavoriteBrands()
+const { ids, state, load, toggle } = useFavoriteBrands()
 const onlyFavorites = ref(false)
+const emptyText = computed(() => {
+  if (!auth.isAuthenticated) return '登入後才看得到收藏的品牌'
+  return { loading: '載入中…', failed: '收藏的品牌讀取失敗，請再試一次' }[state.value] ?? '目前沒有收藏的品牌'
+})
 const shown = computed(() =>
   onlyFavorites.value
     ? props.groups.map((group) => ({ ...group, brands: group.brands.filter((brand) => ids.value.has(brand.brandId)) })).filter((group) => group.brands.length)
@@ -85,10 +92,9 @@ const shown = computed(() =>
   padding: 2px 6px;
   font-size: 0.75rem;
   font-weight: 700;
-  color: var(--main-color);
+  color: #fff;
   white-space: nowrap;
-  background: rgba(0, 147, 171, 0.1);
-  border: 1px solid var(--main-color);
+  background: var(--main-color);
   border-radius: var(--radius-sm);
 }
 </style>

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using tHerdBackend.Core.DTOs.ORD;
+using tHerdBackend.Core.DTOs.SUP.Stock;
 using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Interfaces.SUP;
 using tHerdBackend.Core.Utilities;
@@ -132,19 +133,16 @@ namespace tHerdBackend.Services.ORD
 
 		private async Task SellAsync(OrdOrder order, CalculationResult amount, int stockUserId, CancellationToken ct)
 		{
-			var names = amount.Items.ToDictionary(i => i.SkuId, i => i.ProductName);
-			// 依規格編號的順序鎖庫存，兩張訂單買到同樣的商品時才不會互等
-			foreach (var item in order.OrdOrderItems.OrderBy(i => i.SkuId))
+			try
 			{
-				try
-				{
-					await _stock.SellAsync(item.OrderItemId, item.SkuId, item.Qty, stockUserId, $"訂單編號：{order.OrderNo}", ct);
-				}
-				catch (UserFacingException)
-				{
-					// 算金額之後被別人買走。庫存服務的說明是寫給後台看的，換成客人看得懂的
-					throw new UserFacingException($"「{names[item.SkuId]}」剛剛賣完了或庫存不夠，請調整數量再結帳");
-				}
+				var lines = order.OrdOrderItems.Select(i => new OrderStockLine(i.OrderItemId, i.SkuId, i.Qty)).ToList();
+				await _stock.SellAsync(lines, stockUserId, $"訂單編號：{order.OrderNo}", ct);
+			}
+			catch (StockShortageException shortage)
+			{
+				// 算金額之後被別人買走
+				var name = amount.Items.First(i => i.SkuId == shortage.SkuId).ProductName;
+				throw new UserFacingException($"「{name}」剛剛賣完了或庫存不夠，請調整數量再結帳");
 			}
 		}
 	}

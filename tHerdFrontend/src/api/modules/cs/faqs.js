@@ -12,6 +12,6 @@ export const askFaq = async (message) => (await http.post('/cs/faqs/ask', { mess
 /** 同一個人對同一則只算一次；沒有登入時用訪客編號分辨 */
 export async function sendFaqFeedback(faqId, isHelpful) {
   const auth = useAuthStore()
-  const guestId = auth.isAuthenticated ? undefined : await auth.ensureGuest()
+  const guestId = await auth.getGuestId()
   await http.post(`/cs/faqs/${faqId}/feedback`, { isHelpful, guestId })
 }

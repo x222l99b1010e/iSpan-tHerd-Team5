@@ -2643,6 +2643,8 @@ public partial class tHerdDBContext : DbContext
 
             entity.HasIndex(e => e.OrderSeq, "IX_PROD_ProductImage_OrderSeq");
 
+            entity.HasIndex(e => e.ProductId, "IX_PROD_ProductImage_ProductId");
+
             entity.HasIndex(e => new { e.ProductId, e.IsMain }, "UQ_Product_MainImage")
                 .IsUnique()
                 .HasFilter("([IsMain]=(1))");

@@ -26,8 +26,8 @@
         :loading="loading"
         :error-text="errorText"
         empty-text="這個標籤目前沒有商品"
-        @page-change="go({ sort, page: $event })"
-        @retry="load(page)"
+        @page-change="go({ page: $event })"
+        @retry="reload"
       />
     </template>
   </div>
@@ -35,11 +35,11 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { http, errorText as messageOf } from '@/api/http'
 import ProductList from '@/components/modules/prod/list/ProductList.vue'
-import { usePagedList } from '@/composables/usePagedList'
 import { usePageTitle } from '@/composables/usePageTitle'
+import { useRoutedList } from '@/composables/useRoutedList'
 
 const SORTS = {
   default: { text: '預設' },
@@ -49,18 +49,14 @@ const SORTS = {
 
 const props = defineProps({ tagId: { type: Number, required: true } })
 const route = useRoute()
-const router = useRouter()
 
-const page = computed(() => Number(route.query.page) || 1)
 const sort = computed(() => (Object.hasOwn(SORTS, route.query.sort ?? '') ? route.query.sort : 'default'))
-const go = (query) => router.push({ query })
 
-const { paged, loading, errorText, load } = usePagedList(
+const { paged, loading, errorText, reload, go } = useRoutedList(
   () => `/cnt/tags/${props.tagId}/products`,
   () => ({ pageSize: 24, sortBy: SORTS[sort.value].sortBy, sortDesc: SORTS[sort.value].sortDesc }),
   '商品讀取失敗',
 )
-watch([() => props.tagId, page, sort], () => load(page.value), { immediate: true })
 
 const tag = ref(null)
 const tagError = ref('')

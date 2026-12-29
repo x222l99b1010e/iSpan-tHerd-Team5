@@ -115,7 +115,7 @@ namespace tHerdBackend.SharedApi.Controllers.Common
 		public async Task<IActionResult> Me([FromServices] UserManager<ApplicationUser> users)
 		{
 			var user = await users.GetUserAsync(User);
-			return user == null ? Unauthorized() : Ok(ApiResponse<MeDto>.Ok(SignInSession.ToMe(user, await users.GetRolesAsync(user))));
+			return user == null ? Unauthorized(ApiResponse<object>.Fail("這個帳號已經不存在，請重新登入")) : Ok(ApiResponse<MeDto>.Ok(SignInSession.ToMe(user, await users.GetRolesAsync(user))));
 		}
 
 		[HttpGet("guest")]

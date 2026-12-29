@@ -18,5 +18,8 @@ export function useDefaultImage({ target }) {
   if (!target.src.endsWith(NO_IMAGE)) target.src = NO_IMAGE
 }
 
-/** 折扣的說法：0.8 是「8 折」，0.85 是「85 折」 */
-export const foldText = (rate) => `${String(Math.round(rate * 100)).replace(/0$/, '')} 折`
+/** 折扣的說法：0.8 是「8 折」，0.85 是「85 折」，0.05 是「0.5 折」 */
+export function foldText(rate) {
+  const percent = Math.round(rate * 100)
+  return `${percent < 10 || percent % 10 === 0 ? percent / 10 : percent} 折`
+}

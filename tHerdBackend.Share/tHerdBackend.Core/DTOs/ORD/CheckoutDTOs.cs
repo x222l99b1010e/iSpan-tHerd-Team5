@@ -10,7 +10,9 @@ namespace tHerdBackend.Core.DTOs.ORD
 		public int SkuId { get; set; }
 		public string ProductName { get; set; } = "";
 		public string SkuName { get; set; } = "";
-		public decimal UnitPrice { get; set; }
+
+		/// <summary>劃掉的原價，和商品頁同一個欄位</summary>
+		public decimal ListPrice { get; set; }
 		public decimal SalePrice { get; set; }
 		public int Quantity { get; set; }
 		public int StockQty { get; set; }

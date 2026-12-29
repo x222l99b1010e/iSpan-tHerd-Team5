@@ -78,6 +78,40 @@ namespace tHerdBackend.Tests.CNT
 			Assert.Equal(shown == 0 ? "" : LongText[..shown] + "…", (await ReadAsync(page)).Preview);
 		}
 
+		[Theory]
+		[InlineData(0, 0)]
+		[InlineData(30, 30)]
+		[InlineData(500, 80)]
+		[InlineData(null, 80)]
+		public async Task 清單的開頭不會比試閱多(int? setting, int shown)
+		{
+			var page = await _data.PaidArticleAsync(text: LongText, change: p => p.PreviewLength = setting);
+
+			Assert.Equal(shown == 0 ? "" : LongText[..shown] + "…", (await CardAsync(page)).Excerpt);
+		}
+
+		[Fact]
+		public async Task 短文章在清單也只露出一半()
+		{
+			var page = await _data.PaidArticleAsync(text: LongText[..60]);
+
+			Assert.Equal(LongText[..30] + "…", (await CardAsync(page)).Excerpt);
+		}
+
+		[Fact]
+		public async Task 購買日期是付款成功的時間()
+		{
+			var member = await _data.MemberAsync();
+			var paid = new DateTime(2026, 12, 20, 9, 0, 0);
+			await _data.PaidArticleAsync(buyer: member, change: p =>
+			{
+				var purchase = p.CntPurchases.Single();
+				(purchase.CreatedDate, purchase.RevisedDate) = (paid.AddDays(-19), paid);
+			});
+
+			Assert.Equal(paid, (await PurchasedAsync(member)).PurchasedDate);
+		}
+
 		[Fact]
 		public async Task 改價格不影響已經買過的人()
 		{
@@ -267,6 +301,14 @@ namespace tHerdBackend.Tests.CNT
 		{
 			await using var scope = database.NewScope();
 			return await scope.Get<ArticleService>().FindAsync(page, member);
+		}
+
+		/// <summary>文章清單上的卡片</summary>
+		private async Task<ArticleCardDto> CardAsync(int page)
+		{
+			await using var scope = database.NewScope();
+			var title = await scope.Db.CntPages.Where(p => p.PageId == page).Select(p => p.Title).SingleAsync();
+			return (await scope.Get<ArticleService>().SearchAsync(null, title, 1, 12)).Items.Single(card => card.PageId == page);
 		}
 
 		/// <summary>「我買過的文章」裡唯一的一篇</summary>

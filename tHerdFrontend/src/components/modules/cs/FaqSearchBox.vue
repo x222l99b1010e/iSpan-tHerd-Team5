@@ -19,7 +19,7 @@
       />
       <button class="btn btn-primary px-4">搜尋</button>
     </div>
-    <ul v-if="open" :id="listId" class="suggestions list-unstyled bg-white border rounded-3 shadow-sm mb-0" role="listbox" aria-label="建議的常見問題">
+    <ul v-if="open" :id="listId" class="suggestions list-unstyled bg-white border rounded-3 shadow-sm mb-0" role="listbox" aria-label="建議的常見問題" @mouseleave="active = -1">
       <li
         v-for="(faq, index) in suggestions"
         :id="`${listId}-${index}`"

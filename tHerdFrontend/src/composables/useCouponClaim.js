@@ -1,5 +1,5 @@
 import { ref } from 'vue'
-import { http } from '@/api/http'
+import { http, errorText } from '@/api/http'
 import { error, success } from '@/utils/sweetalert'
 
 /** 領取一張優惠券。領到之後把這張券標成已領取 */
@@ -14,7 +14,7 @@ export function useCouponClaim() {
       coupon.isReceived = true
       success(`「${coupon.couponName}」已放進您的優惠券`, '領取成功')
     } catch (err) {
-      error(err.response?.data?.message || '領取失敗，請稍後再試', '沒有領到')
+      error(errorText(err, '領取失敗，請稍後再試'), '沒有領到')
     } finally {
       claimingId.value = null
     }

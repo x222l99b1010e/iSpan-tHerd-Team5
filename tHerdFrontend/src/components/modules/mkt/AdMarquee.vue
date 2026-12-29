@@ -9,7 +9,7 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import { getAds } from '@/api/modules/mkt/ads'
 import { useOpenLink } from '@/composables/useOpenLink'
 import { parseLink } from '@/utils/safeLink'
@@ -19,6 +19,12 @@ const ads = ref([])
 const index = ref(0)
 const current = computed(() => ads.value[index.value % ads.value.length])
 const next = () => index.value++
+
+/** 系統設定「減少動態效果」時沒有動畫，換下一則改用計時 */
+const STILL_MS = 8000
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+const timer = setInterval(() => reducedMotion.matches && ads.value.length > 1 && next(), STILL_MS)
+onBeforeUnmount(() => clearInterval(timer))
 
 // 公告只是附帶的資訊，讀不到就不顯示
 getAds('Marquee').then((list) => (ads.value = list), () => {})

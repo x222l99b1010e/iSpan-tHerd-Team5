@@ -74,7 +74,7 @@ const icon = computed(
 <style scoped>
 .coupon-hint {
   --hint: 0, 112, 131;
-  --hint-tag: linear-gradient(135deg, var(--main-color), rgb(0, 147, 171));
+  --hint-tag: var(--main-color);
   background: rgba(var(--hint), 0.08);
   border: 2px solid rgba(var(--hint), 0.35);
   border-radius: var(--radius);
@@ -92,7 +92,7 @@ const icon = computed(
 }
 .hint-better {
   --hint: 255, 152, 0;
-  --hint-tag: linear-gradient(135deg, #e07b00, #c65f00);
+  --hint-tag: #b35000;
 }
 .hint-icon {
   color: rgb(var(--hint));
@@ -118,7 +118,8 @@ const icon = computed(
 }
 .discount-badge {
   display: inline-block;
-  background: rgba(255, 255, 255, 0.25);
+  color: var(--hint-tag);
+  background: #fff;
   padding: 3px 10px;
   border-radius: var(--radius);
   margin-left: 6px;

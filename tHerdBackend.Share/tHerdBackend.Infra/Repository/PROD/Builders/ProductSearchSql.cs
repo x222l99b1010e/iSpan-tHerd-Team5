@@ -158,6 +158,7 @@ SELECT COUNT(*){from};";
 			if (_query.ProductTypeId.HasValue)
 				Add(@"EXISTS (SELECT 1 FROM PROD_ProductType t JOIN @TypeChain c ON c.BaseTypeId = t.ProductTypeId
 	                WHERE t.ProductId = p.ProductId AND c.ProductTypeId = @ProductTypeId)", "ProductTypeId", _query.ProductTypeId);
+			if (_query.ProductIds?.Count > 0) Add("p.ProductId IN @ProductIds", "ProductIds", _query.ProductIds.Distinct().ToList());
 			if (_query.BrandIds?.Count > 0) Add("p.BrandId IN @BrandIds", "BrandIds", _query.BrandIds.Distinct().ToList());
 			if (_query.MinPrice.HasValue) Add($"{Price} >= @MinPrice", "MinPrice", _query.MinPrice);
 			if (_query.MaxPrice.HasValue) Add($"{Price} <= @MaxPrice", "MaxPrice", _query.MaxPrice);

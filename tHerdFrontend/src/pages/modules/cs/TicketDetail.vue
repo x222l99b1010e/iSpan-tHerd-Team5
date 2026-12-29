@@ -1,6 +1,6 @@
 <template>
   <AccountLayout title="客服紀錄">
-    <router-link :to="{ name: 'TicketList' }" class="d-inline-block mb-3">← 回客服紀錄</router-link>
+    <button type="button" class="btn btn-sm btn-primary mb-3" @click="backToList">← 回客服紀錄</button>
 
     <div v-if="loadError" class="alert alert-danger" role="alert">{{ loadError }}</div>
     <p v-else-if="!ticket" class="text-center text-muted py-5">載入中…</p>
@@ -39,6 +39,7 @@ import { errorText } from '@/api/http'
 import { addTicketMessage, getTicket } from '@/api/modules/cs/tickets'
 import AccountLayout from '@/components/account/AccountLayout.vue'
 import ChatBubble from '@/components/modules/cs/ChatBubble.vue'
+import { useBackToList } from '@/composables/useBackToList'
 import { formatDateTime } from '@/utils/dateFormat'
 import { safeHtml } from '@/utils/safeHtml'
 import { toast } from '@/utils/sweetalert'
@@ -49,6 +50,8 @@ const MESSAGE_MAX = 4000
 const props = defineProps({
   id: { type: Number, required: true },
 })
+
+const backToList = useBackToList('TicketList')
 
 const ticket = ref(null)
 const loadError = ref('')

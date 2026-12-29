@@ -197,19 +197,34 @@ namespace tHerdBackend.Infra.Repository.PROD
 		public async Task<ProductCategoryDto?> GetCategoryAsync(int productTypeId, CancellationToken ct = default)
 		{
 			var rows = await _db.ProdProductTypeConfigs.AsNoTracking()
-				.Where(t => t.IsActive && (t.ProductTypeId == productTypeId || t.ParentId == productTypeId))
+				.Where(t => t.IsActive)
 				.OrderBy(t => t.OrderSeq).ThenBy(t => t.ProductTypeName)
-				.Select(t => new { t.ProductTypeId, t.ProductTypeCode, t.ProductTypeName })
+				.Select(t => new { t.ProductTypeId, t.ParentId, t.ProductTypeCode, t.ProductTypeName, HasProducts = t.ProdProductTypes.Any(p => p.Product.IsPublished) })
 				.ToListAsync(ct);
-			var items = rows.Select(t => new ProductCategoryDto
+			var byParent = rows.Where(t => t.ParentId != null).ToLookup(t => t.ParentId!.Value);
+			ProductCategoryDto? Find(int? id) => rows.Where(t => t.ProductTypeId == id).Select(t => new ProductCategoryDto
 			{
 				Id = t.ProductTypeId,
 				Name = t.ProductTypeName,
 				Slug = ProductTypeSlug.Of(t.ProductTypeCode, t.ProductTypeId)
-			}).ToList();
+			}).FirstOrDefault();
 
-			var category = items.Find(t => t.Id == productTypeId);
-			if (category != null) category.Children = items.Where(t => t.Id != productTypeId).ToList();
+			// 商品可能只掛在更下層的分類；走過的不再走，分類互為上下層時才停得下來
+			bool HasProducts(int id)
+			{
+				var (visited, waiting) = (new HashSet<int>(), new Stack<int>([id]));
+				while (waiting.TryPop(out var current))
+				{
+					if (!visited.Add(current)) continue;
+					if (rows.Exists(t => t.ProductTypeId == current && t.HasProducts)) return true;
+					foreach (var child in byParent[current]) waiting.Push(child.ProductTypeId);
+				}
+				return false;
+			}
+
+			if (Find(productTypeId) is not { } category) return null;
+			category.Parent = Find(rows.Find(t => t.ProductTypeId == productTypeId)!.ParentId);
+			category.Children = byParent[productTypeId].Where(t => HasProducts(t.ProductTypeId)).Select(t => Find(t.ProductTypeId)!).ToList();
 			return category;
 		}
 

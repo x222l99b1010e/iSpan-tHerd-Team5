@@ -12,6 +12,12 @@
           <h1 class="h2 fw-bold mb-0">{{ banner.title }}</h1>
         </div>
         <h1 v-else class="h2 page-title mb-4">{{ title }}</h1>
+        <nav v-if="category && (category.parent || category.children.length)" class="d-flex flex-wrap gap-2 mb-4" aria-label="相關分類">
+          <router-link v-if="category.parent" :to="categoryLink(category.parent.slug, category.parent.id)" class="btn btn-sm btn-primary">
+            <i class="bi bi-arrow-up"></i> {{ category.parent.name }}
+          </router-link>
+          <router-link v-for="child in category.children" :key="child.id" :to="categoryLink(child.slug, child.id)" class="btn btn-sm btn-outline-primary">{{ child.name }}</router-link>
+        </nav>
 
         <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap">
           <button type="button" class="btn btn-outline-primary btn-sm d-lg-none" data-bs-toggle="offcanvas" data-bs-target="#product-filter">
@@ -49,6 +55,7 @@ import { getCategory, searchProducts } from '@/api/modules/prod/products'
 import ProductList from '@/components/modules/prod/list/ProductList.vue'
 import ProductSidebar from '@/components/modules/prod/productFilters/ProductSidebar.vue'
 import { usePageTitle } from '@/composables/usePageTitle'
+import { categoryLink } from '@/constants/navigation'
 import { countFilters, readFilters, toQuery } from '@/utils/productFilters'
 
 const PAGE_SIZE = 40
@@ -81,9 +88,10 @@ const filters = computed(() => readFilters(route.query))
 const filterCount = computed(() => countFilters(filters.value))
 const banner = computed(() => BANNERS[route.query.badge])
 
-const categoryName = ref('')
+/** 目前的分類，連同上一層與下一層 */
+const category = ref(null)
 const title = computed(() => {
-  if (route.name === 'product-type-search') return categoryName.value || '商品分類'
+  if (route.name === 'product-type-search') return category.value?.name ?? '商品分類'
   return keyword.value ? `搜尋「${keyword.value}」` : '所有商品'
 })
 
@@ -148,13 +156,13 @@ watch(
 watch(
   productTypeId,
   async (id) => {
-    categoryName.value = ''
+    category.value = null
     if (!id) return
     try {
-      const { name } = await getCategory(id)
-      if (id === productTypeId.value) categoryName.value = name
+      const found = await getCategory(id)
+      if (id === productTypeId.value) category.value = found
     } catch {
-      // 只影響標題，商品清單照樣顯示
+      // 只影響標題與分類連結，商品清單照樣顯示
     }
   },
   { immediate: true },

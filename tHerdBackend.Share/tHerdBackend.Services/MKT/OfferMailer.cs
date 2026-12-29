@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Logging;
 using System.Net;
 using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Utilities;
@@ -16,15 +17,18 @@ namespace tHerdBackend.Services.MKT
 		private readonly IEmailSender _email;
 		private readonly IMemoryCache _cache;
 		private readonly FrontSite _site;
+		private readonly ILogger<OfferMailer> _logger;
 
-		public OfferMailer(LiveAdService ads, IEmailSender email, IMemoryCache cache, FrontSite site)
+		public OfferMailer(LiveAdService ads, IEmailSender email, IMemoryCache cache, FrontSite site, ILogger<OfferMailer> logger)
 		{
 			_ads = ads;
 			_email = email;
 			_cache = cache;
 			_site = site;
+			_logger = logger;
 		}
 
+		/// <summary>安排寄信。寄信最久要半分鐘，不等寄完才回應，實際結果寫在 log</summary>
 		public async Task SendAsync(string email, CancellationToken ct = default)
 		{
 			email = email.Trim();
@@ -35,7 +39,19 @@ namespace tHerdBackend.Services.MKT
 
 			// 先記下來再寄，寄送失敗也算一次，免得一直重試變成灌信
 			_cache.Set(key, true, Cooldown);
-			await _email.SendEmailAsync(email, ad.Title ?? "tHerd 最新優惠", Body(ad.Title, ad.Description, ad.ImageUrl, ad.ButtonText, LinkOf(ad.Link)));
+			_ = DeliverAsync(email, ad.Title ?? "tHerd 最新優惠", Body(ad.Title, ad.Description, ad.ImageUrl, ad.ButtonText, LinkOf(ad.Link)));
+		}
+
+		private async Task DeliverAsync(string email, string subject, string body)
+		{
+			try
+			{
+				await _email.SendEmailAsync(email, subject, body);
+			}
+			catch (Exception ex)
+			{
+				_logger.LogError(ex, "優惠信寄送失敗");
+			}
 		}
 
 		/// <summary>站內路徑接上前台網址，其他只接受 http、https；都不是時信裡不放按鈕</summary>

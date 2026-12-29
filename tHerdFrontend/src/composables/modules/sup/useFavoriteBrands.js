@@ -11,26 +11,32 @@ export function useFavoriteBrands() {
   const route = useRoute()
   const router = useRouter()
   const ids = ref(new Set())
+  /** 'loading'、'failed'、'ready' */
+  const state = ref('ready')
 
-  watch(
-    () => auth.isAuthenticated,
-    async (isSignedIn) => {
-      ids.value = new Set()
-      if (!isSignedIn) return
-      try {
-        ids.value = new Set(await getFavoriteBrandIds())
-      } catch (err) {
-        toast(errorText(err, '讀不到收藏的品牌'), 'error')
-      }
-    },
-    { immediate: true },
-  )
+  async function load() {
+    ids.value = new Set()
+    state.value = 'ready'
+    if (!auth.isAuthenticated) return
+    state.value = 'loading'
+    try {
+      ids.value = new Set(await getFavoriteBrandIds())
+      state.value = 'ready'
+    } catch (err) {
+      state.value = 'failed'
+      toast(errorText(err, '讀不到收藏的品牌'), 'error')
+    }
+  }
+  watch(() => auth.isAuthenticated, load, { immediate: true })
 
   async function toggle(brandId) {
     if (!auth.isAuthenticated) {
       router.push({ name: 'userlogin', query: { redirect: route.fullPath } })
       return
     }
+    // 還不知道有沒有收藏過，先讀清楚再決定是加入還是取消
+    if (state.value === 'failed') await load()
+    if (state.value !== 'ready') return
     const on = !ids.value.has(brandId)
     try {
       const { data } = await setBrandFavorite(brandId, on)
@@ -42,5 +48,5 @@ export function useFavoriteBrands() {
     }
   }
 
-  return { ids, toggle }
+  return { ids, state, load, toggle }
 }

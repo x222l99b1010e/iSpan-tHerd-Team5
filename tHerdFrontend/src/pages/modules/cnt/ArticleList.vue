@@ -7,10 +7,10 @@
         <h1 class="h2 mb-0 page-title">健康文章</h1>
         <router-link v-if="auth.isAuthenticated" :to="{ name: 'cnt-my-articles' }" class="btn btn-sm btn-primary">我買過的文章 →</router-link>
       </div>
-      <form class="input-group search ms-xl-auto" role="search" @submit.prevent="go({ keyword: input.trim() })">
+      <form class="input-group search ms-xl-auto" role="search" @submit.prevent="go({ q: input.trim() })">
         <input v-model="input" type="search" class="form-control" placeholder="搜尋文章標題" aria-label="搜尋文章標題" maxlength="100" />
         <button class="btn btn-primary">搜尋</button>
-        <button v-if="keyword || categoryId" type="button" class="btn btn-outline-secondary" @click="go({ keyword: '', categoryId: null })">清除篩選</button>
+        <button v-if="keyword || categoryId" type="button" class="btn btn-outline-secondary" @click="go({ q: null, categoryId: null })">清除篩選</button>
       </form>
     </div>
 
@@ -24,14 +24,18 @@
         :aria-pressed="tab.id === categoryId"
         @click="go({ categoryId: tab.id })"
       >
-        {{ tab.name }} ({{ tab.articleCount }})
+        {{ tab.name }}<template v-if="tab.articleCount !== null"> ({{ tab.articleCount }})</template>
       </button>
+      <span v-if="failed" class="d-flex align-items-center gap-2 text-danger">
+        分類讀取失敗
+        <button type="button" class="btn btn-sm btn-primary" @click="loadCategories">再試一次</button>
+      </span>
     </div>
 
     <div data-paged-list>
       <div v-if="errorText" class="text-center py-5">
         <p class="text-danger">{{ errorText }}</p>
-        <button type="button" class="btn btn-primary" @click="load(page)">重新載入</button>
+        <button type="button" class="btn btn-primary" @click="reload">重新載入</button>
       </div>
       <div v-else-if="paged.items.length" class="row g-4" :class="{ 'opacity-50': loading }">
         <div v-for="article in paged.items" :key="article.pageId" class="col-12 col-md-6 col-xl-4">
@@ -46,42 +50,31 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import ArticleCard from '@/components/modules/cnt/ArticleCard.vue'
 import PaymentNotice from '@/components/modules/cnt/PaymentNotice.vue'
 import PagerBar from '@/components/ui/PagerBar.vue'
 import { useArticleCategories } from '@/composables/modules/cnt/useArticleCategories'
-import { usePagedList } from '@/composables/usePagedList'
+import { useRoutedList } from '@/composables/useRoutedList'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
 const route = useRoute()
-const router = useRouter()
 
-const { categories, total } = useArticleCategories()
+const { categories, total, failed, load: loadCategories } = useArticleCategories()
 const tabs = computed(() => [{ id: null, name: '全部', articleCount: total.value }, ...categories.value])
 
 const categoryId = computed(() => Number(route.query.categoryId) || null)
 const keyword = computed(() => String(route.query.q ?? ''))
-const page = computed(() => Number(route.query.page) || 1)
-
-/** 換分類或關鍵字時從第一頁開始 */
-function go(changes) {
-  const next = { categoryId: categoryId.value, keyword: keyword.value, page: 1, ...changes }
-  router.push({
-    query: { categoryId: next.categoryId ?? undefined, q: next.keyword || undefined, page: next.page > 1 ? next.page : undefined },
-  })
-}
 
 const input = ref('')
 watch(keyword, (text) => (input.value = text), { immediate: true })
 
-const { paged, loading, errorText, load } = usePagedList(
+const { paged, loading, errorText, reload, go } = useRoutedList(
   '/cnt/articles',
   () => ({ pageSize: 12, categoryId: categoryId.value ?? undefined, keyword: keyword.value || undefined }),
   '文章讀取失敗',
 )
-watch([categoryId, keyword, page], () => load(page.value), { immediate: true })
 </script>
 
 <style scoped>

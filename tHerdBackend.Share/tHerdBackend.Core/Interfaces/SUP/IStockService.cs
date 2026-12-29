@@ -1,4 +1,5 @@
 using tHerdBackend.Core.DTOs.SUP.Stock;
+using tHerdBackend.Core.Exceptions;
 
 namespace tHerdBackend.Core.Interfaces.SUP
 {
@@ -15,23 +16,23 @@ namespace tHerdBackend.Core.Interfaces.SUP
 		/// <summary>從 SKU 減少庫存，先到期的批號先扣</summary>
 		Task<StockChangeDto> DecreaseAsync(int skuId, int qty, int userId, string? remark, CancellationToken ct = default);
 
-		/// <summary>銷售出庫，先到期的批號先扣，已過期的批號不出貨</summary>
-		Task<StockChangeDto> SellAsync(int orderItemId, int skuId, int qty, int userId, string? remark, CancellationToken ct = default);
+		/// <summary>銷售出庫，先到期的批號先扣，已過期的批號不出貨。不夠時丟 <see cref="StockShortageException"/></summary>
+		Task SellAsync(IReadOnlyList<OrderStockLine> lines, int userId, string? remark, CancellationToken ct = default);
 
 		/// <summary>補寄出庫，扣的方式和 SellAsync 相同</summary>
-		Task<StockChangeDto> ReshipAsync(int orderItemId, int skuId, int qty, int userId, string? remark, CancellationToken ct = default);
+		Task ReshipAsync(IReadOnlyList<OrderStockLine> lines, int userId, string? remark, CancellationToken ct = default);
 
 		/// <summary>
 		/// 退貨入庫，數量是檢查過可以再賣的件數。加回的方式和 RestoreUnshippedAsync 相同，
 		/// 但當初出貨的批號已經過期時不能加回
 		/// </summary>
-		Task ReturnAsync(int orderItemId, int skuId, int qty, int userId, string? remark, CancellationToken ct = default);
+		Task ReturnAsync(IReadOnlyList<OrderStockLine> lines, int userId, string? remark, CancellationToken ct = default);
 
 		/// <summary>
 		/// 取消還沒出貨的訂單，把賣掉的數量加回來。有出庫紀錄的退回原本的批號；
 		/// 前台結帳只扣 SKU 庫存、沒有指定批號，那一部分就只加回 SKU 庫存
 		/// </summary>
-		Task RestoreUnshippedAsync(int orderItemId, int skuId, int qty, int userId, string? remark, CancellationToken ct = default);
+		Task RestoreUnshippedAsync(IReadOnlyList<OrderStockLine> lines, int userId, string? remark, CancellationToken ct = default);
 
 		/// <summary>只調整一個批號：增加、減少或到期報廢</summary>
 		Task<StockChangeDto> ChangeBatchAsync(StockBatchMoveDto form, int userId, CancellationToken ct = default);

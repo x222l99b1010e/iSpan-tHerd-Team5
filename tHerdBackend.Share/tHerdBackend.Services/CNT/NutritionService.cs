@@ -50,7 +50,10 @@ namespace tHerdBackend.Services.CNT
 			var analyteId = query.AnalyteId;
 			var sorted = query.Sort switch
 			{
-				_ when analyteId != null => foods.OrderByDescending(s => s.CntMeasurements.Where(m => m.AnalyteId == analyteId).Max(m => m.ValuePer100g)).ThenBy(s => s.SampleName),
+				_ when analyteId != null => foods.OrderByDescending(s => s.CntMeasurements.Where(m => m.AnalyteId == analyteId)
+					// 換成同一個單位再比；沒有填單位的用營養素的預設單位
+					.Max(m => m.ValuePer100g * ((m.Unit == null || m.Unit == "" ? m.Analyte.DefaultUnit : m.Unit) == "g" ? 1_000_000m
+						: (m.Unit == null || m.Unit == "" ? m.Analyte.DefaultUnit : m.Unit) == "mg" ? 1_000m : 1m))).ThenBy(s => s.SampleName),
 				"newest" => foods.OrderByDescending(s => s.CreatedDate),
 				"category" => foods.OrderBy(s => s.CategoryId).ThenBy(s => s.SampleName),
 				"match" when keyword != "" => foods.OrderByDescending(s => s.SampleName == keyword).ThenByDescending(s => s.SampleName.StartsWith(keyword)).ThenBy(s => s.SampleName),
@@ -64,9 +67,13 @@ namespace tHerdBackend.Services.CNT
 					Name = s.SampleName,
 					NameEn = s.SampleNameEn,
 					AliasName = s.AliasName,
-					CategoryName = s.Category.CategoryName,
-					NutrientValue = analyteId == null ? null : s.CntMeasurements.Where(m => m.AnalyteId == analyteId).Max(m => m.ValuePer100g)
+					CategoryName = s.Category.CategoryName
 				}).ToListAsync(ct);
+			if (analyteId is { } sortedBy)
+			{
+				var amounts = await AmountsAsync(items.Select(i => i.SampleId).ToList(), [sortedBy], ct);
+				foreach (var item in items) item.NutrientValue = amounts.GetValueOrDefault((item.SampleId, sortedBy));
+			}
 			foreach (var item in items)
 			{
 				item.NameEn = NullIfBlank(item.NameEn);
@@ -122,11 +129,7 @@ namespace tHerdBackend.Services.CNT
 				.OrderBy(a => a.AnalyteCategoryId).ThenBy(a => a.AnalyteName)
 				.Select(a => new ComparedAnalyteDto { AnalyteId = a.AnalyteId, Name = a.AnalyteName, Category = a.AnalyteCategory.CategoryName, Unit = a.DefaultUnit, IsCommon = a.IsPopular })
 				.ToListAsync(ct);
-			var measurements = await _db.CntMeasurements.AsNoTracking()
-				.Where(m => foods.Contains(m.SampleId) && nutrientIds.Contains(m.AnalyteId) && m.ValuePer100g != null)
-				.Select(m => new { m.SampleId, m.AnalyteId, m.ValuePer100g })
-				.ToListAsync(ct);
-			var values = measurements.GroupBy(m => (m.SampleId, m.AnalyteId)).ToDictionary(g => g.Key, g => g.Max(m => m.ValuePer100g));
+			var values = await AmountsAsync(foods, nutrientIds, ct);
 
 			foreach (var analyte in analytes)
 			{
@@ -138,6 +141,17 @@ namespace tHerdBackend.Services.CNT
 				Foods = foods.Select(id => new ComparedFoodDto { SampleId = id, Name = names[id] }).ToList(),
 				Analytes = analytes
 			};
+		}
+
+		/// <summary>這些食材每 100 公克的含量，換算成營養素的預設單位</summary>
+		private async Task<Dictionary<(int SampleId, int AnalyteId), decimal?>> AmountsAsync(List<int> sampleIds, List<int> analyteIds, CancellationToken ct)
+		{
+			var measurements = await _db.CntMeasurements.AsNoTracking()
+				.Where(m => sampleIds.Contains(m.SampleId) && analyteIds.Contains(m.AnalyteId) && m.ValuePer100g != null)
+				.Select(m => new { m.SampleId, m.AnalyteId, m.ValuePer100g, m.Unit, m.Analyte.DefaultUnit })
+				.ToListAsync(ct);
+			return measurements.GroupBy(m => (m.SampleId, m.AnalyteId)).ToDictionary(g => g.Key,
+				g => g.Max(m => string.IsNullOrWhiteSpace(m.Unit) ? m.ValuePer100g : NutrientUnits.Convert(m.ValuePer100g, m.Unit, m.DefaultUnit)));
 		}
 
 		private static string? NullIfBlank(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();

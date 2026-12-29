@@ -60,7 +60,7 @@ namespace tHerdBackend.Services.ORD
 					SkuId = r.SkuId,
 					ProductName = sku.ProductName,
 					SkuName = specs[r.SkuId],
-					UnitPrice = sku.UnitPrice,
+					ListPrice = sku.ListPrice,
 					SalePrice = sku.Price,
 					Quantity = r.Qty,
 					StockQty = sku.SellableQty,
@@ -79,8 +79,8 @@ namespace tHerdBackend.Services.ORD
 			var usable = amount.CouponOffers.Where(o => o.DiscountAmount > amount.Discount).ToList();
 			cart.Amount = new CartAmountDto
 			{
-				// 優惠價比單價高的舊資料，不要顯示成負的優惠
-				ListTotal = cart.Items.Where(i => i.IsValid).Sum(i => Math.Max(i.UnitPrice, i.SalePrice) * i.Quantity),
+				// 售價比原價高的舊資料，不要顯示成負的優惠
+				ListTotal = cart.Items.Where(i => i.IsValid).Sum(i => Math.Max(i.ListPrice, i.SalePrice) * i.Quantity),
 				Subtotal = amount.Subtotal,
 				Discount = amount.Discount,
 				BrandDiscounts = amount.BrandDiscounts,
@@ -101,7 +101,7 @@ namespace tHerdBackend.Services.ORD
 		{
 			if (qty is < 1 or > SkuSale.MaxQtyPerItem) throw new UserFacingException($"數量需介於 1～{SkuSale.MaxQtyPerItem}");
 
-			var item = await ItemsOf(userNumberId).FirstOrDefaultAsync(i => i.CartItemId == cartItemId, ct)
+			var item = await ItemsOf(userNumberId).Where(i => i.CartItemId == cartItemId).Select(i => new { i.SkuId, i.Qty }).FirstOrDefaultAsync(ct)
 				?? throw new UserFacingException(ItemNotFound);
 			// 庫存變少時仍然可以往下調，只擋增加
 			if (qty > item.Qty)
@@ -109,8 +109,9 @@ namespace tHerdBackend.Services.ORD
 				var sku = await _db.ProdProductSkus.AsNoTracking().Where(s => s.SkuId == item.SkuId).SelectSaleInfo(TaiwanTime.Now).FirstAsync(ct);
 				if (sku.WhyNot(qty) is { } problem) throw new UserFacingException(problem);
 			}
-			item.Qty = qty;
-			await _db.SaveChangesAsync(ct);
+			// 檢查完到這裡之間，另一個分頁可能已經移除
+			var updated = await ItemsOf(userNumberId).Where(i => i.CartItemId == cartItemId).ExecuteUpdateAsync(set => set.SetProperty(i => i.Qty, qty), ct);
+			if (updated == 0) throw new UserFacingException(ItemNotFound);
 		}
 
 		public async Task RemoveAsync(int userNumberId, int cartItemId, CancellationToken ct = default)

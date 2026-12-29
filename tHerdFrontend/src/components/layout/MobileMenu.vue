@@ -13,8 +13,8 @@
         <button type="button" class="menu-item" @click="signOut"><i class="bi bi-box-arrow-right"></i>登出</button>
       </template>
       <template v-else>
-        <router-link :to="{ name: 'userlogin', query: { redirect: route.fullPath } }" class="menu-item"><i class="bi bi-person"></i>登入</router-link>
-        <router-link :to="{ name: 'userregister' }" class="menu-item"><i class="bi bi-person-plus"></i>註冊</router-link>
+        <router-link :to="signInLinks.signIn.value" class="menu-item"><i class="bi bi-person"></i>登入</router-link>
+        <router-link :to="signInLinks.register.value" class="menu-item"><i class="bi bi-person-plus"></i>註冊</router-link>
       </template>
 
       <h3 class="menu-section">產品分類</h3>
@@ -33,11 +33,13 @@
 import { watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useOffcanvas } from '@/composables/useModal'
+import { useSignInLinks } from '@/composables/useSignInLinks'
 import { useSignOut } from '@/composables/useSignOut'
 import { CATEGORIES, QUICK_LINKS, categoryLink } from '@/constants/navigation'
 import { useAuthStore } from '@/stores/auth'
 
 const route = useRoute()
+const signInLinks = useSignInLinks()
 const auth = useAuthStore()
 const { element, hide: close } = useOffcanvas()
 

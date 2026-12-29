@@ -2,7 +2,7 @@
   <AccountLayout title="我的最愛">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
       <h2 class="h4 fw-bold mb-0">已收藏的商品</h2>
-      <form class="input-group search" role="search" @submit.prevent="search">
+      <form class="input-group search" role="search" @submit.prevent="go({ q: keyword })">
         <input v-model.trim="keyword" type="search" class="form-control" placeholder="商品名稱" aria-label="搜尋收藏的商品" maxlength="100" />
         <button class="btn btn-primary" aria-label="搜尋"><i class="bi bi-search"></i></button>
       </form>
@@ -10,7 +10,7 @@
 
     <div v-if="errorText" class="alert alert-danger d-flex justify-content-between align-items-center" role="alert">
       {{ errorText }}
-      <button type="button" class="btn btn-sm btn-outline-danger" @click="load(paged.page)">再試一次</button>
+      <button type="button" class="btn btn-sm btn-outline-danger" @click="reload">再試一次</button>
     </div>
     <p v-else-if="!paged.items.length" class="text-center text-muted py-5">
       <template v-if="loading">載入中…</template>
@@ -18,7 +18,7 @@
       <template v-else>還沒有收藏商品。在商品頁按愛心，就會列在這裡。</template>
     </p>
 
-    <ul v-else class="list-group" :class="{ 'opacity-50': loading }">
+    <ul v-else class="list-group" data-paged-list :class="{ 'opacity-50': loading }">
       <li v-for="item in paged.items" :key="item.productId" class="list-group-item item">
         <img :src="productImage(item.imageUrl)" alt="" loading="lazy" @error="useDefaultImage" />
         <div class="flex-grow-1">
@@ -36,31 +36,28 @@
         </div>
       </li>
     </ul>
-    <PagerBar :page="paged.page" :page-size="paged.pageSize" :total="paged.total" :disabled="loading" @change="load" />
+    <PagerBar :page="paged.page" :page-size="paged.pageSize" :total="paged.total" :disabled="loading" @change="go({ page: $event })" />
   </AccountLayout>
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { errorText as messageOf } from '@/api/http'
 import { setFavorite } from '@/api/modules/prod/products'
 import AccountLayout from '@/components/account/AccountLayout.vue'
 import PagerBar from '@/components/ui/PagerBar.vue'
-import { usePagedList } from '@/composables/usePagedList'
+import { useRoutedList } from '@/composables/useRoutedList'
 import { formatDate } from '@/utils/dateFormat'
 import { formatPrice, productImage, useDefaultImage } from '@/utils/productUtils'
 import { confirm, errorToast, toast } from '@/utils/sweetalert'
 
-const keyword = ref('')
+const route = useRoute()
 /** 目前清單用的關鍵字；輸入到一半還沒按搜尋時和 keyword 不同 */
-const searched = ref('')
-const { paged, loading, errorText, load } = usePagedList('/user/favorites', () => ({ keyword: searched.value || undefined }), '收藏讀取失敗')
-onMounted(load)
-
-function search() {
-  searched.value = keyword.value
-  load()
-}
+const searched = computed(() => String(route.query.q ?? ''))
+const keyword = ref('')
+watch(searched, (text) => (keyword.value = text), { immediate: true })
+const { paged, loading, errorText, reload, go } = useRoutedList('/user/favorites', () => ({ keyword: searched.value || undefined }), '收藏讀取失敗')
 
 const removing = ref(0)
 async function remove(item) {
@@ -69,9 +66,7 @@ async function remove(item) {
   try {
     await setFavorite(item.productId, false)
     toast('已移除')
-    // 這一頁只剩這一件時回前一頁
-    const { page, items } = paged.value
-    await load(items.length === 1 && page > 1 ? page - 1 : page)
+    await reload()
   } catch (err) {
     errorToast(messageOf(err, '移除失敗，請稍後再試'))
   } finally {

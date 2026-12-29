@@ -12,6 +12,9 @@ namespace tHerdBackend.Core.DTOs.PROD
 		/// <summary>包含底下所有分類</summary>
 		public int? ProductTypeId { get; set; }
 
+		/// <summary>只找這幾個商品（最近瀏覽）</summary>
+		public List<int>? ProductIds { get; set; }
+
 		public List<int>? BrandIds { get; set; }
 		public decimal? MinPrice { get; set; }
 		public decimal? MaxPrice { get; set; }

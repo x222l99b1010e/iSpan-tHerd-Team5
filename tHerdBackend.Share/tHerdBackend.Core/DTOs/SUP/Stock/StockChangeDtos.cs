@@ -13,6 +13,9 @@ namespace tHerdBackend.Core.DTOs.SUP.Stock
 		public string? Remark { get; set; }
 	}
 
+	/// <summary>一項訂單明細要出庫或加回的數量</summary>
+	public sealed record OrderStockLine(int OrderItemId, int SkuId, int Qty);
+
 	/// <summary>一次異動動到的批號與結果</summary>
 	public class StockChangeDto
 	{

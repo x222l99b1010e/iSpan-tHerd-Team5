@@ -19,7 +19,7 @@
       <div v-if="payment.notice.value" class="alert text-center" :class="`alert-${payment.notice.value.style}`" role="status">{{ payment.notice.value.text }}</div>
       <div v-if="errorText" class="alert alert-danger text-center">
         {{ errorText }}
-        <button type="button" class="btn btn-sm btn-primary ms-2" @click="load(paged.page)">再試一次</button>
+        <button type="button" class="btn btn-sm btn-primary ms-2" @click="reload">再試一次</button>
       </div>
       <div v-else-if="loading && !paged.items.length" class="text-center py-5">
         <div class="spinner-border main-color-green-text" role="status"><span class="visually-hidden">載入中</span></div>
@@ -28,7 +28,7 @@
         <i class="bi bi-info-circle me-2"></i>目前沒有訂單
       </div>
 
-      <div v-else class="row g-4">
+      <div v-else class="row g-4" data-paged-list>
         <div v-for="order in paged.items" :key="order.orderId" class="col-12">
           <div class="card panel-link order-card">
             <div class="card-body p-4">
@@ -67,8 +67,8 @@
                   <div v-if="order.canReturn" class="text-center fw-semibold deadline">
                     <i class="bi bi-clock-history me-1"></i>退換貨期限到 {{ formatDate(order.returnLastDay) }}（{{ daysLeftText(order.returnDaysLeft) }}）
                   </div>
-                  <div v-else-if="order.returnDaysLeft < 0 && !order.hasReturns" class="text-center text-muted">
-                    <i class="bi bi-clock-history me-1"></i>退換貨期限已過
+                  <div v-else-if="order.shippingStatus === 'delivered'" class="text-center text-muted">
+                    <i class="bi bi-info-circle me-1"></i>{{ order.whyNoReturn }}。<router-link :to="{ name: 'TicketCreate' }">填客服表單</router-link>
                   </div>
                 </div>
               </div>
@@ -77,26 +77,27 @@
         </div>
       </div>
 
-      <PagerBar :page="paged.page" :page-size="paged.pageSize" :total="paged.total" :disabled="loading" @change="load" />
+      <PagerBar :page="paged.page" :page-size="paged.pageSize" :total="paged.total" :disabled="loading" @change="go({ page: $event })" />
     </div>
 
     <ReturnList v-else :order="returnsOf" @show-all="returnsOf = null" />
 
     <OrderDetailModal ref="detailModal" />
-    <ReturnFormModal ref="returnModal" @created="load(paged.page)" />
+    <ReturnFormModal ref="returnModal" @created="reload" />
   </div>
 </template>
 
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { http } from '@/api/http'
+import { ref } from 'vue'
+import { http, errorText as messageOf } from '@/api/http'
 import PagerBar from '@/components/ui/PagerBar.vue'
 import OrderDetailModal from '@/components/modules/ord/OrderDetailModal.vue'
 import OrderStatusTag from '@/components/modules/ord/OrderStatusTag.vue'
 import ReturnFormModal from '@/components/modules/ord/ReturnFormModal.vue'
 import ReturnList from '@/components/modules/ord/ReturnList.vue'
 import { usePaymentResult } from '@/composables/modules/ord/usePaymentResult'
-import { usePagedList } from '@/composables/usePagedList'
+import { usePageRestored } from '@/composables/usePageRestored'
+import { useRoutedList } from '@/composables/useRoutedList'
 import { formatDate, formatDateTime } from '@/utils/dateFormat'
 import { submitEcpayForm } from '@/utils/ecpay'
 import { formatPrice } from '@/utils/productUtils'
@@ -104,30 +105,19 @@ import { error as showError } from '@/utils/sweetalert'
 
 defineOptions({ name: 'OrdersPage' })
 
-const { paged, loading, errorText, load } = usePagedList('/ord/orders', undefined, '讀取訂單失敗')
-const payment = usePaymentResult(
-  () => paged.value.items,
-  () => load(paged.value.page),
-)
+const { paged, loading, errorText, reload, go, ready } = useRoutedList('/ord/orders', undefined, '讀取訂單失敗')
+const payment = usePaymentResult(() => paged.value.items, reload)
+ready.then(payment.start)
 const tab = ref('orders')
 const returnsOf = ref(null)
 const payingOrderNo = ref(null)
 const detailModal = ref(null)
 const returnModal = ref(null)
 
-onMounted(async () => {
-  window.addEventListener('pageshow', onPageShow)
-  await load()
-  payment.start()
-})
-onBeforeUnmount(() => window.removeEventListener('pageshow', onPageShow))
-
-// 從綠界按上一頁回來時，瀏覽器會還原離開前的畫面，要重新讀付款狀態
-function onPageShow(event) {
-  if (!event.persisted) return
+usePageRestored(() => {
   payingOrderNo.value = null
-  load(paged.value.page)
-}
+  reload()
+})
 
 function showReturns(order) {
   returnsOf.value = order
@@ -144,8 +134,8 @@ async function pay(order) {
     submitEcpayForm(data.data, order.orderNo)
   } catch (err) {
     payingOrderNo.value = null
-    await showError(err.response?.data?.message || '目前無法付款，請稍後再試')
-    load(paged.value.page)
+    await showError(messageOf(err, '目前無法付款，請稍後再試'))
+    reload()
   }
 }
 </script>

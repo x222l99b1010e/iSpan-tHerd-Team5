@@ -102,7 +102,7 @@ async function load() {
     if (current !== latest) return
     product.value = found
     sku.value = found.skus.find((item) => item.skuId === found.mainSkuId) ?? null
-    remember(found)
+    addRecentlyViewed(found.productId)
   } catch (err) {
     if (current !== latest) return
     if (err.response?.status === 404) notFound.value = true
@@ -117,7 +117,7 @@ async function loadReactions(id) {
     const found = await getReactions(id)
     if (id === route.params.id) reactions.value = found
   } catch {
-    // 收藏數與按讚數讀不到時不顯示數字，不影響購買
+    // 收藏數與按讚數讀不到時不顯示數字，不影響購買；按收藏或按讚時會再讀一次
   }
 }
 
@@ -131,31 +131,16 @@ async function refresh() {
   }
 }
 
-function remember(p) {
-  const main = p.skus.find((item) => item.skuId === p.mainSkuId)
-  addRecentlyViewed({
-    productId: p.productId,
-    mainSkuId: main?.stockQty > 0 ? main.skuId : 0,
-    isSoldOut: !p.skus.some((item) => item.stockQty > 0),
-    productName: p.productName,
-    brandName: p.brandName,
-    badgeName: p.badgeName,
-    imageUrl: p.imageUrl,
-    avgRating: p.avgRating,
-    reviewCount: p.reviewCount,
-    billingPrice: main?.billingPrice ?? 0,
-    listPrice: main?.listPrice ?? 0,
-  })
-}
-
 const busy = ref(false)
 async function react(send, field, [onText, offText]) {
   if (!auth.isAuthenticated) return router.push({ name: 'userlogin', query: { redirect: route.fullPath } })
-  if (!reactions.value || busy.value) return
+  if (busy.value) return
 
   busy.value = true
   const { productId } = product.value
   try {
+    if (!reactions.value) await loadReactions(route.params.id)
+    if (!reactions.value) return showError('讀不到收藏與按讚的狀態，請稍後再試')
     const updated = await send(productId, !reactions.value[field])
     if (productId === product.value?.productId) reactions.value = updated
     toast(updated[field] ? onText : offText, updated[field] ? 'success' : 'info')

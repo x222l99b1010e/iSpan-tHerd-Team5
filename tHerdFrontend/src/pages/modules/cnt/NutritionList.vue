@@ -6,7 +6,7 @@
 
     <form class="panel p-3 mb-3" role="search" @submit.prevent="go({ keyword: input.trim() })">
       <div class="row g-2 align-items-end">
-        <div class="col-12 col-md-4">
+        <div class="col-12 col-md">
           <label for="food-keyword" class="form-label small mb-1">食材名稱</label>
           <input id="food-keyword" v-model="input" type="search" class="form-control" placeholder="例如：小麥、牛肉、豆腐" maxlength="100" />
         </div>
@@ -26,7 +26,7 @@
             </optgroup>
           </select>
         </div>
-        <div class="col-12 col-md-2 d-flex gap-2">
+        <div class="col-12 col-md-auto d-flex gap-2 text-nowrap">
           <button class="btn btn-primary flex-fill">搜尋</button>
           <button type="button" class="btn btn-outline-secondary flex-fill" @click="go({ keyword: '', categoryId: null, sort: 'name' })">清除</button>
         </div>

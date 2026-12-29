@@ -51,36 +51,24 @@
               <i class="bi bi-x-circle-fill"></i> {{ item.disabledReason }}
             </div>
             <div
-              v-if="item.unitPrice > item.salePrice"
+              v-if="item.listPrice > item.salePrice"
               class="text-muted text-decoration-line-through small"
             >
-              {{ formatPrice(item.unitPrice) }}
+              {{ formatPrice(item.listPrice) }}
             </div>
             <div class="text-danger fw-bold fs-5 mb-0 number">{{ formatPrice(item.salePrice) }}</div>
           </div>
 
           <div class="d-flex align-items-center item-actions">
-            <div class="quantity-row">
-              <button
-                type="button"
-                class="qty-btn"
-                aria-label="減少數量"
-                :disabled="locked"
-                @click="decrease(item)"
-              >
-                -
-              </button>
-              <span class="qty number" :class="{ 'text-muted': !item.isValid }">{{ item.quantity }}</span>
-              <button
-                type="button"
-                class="qty-btn"
-                aria-label="增加數量"
-                :disabled="locked || !item.isValid || item.quantity >= maxQty(item)"
-                @click="setQty(item, item.quantity + 1)"
-              >
-                +
-              </button>
-            </div>
+            <QuantityInput
+              class="qty"
+              :label="`${item.productName}的數量，0 是移除`"
+              :model-value="item.quantity"
+              :min="0"
+              :max="maxQty(item)"
+              :disabled="locked"
+              @update:model-value="setQty(item, $event)"
+            />
             <div
               class="fw-bold fs-4 text-end line-total number"
               :class="item.isValid ? 'main-color-green-text' : 'text-muted'"
@@ -316,12 +304,14 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { http } from '@/api/http'
+import { http, errorText as messageOf } from '@/api/http'
 import CouponHint from '@/components/modules/ord/CouponHint.vue'
 import ProgressBar from '@/components/modules/ord/ProgressBar.vue'
+import QuantityInput from '@/components/ui/QuantityInput.vue'
 import { useCartStore } from '@/composables/modules/prod/cartStore'
+import { usePageRestored } from '@/composables/usePageRestored'
 import { useAuthStore } from '@/stores/auth'
 import { submitEcpayForm } from '@/utils/ecpay'
 import { foldText, formatPrice } from '@/utils/productUtils'
@@ -355,7 +345,6 @@ const locked = computed(() => busy.value || checkingOut.value)
 const couponHint = computed(() => amount.value.betterCoupon ?? amount.value.nextCoupon)
 
 const maxQty = (item) => Math.min(MAX_QTY, item.stockQty)
-const messageOf = (err, fallback) => err.response?.data?.message || fallback
 const memberId = () => auth.user?.id
 
 // 金額一律用後端算好的，和結帳是同一支計算。只有真的折到的券會留著，結帳時才帶出去
@@ -404,9 +393,7 @@ async function change(request, fallback) {
 }
 
 const setQty = (item, qty) =>
-  change(() => http.put(`/ord/cart/update/${item.cartItemId}`, { qty }), '數量沒有改成功，請再試一次')
-
-const decrease = (item) => (item.quantity === 1 ? remove(item) : setQty(item, item.quantity - 1))
+  qty === 0 ? remove(item) : change(() => http.put(`/ord/cart/update/${item.cartItemId}`, { qty }), '數量沒有改成功，請再試一次')
 
 async function remove(item) {
   if (!(await confirm(`要把「${item.productName}」移出購物車嗎？`, '移除商品'))) return
@@ -472,11 +459,11 @@ function fillDemo() {
 const goLogin = () => router.push({ name: 'userlogin', query: { redirect: route.fullPath } })
 const continueShopping = () => router.push({ name: 'home' })
 
-// 從我的優惠券按「去使用」過來時直接套用，網址上的代碼用過就拿掉
+// 從我的優惠券按「去使用」過來時直接套用，真的讀到購物車才把網址上的代碼拿掉
 async function openCart() {
   const { coupon, ...query } = route.query
   await load(typeof coupon === 'string' ? { code: coupon } : undefined)
-  if (coupon) router.replace({ query })
+  if (coupon && state.value === 'ready') router.replace({ query })
 }
 
 // 在別的分頁登出或換人時，商品與收件人都不能留著上一位會員的
@@ -486,24 +473,20 @@ watch(memberId, () => {
   couponInput.value = ''
   couponMessage.value = ''
   Object.assign(receiver, emptyReceiver())
-  load()
-  prefillReceiver()
-})
-
-// 從綠界按上一頁回來時，瀏覽器會還原離開前的畫面，要重新讀購物車
-function onPageShow(event) {
-  if (!event.persisted) return
-  checkingOut.value = false
-  load()
-  cartStore.refreshCartCount()
-}
-
-onMounted(() => {
-  window.addEventListener('pageshow', onPageShow)
   openCart()
   prefillReceiver()
 })
-onBeforeUnmount(() => window.removeEventListener('pageshow', onPageShow))
+
+usePageRestored(() => {
+  checkingOut.value = false
+  load()
+  cartStore.refreshCartCount()
+})
+
+onMounted(() => {
+  openCart()
+  prefillReceiver()
+})
 </script>
 
 <style scoped>
@@ -521,46 +504,13 @@ onBeforeUnmount(() => window.removeEventListener('pageshow', onPageShow))
   min-width: 96px;
 }
 .disabled-item {
-  opacity: 0.75;
-  background: var(--pale);
+  background: #e6edef;
 }
-.quantity-row {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  height: 42px;
-}
-.qty-btn {
-  width: 42px;
-  height: 42px;
-  border-radius: var(--radius-sm);
-  border: none;
-  background: var(--main-color);
-  color: #fff;
-  font-size: 1.35rem;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.2s ease;
-}
-.qty-btn:hover:not(:disabled) {
-  background: var(--main-color-dark);
-}
-.qty-btn:disabled {
-  background: #b9cbcf;
-  cursor: not-allowed;
+.disabled-item img {
+  opacity: 0.6;
 }
 .qty {
-  width: 56px;
-  line-height: 39px;
-  text-align: center;
-  border: 1px solid var(--field-line);
-  border-radius: var(--radius-sm);
-  font-weight: 700;
-  font-size: 1.1rem;
-  background: #fff;
+  width: 160px;
 }
 .summary-row {
   display: flex;

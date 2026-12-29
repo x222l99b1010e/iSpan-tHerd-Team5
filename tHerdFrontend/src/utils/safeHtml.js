@@ -1,5 +1,6 @@
 // 顯示後端 HTML（v-html）之前的白名單過濾。
-// 第一層是後端存檔與輸出時的 HtmlWhitelist；這裡是第二層，舊資料或繞過後端寫進資料庫的內容也擋得到。
+// 第一層是後端存檔與輸出時的 HtmlWhitelist.cs；這裡是第二層，舊資料或繞過後端寫進資料庫的內容也擋得到。
+// 兩邊的清單要一致，後台預覽看得到的前台才看得到，改一邊時另一邊也要改。
 // 用 DOMParser 解析（解析出來的文件不會執行 script、不會載入圖片），只留下白名單的標籤與屬性。
 
 const TEXT_TAGS = new Set([
@@ -9,7 +10,7 @@ const TEXT_TAGS = new Set([
   'thead', 'tr', 'u', 'ul',
 ])
 // 文章內容另外放行的媒體標籤
-const MEDIA_TAGS = new Set(['picture', 'source', 'video', 'audio', 'iframe'])
+const MEDIA_TAGS = new Set(['picture', 'source', 'video', 'audio', 'iframe', 'time', 'aside'])
 // 整個連同內容一起丟掉（不是只拿掉標籤）
 const DROP_TAGS = new Set([
   'script', 'style', 'iframe', 'object', 'embed', 'form', 'input', 'button', 'textarea', 'select', 'option',
@@ -19,11 +20,13 @@ const DROP_TAGS = new Set([
 const GLOBAL_ATTRS = new Set(['class', 'title', 'lang', 'dir'])
 const TAG_ATTRS = {
   a: new Set(['href', 'target', 'rel']),
-  img: new Set(['src', 'alt', 'width', 'height', 'loading']),
-  source: new Set(['src', 'srcset', 'type', 'media']),
+  img: new Set(['src', 'srcset', 'sizes', 'alt', 'width', 'height', 'loading']),
+  source: new Set(['src', 'srcset', 'sizes', 'type', 'media']),
   video: new Set(['src', 'poster', 'controls', 'width', 'height', 'preload', 'loop', 'muted', 'playsinline']),
   audio: new Set(['src', 'controls', 'preload', 'loop']),
-  iframe: new Set(['src', 'width', 'height', 'allowfullscreen', 'loading']),
+  iframe: new Set(['src', 'width', 'height', 'allowfullscreen', 'loading', 'frameborder']),
+  table: new Set(['border', 'width']),
+  time: new Set(['datetime']),
   td: new Set(['colspan', 'rowspan', 'align']),
   th: new Set(['colspan', 'rowspan', 'align', 'scope']),
   col: new Set(['span', 'width']),
@@ -31,20 +34,20 @@ const TAG_ATTRS = {
   ol: new Set(['start', 'type']),
 }
 const URL_ATTRS = new Set(['href', 'src', 'poster'])
-const EMBED_HOSTS = new Set(['www.youtube.com', 'www.youtube-nocookie.com', 'player.vimeo.com'])
+const EMBED_HOSTS = new Set(['www.youtube.com', 'youtube.com', 'www.youtube-nocookie.com', 'player.vimeo.com'])
 const STYLE_PROPS = new Set([
   'color', 'background-color', 'font-size', 'font-weight', 'font-style', 'font-family', 'text-align',
   'text-decoration', 'line-height', 'letter-spacing', 'width', 'max-width', 'height', 'margin', 'margin-top',
-  'margin-right', 'margin-bottom', 'margin-left', 'padding', 'padding-top', 'padding-right', 'padding-bottom',
+  'margin-right', 'margin-bottom', 'margin-left', 'min-width', 'max-height', 'min-height', 'padding', 'padding-top', 'padding-right', 'padding-bottom',
   'padding-left', 'border', 'border-top', 'border-right', 'border-bottom', 'border-left', 'border-radius',
-  'border-collapse', 'vertical-align', 'display', 'float', 'list-style-type',
+  'border-color', 'border-style', 'border-width', 'border-collapse', 'border-spacing', 'vertical-align', 'display', 'float', 'list-style-type',
 ])
 
 function isSafeUrl(value, attr, tag) {
   // 去掉空白與控制字元，瀏覽器會忽略網址裡的這些字元
   const v = String(value).trim().replace(/[^!-\uffff]/g, '')
   if (!v) return false
-  if (v.startsWith('//')) return false
+  if (v.startsWith('//')) return true // 和這個網站用同一種通訊協定
   if (/^(\/|\.\/|\.\.\/|#|\?)/.test(v)) return true
   const m = /^([a-z][a-z0-9+.-]*):/i.exec(v)
   if (!m) return true // 沒有通訊協定的相對路徑

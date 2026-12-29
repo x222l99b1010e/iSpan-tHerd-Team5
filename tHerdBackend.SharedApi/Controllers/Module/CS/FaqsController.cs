@@ -1,8 +1,10 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using tHerdBackend.Core.DTOs.CS;
 using tHerdBackend.Core.ValueObjects;
 using tHerdBackend.Services.Common;
 using tHerdBackend.Services.CS;
+using tHerdBackend.SharedApi.Infrastructure;
 
 namespace tHerdBackend.SharedApi.Controllers.Module.CS
 {
@@ -28,6 +30,7 @@ namespace tHerdBackend.SharedApi.Controllers.Module.CS
 			=> ApiResponse<FaqReplyDto>.Ok(await _faqs.AskAsync(question.Message, ct));
 
 		[HttpPost("{id:int}/feedback")]
+		[EnableRateLimiting(RateLimits.Feedback)]
 		public async Task<ApiResponse<object>> AddFeedback(int id, FaqFeedbackDto feedback, [FromServices] ICurrentUserService user, CancellationToken ct)
 		{
 			await _faqs.AddFeedbackAsync(id, feedback.IsHelpful!.Value, user.TryGetUserNumberId(), feedback.GuestId, ct);

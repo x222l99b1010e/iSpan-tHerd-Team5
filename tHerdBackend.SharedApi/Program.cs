@@ -16,6 +16,7 @@ using tHerdBackend.Core.DTOs.SUP.Brand;
 using tHerdBackend.Core.DTOs.USER;
 using tHerdBackend.Core.Interfaces.PROD;
 using tHerdBackend.Core.Interfaces.SYS;
+using tHerdBackend.Core.ValueObjects;
 using tHerdBackend.Infra.DBSetting;
 using tHerdBackend.Infra.Helpers;
 using tHerdBackend.Infra.Models;
@@ -142,7 +143,7 @@ namespace tHerdBackend.SharedApi
 				app.UseHsts();
 			}
 			app.UseSecurityHeaders();
-			app.UseMiddleware<ProblemDetailsExceptionMiddleware>();
+			app.UseMiddleware<UnexpectedErrorMiddleware>();
 			app.UseHttpsRedirection();
 			app.UseRouting();
 			app.UseCors("AllowFrontend");
@@ -222,7 +223,7 @@ namespace tHerdBackend.SharedApi
 						{
 							context.HandleResponse();
 							context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-							await context.Response.WriteAsJsonAsync(new { error = "Unauthorized", message = "請先登入" });
+							await context.Response.WriteAsJsonAsync(ApiResponse<object>.Fail("請先登入"));
 						}
 					};
 				})

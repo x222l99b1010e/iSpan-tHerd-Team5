@@ -27,6 +27,12 @@ namespace tHerdBackend.Core.DTOs.MKT
 		/// <summary>和這張一起比對的牌；這是第一張時是 null</summary>
 		public int? PairIndex { get; set; }
 
+		/// <summary>那一張的圖案。畫面可能已經把它蓋回去，或是沒收到上一次的回應</summary>
+		public int? PairImage { get; set; }
+
+		/// <summary>只翻開這一張時，畫面幾秒後蓋回去</summary>
+		public int OpenSeconds { get; set; }
+
 		public bool IsMatch { get; set; }
 		public int Score { get; set; }
 

@@ -28,8 +28,8 @@ namespace tHerdBackend.Core.DTOs.MKT
 		[StringLength(20, ErrorMessage = "按鈕文字最多 20 字")]
 		public string? ButtonText { get; set; }
 
-		[Display(Name = "按鈕連結")]
-		[StringLength(255, ErrorMessage = "按鈕連結最多 255 字")]
+		[Display(Name = "連結")]
+		[StringLength(255, ErrorMessage = "連結最多 255 字")]
 		public string? ButtonLink { get; set; }
 
 		[Display(Name = "開始日期")]

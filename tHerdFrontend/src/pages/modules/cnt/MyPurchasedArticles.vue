@@ -8,7 +8,7 @@
 
     <div v-if="errorText" class="text-center py-5">
       <p class="text-danger">{{ errorText }}</p>
-      <button type="button" class="btn btn-primary" @click="load(paged.page)">重新載入</button>
+      <button type="button" class="btn btn-primary" @click="reload">重新載入</button>
     </div>
     <div v-else-if="paged.items.length" class="row g-3" data-paged-list :class="{ 'opacity-50': loading }">
       <div v-for="article in paged.items" :key="article.purchaseId" class="col-12 col-xl-6">
@@ -38,16 +38,15 @@
         <router-link :to="{ name: 'cnt-articles' }" class="btn btn-primary px-4">去逛逛文章 →</router-link>
       </template>
     </div>
-    <PagerBar v-if="!errorText" :page="paged.page" :page-size="paged.pageSize" :total="paged.total" :disabled="loading" @change="load" />
+    <PagerBar v-if="!errorText" :page="paged.page" :page-size="paged.pageSize" :total="paged.total" :disabled="loading" @change="go({ page: $event })" />
   </div>
 </template>
 
 <script setup>
 import PagerBar from '@/components/ui/PagerBar.vue'
-import { usePagedList } from '@/composables/usePagedList'
+import { useRoutedList } from '@/composables/useRoutedList'
 import { formatDate } from '@/utils/dateFormat'
 import { formatPrice } from '@/utils/productUtils'
 
-const { paged, loading, errorText, load } = usePagedList('/cnt/purchases', () => ({ pageSize: 12 }), '購買紀錄讀取失敗')
-load()
+const { paged, loading, errorText, reload, go } = useRoutedList('/cnt/purchases', () => ({ pageSize: 12 }), '購買紀錄讀取失敗')
 </script>

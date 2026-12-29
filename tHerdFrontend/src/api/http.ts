@@ -38,10 +38,10 @@ http.interceptors.response.use(undefined, async (error: AxiosError) => {
   return http.request({ ...request, skipRefresh: true })
 })
 
-/** 後端說明原因的錯誤直接用它的訊息；連不上、逾時或系統錯誤用 fallback */
+/** 後端說明原因的錯誤直接用它的訊息；連不上、逾時或系統錯誤（5xx）用 fallback，說得比較清楚是哪件事沒完成 */
 export function errorText(error: any, fallback = '操作失敗，請稍後再試'): string {
-  const data = error?.response?.data
-  return data?.message || data?.error || fallback
+  const response = error?.response
+  return (response?.status < 500 && response.data?.message) || fallback
 }
 
 export default http

@@ -30,6 +30,9 @@ const OLD_KEYS = ['accessToken', 'accessExpiresAt', 'refreshToken']
 
 const REFRESH_TIMEOUT = 8000
 
+/** 開網頁時連不上伺服器，隔多久再試一次 */
+const RETRY_DELAYS = [3_000, 10_000, 30_000]
+
 let starting: Promise<void> | null = null
 let refreshing: Promise<boolean> | null = null
 
@@ -52,7 +55,7 @@ export const useAuthStore = defineStore('auth', {
   },
 
   actions: {
-    /** 開網頁時用續期憑證恢復登入。訪客不用等；伺服器沒有回應時先以訪客身分顯示 */
+    /** 開網頁時用續期憑證恢復登入。訪客不用等；伺服器沒有回應時先以訪客身分顯示，隔一段時間再試 */
     init(): Promise<void> {
       return (starting ??= (async () => {
         for (const key of OLD_KEYS) {
@@ -60,8 +63,17 @@ export const useAuthStore = defineStore('auth', {
           sessionStorage.removeItem(key)
         }
         window.addEventListener('storage', (event) => this.followOtherTab(event))
-        if (localStorage.getItem(MEMBER_KEY)) await this.refresh()
+        if (localStorage.getItem(MEMBER_KEY) && !(await this.refresh())) this.retryRefresh()
       })())
+    },
+
+    async retryRefresh() {
+      for (const delay of RETRY_DELAYS) {
+        await new Promise((resolve) => setTimeout(resolve, delay))
+        // 等的時候已經自己登入，或伺服器說登入過期了
+        if (this.isAuthenticated || !localStorage.getItem(MEMBER_KEY)) return
+        if (await this.refresh()) return
+      }
     },
 
     /** 登入類端點回傳成功後，存下這個瀏覽器的登入狀態 */
@@ -131,8 +143,9 @@ export const useAuthStore = defineStore('auth', {
       }
     },
 
-    /** 訪客購物車的編號，由後端放在 cookie */
-    async ensureGuest(): Promise<string> {
+    /** 訪客的編號，由後端放在 cookie；會員的資料跟著帳號，不用編號 */
+    async getGuestId(): Promise<string | undefined> {
+      if (this.isAuthenticated) return undefined
       if (!this.guestId) {
         const { data } = await http.get('/auth/guest')
         this.guestId = data.data

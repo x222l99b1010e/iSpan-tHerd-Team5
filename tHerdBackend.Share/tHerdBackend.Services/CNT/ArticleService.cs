@@ -129,10 +129,10 @@ namespace tHerdBackend.Services.CNT
 			return rows.Select(ToCard).ToList();
 		}
 
-		private sealed record Row(int PageId, string Title, string CategoryName, DateTime? PublishedDate, bool IsPaidContent, string? FirstText, string? FirstImage);
+		private sealed record Row(int PageId, string Title, string CategoryName, DateTime? PublishedDate, bool IsPaidContent, int? PreviewLength, string? FirstText, string? FirstImage);
 
 		private static readonly Expression<Func<CntPage, Row>> ToRow = p => new Row(
-			p.PageId, p.Title, p.PageType.TypeName, p.PublishedDate, p.IsPaidContent,
+			p.PageId, p.Title, p.PageType.TypeName, p.PublishedDate, p.IsPaidContent, p.PreviewLength,
 			p.CntPageBlocks.Where(b => b.BlockType == BlockCodes.RichText && b.Content != null && b.Content != "")
 				.OrderBy(b => b.OrderSeq).Select(b => b.Content.Substring(0, ExcerptSourceLength)).FirstOrDefault(),
 			p.CntPageBlocks.Where(b => b.BlockType == BlockCodes.Image && b.Content != null && b.Content != "" && (b.Img == null || (b.Img.IsActive && !b.Img.IsDeleted)))
@@ -145,7 +145,10 @@ namespace tHerdBackend.Services.CNT
 			CategoryName = row.CategoryName,
 			PublishedDate = row.PublishedDate,
 			IsPaidContent = row.IsPaidContent,
-			Excerpt = CntBlockContent.Excerpt([row.FirstText], ExcerptLength),
+			// 付費文章不能露出比試閱還多的字
+			Excerpt = row.IsPaidContent
+				? CntBlockContent.Preview([row.FirstText], Math.Min(ExcerptLength, row.PreviewLength ?? ArticleEditDto.DefaultPreviewLength))
+				: CntBlockContent.Excerpt([row.FirstText], ExcerptLength),
 			CoverImage = CntBlockContent.TryNormalizeUrl(row.FirstImage, allowRelative: false, out var url) ? url : null
 		};
 	}
