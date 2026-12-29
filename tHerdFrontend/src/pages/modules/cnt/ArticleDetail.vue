@@ -1,7 +1,7 @@
 <!-- 健康文章 -->
 <template>
   <div class="article-page mx-auto">
-    <PaymentNotice />
+    <PaymentNotice :key="id" />
     <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
       <button type="button" class="btn btn-sm btn-primary" @click="backToList">← 返回文章列表</button>
       <router-link v-if="auth.isAuthenticated" :to="{ name: 'cnt-my-articles' }" class="btn btn-sm btn-primary">我買過的文章 →</router-link>

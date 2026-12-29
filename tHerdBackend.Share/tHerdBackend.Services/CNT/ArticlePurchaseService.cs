@@ -110,7 +110,7 @@ namespace tHerdBackend.Services.CNT
 			var total = await purchases.CountAsync(ct);
 			page = Paging.Clamp(page, total, pageSize);
 			var items = await purchases
-				.OrderByDescending(p => p.CreatedDate).ThenByDescending(p => p.PurchaseId)
+				.OrderByDescending(p => p.RevisedDate ?? p.CreatedDate).ThenByDescending(p => p.PurchaseId)
 				.Skip((page - 1) * pageSize).Take(pageSize)
 				.Select(p => new PurchasedArticleDto
 				{
@@ -119,7 +119,8 @@ namespace tHerdBackend.Services.CNT
 					Title = p.Page.Title,
 					CategoryName = p.Page.PageType.TypeName,
 					UnitPrice = p.UnitPrice,
-					PurchasedDate = p.CreatedDate,
+					// 付款成功時會更新修改時間，之後不再變動；建立時間是第一次按購買，可能早很多天
+					PurchasedDate = p.RevisedDate ?? p.CreatedDate,
 					IsAvailable = !p.Page.IsDeleted && (p.Page.Status == ArticleCodes.Published || p.Page.Status == ArticleCodes.Archived),
 					IsArchived = p.Page.Status == ArticleCodes.Archived
 				}).ToListAsync(ct);
