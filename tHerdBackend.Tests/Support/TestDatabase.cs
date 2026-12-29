@@ -126,7 +126,6 @@ namespace tHerdBackend.Tests.Support
 	/// <summary>目前登入的後台員工，由測試指定</summary>
 	public class SignedInUser : ICurrentUser
 	{
-		public bool IsAuthenticated => true;
 		public string Id { get; set; } = "";
 		public int UserNumberId { get; set; }
 		public string? Email => null;

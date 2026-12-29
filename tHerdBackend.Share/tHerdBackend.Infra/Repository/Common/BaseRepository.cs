@@ -1,6 +1,4 @@
-﻿using System.Data;
-using tHerdBackend.Infra.DBSetting;
-using tHerdBackend.Infra.Helpers;
+﻿using tHerdBackend.Infra.DBSetting;
 using tHerdBackend.Infra.Models;
 
 namespace tHerdBackend.Infra.Repository.Common
@@ -15,9 +13,5 @@ namespace tHerdBackend.Infra.Repository.Common
             _factory = factory;
             _db = db;
         }
-
-        protected async Task<(IDbConnection conn, IDbTransaction? tx, bool needDispose)>
-            GetConnAsync(CancellationToken ct = default)
-            => await DbConnectionHelper.GetConnectionAsync(_db, _factory, ct);
     }
 }

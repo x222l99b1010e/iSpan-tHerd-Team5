@@ -30,7 +30,7 @@ namespace tHerdBackend.Core.Interfaces.SUP
 
 		/// <summary>
 		/// 取消還沒出貨的訂單，把賣掉的數量加回來。有出庫紀錄的退回原本的批號；
-		/// 前台結帳只扣 SKU 庫存、沒有指定批號，那一部分就只加回 SKU 庫存
+		/// 早期的訂單沒有記下從哪個批號出庫，只加回 SKU 庫存
 		/// </summary>
 		Task RestoreUnshippedAsync(IReadOnlyList<OrderStockLine> lines, int userId, string? remark, CancellationToken ct = default);
 

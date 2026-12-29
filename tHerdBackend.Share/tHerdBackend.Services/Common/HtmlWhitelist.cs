@@ -276,7 +276,7 @@ namespace tHerdBackend.Services.Common
 			return sb.ToString();
 		}
 
-		// 只允許 http、https、mailto（連結）與站內相對路徑；img 另外允許 data:image 以外的都擋
+		// 只收 http、https、相對路徑與「//」開頭的網址，連結另外可以是 mailto；javascript:、data: 等都不收
 		private static bool IsSafeUrl(string url, bool isImage)
 		{
 			if (url.Length == 0 || url.Length > 2048)

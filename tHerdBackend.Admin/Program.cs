@@ -50,8 +50,6 @@ namespace tHerdBackend.Admin
 			// 電子郵件服務
 			builder.Services.AddTransient<IEmailSender, SmtpEmailSender>();
 
-			builder.Services.AddMemoryCache();
-
 			// 背景服務：執行到期的文章排程、會員等級到期後重算
 			builder.Services.AddHostedService<tHerdBackend.Services.CNT.ArticleScheduleWorker>();
 			builder.Services.AddHostedService<tHerdBackend.Services.USER.MemberRankWorker>();

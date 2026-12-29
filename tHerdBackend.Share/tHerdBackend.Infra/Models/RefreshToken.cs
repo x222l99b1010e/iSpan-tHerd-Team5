@@ -1,10 +1,5 @@
-using System;
-using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using tHerdBackend.Core.DTOs.USER;
 
 namespace tHerdBackend.Infra.Models
@@ -15,22 +10,26 @@ namespace tHerdBackend.Infra.Models
 		public long Id { get; set; }
 
 		[Required]
-		public string UserId { get; set; } = default!;         // AspNetUsers.Id
+		public string UserId { get; set; } = default!;
+
+		/// <summary>憑證的雜湊，不存憑證本身</summary>
+		[Required]
+		public string TokenHash { get; set; } = default!;
 
 		[Required]
-		public string TokenHash { get; set; } = default!;      // 儲存雜湊，不存明文
-
-		[Required]
-		public DateTime ExpiresAtUtc { get; set; }             // 到期時間（UTC）
+		public DateTime ExpiresAtUtc { get; set; }
 
 		public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
 
-		public DateTime? RevokedAtUtc { get; set; }            // 被撤銷時間（旋轉或登出）
+		/// <summary>換過新的一張，或是登出的時間</summary>
+		public DateTime? RevokedAtUtc { get; set; }
 
-		public long? ReplacedByTokenId { get; set; }           // 旋轉後指向新 token；沒送到瀏覽器就被重發蓋掉的，指回原本那張
+		/// <summary>換成的那一張；沒送到瀏覽器就被重發蓋掉的，指回原本那張</summary>
+		public long? ReplacedByTokenId { get; set; }
 
+		/// <summary>一起發出的登入憑證編號，只留作紀錄</summary>
 		[Required]
-		public string JwtId { get; set; } = default!;          // access token 的 jti（用於重放/關聯）
+		public string JwtId { get; set; } = default!;
 
 		[ForeignKey(nameof(UserId))]
 		public ApplicationUser? User { get; set; }

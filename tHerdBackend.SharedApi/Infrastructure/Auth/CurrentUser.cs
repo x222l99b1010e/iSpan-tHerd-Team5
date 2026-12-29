@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using tHerdBackend.Core.Abstractions;
+using tHerdBackend.Core.Interfaces.USER;
 using tHerdBackend.Services.Common.Auth;
 
 namespace tHerdBackend.SharedApi.Infrastructure.Auth
@@ -15,7 +16,6 @@ namespace tHerdBackend.SharedApi.Infrastructure.Auth
 
 		private ClaimsPrincipal? User => _http.HttpContext?.User;
 
-		public bool IsAuthenticated => User?.Identity?.IsAuthenticated ?? false;
 		public string Id => User?.FindFirstValue("sub") ?? "0";
 		public string? Email => User?.FindFirstValue("email");
 		public string? FullName => User?.FindFirstValue("name");

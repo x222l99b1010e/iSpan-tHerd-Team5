@@ -1,7 +1,6 @@
 ﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
-using System.Reflection.Emit;
 using tHerdBackend.Core.DTOs.USER;
 
 
@@ -22,15 +21,13 @@ namespace tHerdBackend.Infra.Models
 			builder.Entity<ApplicationUser>()
 				.Property(u => u.UserNumberId)
 				.HasDefaultValueSql("NEXT VALUE FOR dbo.UserNumberSequence");
-			// 使用 HasDefaultValue() 方法明確設定 IsActive 欄位的預設值
 			builder.Entity<ApplicationUser>()
 				   .Property(u => u.IsActive)
 				   .HasDefaultValue(true);
 
-			// RefreshTokens 放在 auth schema
 			builder.Entity<RefreshToken>(e =>
 			{
-				e.ToTable("RefreshTokens", "auth");  // 指定 schema
+				e.ToTable("RefreshTokens", "auth");
 				e.HasKey(x => x.Id);
 				e.Property(x => x.TokenHash).IsRequired();
 				e.Property(x => x.JwtId).IsRequired();

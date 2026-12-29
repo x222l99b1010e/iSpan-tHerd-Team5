@@ -14,7 +14,6 @@ namespace tHerdBackend.Admin.Infrastructure.Auth
 
 		private string? Get(string type) => User?.FindFirstValue(type);
 
-		public bool IsAuthenticated => User?.Identity?.IsAuthenticated ?? false;
 		public string Id => Get(ClaimTypes.NameIdentifier) ?? "";
 		public string? Email => Get(ClaimTypes.Email);
 
@@ -42,7 +41,7 @@ namespace tHerdBackend.Admin.Infrastructure.Auth
 
 				var first = FirstName ?? string.Empty;
 				var last = LastName ?? string.Empty;
-				var combo = $"{last} {first}".Trim();
+				var combo = (last + first).Trim();
 				return string.IsNullOrWhiteSpace(combo) ? (Email ?? User?.Identity?.Name) : combo;
 			}
 		}

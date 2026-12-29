@@ -13,15 +13,12 @@ using tHerdBackend.Composition;
 using tHerdBackend.Core.Abstractions;
 using tHerdBackend.Core.Abstractions.Security;
 using tHerdBackend.Core.DTOs.USER;
-using tHerdBackend.Core.Interfaces.PROD;
-using tHerdBackend.Core.Interfaces.SYS;
+using tHerdBackend.Core.Interfaces.USER;
 using tHerdBackend.Core.Utilities;
 using tHerdBackend.Core.ValueObjects;
-using tHerdBackend.Infra.DBSetting;
+using tHerdBackend.Infra;
 using tHerdBackend.Infra.Helpers;
 using tHerdBackend.Infra.Models;
-using tHerdBackend.Infra.Repository.PROD;
-using tHerdBackend.Infra.Repository.SYS;
 using tHerdBackend.Services.CNT;
 using tHerdBackend.Services.Common;
 using tHerdBackend.Services.Common.Auth;
@@ -80,7 +77,6 @@ namespace tHerdBackend.SharedApi
 			builder.Services.AddAuthorization();
 			builder.Services.AddHttpContextAccessor();
 			builder.Services.AddHttpClient();
-			builder.Services.AddMemoryCache();
 			builder.Services.AddDistributedMemoryCache();
 			builder.Services.AddScoped<IJwtTokenService, JwtTokenService>();
 			builder.Services.AddScoped<IRefreshTokenService, RefreshTokenService>();
@@ -93,18 +89,16 @@ namespace tHerdBackend.SharedApi
 			builder.Services.AddRateLimits(builder.Configuration);
 
 			// === 業務資料 ===
-			builder.Services.AddScoped<ISqlConnectionFactory>(sp => new SqlConnectionFactory(connectionString));
-			builder.Services.AddDbContext<tHerdDBContext>(options => options.UseSqlServer(connectionString));
+			builder.Services.AddFlexInfra(connectionString);
 			builder.Services.AddtHerdBackend(builder.Configuration);
 			// 綠界與 LINE Pay 的設定只有這個網站有
 			builder.Services.AddHostedService<ArticlePaymentWorker>();
 			builder.Services.AddHostedService<UnpaidOrderWorker>();
-			builder.Services.AddScoped<ISysAssetFileRepository, SysAssetFileRepository>();
-			builder.Services.AddScoped<IShoppingCartRepository, ShoppingCartRepository>();
 
 			// === 即時客服 ===
 			builder.Services.AddSignalR();
 			builder.Services.AddSingleton<ChatPresence>();
+			// 即時客服只在這個網站收發，保留天數的設定也在這裡
 			builder.Services.AddHostedService<ChatRetentionWorker>();
 			builder.Services.AddHostedService<ChatAccountWorker>();
 

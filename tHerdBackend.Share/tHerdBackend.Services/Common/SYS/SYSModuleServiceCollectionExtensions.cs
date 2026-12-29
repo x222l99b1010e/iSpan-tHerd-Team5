@@ -10,12 +10,11 @@ namespace tHerdBackend.Services.Common.SYS
         {
             services.AddMemoryCache();
 
-            // 註冊 Service
             services.AddScoped<ISysAssetFileService, SysAssetFileService>();
 
-            // 註冊 Repository (實作在 Infra)
             services.AddScoped<ISysProgramConfigRepository, SysProgramConfigRepository>();
             services.AddScoped<ISysAssetFileRepository, SysAssetFileRepository>();
+            services.AddScoped<ISysCodeRepository, SysCodeRepository>();
 
             return services;
         }
