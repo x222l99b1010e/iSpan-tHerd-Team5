@@ -158,6 +158,7 @@ const offer = useMailRequest('/mkt/ads/mail-latest', email)
 }
 .share-row {
   --share-size: 46px;
+  --share-columns: 5;
 }
 
 .second {
