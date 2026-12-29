@@ -42,6 +42,9 @@ namespace tHerdBackend.Core.DTOs.SYS
 			["pdf"] = new("application/pdf", 20 * MegaByte, head => At(head, 0, "%PDF"))
 		};
 
+		/// <summary>給會員看的圖片格式說明，和 <see cref="Types"/> 的圖片一致</summary>
+		public const string ImageFormats = "JPG、PNG、GIF、WebP、BMP 或 AVIF";
+
 		private const int HeadLength = 12;
 
 		private static readonly Regex SegmentPattern = new("^[A-Za-z0-9_-]{1,50}$", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));

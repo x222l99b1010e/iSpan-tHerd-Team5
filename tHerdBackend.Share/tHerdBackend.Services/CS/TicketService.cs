@@ -78,7 +78,7 @@ namespace tHerdBackend.Services.CS
 		private static async Task CheckImageAsync(IFormFile image, CancellationToken ct)
 		{
 			if (!AssetUploadRules.Types.TryGetValue(AssetUploadRules.GetExtension(image.FileName), out var type) || !type.IsImage)
-				throw new UserFacingException("附件只能用圖片檔案");
+				throw new UserFacingException($"附件請用 {AssetUploadRules.ImageFormats} 圖片");
 			if (image.Length > MaxImageMegaBytes * 1024 * 1024) throw new UserFacingException($"圖片最多 {MaxImageMegaBytes} MB");
 			if (await AssetUploadRules.CheckFileAsync(image, ct) is { } error) throw new UserFacingException(error);
 		}

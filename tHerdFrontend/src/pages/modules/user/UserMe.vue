@@ -15,8 +15,8 @@
             <div class="d-flex flex-wrap gap-2 avatar-actions">
               <button type="button" class="btn btn-sm btn-primary" :disabled="uploading" @click="openFileDialog">{{ uploading ? '上傳中…' : '上傳/更換大頭貼' }}</button>
               <button type="button" class="btn btn-sm btn-outline-danger" :disabled="!avatarUrl || removing" @click="removeAvatar">移除</button>
-              <input ref="fileInput" class="d-none" type="file" accept="image/*" aria-label="選擇大頭貼" @change="onFileChange" />
-              <div class="w-100 text-muted small">支援圖片檔，最多 {{ MAX_AVATAR_MB }} MB。</div>
+              <input ref="fileInput" class="d-none" type="file" :accept="IMAGE_ACCEPT" aria-label="選擇大頭貼" @change="onFileChange" />
+              <div class="w-100 text-muted small">可以用 {{ IMAGE_FORMATS }}，最多 {{ MAX_AVATAR_MB }} MB。</div>
             </div>
 
             <div class="base-info">
@@ -81,7 +81,8 @@ import { http, errorText, UPLOAD_TIMEOUT } from '@/api/http'
 import { useSignOut } from '@/composables/useSignOut'
 import { copyText } from '@/utils/clipboard'
 import { formatDate } from '@/utils/dateFormat'
-import { errorToast, toast } from '@/utils/sweetalert'
+import { IMAGE_ACCEPT, IMAGE_FORMATS, imageError } from '@/utils/imageFiles'
+import { confirm, errorToast, toast } from '@/utils/sweetalert'
 
 const MAX_AVATAR_MB = 5
 const FEATURES = [
@@ -144,13 +145,10 @@ async function onFileChange(e) {
   const input = e.target
   const file = input?.files?.[0]
   if (!file) return
-  if (!file.type?.startsWith('image/')) {
+  const problem = imageError(file, MAX_AVATAR_MB)
+  if (problem) {
     input.value = ''
-    return errorToast('大頭貼只能用圖片檔案')
-  }
-  if (file.size > MAX_AVATAR_MB * 1024 * 1024) {
-    input.value = ''
-    return errorToast(`圖片最多 ${MAX_AVATAR_MB} MB`)
+    return errorToast(problem)
   }
   const form = new FormData()
   form.append('file', file)
@@ -168,6 +166,7 @@ async function onFileChange(e) {
 }
 async function removeAvatar() {
   if (!avatarUrl.value) return
+  if (!(await confirm('移除之後不能復原，要用時請重新上傳。', '移除大頭貼？', { confirmText: '移除', danger: true }))) return
   try {
     removing.value = true
     await http.delete('/user/avatar')

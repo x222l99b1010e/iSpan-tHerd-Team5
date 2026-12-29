@@ -21,38 +21,38 @@
       <form class="card p-4" novalidate @submit.prevent="submit">
         <div class="mb-3">
           <label class="form-label" for="ticketCategory">問題分類 <span class="text-danger">*</span></label>
-          <select id="ticketCategory" v-model="form.categoryId" class="form-select" :class="{ 'is-invalid': errors.categoryId }">
+          <select id="ticketCategory" v-model="form.categoryId" class="form-select" v-bind="errorAttrs('ticketCategory', errors.categoryId)">
             <option value="" disabled>請選擇</option>
             <option v-for="category in categories" :key="category.categoryId" :value="category.categoryId">{{ category.categoryName }}</option>
           </select>
-          <div class="invalid-feedback">{{ errors.categoryId }}</div>
+          <div id="ticketCategory-error" class="invalid-feedback">{{ errors.categoryId }}</div>
           <div v-if="categoryError" class="text-danger small mt-1">{{ categoryError }} <button type="button" class="btn btn-sm btn-primary ms-2" @click="loadCategories">重新載入</button></div>
         </div>
 
         <div class="mb-3">
-          <label class="form-label" for="ticketEmail">聯絡信箱 <span class="text-danger">*</span></label>
-          <input id="ticketEmail" v-model="form.email" type="email" class="form-control" :class="{ 'is-invalid': errors.email }" maxlength="256" autocomplete="email" />
-          <div class="invalid-feedback">{{ errors.email }}</div>
-          <div class="form-text">客服的回覆會寄到這個信箱</div>
+          <label class="form-label" for="ticketEmail">電子郵件 <span class="text-danger">*</span></label>
+          <input id="ticketEmail" v-model="form.email" type="email" class="form-control" v-bind="errorAttrs('ticketEmail', errors.email)" maxlength="256" autocomplete="email" />
+          <div id="ticketEmail-error" class="invalid-feedback">{{ errors.email }}</div>
+          <div class="form-text">客服的回覆會寄到這裡</div>
         </div>
 
         <div class="mb-3">
           <label class="form-label" for="ticketSubject">主旨 <span class="text-danger">*</span></label>
-          <input id="ticketSubject" v-model="form.subject" type="text" class="form-control" :class="{ 'is-invalid': errors.subject }" :maxlength="SUBJECT_MAX" />
-          <div class="invalid-feedback">{{ errors.subject }}</div>
+          <input id="ticketSubject" v-model="form.subject" type="text" class="form-control" v-bind="errorAttrs('ticketSubject', errors.subject)" :maxlength="SUBJECT_MAX" />
+          <div id="ticketSubject-error" class="invalid-feedback">{{ errors.subject }}</div>
         </div>
 
         <div class="mb-3">
           <label class="form-label" for="ticketMessage">問題描述 <span class="text-danger">*</span></label>
-          <textarea id="ticketMessage" v-model="form.message" rows="6" class="form-control" :class="{ 'is-invalid': errors.message }" :maxlength="MESSAGE_MAX" placeholder="和訂單有關的話，請附上訂單編號"></textarea>
-          <div class="invalid-feedback">{{ errors.message }}</div>
+          <textarea id="ticketMessage" v-model="form.message" rows="6" class="form-control" v-bind="errorAttrs('ticketMessage', errors.message)" :maxlength="MESSAGE_MAX" placeholder="和訂單有關的話，請附上訂單編號"></textarea>
+          <div id="ticketMessage-error" class="invalid-feedback">{{ errors.message }}</div>
           <div class="form-text text-end">{{ form.message.length }} / {{ MESSAGE_MAX }}</div>
         </div>
 
         <div class="mb-3">
-          <label class="form-label" for="ticketImage">附上圖片（可以不附，一張，最多 {{ IMAGE_MAX_MB }} MB）</label>
-          <input id="ticketImage" ref="fileInput" type="file" :accept="IMAGE_TYPES" class="form-control" :class="{ 'is-invalid': errors.image }" @change="chooseImage" />
-          <div class="invalid-feedback">{{ errors.image }}</div>
+          <label class="form-label" for="ticketImage">附上圖片（可以不附，一張 {{ IMAGE_FORMATS }}，最多 {{ IMAGE_MAX_MB }} MB）</label>
+          <input id="ticketImage" ref="fileInput" type="file" :accept="IMAGE_ACCEPT" class="form-control" v-bind="errorAttrs('ticketImage', errors.image)" @change="chooseImage" />
+          <div id="ticketImage-error" class="invalid-feedback">{{ errors.image }}</div>
           <div v-if="preview" class="d-flex align-items-end gap-2 mt-3">
             <img :src="preview" alt="要附上的圖片" class="preview" />
             <button type="button" class="btn btn-sm btn-outline-secondary" @click="clearImage">移除圖片</button>
@@ -78,12 +78,13 @@ import { onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { errorText } from '@/api/http'
 import { createTicket, getTicketCategories } from '@/api/modules/cs/tickets'
 import { useAuthStore } from '@/stores/auth'
+import { errorAttrs } from '@/utils/fieldError'
+import { IMAGE_ACCEPT, IMAGE_FORMATS, imageError } from '@/utils/imageFiles'
 
 const SUBJECT_MAX = 300
 const MESSAGE_MIN = 5
 const MESSAGE_MAX = 4000
 const IMAGE_MAX_MB = 5
-const IMAGE_TYPES = '.jpg,.jpeg,.png,.gif,.webp,.bmp,.avif'
 
 const auth = useAuthStore()
 const emptyForm = () => ({ categoryId: '', email: auth.user?.email ?? '', subject: '', message: '' })
@@ -129,9 +130,10 @@ function chooseImage(event) {
   const file = event.target.files[0]
   errors.value.image = ''
   if (!file) return clearImage()
-  if (!file.type.startsWith('image/') || file.size > IMAGE_MAX_MB * 1024 * 1024) {
+  const problem = imageError(file, IMAGE_MAX_MB)
+  if (problem) {
     clearImage()
-    errors.value.image = file.type.startsWith('image/') ? `圖片最多 ${IMAGE_MAX_MB} MB` : '附件只能用圖片檔案'
+    errors.value.image = problem
     return
   }
   URL.revokeObjectURL(preview.value)
@@ -142,7 +144,7 @@ function chooseImage(event) {
 function check() {
   const found = {}
   if (!form.categoryId) found.categoryId = '請選擇問題分類'
-  if (!/^\S+@\S+$/.test(form.email.trim())) found.email = '請輸入收得到回覆的信箱'
+  if (!/^\S+@\S+$/.test(form.email.trim())) found.email = '請輸入收得到回覆的電子郵件'
   if (form.subject.trim().length < 2) found.subject = '主旨至少 2 個字'
   if (form.message.trim().length < MESSAGE_MIN) found.message = `問題描述至少 ${MESSAGE_MIN} 個字`
   errors.value = found
