@@ -220,6 +220,7 @@ body::before {
   max-width: 100%;
   font-weight: 700;
   color: transparent;
+  overflow-wrap: anywhere;
   background: var(--title-gradient);
   background-clip: text;
 }
