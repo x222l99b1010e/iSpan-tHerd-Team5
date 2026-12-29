@@ -1,10 +1,9 @@
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 using tHerdBackend.Core.DTOs.CNT;
 using tHerdBackend.Core.DTOs.Common;
 using tHerdBackend.Core.DTOs.PROD;
 using tHerdBackend.Core.ValueObjects;
-using tHerdBackend.Infra.Models;
+using tHerdBackend.Services.CNT;
 using tHerdBackend.Services.PROD;
 
 namespace tHerdBackend.SharedApi.Controllers.Module.CNT
@@ -15,14 +14,8 @@ namespace tHerdBackend.SharedApi.Controllers.Module.CNT
 	public class TagsController : ControllerBase
 	{
 		[HttpGet]
-		public async Task<IActionResult> GetTag(int tagId, [FromServices] tHerdDBContext db, CancellationToken ct)
-		{
-			var tag = await db.CntTags.AsNoTracking()
-				.Where(t => t.TagId == tagId && t.IsActive)
-				.Select(t => new TagInfoDto { TagId = t.TagId, TagName = t.TagName })
-				.FirstOrDefaultAsync(ct);
-			return tag == null ? NotFound(ApiResponse<TagInfoDto>.Fail("這個標籤不存在或已經停用")) : Ok(ApiResponse<TagInfoDto>.Ok(tag));
-		}
+		public async Task<IActionResult> GetTag(int tagId, [FromServices] ArticleService articles, CancellationToken ct)
+			=> await articles.FindTagAsync(tagId, ct) is { } tag ? Ok(ApiResponse<TagInfoDto>.Ok(tag)) : NotFound(ApiResponse<TagInfoDto>.Fail("這個標籤不存在或已經停用"));
 
 		[HttpGet("products")]
 		public async Task<ApiResponse<PagedResult<ProductCardDto>>> GetProducts(int tagId, [FromServices] ProductCatalogService catalog,

@@ -34,7 +34,7 @@
           <div class="article-content" @error.capture="hideBrokenImage">
             <div v-for="(block, index) in content.blocks" :key="index" class="mb-4">
               <div v-if="block.type === 'richtext'" v-html="block.html"></div>
-              <img v-else-if="block.type === 'image'" :src="block.url" alt="" class="img-fluid rounded" loading="lazy" />
+              <img v-else-if="block.type === 'image'" :src="block.url" :alt="block.alt" class="img-fluid rounded" loading="lazy" />
               <ArticleCta v-else-if="block.type === 'cta'" :link="block.link" />
             </div>
           </div>

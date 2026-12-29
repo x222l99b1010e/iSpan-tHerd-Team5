@@ -57,5 +57,8 @@ namespace tHerdBackend.Core.DTOs.CNT
 
 		/// <summary>文字是過濾後的 HTML、圖片是網址、按鈕連結是 JSON（text、title、desc、url）</summary>
 		public string Content { get; set; } = "";
+
+		/// <summary>圖片的替代文字，沒有填的是空的</summary>
+		public string Alt { get; set; } = "";
 	}
 }

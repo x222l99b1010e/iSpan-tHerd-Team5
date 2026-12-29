@@ -10,5 +10,8 @@ export const getLatestArticles = async (count) => (await http.get('/cnt/articles
 
 export const getArticle = async (id) => (await http.get(`/cnt/articles/${id}`)).data.data
 
+/** 文章標籤 { tagId, tagName } */
+export const getTag = async (id) => (await http.get(`/cnt/tags/${id}`)).data.data
+
 /** 開始購買文章，回傳 { isPaid, paymentUrl } */
 export const startPurchase = async (id) => (await http.post(`/cnt/articles/${id}/purchase`, null, { timeout: PAYMENT_TIMEOUT })).data.data
