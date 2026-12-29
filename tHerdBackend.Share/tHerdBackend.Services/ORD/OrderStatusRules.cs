@@ -48,8 +48,8 @@ namespace tHerdBackend.Services.ORD
 			var refund = to is PaymentStatuses.Refunding or PaymentStatuses.Refunded;
 			if (OrderState.Is(now.Payment, PaymentStatuses.Refunded)) return "已經退款，不能再改付款狀態";
 			if (OrderState.Is(now.Payment, PaymentStatuses.Refunding))
-				return refund || to == PaymentStatuses.Paid ? null : "退款處理中只能改成已退款，或取消退款改回已付款";
-			if (now.IsPaid) return refund ? null : "已經付款，只能改成退款處理中或已退款";
+				return refund || to == PaymentStatuses.Paid ? null : "退款中只能改成已退款，或取消退款改回已付款";
+			if (now.IsPaid) return refund ? null : "已經付款，只能改成退款中或已退款";
 			if (refund) return "還沒付款，沒有款項可以退";
 			return now.IsCancelled && to == PaymentStatuses.Paid ? "訂單已經取消，不能改成已付款" : null;
 		}
