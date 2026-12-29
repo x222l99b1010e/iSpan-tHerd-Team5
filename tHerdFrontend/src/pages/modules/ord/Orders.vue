@@ -48,7 +48,7 @@
                 </div>
 
                 <div class="col-md-5 d-flex flex-column gap-2">
-                  <button v-if="order.canPay" type="button" class="btn amber-btn fs-5" :disabled="payingOrderNo !== null || payment.isChecking(order)" @click="pay(order)">
+                  <button v-if="order.canPay" type="button" class="btn amber-btn fs-5" :disabled="payingOrderNo !== null || cancellingId !== null || payment.isChecking(order)" @click="pay(order)">
                     <span v-if="payingOrderNo === order.orderNo || payment.isChecking(order)" class="spinner-border spinner-border-sm me-2"></span>
                     <i v-else class="bi bi-credit-card me-2"></i>{{ payment.isChecking(order) ? '正在確認付款…' : '去付款' }}
                   </button>
@@ -57,6 +57,10 @@
                   </div>
                   <button type="button" class="btn btn-primary fs-5" @click="detailModal.open(order.orderId)">
                     <i class="bi bi-eye me-2"></i>查看詳情
+                  </button>
+                  <button v-if="order.canCancel" type="button" class="btn btn-outline-secondary fs-5" :disabled="cancellingId !== null || payingOrderNo !== null || payment.isChecking(order)" @click="cancel(order)">
+                    <span v-if="cancellingId === order.orderId" class="spinner-border spinner-border-sm me-2"></span>
+                    <i v-else class="bi bi-x-circle me-2"></i>{{ cancellingId === order.orderId ? '取消中…' : '取消訂單' }}
                   </button>
                   <button v-if="order.canReturn" type="button" class="btn amber-btn fs-5" @click="returnModal.open(order.orderId)">
                     <i class="bi bi-arrow-return-left me-2"></i>申請退換貨
@@ -101,9 +105,12 @@ import { useRoutedList } from '@/composables/useRoutedList'
 import { formatDate, formatDateTime } from '@/utils/dateFormat'
 import { submitEcpayForm } from '@/utils/ecpay'
 import { formatPrice } from '@/utils/productUtils'
-import { error as showError } from '@/utils/sweetalert'
+import { confirm, error as showError, success } from '@/utils/sweetalert'
 
 defineOptions({ name: 'OrdersPage' })
+
+/** 後端要先向綠界確認沒有付款，最久約 10 秒 */
+const CANCEL_TIMEOUT = 25_000
 
 const { paged, loading, errorText, reload, go, ready } = useRoutedList('/ord/orders', undefined, '讀取訂單失敗')
 const payment = usePaymentResult(() => paged.value.items, reload)
@@ -111,6 +118,7 @@ ready.then(payment.start)
 const tab = ref('orders')
 const returnsOf = ref(null)
 const payingOrderNo = ref(null)
+const cancellingId = ref(null)
 const detailModal = ref(null)
 const returnModal = ref(null)
 
@@ -135,6 +143,26 @@ async function pay(order) {
   } catch (err) {
     payingOrderNo.value = null
     await showError(messageOf(err, '目前無法付款，請稍後再試'))
+    reload()
+  }
+}
+
+async function cancel(order) {
+  if (cancellingId.value !== null) return
+  const ok = await confirm(
+    `訂單 ${order.orderNo} 取消後不能恢復，商品不會放回購物車。用掉的優惠券會退還，使用期限不變。付款頁還開著的話請先關掉，不要再付款。`,
+    '要取消這張訂單嗎？',
+    { confirmText: '取消訂單', cancelText: '先不要', danger: true },
+  )
+  if (!ok) return
+  cancellingId.value = order.orderId
+  try {
+    const { data } = await http.post(`/ord/orders/${order.orderId}/cancel`, null, { timeout: CANCEL_TIMEOUT })
+    await success(data.data, '訂單已取消')
+  } catch (err) {
+    await showError(messageOf(err, '沒有收到取消結果，請看訂單目前的狀態，還沒取消的話再試一次'))
+  } finally {
+    cancellingId.value = null
     reload()
   }
 }

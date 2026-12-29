@@ -28,6 +28,11 @@ namespace tHerdBackend.Services.ORD
 		public static bool CanPay(string payment, string order)
 			=> (OrderState.Is(payment, PaymentStatuses.Pending) || OrderState.Is(payment, PaymentStatuses.Failed)) && !OrderState.Is(order, OrderStatuses.Cancelled);
 
+		/// <summary>會員可以自己取消：還沒付款也還沒出貨。已授權的款項還會請款，不算沒付款。條件和 OrderAdminService.Unpaid 相同</summary>
+		public static bool CanMemberCancel(OrderState now)
+			=> CanPay(now.Payment, now.Order) && now.IsBeforeShipment
+				&& new[] { OrderStatuses.Pending, OrderStatuses.Confirmed, OrderStatuses.Processing }.Contains(now.Order, StringComparer.OrdinalIgnoreCase);
+
 		/// <summary>不能改的原因；可以改時回傳 null</summary>
 		public static string? WhyNot(OrderState now, OrderStatusField field, string to)
 		{

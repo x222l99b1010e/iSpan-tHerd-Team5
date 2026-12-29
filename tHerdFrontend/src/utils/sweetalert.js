@@ -13,16 +13,16 @@ export const info = dialog('info', '提示')
 
 /**
  * 請使用者確認，回傳有沒有按下確認
- * @param {{ confirmText?: string, danger?: boolean }} options danger 是刪除這類不能復原的動作，確認鈕用紅色
+ * @param {{ confirmText?: string, cancelText?: string, danger?: boolean }} options danger 是刪除這類不能復原的動作，確認鈕用紅色
  */
-export async function confirm(message, title = '確認操作', { confirmText = '確定', danger = false } = {}) {
+export async function confirm(message, title = '確認操作', { confirmText = '確定', cancelText = '取消', danger = false } = {}) {
   const { isConfirmed } = await Swal.fire({
     icon: danger ? 'warning' : 'question',
     title,
     text: message,
     showCancelButton: true,
     confirmButtonText: confirmText,
-    cancelButtonText: '取消',
+    cancelButtonText: cancelText,
     confirmButtonColor: danger ? DANGER_COLOR : MAIN_COLOR,
     reverseButtons: true,
   })

@@ -13,6 +13,7 @@ namespace tHerdBackend.Core.DTOs.ORD
 		public DateTime? DeliveredDate { get; set; }
 		public string? TrackingNumber { get; set; }
 		public bool CanPay { get; set; }
+		public bool CanCancel { get; set; }
 
 		/// <summary>還沒付款的訂單，過了這個時間會自動取消；沒有期限或已經過期是 null</summary>
 		public DateTime? PayBefore { get; set; }

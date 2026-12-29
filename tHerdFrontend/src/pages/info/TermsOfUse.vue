@@ -1,5 +1,5 @@
 <template>
-  <DocumentPage title="條款和條件" intro="使用 tHerd 之前，請先看過這一頁。" updated="2026-12-23">
+  <DocumentPage title="條款和條件" intro="使用 tHerd 之前，請先看過這一頁。" updated="2026-12-29">
     <h2>一、這是什麼網站</h2>
     <p>
       tHerd 是練習網站開發的專題作品，不是真的在營業的商店。{{ DISCLAIMER }}
@@ -16,7 +16,7 @@
     <h2>三、商品與訂單</h2>
     <ul>
       <li>價格、折扣與庫存以送出訂單當下為準；放在購物車裡不會保留。</li>
-      <li>沒有在期限內付款的訂單會自動取消。</li>
+      <li>還沒付款的訂單可以在「我的訂單」自己取消，沒有在期限內付款的會自動取消。</li>
       <li>退換貨的條件與流程請看<router-link :to="{ name: 'ReturnPolicy' }">退貨政策</router-link>。</li>
     </ul>
 

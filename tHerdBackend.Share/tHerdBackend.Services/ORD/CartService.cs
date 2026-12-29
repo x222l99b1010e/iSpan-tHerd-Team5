@@ -148,7 +148,7 @@ namespace tHerdBackend.Services.ORD
 				var unpaid = await _db.OrdOrders.CountAsync(o => o.UserNumberId == userNumberId && o.IsVisibleToMember && o.OrderStatusId != OrderStatuses.Cancelled
 					&& ShippingStatuses.BeforeShipment.Contains(o.ShippingStatusId)
 					&& (o.PaymentStatus == PaymentStatuses.Pending || o.PaymentStatus == PaymentStatuses.Failed), ct);
-				if (unpaid >= MaxUnpaidOrders) throw new UserFacingException($"您已經有 {unpaid} 張訂單還沒付款，請先到「我的訂單」付款，或等它們過期自動取消後再下單");
+				if (unpaid >= MaxUnpaidOrders) throw new UserFacingException($"您已經有 {unpaid} 張訂單還沒付款，請先到「我的訂單」付款或取消，再重新下單");
 
 				if (seen.DistinctBy(i => i.SkuId).Count() != seen.Count || seen.Any(i => cart.GetValueOrDefault(i.SkuId)?.Qty != i.Quantity))
 					throw new UserFacingException(CartChanged);

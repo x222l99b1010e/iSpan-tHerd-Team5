@@ -34,28 +34,30 @@ namespace tHerdBackend.Services.ORD
 		public static int AmountOf(OrdOrder order)
 			=> (int)Math.Round(order.Subtotal - order.DiscountTotal + order.ShippingFee, 0, MidpointRounding.AwayFromZero);
 
-		public async Task<string> CreateFormAsync(string orderNo, int userNumberId, CancellationToken ct = default)
-		{
-			var order = await _db.OrdOrders.AsNoTracking()
-				.FirstOrDefaultAsync(o => o.OrderNo == orderNo && o.UserNumberId == userNumberId && o.IsVisibleToMember, ct)
-				?? throw new UserFacingException("找不到這張訂單");
-			if (!OrderStatusRules.CanPay(order.PaymentStatus, order.OrderStatusId))
-				throw new UserFacingException(OrderState.Is(order.OrderStatusId, OrderStatuses.Cancelled) ? "這張訂單已經取消，不能付款" : "這張訂單不需要付款");
-
-			// 每次付款的交易編號都不同，要記下來，漏接通知時才知道要查哪幾筆
-			var tradeNo = OrderNumbers.RetryTradeNo(order.OrderNo);
-			_db.OrdPayments.Add(new OrdPayment
+		public Task<string> CreateFormAsync(string orderNo, int userNumberId, CancellationToken ct = default)
+			=> _db.InTransactionAsync(async () =>
 			{
-				OrderId = order.OrderId,
-				PaymentConfigId = order.PaymentConfigId,
-				MerchantTradeNo = tradeNo,
-				Amount = AmountOf(order),
-				Status = PaymentResults.Waiting,
-				CreatedDate = TaiwanTime.Now
-			});
-			await _db.SaveChangesAsync(ct);
-			return _ecpay.CreatePaymentForm(tradeNo, AmountOf(order), ItemName);
-		}
+				// 另一個分頁正在取消時要等它做完，才不會替取消的訂單開付款頁
+				var order = await _db.OrdOrders.FromSql($"SELECT * FROM ORD_Order WITH (UPDLOCK) WHERE OrderNo = {orderNo}").AsNoTracking()
+					.FirstOrDefaultAsync(o => o.UserNumberId == userNumberId && o.IsVisibleToMember, ct)
+					?? throw new UserFacingException("找不到這張訂單");
+				if (!OrderStatusRules.CanPay(order.PaymentStatus, order.OrderStatusId))
+					throw new UserFacingException(OrderState.Is(order.OrderStatusId, OrderStatuses.Cancelled) ? "這張訂單已經取消，不能付款" : "這張訂單不需要付款");
+
+				// 每次付款的交易編號都不同，要記下來，漏接通知時才知道要查哪幾筆
+				var tradeNo = OrderNumbers.RetryTradeNo(order.OrderNo);
+				_db.OrdPayments.Add(new OrdPayment
+				{
+					OrderId = order.OrderId,
+					PaymentConfigId = order.PaymentConfigId,
+					MerchantTradeNo = tradeNo,
+					Amount = AmountOf(order),
+					Status = PaymentResults.Waiting,
+					CreatedDate = TaiwanTime.Now
+				});
+				await _db.SaveChangesAsync(ct);
+				return _ecpay.CreatePaymentForm(tradeNo, AmountOf(order), ItemName);
+			}, ct);
 
 		#region 付款結果通知
 
