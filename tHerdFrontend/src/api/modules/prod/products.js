@@ -9,7 +9,7 @@ export const getProduct = (id) => dataOf(http.get(`${BASE}/${id}`))
 export const getBrands = () => dataOf(http.get(`${BASE}/brands`))
 export const getAttributes = () => dataOf(http.get(`${BASE}/attributes`))
 
-/** 分類與它的下一層：{ id, name, slug, children } */
+/** 分類與它的上一層、下一層：{ id, name, slug, parent, children } */
 export const getCategory = (productTypeId) => dataOf(http.get(`${BASE}/categories/${productTypeId}`))
 
 /** 收藏數、按讚數與自己有沒有收藏、按讚：{ favoriteCount, likeCount, isFavorited, isLiked } */

@@ -83,6 +83,58 @@ namespace tHerdBackend.Tests.PROD
 			Assert.DoesNotContain(attributes, a => a.AttributeId == unused.AttributeId);
 		}
 
+		[Fact]
+		public async Task 分類列出上一層與有商品的下一層()
+		{
+			var top = await TypeAsync("上層", null);
+			var filled = await TypeAsync("有商品", top);
+			var nested = await TypeAsync("商品在更下層", top);
+			var bottom = await TypeAsync("最下層", nested);
+			await TypeAsync("沒有商品", top);
+			var hidden = await TypeAsync("只有下架商品", top);
+			await PutInAsync(filled, await _data.SkuAsync());
+			await PutInAsync(bottom, await _data.SkuAsync());
+			await PutInAsync(hidden, await _data.SkuAsync(change: s => s.Product.IsPublished = false));
+
+			await using var scope = database.NewScope();
+			var catalog = scope.Get<IProductCatalogRepository>();
+			var category = (await catalog.GetCategoryAsync(top))!;
+
+			Assert.Null(category.Parent);
+			Assert.Equal([filled, nested], category.Children.Select(c => c.Id).Order());
+			Assert.Equal(nested, (await catalog.GetCategoryAsync(bottom))!.Parent!.Id);
+			Assert.Null(await catalog.GetCategoryAsync(-1));
+		}
+
+		[Fact]
+		public async Task 最近瀏覽只列指定而且還在賣的商品()
+		{
+			var shown = await _data.SkuAsync();
+			var hidden = await _data.SkuAsync(change: s => s.Product.IsPublished = false);
+			await _data.SkuAsync();
+
+			await using var scope = database.NewScope();
+			var found = await scope.Get<ProductCatalogService>().SearchAsync(new ProductSearchDto { ProductIds = [hidden.ProductId, shown.ProductId] }, new ProductScope());
+
+			Assert.Equal(shown.ProductId, Assert.Single(found.Items).ProductId);
+		}
+
+		private async Task<int> TypeAsync(string name, int? parent)
+		{
+			var type = new ProdProductTypeConfig { ProductTypeCode = $"T{Guid.NewGuid():N}"[..10], ProductTypeName = name, ParentId = parent, IsActive = true };
+			await using var scope = database.NewScope();
+			scope.Db.ProdProductTypeConfigs.Add(type);
+			await scope.Db.SaveChangesAsync();
+			return type.ProductTypeId;
+		}
+
+		private async Task PutInAsync(int type, ProdProductSku sku)
+		{
+			await using var scope = database.NewScope();
+			scope.Db.ProdProductTypes.Add(new ProdProductType { ProductId = sku.ProductId, ProductTypeId = type, IsPrimary = true });
+			await scope.Db.SaveChangesAsync();
+		}
+
 		private async Task<ProductCardDto> CardAsync(int productId)
 		{
 			await using var scope = database.NewScope();
