@@ -1,15 +1,14 @@
 using System.Globalization;
-using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using tHerdBackend.Core.DTOs.Common;
-using tHerdBackend.Core.DTOs.CS;
 using tHerdBackend.Core.DTOs.ORD;
 using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Interfaces.ORD;
 using tHerdBackend.Core.Utilities;
 using tHerdBackend.Infra.DBSetting;
 using tHerdBackend.Infra.Models;
+using tHerdBackend.Services.CS;
 
 namespace tHerdBackend.Services.ORD
 {
@@ -163,7 +162,9 @@ namespace tHerdBackend.Services.ORD
 			// 商品可能已經賣給別人，不恢復訂單，交給客服退款
 			if (cancelled) order.ChangePaymentStatus(PaymentStatuses.Refunding, AuditInfoDto.SystemUserId, $"訂單取消後收到款項，綠界交易編號 {notice.TradeNo}");
 			_logger.LogWarning("訂單 {OrderNo} 不需要付款卻收到款項 {TradeNo}，已開工單請客服退款", order.OrderNo, notice.MerchantTradeNo);
-			await OpenRefundTicketAsync(order, notice, cancelled ? "已經取消" : "已經付過款", ct);
+			var reason = cancelled ? "已經取消" : "已經付過款";
+			await _db.AddRefundTicketAsync(order.UserNumberId, $"待退款：訂單 {order.OrderNo} {reason}，又收到一筆款項", "系統收到付款通知後自動建立",
+				$"您的訂單 {order.OrderNo} {reason}，之後又收到一筆 {((decimal)notice.Amount).ToMoney()} 的款項（綠界交易編號 {notice.TradeNo}）。", ct);
 		}
 
 		/// <summary>訂單是不是漏接通知時由人工改成已付款的，也就是在這一筆之前沒有收款紀錄。用其他方式收款的，改狀態時就寫了一筆</summary>
@@ -171,39 +172,6 @@ namespace tHerdBackend.Services.ORD
 			=> OrderState.Is(order.PaymentStatus, PaymentStatuses.Paid)
 				&& !await _db.OrdPayments.AnyAsync(p => p.OrderId == order.OrderId && p.MerchantTradeNo != notice.MerchantTradeNo
 					&& p.Status == PaymentResults.Success && !p.SimulatePaid, ct);
-
-		private async Task OpenRefundTicketAsync(OrdOrder order, PaymentNotice notice, string reason, CancellationToken ct)
-		{
-			var now = TaiwanTime.Now;
-			var ticket = new CsTicket
-			{
-				UserId = order.UserNumberId,
-				Email = await _db.AspNetUsers.Where(u => u.UserNumberId == order.UserNumberId).Select(u => u.Email).FirstOrDefaultAsync(ct),
-				CategoryId = await _db.CsFaqCategories.Where(c => c.IsActive && c.CategoryName.Contains("退款"))
-					.OrderBy(c => c.CategoryId).Select(c => (int?)c.CategoryId).FirstOrDefaultAsync(ct),
-				Subject = $"待退款：訂單 {order.OrderNo} {reason}，又收到一筆款項",
-				Status = TicketCodes.StatusPending,
-				Priority = TicketCodes.PriorityHigh,
-				CreatedDate = now
-			};
-			ticket.CsTicketHistories.Add(new CsTicketHistory
-			{
-				Action = "建立",
-				NewStatus = (byte)TicketCodes.StatusPending,
-				Note = "系統收到付款通知後自動建立",
-				ChangedBy = AuditInfoDto.SystemUserId,
-				ChangedDate = now
-			});
-			// 客服訊息在前台是當 HTML 顯示的
-			ticket.CsTicketMessages.Add(new CsTicketMessage
-			{
-				SenderType = TicketCodes.SenderStaff,
-				MessageText = WebUtility.HtmlEncode($"您的訂單 {order.OrderNo} {reason}，之後又收到一筆 {((decimal)notice.Amount).ToMoney()} 的款項"
-					+ $"（綠界交易編號 {notice.TradeNo}）。我們會為您辦理退款，不需要再操作，完成後會在這裡通知您。"),
-				CreatedDate = now
-			});
-			_db.CsTickets.Add(ticket);
-		}
 
 		/// <summary>原樣留底供查帳。存不進去只寫紀錄檔，不能影響付款狀態的更新</summary>
 		private async Task SaveNoticeAsync(PaymentNotice notice, CancellationToken ct)

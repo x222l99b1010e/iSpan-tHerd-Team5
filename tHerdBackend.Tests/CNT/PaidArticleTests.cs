@@ -6,6 +6,7 @@ using tHerdBackend.Core.DTOs.CNT;
 using tHerdBackend.Core.DTOs.Common;
 using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Interfaces.CNT;
+using tHerdBackend.Core.Utilities;
 using tHerdBackend.Infra.Models;
 using tHerdBackend.Services.CNT;
 using tHerdBackend.Services.CNT.Payments;
@@ -250,6 +251,41 @@ namespace tHerdBackend.Tests.CNT
 			Assert.Equal([("9003", PurchaseStatus.Paid, true), ("9002", PurchaseStatus.Refunded, false)], saved);
 		}
 
+		[Fact]
+		public async Task 重複付款一直退不掉時開一張工單()
+		{
+			var (_, waiting) = await PayingAsync("9004");
+			var (_, stuck) = await PayingAsync("9005");
+			await using (var scope = database.NewScope())
+			{
+				await scope.Db.CntPurchases.Where(p => p.PurchaseId == waiting || p.PurchaseId == stuck).ExecuteUpdateAsync(set => set
+					.SetProperty(p => p.PaymentStatus, PurchaseStatus.RefundPending)
+					.SetProperty(p => p.RevisedDate, p => p.PurchaseId == stuck ? TaiwanTime.Now.AddHours(-2) : TaiwanTime.Now.AddMinutes(-10)));
+			}
+
+			for (var i = 0; i < 2; i++) await SettleAsync("""{"returnCode":"9000"}""");
+
+			Assert.Equal(0, await TicketsAsync(waiting));
+			Assert.Equal(1, await TicketsAsync(stuck));
+
+			await SettleAsync("""{"returnCode":"0000","info":{}}""");
+			await using var last = database.NewScope();
+			Assert.Equal(PurchaseStatus.Refunded, await last.Db.CntPurchases.Where(p => p.PurchaseId == stuck).Select(p => p.PaymentStatus).SingleAsync());
+		}
+
+		/// <summary>LINE Pay 都這樣回答時，執行一次背景確認</summary>
+		private async Task SettleAsync(string answer)
+		{
+			await using var scope = database.NewScope();
+			await PurchasesWith(scope, _ => Task.FromResult<string?>(answer)).SettlePendingAsync();
+		}
+
+		private async Task<int> TicketsAsync(int purchase)
+		{
+			await using var scope = database.NewScope();
+			return await scope.Db.CsTickets.CountAsync(t => t.Subject.Contains($"文章購買 {purchase} "));
+		}
+
 		/// <summary>一篇付費文章，和一筆正在 LINE Pay 付款的購買</summary>
 		private async Task<(int Page, int Purchase)> PayingAsync(string transactionId)
 		{
@@ -270,14 +306,19 @@ namespace tHerdBackend.Tests.CNT
 		private async Task<PurchaseOutcome> ConfirmAsync(int purchase, string transactionId, Func<string, Task> onCall)
 		{
 			await using var scope = database.NewScope();
-			var http = new FakeHttp(async request =>
+			var service = PurchasesWith(scope, async request =>
 			{
 				await onCall(request.RequestUri!.AbsolutePath);
 				return """{"returnCode":"0000","info":{}}""";
 			});
-			var options = Options.Create(new LinePayOptions { BaseUrl = "https://linepay.test", ChannelId = "test", ChannelSecret = "test", ConfirmUrl = "https://x.test", CancelUrl = "https://x.test" });
-			var service = new ArticlePurchaseService(scope.Db, new LinePayClient(new HttpClient(http), options), NullLogger<ArticlePurchaseService>.Instance);
 			return (await service.ConfirmAsync(purchase, transactionId)).Outcome;
+		}
+
+		/// <summary>用假的 LINE Pay 的購買服務</summary>
+		private static ArticlePurchaseService PurchasesWith(TestScope scope, Func<HttpRequestMessage, Task<string?>> answer)
+		{
+			var options = Options.Create(new LinePayOptions { BaseUrl = "https://linepay.test", ChannelId = "test", ChannelSecret = "test", ConfirmUrl = "https://x.test", CancelUrl = "https://x.test" });
+			return new ArticlePurchaseService(scope.Db, new LinePayClient(new HttpClient(new FakeHttp(answer)), options), NullLogger<ArticlePurchaseService>.Instance);
 		}
 
 		private async Task<ArticleFormDto> FormAsync(int page)
