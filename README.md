@@ -18,7 +18,7 @@ tHerd 是一個以「健康資訊 × 營養分析 × 電商導購」為核心的
 
 前台以 Vue 3 呈現文章：
 
-- 目錄錨點跳轉、固定在側邊的目錄、自動標示目前段落
+- 目錄錨點跳轉、捲動時停在頁首下方的目錄、自動標示目前段落
 - 付費文章：試讀、LINE Pay 付款、我買過的文章
 - 相關推薦文章與標籤商品
 
@@ -56,7 +56,7 @@ tHerd 是一個以「健康資訊 × 營養分析 × 電商導購」為核心的
 | `tHerdBackend.Module` | 後台各模組的頁面：商品 PROD、品牌與庫存 SUP、訂單 ORD、行銷 MKT、內容 CNT、客服 CS、會員 USER、系統 SYS |
 | `tHerdBackend.StyleMain` | 後台共用的版面、樣式與元件 |
 | `tHerdBackend.Share` | 前台 API 與後台共用：`Core`（資料格式、介面、工具）、`Infra`（資料庫）、`Services`（商業邏輯）、`Composition`（服務登記） |
-| `tHerdBackend.Tests` | 自動化測試：訂單狀態、庫存、優惠券、權限 |
+| `tHerdBackend.Tests` | 自動化測試：訂單與付款、退換貨、庫存、優惠券與遊戲、會員登入與刪除帳戶、文章付款與排程、客服、權限 |
 
 ## 在本機執行
 

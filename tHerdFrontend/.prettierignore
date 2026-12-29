@@ -1,36 +1,36 @@
-# 依赖项
+# 安裝的套件
 node_modules
 dist
 build
 
-# 打包输出
+# 壓縮過的檔案
 *.min.js
 *.min.css
 
-# 环境变量
+# 環境變數
 .env
 .env.*
 
-# 日志文件
+# 紀錄檔
 *.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
-# 锁文件
+# 套件版本鎖定檔
 package-lock.json
 yarn.lock
 pnpm-lock.yaml
 
-# 编辑器
+# 編輯器
 .vscode
 .idea
 *.swp
 *.swo
 *~
 
-# 操作系统
+# 作業系統
 .DS_Store
 Thumbs.db
 
