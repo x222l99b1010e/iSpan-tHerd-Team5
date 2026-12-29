@@ -1,7 +1,5 @@
 <template>
-  <div class="container my-5">
-    <h1 class="text-center page-title mb-4">我的訂單</h1>
-
+  <AccountLayout title="我的訂單">
     <ul class="nav nav-tabs justify-content-center mb-4">
       <li class="nav-item">
         <button type="button" class="nav-link fs-5 px-4" :class="{ active: tab === 'orders' }" @click="tab = 'orders'">
@@ -88,11 +86,12 @@
 
     <OrderDetailModal ref="detailModal" />
     <ReturnFormModal ref="returnModal" @created="reload" />
-  </div>
+  </AccountLayout>
 </template>
 
 <script setup>
 import { ref } from 'vue'
+import AccountLayout from '@/components/account/AccountLayout.vue'
 import { http, errorText as messageOf } from '@/api/http'
 import PagerBar from '@/components/ui/PagerBar.vue'
 import OrderDetailModal from '@/components/modules/ord/OrderDetailModal.vue'

@@ -40,9 +40,9 @@
           </div>
           <div class="col-lg-5">
             <h2 class="h6 title">寄給我最新優惠</h2>
-            <form @submit.prevent="offer.send(email.trim())">
+            <form @submit.prevent="offer.send()">
               <div class="input-group">
-                <input v-model="email" type="email" class="form-control" placeholder="您的信箱" aria-label="您的信箱" autocomplete="email" maxlength="254" required />
+                <input v-model.trim="email" type="email" class="form-control" placeholder="您的信箱" aria-label="您的信箱" autocomplete="email" maxlength="254" required />
                 <button class="btn btn-glow" :disabled="!offer.canSend.value">{{ offer.buttonText('寄給我') }}</button>
               </div>
             </form>
@@ -113,7 +113,7 @@ const LINKS = [
 
 const shipping = useShippingSummary()
 const email = ref('')
-const offer = useMailRequest('/mkt/ads/mail-latest')
+const offer = useMailRequest('/mkt/ads/mail-latest', email)
 </script>
 
 <style scoped>

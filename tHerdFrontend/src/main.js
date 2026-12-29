@@ -42,7 +42,7 @@ watch(
   () => auth.isAuthenticated,
   (isSignedIn) => {
     if (isSignedIn || auth.endedBy === 'logout') return
-    toast(auth.endedBy === 'other-tab' ? '您已經在其他分頁登出' : '登入已過期，請重新登入', 'warning', 6000)
+    toast(auth.endedBy === 'other-tab' ? '登入已經結束，請重新登入' : '登入已過期，請重新登入', 'warning', 6000)
     const current = router.currentRoute.value
     if (needsSignIn(current)) router.replace(signInPage(current))
   },

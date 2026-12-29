@@ -1,6 +1,5 @@
 <template>
-  <div class="container py-4 page">
-    <h1 class="h2 page-title mb-2">兩步驟驗證</h1>
+  <AccountLayout title="兩步驟驗證">
     <p class="text-muted">
       登入時除了密碼，再輸入手機驗證器 App（Google Authenticator、Microsoft Authenticator、1Password 等）產生的 6 位數字。就算密碼被別人知道，沒有您的手機也登不進來。啟用或停用之後，其他裝置都要重新登入。
     </p>
@@ -47,7 +46,9 @@
       <form v-else-if="!setup" class="card p-3" @submit.prevent="start">
         <h2 class="h5"><span class="badge text-bg-secondary me-2">未啟用</span>開始設定</h2>
         <label class="form-label" for="setup-password">先輸入登入密碼，確認是您本人</label>
-        <input id="setup-password" v-model="password" type="password" class="form-control" autocomplete="current-password" maxlength="100" />
+        <div class="password">
+          <PasswordInput id="setup-password" v-model="password" autocomplete="current-password" />
+        </div>
         <div v-if="error" class="alert alert-danger py-2 mt-3 mb-0" role="alert">{{ error }}</div>
         <div class="mt-3">
           <button class="btn btn-primary" :disabled="busy || !password">{{ busy ? '處理中…' : '下一步' }}</button>
@@ -64,16 +65,18 @@
         <div v-if="error" class="alert alert-danger py-2 mt-3 mb-0" role="alert">{{ error }}</div>
         <div class="mt-3 d-flex gap-2">
           <button class="btn btn-primary" :disabled="busy || code.length < 6">{{ busy ? '驗證中…' : '啟用' }}</button>
-          <button type="button" class="btn btn-outline-secondary" :disabled="busy" @click="setup = null">取消</button>
+          <button type="button" class="btn btn-outline-secondary" :disabled="busy" @click="cancelSetup">取消</button>
         </div>
       </form>
     </template>
-  </div>
+  </AccountLayout>
 </template>
 
 <script setup>
 import { onMounted, ref } from 'vue'
 import QRCode from 'qrcode'
+import AccountLayout from '@/components/account/AccountLayout.vue'
+import PasswordInput from '@/components/modules/user/PasswordInput.vue'
 import { http, errorText } from '@/api/http'
 import { copyText } from '@/utils/clipboard'
 import { toast } from '@/utils/sweetalert'
@@ -119,12 +122,18 @@ const start = () =>
     setup.value = data.data
   })
 
+function cancelSetup() {
+  setup.value = null
+  qrCode.value = ''
+  code.value = ''
+  error.value = ''
+}
+
 const enable = () =>
   run(async () => {
     const { data } = await http.post('/auth/2fa/enable', { code: code.value })
     recoveryCodes.value = data.data
-    setup.value = null
-    qrCode.value = ''
+    cancelSetup()
     await load()
   })
 
@@ -142,8 +151,8 @@ onMounted(load)
 </script>
 
 <style scoped>
-.page {
-  max-width: 720px;
+.password {
+  max-width: 28rem;
 }
 .code-input {
   max-width: 220px;

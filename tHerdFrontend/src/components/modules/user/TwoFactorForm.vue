@@ -69,6 +69,10 @@ async function submit() {
   } finally {
     busy.value = false
   }
+  // 送出時欄位停用，焦點會跑掉；輸錯時移回來，可以直接再打一次
+  if (!error.value) return
+  await nextTick()
+  input.value?.focus()
 }
 
 onMounted(() => input.value.focus())
