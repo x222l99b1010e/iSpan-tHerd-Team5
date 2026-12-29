@@ -48,7 +48,7 @@
             </form>
             <p class="small mt-2 mb-0" aria-live="polite">
               <template v-if="offer.error.value"><i class="bi bi-exclamation-circle me-1"></i>{{ offer.error.value }}</template>
-              <template v-else-if="offer.sentTo.value"><i class="bi bi-check-circle me-1"></i>已寄到 {{ offer.sentTo.value }}，請查看信箱。</template>
+              <template v-else-if="offer.sentTo.value"><i class="bi bi-check-circle me-1"></i>正在寄到 {{ offer.sentTo.value }}，幾分鐘內會收到。沒有收到的話，請看看垃圾信件匣。</template>
               <template v-else>把目前進行中的優惠寄到信箱，只寄這一次。</template>
             </p>
           </div>

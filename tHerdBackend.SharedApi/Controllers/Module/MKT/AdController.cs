@@ -32,7 +32,7 @@ namespace tHerdBackend.SharedApi.Controllers.Module.MKT
 		public async Task<ApiResponse<object>> MailLatest([FromBody] MailLatestDto form, CancellationToken ct)
 		{
 			await _mailer.SendAsync(form.Email, ct);
-			return ApiResponse<object>.Ok(null!, "已寄出最新優惠，請查看信箱");
+			return ApiResponse<object>.Ok(null!, "最新優惠寄出中，幾分鐘內會收到");
 		}
 
 		public class MailLatestDto
