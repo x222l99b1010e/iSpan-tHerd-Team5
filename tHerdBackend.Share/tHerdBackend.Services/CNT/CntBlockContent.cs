@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using tHerdBackend.Core.Utilities;
 using tHerdBackend.Services.Common;
 
 namespace tHerdBackend.Services.CNT
@@ -26,7 +27,7 @@ namespace tHerdBackend.Services.CNT
 			if (u.Length > MaxUrlLength || u.Any(ch => char.IsControl(ch) || char.IsWhiteSpace(ch)))
 				return false;
 
-			if (allowRelative && u.StartsWith('/') && !u.StartsWith("//") && !u.Contains('\\'))
+			if (allowRelative && SafeLink.IsSitePath(u) && !u.Contains('\\'))
 			{
 				normalized = u;
 				return true;
@@ -45,7 +46,7 @@ namespace tHerdBackend.Services.CNT
 
 		/// <summary>
 		/// 輸出給前台或後台頁面前的最後一道過濾：文字區塊走白名單，CTA 只留文字與合法連結，
-		/// 圖片與影片的網址不合法就清空。
+		/// 圖片的網址不合法就清空。
 		/// </summary>
 		public static string ToSafeContent(string? blockType, string? content)
 		{
@@ -56,7 +57,6 @@ namespace tHerdBackend.Services.CNT
 				case "cta":
 					return SafeCtaJson(content);
 				case "image":
-				case "video":
 					return TryNormalizeUrl(content, allowRelative: true, out var url) ? url : string.Empty;
 				default:
 					return string.Empty;
