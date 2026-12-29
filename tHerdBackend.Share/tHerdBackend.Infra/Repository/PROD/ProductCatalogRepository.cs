@@ -35,11 +35,29 @@ namespace tHerdBackend.Infra.Repository.PROD
 			{
 				using var multi = await conn.QueryMultipleAsync(new CommandDefinition(sql.Build(), sql.Parameters, tx, cancellationToken: ct));
 				var items = (await multi.ReadAsync<ProductCardDto>()).ToList();
-				return (items, await multi.ReadSingleAsync<int>());
+				var total = await multi.ReadSingleAsync<int>();
+				await FillAvailabilityAsync(items, ct);
+				return (items, total);
 			}
 			finally
 			{
 				if (needDispose) conn.Dispose();
+			}
+		}
+
+		/// <summary>主規格不能買時拿掉，卡片就不會直接加入購物車；每個規格都不能買才算售完</summary>
+		private async Task FillAvailabilityAsync(List<ProductCardDto> cards, CancellationToken ct)
+		{
+			var productIds = cards.ConvertAll(c => c.ProductId);
+			var skus = await _db.ProdProductSkus.AsNoTracking()
+				.Where(s => productIds.Contains(s.ProductId))
+				.SelectSaleInfo(TaiwanTime.Now)
+				.ToListAsync(ct);
+			var buyable = skus.Where(s => s.WhyNot(1) == null).ToLookup(s => s.ProductId, s => s.SkuId);
+			foreach (var card in cards)
+			{
+				card.IsSoldOut = !buyable.Contains(card.ProductId);
+				if (!buyable[card.ProductId].Contains(card.MainSkuId)) card.MainSkuId = 0;
 			}
 		}
 
@@ -114,20 +132,12 @@ namespace tHerdBackend.Infra.Repository.PROD
 		{
 			var skus = _db.ProdProductSkus.AsNoTracking().Where(s => s.ProductId == productId);
 			var sale = await skus.SelectSaleInfo(TaiwanTime.Now).ToListAsync(ct);
-			var options = await skus
-				.Select(s => new
-				{
-					s.SkuId,
-					Names = s.SpecificationOptions
-						.OrderBy(o => o.SpecificationConfig.OrderSeq).ThenBy(o => o.SpecificationConfigId)
-						.Select(o => o.OptionName).ToList()
-				})
-				.ToDictionaryAsync(s => s.SkuId, s => string.Join(" / ", s.Names.Where(n => !string.IsNullOrWhiteSpace(n))), ct);
+			var specs = await skus.SpecNamesAsync(ct);
 
 			return sale.Where(s => s.IsOnSale).OrderBy(s => s.SkuId).Select(s => new ProductSpecDto
 			{
 				SkuId = s.SkuId,
-				OptionName = options.GetValueOrDefault(s.SkuId, ""),
+				OptionName = specs[s.SkuId],
 				BillingPrice = s.Price,
 				ListPrice = s.ListPrice,
 				StockQty = Math.Max(0, s.SellableQty)
@@ -205,21 +215,24 @@ namespace tHerdBackend.Infra.Repository.PROD
 
 		public Task<List<SupBrandsDto>> GetBrandsAsync(CancellationToken ct = default)
 			=> _db.SupBrands.AsNoTracking()
-				.Where(b => b.IsActive)
+				.Where(b => b.IsActive && b.ProdProducts.Any(p => p.IsPublished))
 				.OrderBy(b => b.BrandName)
 				.Select(b => new SupBrandsDto { BrandId = b.BrandId, BrandName = b.BrandName, BrandCode = b.BrandCode })
 				.ToListAsync(ct);
 
 		public Task<List<AttributeWithOptionsDto>> GetFilterAttributesAsync(CancellationToken ct = default)
 			=> _db.ProdAttributes.AsNoTracking()
-				.Where(a => (a.DataType == "select" || a.DataType == "check") && a.ProdAttributeOptions.Any(o => o.OptionName != CustomOption))
+				.Where(a => (a.DataType == "select" || a.DataType == "check")
+					&& a.ProdAttributeOptions.Any(o => o.OptionName != CustomOption && o.ProdProductAttributes.Any(p => p.Product.IsPublished)))
 				.OrderBy(a => a.AttributeId)
 				.Select(a => new AttributeWithOptionsDto
 				{
 					AttributeId = a.AttributeId,
 					AttributeName = a.AttributeName,
 					DataType = a.DataType,
-					Options = a.ProdAttributeOptions.Where(o => o.OptionName != CustomOption).OrderBy(o => o.OrderSeq)
+					Options = a.ProdAttributeOptions
+						.Where(o => o.OptionName != CustomOption && o.ProdProductAttributes.Any(p => p.Product.IsPublished))
+						.OrderBy(o => o.OrderSeq)
 						.Select(o => new AttributeOptionDto { AttributeOptionId = o.AttributeOptionId, OptionName = o.OptionName, OptionValue = o.OptionValue, OrderSeq = o.OrderSeq })
 						.ToList()
 				})

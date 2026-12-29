@@ -8,7 +8,9 @@ namespace tHerdBackend.Infra.Helpers
 		public int SkuId { get; set; }
 		public int ProductId { get; set; }
 		public string ProductName { get; set; } = "";
-		public string? SpecName { get; set; }
+
+		/// <summary>內部辨識用的代碼。給客人看的名稱在 SkuSpecs</summary>
+		public string? SpecCode { get; set; }
 
 		/// <summary>商品上架、規格啟用、在販售期間內，而且有售價</summary>
 		public bool IsOnSale { get; set; }
@@ -39,7 +41,7 @@ namespace tHerdBackend.Infra.Helpers
 				: null;
 	}
 
-	/// <summary>加入購物車、購物車頁、試算與結帳都用這一份，條件才不會各寫各的</summary>
+	/// <summary>商品清單、加入購物車、購物車頁、試算與結帳都用這一份，條件才不會各寫各的</summary>
 	public static class SkuSale
 	{
 		public const int MaxQtyPerItem = 99;
@@ -62,7 +64,7 @@ namespace tHerdBackend.Infra.Helpers
 				SkuId = x.Sku.SkuId,
 				ProductId = x.Sku.ProductId,
 				ProductName = x.Product.ProductName,
-				SpecName = x.Sku.SpecCode ?? x.Sku.SkuCode,
+				SpecCode = x.Sku.SpecCode ?? x.Sku.SkuCode,
 				IsOnSale = x.Product.IsPublished && x.Sku.IsActive && x.Sku.StartDate <= now
 					&& (x.Sku.EndDate == null || x.Sku.EndDate >= today)
 					&& (x.Sku.SalePrice > 0 || x.Sku.UnitPrice > 0),

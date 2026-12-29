@@ -126,7 +126,7 @@ namespace tHerdBackend.Infra.Repository.PROD
                 {
                     var maxItems = cart.MaxItemsAllowed > 0 ? cart.MaxItemsAllowed : DefaultMaxItems;
                     var itemCount = await conn.ExecuteScalarAsync<int>(
-                        "SELECT COUNT(*) FROM ORD_ShoppingCartItem WHERE CartId = @CartId",
+                        "SELECT COUNT(*) FROM ORD_ShoppingCartItem WHERE CartId = @CartId AND SkuId IS NOT NULL",
                         new { cart.CartId }, tran);
                     if (itemCount >= maxItems)
                         throw new UserFacingException($"購物車最多 {maxItems} 項商品");
@@ -183,13 +183,14 @@ UPDATE ORD_ShoppingCart SET RevisedDate = {TaiwanTime.Now} WHERE CartId = @membe
                 return true;
             }, ct);
 
-        /// <summary>會員看自己的購物車；訪客只看訪客編號對到的那一台，不能是會員的</summary>
+        /// <summary>會員看自己的購物車；訪客只看訪客編號對到的那一台，不能是會員的。沒有規格的舊項目不能買，購物車頁沒有列出來，也不算件數</summary>
         public async Task<int> CountAsync(int? userNumberId, string? sessionId, CancellationToken ct = default)
         {
             var session = userNumberId == null ? NormalizeSessionId(sessionId) : null;
             if (userNumberId == null && session == null) return 0;
 
             return await _db.OrdShoppingCartItems
+                .Where(i => i.SkuId != null)
                 .Where(i => userNumberId != null
                     ? i.Cart.UserNumberId == userNumberId
                     : i.Cart.SessionId == session && i.Cart.UserNumberId == null)

@@ -38,7 +38,20 @@
         </div>
 
         <label class="col-form-label" for="account-birthday">生日</label>
-        <div><input id="account-birthday" v-model="form.birthDate" type="date" class="form-control short" :max="today" autocomplete="bday" /></div>
+        <div>
+          <input
+            id="account-birthday"
+            ref="birthday"
+            v-model="form.birthDate"
+            type="date"
+            class="form-control short"
+            :class="{ 'is-invalid': birthdayError }"
+            :max="today"
+            autocomplete="bday"
+            @input="birthdayError = ''"
+          />
+          <div class="invalid-feedback">{{ birthdayError }}</div>
+        </div>
       </div>
       <button class="btn btn-primary mt-3" :disabled="saving || !email">{{ saving ? '儲存中…' : '儲存變更' }}</button>
     </form>
@@ -93,6 +106,8 @@ const form = reactive({ lastName: '', firstName: '', phoneNumber: '', address: '
 const now = new Date()
 const today = new Date(now - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10)
 const saving = ref(false)
+const birthday = useTemplateRef('birthday')
+const birthdayError = ref('')
 
 const pwd = reactive({ oldPassword: '', newPassword: '', confirmNewPassword: '' })
 const changing = ref(false)
@@ -128,16 +143,22 @@ async function load() {
 
 async function saveProfile() {
   profileChecked.value = true
-  if (hasError(profileErrors.value)) return
+  // 只填一部分時瀏覽器給的值是空字串，照送會清掉原本的生日
+  birthdayError.value = birthday.value.validity.badInput ? '請把年、月、日都填完整，不填就全部清空' : ''
+  if (hasError(profileErrors.value) || birthdayError.value) return
   saving.value = true
   try {
     await http.put('/user/me', { ...form, birthDate: form.birthDate || null })
     toast('個人資料已經更新')
-    await auth.reloadUser()
   } catch (err) {
-    errorToast(errorText(err, '個人資料沒有儲存，請稍後再試'))
+    return errorToast(errorText(err, '個人資料沒有儲存，請稍後再試'))
   } finally {
     saving.value = false
+  }
+  try {
+    await auth.reloadUser()
+  } catch {
+    // 資料已經存好，只有頁首的姓名要等重新整理才會更新
   }
 }
 

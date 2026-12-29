@@ -18,7 +18,9 @@
             {{ item.productName }}
           </router-link>
           <div class="small text-muted"><i class="bi bi-star-fill text-warning" role="img" aria-label="平均"></i> {{ item.avgRating.toFixed(1) }}（{{ item.reviewCount }} 則評價）</div>
-          <div class="fs-5 fw-bold text-danger number">{{ formatPrice(item.billingPrice) }}</div>
+          <div class="fs-5 fw-bold text-danger number">
+            {{ formatPrice(item.billingPrice) }}<span v-if="item.isSoldOut" class="badge text-bg-secondary fs-6 ms-2">已售完</span>
+          </div>
         </div>
       </li>
     </ol>

@@ -31,7 +31,7 @@
         </div>
         <div class="text-end">
           <strong v-if="item.isPublished" class="d-block mb-1">{{ formatPrice(item.billingPrice) }}</strong>
-          <span v-else class="badge text-bg-secondary d-block mb-2">已下架</span>
+          <span v-if="!item.isPublished || item.isSoldOut" class="badge text-bg-secondary d-block mb-2">{{ item.isPublished ? '已售完' : '已下架' }}</span>
           <button type="button" class="btn btn-sm btn-outline-danger" :disabled="removing === item.productId" @click="remove(item)">移除</button>
         </div>
       </li>

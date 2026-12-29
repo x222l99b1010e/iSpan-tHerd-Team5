@@ -49,6 +49,7 @@ namespace tHerdBackend.Services.ORD
 				.Where(s => skuIds.Contains(s.SkuId))
 				.SelectSaleInfo(TaiwanTime.Now)
 				.ToDictionaryAsync(s => s.SkuId, ct);
+			var specs = await _db.ProdProductSkus.Where(s => skuIds.Contains(s.SkuId)).SpecNamesAsync(ct);
 			cart.Items = rows.ConvertAll(r =>
 			{
 				var sku = skus[r.SkuId];
@@ -58,7 +59,7 @@ namespace tHerdBackend.Services.ORD
 					ProductId = sku.ProductId,
 					SkuId = r.SkuId,
 					ProductName = sku.ProductName,
-					SkuName = sku.SpecName ?? "",
+					SkuName = specs[r.SkuId],
 					UnitPrice = sku.UnitPrice,
 					SalePrice = sku.Price,
 					Quantity = r.Qty,

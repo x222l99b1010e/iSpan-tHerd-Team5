@@ -6,6 +6,7 @@ using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Interfaces.ORD;
 using tHerdBackend.Core.Utilities;
 using tHerdBackend.Infra.DBSetting;
+using tHerdBackend.Infra.Helpers;
 using tHerdBackend.Infra.Models;
 
 namespace tHerdBackend.Services.ORD
@@ -75,18 +76,23 @@ namespace tHerdBackend.Services.ORD
 			dto.DiscountTotal = order.DiscountTotal;
 			dto.ShippingFee = order.ShippingFee;
 			dto.LogisticsName = await _db.SupLogistics.Where(l => l.LogisticsId == order.LogisticsId).Select(l => l.LogisticsName).FirstOrDefaultAsync(ct);
-			dto.Items = await _db.OrdOrderItems.Where(i => i.OrderId == orderId).OrderBy(i => i.OrderItemId)
-				.Select(i => new MemberOrderItemDto
-				{
-					OrderItemId = i.OrderItemId,
-					ProductName = i.Product.ProductName,
-					SpecName = i.Sku.SpecCode ?? i.Sku.SkuCode,
-					UnitPrice = i.UnitPrice,
-					Qty = i.Qty
-				})
+			var specs = await SpecNamesOfAsync(orderId, ct);
+			var items = await _db.OrdOrderItems.AsNoTracking().Where(i => i.OrderId == orderId).OrderBy(i => i.OrderItemId)
+				.Select(i => new { i.OrderItemId, i.SkuId, i.Product.ProductName, i.UnitPrice, i.Qty })
 				.ToListAsync(ct);
+			dto.Items = items.ConvertAll(i => new MemberOrderItemDto
+			{
+				OrderItemId = i.OrderItemId,
+				ProductName = i.ProductName,
+				SpecName = specs[i.SkuId],
+				UnitPrice = i.UnitPrice,
+				Qty = i.Qty
+			});
 			return dto;
 		}
+
+		private Task<Dictionary<int, string>> SpecNamesOfAsync(int orderId, CancellationToken ct)
+			=> _db.ProdProductSkus.Where(s => _db.OrdOrderItems.Any(i => i.OrderId == orderId && i.SkuId == s.SkuId)).SpecNamesAsync(ct);
 
 		private async Task<OrderFacts> FindAsync(int userNumberId, int orderId, CancellationToken ct)
 			=> await Facts(OrdersOf(userNumberId).Where(o => o.OrderId == orderId)).FirstOrDefaultAsync(ct)
@@ -133,10 +139,12 @@ namespace tHerdBackend.Services.ORD
 					Row = r,
 					r.Order.OrderNo,
 					Items = r.OrdReturnItems.OrderBy(i => i.RmaItemId)
-						.Select(i => new { i.OrderItem.Product.ProductName, SpecName = i.OrderItem.Sku.SpecCode ?? i.OrderItem.Sku.SkuCode, i.Qty, i.ApprovedQty }).ToList()
+						.Select(i => new { i.OrderItem.Product.ProductName, i.OrderItem.SkuId, i.Qty, i.ApprovedQty }).ToList()
 				})
 				.ToListAsync(ct);
 
+			var skuIds = rows.SelectMany(r => r.Items).Select(i => i.SkuId).Distinct().ToList();
+			var specs = await _db.ProdProductSkus.Where(s => skuIds.Contains(s.SkuId)).SpecNamesAsync(ct);
 			var codes = await OrderCodeBook.LoadAsync(_db, ct);
 			return new PagedResult<MemberReturnDto>(rows.Select(r => new MemberReturnDto
 			{
@@ -153,7 +161,7 @@ namespace tHerdBackend.Services.ORD
 				Items = r.Items.ConvertAll(i => new MemberReturnItemDto
 				{
 					ProductName = i.ProductName,
-					SpecName = i.SpecName,
+					SpecName = specs[i.SkuId],
 					Qty = i.Qty,
 					ApprovedQty = r.Row.ReviewedDate == null ? null : i.ApprovedQty
 				})
@@ -165,6 +173,17 @@ namespace tHerdBackend.Services.ORD
 			var facts = await FindAsync(userNumberId, orderId, ct);
 			if (facts.WhyNoReturn(TaiwanTime.Today) is { } reason) throw new UserFacingException(reason);
 
+			var specs = await SpecNamesOfAsync(orderId, ct);
+			var items = await _db.OrdOrderItems.AsNoTracking().Where(i => i.OrderId == orderId).OrderBy(i => i.OrderItemId)
+				.Select(i => new
+				{
+					i.OrderItemId,
+					i.SkuId,
+					i.Product.ProductName,
+					i.Qty,
+					ReturnedQty = i.OrdReturnItems.Where(r => r.ReturnRequest.Status != ReturnStatuses.Rejected).Sum(r => r.RefundQty)
+				})
+				.ToListAsync(ct);
 			var codes = await OrderCodeBook.LoadAsync(_db, ct);
 			return new ReturnFormDto
 			{
@@ -174,16 +193,14 @@ namespace tHerdBackend.Services.ORD
 				CanWholeOrder = facts.RefundedQty == 0,
 				Types = codes.Options(ReturnCodes.TypeCodeId),
 				Reasons = codes.Options(ReturnCodes.ReasonCodeId),
-				Items = await _db.OrdOrderItems.Where(i => i.OrderId == orderId).OrderBy(i => i.OrderItemId)
-					.Select(i => new ReturnFormItemDto
-					{
-						OrderItemId = i.OrderItemId,
-						ProductName = i.Product.ProductName,
-						SpecName = i.Sku.SpecCode ?? i.Sku.SkuCode,
-						Qty = i.Qty,
-						MaxQty = i.Qty - i.OrdReturnItems.Where(r => r.ReturnRequest.Status != ReturnStatuses.Rejected).Sum(r => r.RefundQty)
-					})
-					.ToListAsync(ct)
+				Items = items.ConvertAll(i => new ReturnFormItemDto
+				{
+					OrderItemId = i.OrderItemId,
+					ProductName = i.ProductName,
+					SpecName = specs[i.SkuId],
+					Qty = i.Qty,
+					MaxQty = i.Qty - i.ReturnedQty
+				})
 			};
 		}
 

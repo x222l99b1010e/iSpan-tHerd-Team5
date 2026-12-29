@@ -1,0 +1,146 @@
+using tHerdBackend.Core.DTOs.PROD;
+using tHerdBackend.Core.Interfaces.PROD;
+using tHerdBackend.Core.Utilities;
+using tHerdBackend.Infra.Models;
+using tHerdBackend.Services.PROD;
+using tHerdBackend.Tests.Support;
+
+namespace tHerdBackend.Tests.PROD
+{
+	/// <summary>商品卡片能不能直接加入購物車、有沒有售完，以及篩選欄列出的選項</summary>
+	[Collection(DatabaseCollection.Name)]
+	public class ProductCatalogTests(TestDatabase database)
+	{
+		private readonly TestData _data = new(database);
+
+		[Fact]
+		public async Task 主規格有庫存時可以直接加入購物車()
+		{
+			var sku = await MainSkuAsync(s => { });
+			await _data.StockInAsync(sku.SkuId, 1);
+
+			var card = await CardAsync(sku.ProductId);
+
+			Assert.Equal((sku.SkuId, false), (card.MainSkuId, card.IsSoldOut));
+		}
+
+		[Fact]
+		public async Task 主規格賣完但還有其他規格時要去選規格()
+		{
+			var main = await MainSkuAsync(s => { });
+			await _data.StockInAsync((await OtherSkuAsync(main)).SkuId, 1);
+
+			var card = await CardAsync(main.ProductId);
+
+			Assert.Equal((0, false), (card.MainSkuId, card.IsSoldOut));
+		}
+
+		[Fact]
+		public async Task 只剩過期的批號算售完()
+		{
+			var main = await MainSkuAsync(s => { });
+			await _data.StockInAsync(main.SkuId, 5, expireInDays: -1);
+
+			var card = await CardAsync(main.ProductId);
+
+			Assert.Equal((0, true), (card.MainSkuId, card.IsSoldOut));
+		}
+
+		[Fact]
+		public async Task 有庫存但規格停售也算售完()
+		{
+			var main = await MainSkuAsync(s => s.EndDate = TaiwanTime.Today.AddDays(-1));
+			await _data.StockInAsync(main.SkuId, 5);
+
+			Assert.True((await CardAsync(main.ProductId)).IsSoldOut);
+		}
+
+		[Fact]
+		public async Task 篩選欄只列有上架商品的品牌()
+		{
+			var shown = await _data.SkuAsync();
+			var hidden = await _data.SkuAsync(change: s => s.Product.IsPublished = false);
+
+			await using var scope = database.NewScope();
+			var brands = (await scope.Get<IProductCatalogRepository>().GetBrandsAsync()).ConvertAll(b => b.BrandId);
+
+			Assert.Contains(shown.Product.BrandId, brands);
+			Assert.DoesNotContain(hidden.Product.BrandId, brands);
+		}
+
+		[Fact]
+		public async Task 篩選欄只列有上架商品用到的選項()
+		{
+			var attribute = await AttributeAsync("有人用", "只有下架商品用", "沒人用");
+			var unused = await AttributeAsync("沒人用");
+			await UseAsync(await _data.SkuAsync(), attribute, "有人用");
+			await UseAsync(await _data.SkuAsync(change: s => s.Product.IsPublished = false), attribute, "只有下架商品用");
+
+			await using var scope = database.NewScope();
+			var attributes = await scope.Get<IProductCatalogRepository>().GetFilterAttributesAsync();
+
+			Assert.Equal(["有人用"], attributes.Single(a => a.AttributeId == attribute.AttributeId).Options.Select(o => o.OptionName));
+			Assert.DoesNotContain(attributes, a => a.AttributeId == unused.AttributeId);
+		}
+
+		private async Task<ProductCardDto> CardAsync(int productId)
+		{
+			await using var scope = database.NewScope();
+			var found = await scope.Get<ProductCatalogService>().SearchAsync(new ProductSearchDto { Keyword = productId.ToString() }, new ProductScope());
+			return found.Items.Single(p => p.ProductId == productId);
+		}
+
+		/// <summary>設成商品主規格的規格，還沒有庫存</summary>
+		private async Task<ProdProductSku> MainSkuAsync(Action<ProdProductSku> change)
+		{
+			var sku = await _data.SkuAsync(change: change);
+			await using var scope = database.NewScope();
+			(await scope.Db.ProdProducts.FindAsync(sku.ProductId))!.MainSkuId = sku.SkuId;
+			await scope.Db.SaveChangesAsync();
+			return sku;
+		}
+
+		private async Task<ProdProductSku> OtherSkuAsync(ProdProductSku main)
+		{
+			var sku = new ProdProductSku
+			{
+				ProductId = main.ProductId,
+				SpecCode = "另一種",
+				SkuCode = $"{main.SkuCode}-2",
+				UnitPrice = 100,
+				StartDate = main.StartDate,
+				IsActive = true
+			};
+			await using var scope = database.NewScope();
+			scope.Db.ProdProductSkus.Add(sku);
+			await scope.Db.SaveChangesAsync();
+			return sku;
+		}
+
+		private async Task<ProdAttribute> AttributeAsync(params string[] options)
+		{
+			var attribute = new ProdAttribute
+			{
+				AttributeName = $"測試屬性{Guid.NewGuid():N}"[..20],
+				DataType = "select",
+				ProdAttributeOptions = options.Select((name, i) => new ProdAttributeOption { OptionName = name, OptionValue = name, OrderSeq = i + 1 }).ToList()
+			};
+			await using var scope = database.NewScope();
+			scope.Db.ProdAttributes.Add(attribute);
+			await scope.Db.SaveChangesAsync();
+			return attribute;
+		}
+
+		private async Task UseAsync(ProdProductSku sku, ProdAttribute attribute, string option)
+		{
+			await using var scope = database.NewScope();
+			scope.Db.ProdProductAttributes.Add(new ProdProductAttribute
+			{
+				ProductId = sku.ProductId,
+				AttributeId = attribute.AttributeId,
+				AttributeOptionId = attribute.ProdAttributeOptions.Single(o => o.OptionName == option).AttributeOptionId,
+			});
+			await scope.Db.SaveChangesAsync();
+		}
+	}
+}
