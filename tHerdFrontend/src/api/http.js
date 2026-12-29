@@ -1,16 +1,12 @@
-import axios, { type AxiosError } from 'axios'
+import axios from 'axios'
 import { useAuthStore } from '@/stores/auth'
 
-declare module 'axios' {
-  interface AxiosRequestConfig {
-    /** 401 時不要續期再重試（續期本身、已經重試過的） */
-    skipRefresh?: boolean
-    /** 用 POST 送條件的查詢，和 GET 一樣沒登入也能重送 */
-    isQuery?: boolean
-  }
-}
-
-/** 全站呼叫後端都用這一個：自動帶登入憑證，過期時續期再重試一次。上傳檔案請把 timeout 設長一點 */
+/**
+ * 全站呼叫後端都用這一個：自動帶登入憑證，過期時續期再重試一次。上傳檔案請把 timeout 設長一點。
+ * 除了 axios 的設定，另外可以帶：
+ * skipRefresh：401 時不要續期再重試（續期本身、已經重試過的）；
+ * isQuery：用 POST 送條件的查詢，和 GET 一樣沒登入也能重送
+ */
 export const http = axios.create({ baseURL: '/api', timeout: 15_000 })
 
 /** 上傳檔案的時間上限 */
@@ -22,7 +18,7 @@ http.interceptors.request.use((config) => {
   return config
 })
 
-http.interceptors.response.use(undefined, async (error: AxiosError) => {
+http.interceptors.response.use(undefined, async (error) => {
   const request = error.config
   if (error.response?.status !== 401 || !request || request.skipRefresh || !request.headers.Authorization) throw error
 
@@ -39,9 +35,7 @@ http.interceptors.response.use(undefined, async (error: AxiosError) => {
 })
 
 /** 後端說明原因的錯誤直接用它的訊息；連不上、逾時或系統錯誤（5xx）用 fallback，說得比較清楚是哪件事沒完成 */
-export function errorText(error: any, fallback = '操作失敗，請稍後再試'): string {
+export function errorText(error, fallback = '操作失敗，請稍後再試') {
   const response = error?.response
   return (response?.status < 500 && response.data?.message) || fallback
 }
-
-export default http

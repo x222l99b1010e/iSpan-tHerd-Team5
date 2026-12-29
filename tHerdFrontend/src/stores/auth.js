@@ -2,24 +2,12 @@ import { defineStore } from 'pinia'
 import { http } from '@/api/http'
 import { clearRecentlyViewed } from '@/utils/recentlyViewed'
 
-export interface Member {
-  id: string
-  email: string
-  name: string
-  userNumberId: number
-  roles: string[]
-}
-
-/** 後端登入類端點的回應：成功時有 accessToken，還差一步時是另外兩個欄位之一 */
-export interface SignInResult {
-  accessToken?: string
-  expiresAt?: string
-  user?: Member
-  twoFactorTicket?: string
-  needsEmailConfirm?: boolean
-}
-
-type EndReason = 'logout' | 'expired' | 'other-tab'
+/**
+ * @typedef {{ id: string, email: string, name: string, userNumberId: number, roles: string[] }} Member
+ *
+ * 登入類端點的回應：成功時有 accessToken，還差一步時是 twoFactorTicket 或 needsEmailConfirm
+ * @typedef {{ accessToken?: string, expiresAt?: string, user?: Member, twoFactorTicket?: string, needsEmailConfirm?: boolean }} SignInResult
+ */
 
 // 登入憑證只放在記憶體，續期憑證在 HttpOnly cookie，被注入的腳本都拿不走。
 // 瀏覽器只記「有登入過、是哪個會員」，用來決定開網頁時要不要續期，也讓其他分頁知道登入、登出
@@ -33,11 +21,11 @@ const REFRESH_TIMEOUT = 8000
 /** 開網頁時連不上伺服器，隔多久再試一次 */
 const RETRY_DELAYS = [3_000, 10_000, 30_000]
 
-let starting: Promise<void> | null = null
-let refreshing: Promise<boolean> | null = null
+let starting = null
+let refreshing = null
 
 /** 同一個瀏覽器的分頁共用一張續期憑證，續期和登出一次只讓一個分頁做 */
-function oneTabAtATime<T>(work: () => Promise<T>): Promise<T> {
+function oneTabAtATime(work) {
   return navigator.locks ? navigator.locks.request('tHerd.refresh', work) : work()
 }
 
@@ -45,9 +33,11 @@ export const useAuthStore = defineStore('auth', {
   state: () => ({
     accessToken: '',
     expiresAt: '',
-    user: null as Member | null,
+    /** @type {Member | null} */
+    user: null,
     guestId: '',
-    endedBy: '' as EndReason | '',
+    /** 為什麼登出：'logout'、'expired'、'other-tab'，登入中是空的 */
+    endedBy: '',
   }),
 
   getters: {
@@ -56,7 +46,7 @@ export const useAuthStore = defineStore('auth', {
 
   actions: {
     /** 開網頁時用續期憑證恢復登入。訪客不用等；伺服器沒有回應時先以訪客身分顯示，隔一段時間再試 */
-    init(): Promise<void> {
+    init() {
       return (starting ??= (async () => {
         for (const key of OLD_KEYS) {
           localStorage.removeItem(key)
@@ -76,8 +66,11 @@ export const useAuthStore = defineStore('auth', {
       }
     },
 
-    /** 登入類端點回傳成功後，存下這個瀏覽器的登入狀態 */
-    signIn(result: SignInResult) {
+    /**
+     * 登入類端點回傳成功後，存下這個瀏覽器的登入狀態
+     * @param {SignInResult} result
+     */
+    signIn(result) {
       this.accessToken = result.accessToken ?? ''
       this.expiresAt = result.expiresAt ?? ''
       this.user = result.user ?? null
@@ -86,13 +79,13 @@ export const useAuthStore = defineStore('auth', {
     },
 
     /** 換一張新的登入憑證；回傳還有沒有登入。連不上伺服器時不算登出，下次再試 */
-    refresh(): Promise<boolean> {
+    refresh() {
       return (refreshing ??= oneTabAtATime(async () => {
         try {
           const { data } = await http.post('/auth/refresh', null, { timeout: REFRESH_TIMEOUT, skipRefresh: true })
           this.signIn(data.data)
           return true
-        } catch (error: any) {
+        } catch (error) {
           if (error.response?.status === 401) this.end('expired')
           return false
         }
@@ -102,7 +95,7 @@ export const useAuthStore = defineStore('auth', {
     },
 
     /** 要自己帶憑證的連線（聊天室）用：快過期就先換一張 */
-    async getFreshToken(): Promise<string> {
+    async getFreshToken() {
       if (this.accessToken && new Date(this.expiresAt).getTime() - Date.now() < 60_000) await this.refresh()
       return this.accessToken
     },
@@ -114,7 +107,7 @@ export const useAuthStore = defineStore('auth', {
     },
 
     /** 伺服器撤銷成功才清掉畫面，失敗時讓人看得到還沒登出、可以再按一次 */
-    logout(): Promise<void> {
+    logout() {
       return oneTabAtATime(async () => {
         await http.post('/auth/logout', null, { skipRefresh: true })
         this.end('logout')
@@ -122,7 +115,7 @@ export const useAuthStore = defineStore('auth', {
     },
 
     /** 清掉這個瀏覽器的登入狀態與瀏覽紀錄，共用電腦的下一個人才不會看到 */
-    end(reason: EndReason) {
+    end(reason) {
       this.endedBy = reason
       this.accessToken = ''
       this.expiresAt = ''
@@ -131,7 +124,7 @@ export const useAuthStore = defineStore('auth', {
       clearRecentlyViewed()
     },
 
-    followOtherTab(event: StorageEvent) {
+    followOtherTab(event) {
       if (event.key !== MEMBER_KEY) return
       if (!event.newValue) {
         if (this.isAuthenticated) this.end('other-tab')
@@ -144,7 +137,7 @@ export const useAuthStore = defineStore('auth', {
     },
 
     /** 訪客的編號，由後端放在 cookie；會員的資料跟著帳號，不用編號 */
-    async getGuestId(): Promise<string | undefined> {
+    async getGuestId() {
       if (this.isAuthenticated) return undefined
       if (!this.guestId) {
         const { data } = await http.get('/auth/guest')
