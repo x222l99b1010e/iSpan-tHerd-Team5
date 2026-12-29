@@ -141,6 +141,22 @@ namespace tHerdBackend.Tests.PROD
 			Assert.Equal(shown.ProductId, Assert.Single(found.Items).ProductId);
 		}
 
+		[Theory]
+		[InlineData("維他命", "維生素 C 1000 毫克", true)]
+		[InlineData("維他命C", "維生素 C 1000 毫克", true)]
+		[InlineData("綜合維他命", "女性複合維生素", true)]
+		[InlineData("胺基酸", "支鏈氨基酸", true)]
+		[InlineData("維他命D", "維生素 C 1000 毫克", false)]
+		public async Task 用另一種說法也搜得到(string keyword, string name, bool isFound)
+		{
+			var sku = await _data.SkuAsync(change: s => s.Product.ProductName = $"{name} {s.Product.ProductCode}");
+
+			await using var scope = database.NewScope();
+			var found = await scope.Get<ProductCatalogService>().SearchAsync(new ProductSearchDto { Keyword = keyword, BrandIds = [sku.Product.BrandId] }, new ProductScope());
+
+			Assert.Equal(isFound ? 1 : 0, found.TotalCount);
+		}
+
 		private async Task<int> TypeAsync(string name, int? parent)
 		{
 			var type = new ProdProductTypeConfig { ProductTypeCode = $"T{Guid.NewGuid():N}"[..10], ProductTypeName = name, ParentId = parent, IsActive = true };

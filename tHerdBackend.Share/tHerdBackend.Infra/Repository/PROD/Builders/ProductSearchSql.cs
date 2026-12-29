@@ -140,18 +140,26 @@ SELECT COUNT(*){from};";
 		{
 			if (Keyword.Length == 0) return;
 
-			Parameters.Add("KeywordLike", "%" + Keyword.Replace("[", "[[]").Replace("%", "[%]").Replace("_", "[_]") + "%");
-			_where.Append(@"
-   AND (p.ProductName LIKE @KeywordLike OR b.BrandName LIKE @KeywordLike
+			var words = SearchSynonyms.Expand(WithoutSpaces(Keyword));
+			for (var i = 0; i < words.Count; i++)
+				Parameters.Add($"Word{i}", "%" + words[i].Replace("[", "[[]").Replace("%", "[%]").Replace("_", "[_]") + "%");
+
+			_where.Append($@"
+   AND ({Has("p.ProductName")} OR {Has("b.BrandName")}
 	    OR EXISTS (SELECT 1 FROM PROD_ProductType t JOIN @TypeChain c ON c.BaseTypeId = t.ProductTypeId
-	                WHERE t.ProductId = p.ProductId AND c.TypeName LIKE @KeywordLike)");
+	                WHERE t.ProductId = p.ProductId AND ({Has("c.TypeName")}))");
 			if (int.TryParse(Keyword, out var productId))
 			{
 				_where.Append(" OR p.ProductId = @KeywordId");
 				Parameters.Add("KeywordId", productId);
 			}
 			_where.Append(')');
+
+			// 商品名稱寫「維生素 C」，客人常打成「維生素C」，所以兩邊都拿掉空白再比
+			string Has(string column) => string.Join(" OR ", words.Select((_, i) => $"REPLACE({column}, N' ', N'') LIKE @Word{i}"));
 		}
+
+		private static string WithoutSpaces(string text) => text.Replace(" ", "");
 
 		private void AddFilters()
 		{
