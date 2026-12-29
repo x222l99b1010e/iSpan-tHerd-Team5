@@ -12,6 +12,7 @@ using tHerdBackend.Composition;
 using tHerdBackend.Core.Abstractions;
 using tHerdBackend.Core.Abstractions.Security;
 using tHerdBackend.Core.DTOs.USER;
+using tHerdBackend.Core.Interfaces.SYS;
 using tHerdBackend.Infra;
 using tHerdBackend.Infra.Models;
 using tHerdBackend.Services.Common;
@@ -78,6 +79,9 @@ namespace tHerdBackend.Tests.Support
 			services.AddDataProtection().UseEphemeralDataProtectionProvider();
 			services.AddtHerdBackend(configuration);
 			services.AddUserAdmin();
+			services.AddDistributedMemoryCache();
+			services.AddMemberAccounts();
+			services.AddSingleton<ISysAssetFileRepository, FakeUploads>();
 			services.AddSingleton<SentMails>();
 			services.AddSingleton<IEmailSender>(provider => provider.GetRequiredService<SentMails>());
 			services.AddScoped<IRefreshTokenService, RefreshTokenService>();
