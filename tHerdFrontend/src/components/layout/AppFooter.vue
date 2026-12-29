@@ -6,8 +6,8 @@
         <div class="about">
           <router-link to="/" class="logo" aria-label="回到首頁"><img src="/homePageIcon/tHerd-header.png" alt="tHerd" /></router-link>
           <p class="mt-3 mb-4">保健食品、運動營養與日常用品，搭配健康文章和食材的營養資料，選購前先了解清楚。</p>
-          <h2 class="h6 title">分享 tHerd</h2>
-          <ShareLinks path="/" class="share-row" />
+          <h2 class="h6 title">分享這一頁</h2>
+          <ShareLinks class="share-row" />
         </div>
         <nav v-for="group in LINKS" :key="group.title" :aria-label="group.title">
           <h2 class="h6 title">{{ group.title }}</h2>
