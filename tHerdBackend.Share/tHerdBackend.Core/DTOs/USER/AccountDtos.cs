@@ -22,6 +22,9 @@ namespace tHerdBackend.Core.DTOs.USER
 
 		/// <summary>只有會員清單會填：今天在黑名單裡</summary>
 		public bool IsBlocked { get; set; }
+
+		/// <summary>會員自己刪除的帳戶，只能查看</summary>
+		public bool IsDeleted => UserProfileRules.IsDeletedEmail(Email);
 	}
 
 	/// <summary>員工清單的查詢條件</summary>

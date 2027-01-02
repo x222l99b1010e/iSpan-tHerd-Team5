@@ -7,6 +7,7 @@ using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Utilities;
 using tHerdBackend.Infra.Models;
 using tHerdBackend.Services.USER;
+using tHerdBackend.Core.Interfaces.USER;
 using tHerdBackend.Tests.Support;
 
 namespace tHerdBackend.Tests.USER
@@ -73,6 +74,20 @@ namespace tHerdBackend.Tests.USER
 			await DeleteAsync(member, Password);
 
 			Assert.Equal(1, await _data.OrderCountAsync(member.UserNumberId));
+		}
+
+		[Fact]
+		public async Task 刪除帳戶的會員後台只能查看不能修改()
+		{
+			var member = await MemberAsync();
+			await DeleteAsync(member, Password);
+
+			await using var scope = database.NewScope();
+			var members = scope.Get<IMemberAdminService>();
+			Assert.NotNull(await members.GetFormAsync(member.Id));
+			await Assert.ThrowsAsync<UserFacingException>(() => members.SetActiveAsync(member.Id, true));
+			await Assert.ThrowsAsync<UserFacingException>(() => members.ResetPasswordAsync(member.Id));
+			await Assert.ThrowsAsync<UserFacingException>(() => members.UpdateFieldAsync(member.Id, "LastName", "王"));
 		}
 
 		private async Task AssertKeptAsync(AspNetUser member)

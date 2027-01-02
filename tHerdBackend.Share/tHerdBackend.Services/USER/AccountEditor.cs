@@ -139,8 +139,7 @@ namespace tHerdBackend.Services.USER
 		{
 			var token = await _users.GeneratePasswordResetTokenAsync(user);
 			Ensure(await _users.ResetPasswordAsync(user, token, password)); // 會更新 SecurityStamp
-			await _users.SetLockoutEndDateAsync(user, null);
-			await _users.ResetAccessFailedCountAsync(user);
+			await UnlockAsync(user);
 			await _refreshTokens.RevokeAllForUserAsync(user.Id, "password reset by admin");
 			Log(user, "重設密碼");
 		}
@@ -157,8 +156,7 @@ namespace tHerdBackend.Services.USER
 		{
 			Ensure(await _users.SetTwoFactorEnabledAsync(user, false));
 			Ensure(await _users.ResetAuthenticatorKeyAsync(user));
-			await _users.SetLockoutEndDateAsync(user, null);
-			await _users.ResetAccessFailedCountAsync(user);
+			await UnlockAsync(user);
 			await SignOutAsync(user, "two-factor reset by admin");
 			Log(user, "關閉兩步驟驗證");
 		}
@@ -176,8 +174,15 @@ namespace tHerdBackend.Services.USER
 		/// <summary>讓目前的登入失效：更新 SecurityStamp（後台 cookie 一分鐘內失效），並撤銷前台的 refresh token</summary>
 		public async Task SignOutAsync(ApplicationUser user, string reason)
 		{
-			await _users.UpdateSecurityStampAsync(user);
+			Ensure(await _users.UpdateSecurityStampAsync(user));
 			await _refreshTokens.RevokeAllForUserAsync(user.Id, reason);
+		}
+
+		private async Task UnlockAsync(ApplicationUser user)
+		{
+			// 沒有開啟鎖定功能的帳號本來就不會被鎖，設定解鎖時間反而會回錯誤
+			if (user.LockoutEnabled) Ensure(await _users.SetLockoutEndDateAsync(user, null));
+			Ensure(await _users.ResetAccessFailedCountAsync(user));
 		}
 
 		public void Log(ApplicationUser user, string action)

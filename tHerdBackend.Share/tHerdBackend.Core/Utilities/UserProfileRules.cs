@@ -50,6 +50,7 @@ namespace tHerdBackend.Core.Utilities
 			var e = email.Trim();
 			if (e.Length > MaxEmailLength) return $"電子郵件最多 {MaxEmailLength} 字";
 			if (!new System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(e)) return "電子郵件格式不正確";
+			if (IsDeletedEmail(e)) return "這個網域保留給已刪除的帳戶，請換一個信箱";
 			return null;
 		}
 

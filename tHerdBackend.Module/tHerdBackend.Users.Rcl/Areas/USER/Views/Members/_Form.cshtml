@@ -1,6 +1,7 @@
 @model MemberEditDto
 @{
     var isNew = string.IsNullOrEmpty(Model.Id);
+    var isDeleted = UserProfileRules.IsDeletedEmail(Model.Email);
     ViewData["NumberLabel"] = "會員編號";
     ViewData["ActiveHelp"] = "關掉之後會員無法登入前台。資料與訂單都會保留，可以再打開。";
 }
@@ -8,6 +9,11 @@
     @* 在欄位裡按 Enter，瀏覽器會按下表單的第一個送出鈕。沒有這一個的話會變成重設密碼 *@
     <button type="submit" class="d-none" tabindex="-1" aria-hidden="true"></button>
     <div class="modal-body">
+        @if (isDeleted)
+        {
+            <div class="alert alert-secondary">這位會員已經刪除帳戶，資料只能查看。</div>
+        }
+        <fieldset disabled="@isDeleted">
         <div class="row g-3">
             <partial name="_NameFields" />
             @if (isNew)
@@ -128,6 +134,16 @@
                 }
             }
         }
+        </fieldset>
     </div>
-    <partial name="_DialogButtons" model='isNew ? "建立" : "儲存"' />
+    @if (isDeleted)
+    {
+        <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">關閉</button>
+        </div>
+    }
+    else
+    {
+        <partial name="_DialogButtons" model='isNew ? "建立" : "儲存"' />
+    }
 </form>
