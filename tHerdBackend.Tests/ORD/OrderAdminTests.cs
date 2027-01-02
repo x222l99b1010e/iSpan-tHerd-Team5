@@ -138,6 +138,35 @@ namespace tHerdBackend.Tests.ORD
 			Assert.Equal(ShippingStatuses.Unshipped, (await _data.FindOrderAsync(unpaid.OrderId)).ShippingStatusId);
 		}
 
+		[Fact]
+		public async Task 批次取消會整批加回庫存並退券()
+		{
+			var sku = await _data.SkuAsync();
+			var batch = await _data.StockInAsync(sku.SkuId, 10);
+			var orders = new List<OrdOrder>();
+			var coupons = new List<int>();
+			for (var i = 0; i < 2; i++)
+			{
+				var member = await _data.MemberAsync();
+				var coupon = await _data.OwnedCouponAsync(member);
+				coupons.Add(coupon.CouponId);
+				orders.Add(await _data.OrderAsync(member, (sku.SkuId, 2 + i), coupon.CouponCode));
+			}
+
+			await using var scope = database.NewScope();
+			var result = await scope.Get<IOrderAdminService>().ChangeStatusAsync(
+				new OrderBulkStatusDto { OrderIds = [.. orders.Select(o => o.OrderId)], Field = OrderStatusField.Order, To = OrderStatuses.Cancelled }, TestData.StaffId);
+
+			Assert.Equal(2, result.Updated);
+			Assert.Equal(10, (await _data.StockOfAsync(sku.SkuId))[batch]);
+			foreach (var coupon in coupons)
+				Assert.Equal(WalletCoupons.Unused, Assert.Single(await _data.WalletAsync(coupon)).Status);
+			var items = await scope.Db.OrdOrderItems.Where(i => i.SkuId == sku.SkuId).Select(i => i.OrderItemId).ToListAsync();
+			var remarks = await scope.Db.SupStockHistories.Where(h => h.OrderItemId != null && items.Contains(h.OrderItemId.Value) && h.Remark.StartsWith("取消"))
+				.OrderBy(h => h.OrderItemId).Select(h => h.Remark).ToListAsync();
+			Assert.Equal(orders.Select(o => $"取消訂單 {o.OrderNo}"), remarks);
+		}
+
 		[Theory]
 		[InlineData(PaymentStatuses.Pending, ReceivedVia.MissedNotice, "綠界漏接通知：綠界後台查得到款項")]
 		[InlineData(PaymentStatuses.Failed, ReceivedVia.Other, "其他方式收款：綠界後台查得到款項")]

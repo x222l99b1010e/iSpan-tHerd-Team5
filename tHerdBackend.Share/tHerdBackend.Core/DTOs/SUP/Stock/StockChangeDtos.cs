@@ -14,7 +14,8 @@ namespace tHerdBackend.Core.DTOs.SUP.Stock
 	}
 
 	/// <summary>一項訂單明細要出庫或加回的數量</summary>
-	public sealed record OrderStockLine(int OrderItemId, int SkuId, int Qty);
+	/// <param name="Remark">這一項自己的異動備註，一次處理好幾張訂單時用；沒有就用整批的備註</param>
+	public sealed record OrderStockLine(int OrderItemId, int SkuId, int Qty, string? Remark = null);
 
 	/// <summary>一次異動動到的批號與結果</summary>
 	public class StockChangeDto
