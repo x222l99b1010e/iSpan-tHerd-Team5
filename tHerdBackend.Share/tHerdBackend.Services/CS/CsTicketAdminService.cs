@@ -272,6 +272,8 @@ namespace tHerdBackend.Services.CS
 				.Select(t => new { t.Subject, t.Email, AccountEmail = _db.AspNetUsers.Where(u => u.UserNumberId == t.UserId).Select(u => u.Email).FirstOrDefault() })
 				.FirstAsync();
 			var address = MailAddress(ticket.Email, ticket.AccountEmail);
+			// 紀錄不寫出是哪個信箱，會員刪除帳戶時才不會留下個人資料
+			var source = string.IsNullOrWhiteSpace(ticket.Email) ? "會員帳號的 Email" : "工單上的 Email";
 			var failure = address == null ? "這張工單沒有留 Email，請改用其他方式聯絡客戶" : null;
 			if (address != null)
 			{
@@ -290,7 +292,7 @@ namespace tHerdBackend.Services.CS
 			{
 				TicketId = ticketId,
 				Action = ActionMail,
-				Note = failure == null ? $"寄到 {address}" : address == null ? "沒有 Email，沒有寄出" : $"寄到 {address} 失敗",
+				Note = failure == null ? $"寄到{source}" : address == null ? "沒有 Email，沒有寄出" : $"寄到{source}，沒有成功",
 				ChangedBy = userId,
 				ChangedDate = TaiwanTime.Now
 			});
