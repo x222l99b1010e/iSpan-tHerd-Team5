@@ -10,6 +10,9 @@ namespace tHerdBackend.Core.DTOs.CS
 
 		public const int MaxMessageLength = 1000;
 
+		/// <summary>後台即時客服清單列出的對話數</summary>
+		public const int MaxRooms = 100;
+
 		public const int ChannelWeb = 1;
 		/// <summary>由客服人員回覆的對話</summary>
 		public const int StatusLive = 2;

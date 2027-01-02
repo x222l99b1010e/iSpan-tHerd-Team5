@@ -15,7 +15,6 @@ namespace tHerdBackend.Services.CS
 	public class ChatSessionService
 	{
 		private const int MaxMessages = 200;
-		private const int MaxRooms = 100;
 		private const string SessionGone = "這段對話已經不在了，請重新整理";
 
 		private readonly tHerdDBContext _db;
@@ -126,7 +125,7 @@ namespace tHerdBackend.Services.CS
 
 		/// <summary>最近有說話的對話，最新的在前面</summary>
 		public Task<List<ChatRoomDto>> GetRoomsAsync(CancellationToken ct = default)
-			=> RoomsAsync(Sessions.OrderByDescending(s => s.RevisedDate).Take(MaxRooms), ct);
+			=> RoomsAsync(Sessions.OrderByDescending(s => s.RevisedDate).ThenByDescending(s => s.SessionId).Take(ChatCodes.MaxRooms), ct);
 
 		public async Task<ChatRoomDto> GetRoomAsync(int sessionId, CancellationToken ct = default)
 			=> (await RoomsAsync(Sessions.Where(s => s.SessionId == sessionId), ct)).Single();

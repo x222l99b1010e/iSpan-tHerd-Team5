@@ -12,6 +12,7 @@
     const reconnect = $id('btnReconnect');
 
     const RETRY_MS = 10000;
+    const maxRooms = Number(chat.dataset.maxRooms); // 清單只列最近有說話的這麼多段
 
     let me = null;         // 自己的員工編號
     let rooms = new Map(); // 對話編號 → 聊天室給的 { sessionId, userId, name, isOnline, waitingCount, lastMessage, lastTime, staffId, staffName, isStaffOnline }
@@ -47,7 +48,7 @@
     }
 
     function showRooms() {
-        const sorted = [...rooms.values()].sort((a, b) => new Date(b.lastTime) - new Date(a.lastTime));
+        const sorted = [...rooms.values()].sort((a, b) => new Date(b.lastTime) - new Date(a.lastTime) || b.sessionId - a.sessionId);
         list.replaceChildren(...sorted.map(room => {
             const button = element('button');
             button.type = 'button';
@@ -62,6 +63,7 @@
             return button;
         }));
         if (!rooms.size) list.append(element('p', 'text-muted small p-3 mb-0', ready ? '還沒有客戶留言。客戶在前台的即時客服送出訊息後會出現在這裡。' : '連線後會列出最近的對話'));
+        else if (rooms.size >= maxRooms) list.append(element('p', 'text-muted small p-3 mb-0', `只列最近有說話的 ${maxRooms} 段對話，更早的不在清單上。`));
     }
 
     function messageNode(message) {

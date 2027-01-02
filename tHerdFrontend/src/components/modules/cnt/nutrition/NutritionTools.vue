@@ -17,7 +17,7 @@
 
     <section class="deep-panel tool">
       <h3 class="title"><i class="bi bi-bar-chart-line"></i>多項食材比較</h3>
-      <p class="lead-text">一次比較 2 到 8 種食材，用長條圖、雷達圖等圖表看出差異。</p>
+      <p class="lead-text">一次比較 {{ COMPARE_MIN_FOODS }} 到 {{ COMPARE_MAX_FOODS }} 種食材，用長條圖、雷達圖等圖表看出差異。</p>
       <AmountBars v-if="example" title="範例：每 100 公克的蛋白質" :foods="example.foods" :unit="example.unit" class="mb-4" />
       <div class="d-flex flex-wrap gap-2 mt-auto">
         <router-link :to="{ name: 'cnt-nutrition-compare' }" class="btn btn-lg btn-glow px-4">開始比較</router-link>
@@ -32,6 +32,7 @@ import { ref } from 'vue'
 import { compareFoods, getAnalytes, searchFoods } from '@/api/modules/cnt/nutrition'
 import AmountBars from '@/components/modules/cnt/nutrition/AmountBars.vue'
 import FoodSearchForm from '@/components/modules/cnt/nutrition/FoodSearchForm.vue'
+import { COMPARE_MAX_FOODS, COMPARE_MIN_FOODS } from '@/constants/nutrition'
 
 const POPULAR_FOODS = ['雞蛋', '菠菜', '地瓜', '芭樂', '鮭魚', '豆腐', '燕麥', '花椰菜', '黑芝麻', '奇異果', '牛奶']
 

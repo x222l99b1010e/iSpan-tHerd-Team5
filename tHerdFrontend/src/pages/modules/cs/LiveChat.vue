@@ -18,7 +18,7 @@
 
     <form class="mt-3" @submit.prevent="submit">
       <div class="input-group">
-        <textarea v-model="input" class="form-control" rows="2" :maxlength="MESSAGE_MAX" placeholder="輸入訊息，Enter 送出、Shift+Enter 換行" aria-label="訊息" @keydown.enter="sendByEnter"></textarea>
+        <textarea v-model="input" class="form-control" rows="2" :maxlength="CHAT_MESSAGE_MAX" placeholder="輸入訊息，Enter 送出、Shift+Enter 換行" aria-label="訊息" @keydown.enter="sendByEnter"></textarea>
         <button class="btn btn-primary px-4" :disabled="state !== 'connected' || sending || !input.trim()">送出</button>
       </div>
       <div v-if="sendError" class="text-danger small mt-1" role="alert">{{ sendError }}</div>
@@ -31,9 +31,9 @@
 import { nextTick, ref, watch } from 'vue'
 import ChatBubble from '@/components/modules/cs/ChatBubble.vue'
 import { useLiveChat } from '@/composables/modules/cs/useLiveChat'
+import { CHAT_MESSAGE_MAX } from '@/constants/ticket'
 import { useAuthStore } from '@/stores/auth'
 
-const MESSAGE_MAX = 1000
 
 const auth = useAuthStore()
 const { messages, state, isStaffOnline, connect, send } = useLiveChat()

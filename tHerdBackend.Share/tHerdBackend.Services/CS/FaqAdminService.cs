@@ -339,9 +339,11 @@ namespace tHerdBackend.Services.CS
 
 		public async Task<string> DeleteKeywordsAsync(IReadOnlyCollection<string> keywords, CancellationToken ct = default)
 		{
-			if (await _db.CsFaqKeywords.Where(k => keywords.Contains(k.Keyword)).ExecuteDeleteAsync(ct) == 0)
-				throw new UserFacingException("找不到這個關鍵字，可能已經被刪除，請重新整理");
-			return $"已刪除 {keywords.Count} 個關鍵字";
+			var rows = _db.CsFaqKeywords.Where(k => keywords.Contains(k.Keyword));
+			var found = await rows.Select(k => k.Keyword).Distinct().CountAsync(ct);
+			if (found == 0) throw new UserFacingException("找不到這個關鍵字，可能已經被刪除，請重新整理");
+			await rows.ExecuteDeleteAsync(ct);
+			return $"已刪除 {found} 個關鍵字";
 		}
 
 		#endregion
