@@ -73,7 +73,7 @@ namespace tHerdBackend.Services.CNT
 			var sorted = list.SortBy switch
 			{
 				"title" => schedules.Sort(s => s.Page.Title, list.Descending),
-				"action" => schedules.Sort(s => s.ActionType, list.Descending),
+				"actionType" => schedules.Sort(s => s.ActionType, list.Descending),
 				"status" => schedules.Sort(s => s.Status, list.Descending),
 				_ => schedules.Sort(s => s.ScheduledDate, list.Descending)
 			};
