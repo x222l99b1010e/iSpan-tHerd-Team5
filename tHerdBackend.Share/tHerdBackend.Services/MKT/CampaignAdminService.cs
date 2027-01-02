@@ -162,7 +162,7 @@ namespace tHerdBackend.Services.MKT
 		/// </summary>
 		private async Task<List<FieldError>> CheckCouponsAsync(int campaignId, DateTime start, DateTime? end, DateTime? stopping, CancellationToken ct)
 		{
-			var closed = end?.AddDays(1);
+			var closed = end?.DayAfter();
 			var outside = await _db.MktCoupons.AsNoTracking()
 				.Where(c => c.CampaignId == campaignId && (c.StartDate < start
 					|| (closed != null && c.IsActive && (c.StartDate >= closed || c.EndDate == null || c.EndDate >= closed)

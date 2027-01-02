@@ -117,11 +117,7 @@ namespace tHerdBackend.Services.ORD
 
 			var (from, to) = filter.From > filter.To ? (filter.To, filter.From) : (filter.From, filter.To);
 			if (from is { } start) query = query.Where(o => o.CreatedDate >= start.Date);
-			if (to is { } end && end.Date < DateTime.MaxValue.Date)
-			{
-				var before = end.Date.AddDays(1);
-				query = query.Where(o => o.CreatedDate < before);
-			}
+			if (to?.DayAfter() is { } before) query = query.Where(o => o.CreatedDate < before);
 			return query;
 		}
 
