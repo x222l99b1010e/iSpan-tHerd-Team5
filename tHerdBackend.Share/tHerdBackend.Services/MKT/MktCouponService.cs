@@ -209,18 +209,25 @@ namespace tHerdBackend.Services.MKT
 			var wallet = _db.WalletCouponsOf(userNumberId, now).AsNoTracking();
 			var used = wallet.Where(x => x.Wallet.Status != WalletCoupons.Unused || x.Wallet.UsedDate != null);
 			var usable = wallet.Where(x => x.IsUsable);
-			var expired = wallet.Where(x => x.Wallet.Status == WalletCoupons.Unused && x.Wallet.UsedDate == null && !x.IsUsable);
+			var unused = wallet.Where(x => x.Wallet.Status == WalletCoupons.Unused && x.Wallet.UsedDate == null && !x.IsUsable);
+			// 開始日被往後改的券：還沒到開始日，而且到開始日那時還在期限內
+			var upcoming = unused.Where(x => x.Coupon.IsActive && x.Coupon.Status == MktCodes.CouponActive && x.Coupon.StartDate > now
+				&& (x.Coupon.EndDate == null || x.Coupon.EndDate > x.Coupon.StartDate)
+				&& (x.Coupon.ValidHours <= 0 || x.Wallet.ClaimedDate.AddHours(x.Coupon.ValidHours) > x.Coupon.StartDate));
+			var expired = unused.Where(x => !upcoming.Any(u => u.Wallet.CouponWalletId == x.Wallet.CouponWalletId));
 
 			var counts = new Dictionary<string, int>
 			{
 				[WalletStates.Usable] = await usable.CountAsync(ct),
 				[WalletStates.Used] = await used.CountAsync(ct),
+				[WalletStates.Upcoming] = await upcoming.CountAsync(ct),
 				[WalletStates.Expired] = await expired.CountAsync(ct)
 			};
 			var (rows, total) = state switch
 			{
 				WalletStates.Usable => (usable, counts[WalletStates.Usable]),
 				WalletStates.Used => (used, counts[WalletStates.Used]),
+				WalletStates.Upcoming => (upcoming, counts[WalletStates.Upcoming]),
 				WalletStates.Expired => (expired, counts[WalletStates.Expired]),
 				_ => (wallet, counts.Values.Sum())
 			};
@@ -229,6 +236,8 @@ namespace tHerdBackend.Services.MKT
 				.Skip((page - 1) * PageSize).Take(PageSize)
 				.Select(x => new { x.Wallet, x.Coupon, x.IsUsable })
 				.ToListAsync(ct);
+			var ids = items.Select(x => x.Wallet.CouponWalletId).ToList();
+			var notStarted = (await upcoming.Where(x => ids.Contains(x.Wallet.CouponWalletId)).Select(x => x.Wallet.CouponWalletId).ToListAsync(ct)).ToHashSet();
 
 			return new WalletPageDto(items.Select(x =>
 			{
@@ -238,10 +247,12 @@ namespace tHerdBackend.Services.MKT
 				dto.CouponWalletId = x.Wallet.CouponWalletId;
 				dto.UsedDate = x.Wallet.UsedDate;
 				dto.ExpireDate = x.Coupon.ExpireDate(x.Wallet.ClaimedDate);
+				dto.StartDate = x.Coupon.StartDate;
 				dto.State = x.IsUsable ? WalletStates.Usable
 					: x.Wallet.Status != WalletCoupons.Unused || x.Wallet.UsedDate != null ? WalletStates.Used
+					: notStarted.Contains(x.Wallet.CouponWalletId) ? WalletStates.Upcoming
 					: WalletStates.Expired;
-				dto.IsDisabled = dto.State == WalletStates.Expired && x.Coupon is not { IsActive: true, Status: MktCodes.CouponActive } && !(dto.ExpireDate < now);
+				dto.IsDisabled = dto.State == WalletStates.Expired && x.Coupon.IsStopped() && !(dto.ExpireDate < now);
 				return dto;
 			}), total, page, PageSize)
 			{ Counts = counts };

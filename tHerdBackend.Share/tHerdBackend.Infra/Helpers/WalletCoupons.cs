@@ -22,6 +22,9 @@ namespace tHerdBackend.Infra.Helpers
 		/// <summary>用掉的券，資料庫存的值</summary>
 		public const string Used = "used";
 
+		/// <summary>券本身被停用，期限還沒到也不能用</summary>
+		public static bool IsStopped(this MktCoupon coupon) => coupon is not { IsActive: true, Status: MktCodes.CouponActive };
+
 		/// <summary>這個時間領的券可以用到什麼時候；沒有期限是 null</summary>
 		public static DateTime? ExpireDate(this MktCoupon coupon, DateTime claimed)
 		{
