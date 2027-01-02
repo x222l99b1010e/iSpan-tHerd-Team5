@@ -92,7 +92,7 @@ function initArticlePage(page) {
     else loadBlocks();
   }
 
-  const BLOCK_NAMES = { richtext: '文字', image: '圖片', cta: '按鈕連結' };
+  const BLOCK_NAMES = page.blockNames;
   const openBlock = (title, params, size) => tHerd.dialog({
     title,
     size,

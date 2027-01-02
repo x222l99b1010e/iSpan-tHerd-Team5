@@ -8,7 +8,8 @@ namespace tHerdBackend.Core.DTOs.CNT
 		public const string All = "all";
 
 		public static readonly IReadOnlyList<(string Value, string Text)> Tabs =
-			[(ScheduleCodes.Pending, "待執行"), (ScheduleCodes.Done, "已完成"), (ScheduleCodes.Failed, "失敗"), (All, "全部")];
+			[(ScheduleCodes.Pending, ScheduleCodes.StatusText(ScheduleCodes.Pending)), (ScheduleCodes.Done, ScheduleCodes.StatusText(ScheduleCodes.Done)),
+				(ScheduleCodes.Failed, ScheduleCodes.StatusText(ScheduleCodes.Failed)), (All, "全部")];
 
 		public string? Tab { get; set; }
 		public string? Keyword { get; set; }

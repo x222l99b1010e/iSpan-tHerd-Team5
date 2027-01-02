@@ -19,6 +19,14 @@ namespace tHerdBackend.Core.DTOs.CNT
 			Trashed => "在回收桶",
 			_ => "未知"
 		};
+
+		/// <summary>後台狀態標籤的 Bootstrap 顏色</summary>
+		public static string StatusColor(string? status) => status switch
+		{
+			Published => "success",
+			Trashed => "danger",
+			_ => "secondary"
+		};
 	}
 
 	/// <summary>文章排程的動作與執行狀態（CNT_Schedule 存字串）</summary>
@@ -42,6 +50,14 @@ namespace tHerdBackend.Core.DTOs.CNT
 			Running => "執行中",
 			Done => "已完成",
 			_ => "失敗"
+		};
+
+		public static string StatusColor(string? status) => status switch
+		{
+			Pending => "warning",
+			Running => "info",
+			Done => "success",
+			_ => "danger"
 		};
 	}
 

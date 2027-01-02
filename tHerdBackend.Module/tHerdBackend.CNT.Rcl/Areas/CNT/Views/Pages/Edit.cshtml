@@ -123,6 +123,7 @@
     <script src="~/_content/tHerdBackend.CNT.Rcl/js/cnt-article.js" asp-append-version="true"></script>
     <script>
         initArticlePage({
+            blockNames: @Json.Serialize(new[] { BlockCodes.RichText, BlockCodes.Image, BlockCodes.Link }.ToDictionary(type => type, BlockCodes.Text)),
             pageId: @Model.PageId,
             buyers: @Model.Buyers,
             isPaid: @(Model.IsPaid ? "true" : "false"),

@@ -11,7 +11,8 @@ namespace tHerdBackend.Core.DTOs.CS
 		public const string All = "all";
 
 		public static readonly IReadOnlyList<(string Value, string Text)> Tabs =
-			[(Pending, "待處理"), (Replied, "已回覆"), (Closed, "已結案"), (All, "全部")];
+			[(Pending, TicketCodes.StatusText(TicketCodes.StatusPending)), (Replied, TicketCodes.StatusText(TicketCodes.StatusReplied)),
+				(Closed, TicketCodes.StatusText(TicketCodes.StatusClosed)), (All, "全部")];
 
 		public string? Tab { get; set; }
 		public string? Keyword { get; set; }
