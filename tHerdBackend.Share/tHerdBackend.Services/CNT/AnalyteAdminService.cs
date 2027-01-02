@@ -88,7 +88,7 @@ namespace tHerdBackend.Services.CNT
 		public async Task<(string Message, List<FieldError> Errors)> SaveAsync(AnalyteEditDto form, CancellationToken ct = default)
 		{
 			var name = form.AnalyteName.Trim();
-			var unit = form.DefaultUnit?.Trim() ?? "";
+			var unit = NutrientUnits.Canonical(form.DefaultUnit);
 			CntAnalyte? analyte = null;
 			if (form.AnalyteId != 0)
 			{
@@ -101,6 +101,9 @@ namespace tHerdBackend.Services.CNT
 			var duplicate = new List<FieldError> { new(nameof(form.AnalyteName), "同一個分類已經有同名、同單位的營養素") };
 			if (await _db.CntAnalytes.AnyAsync(a => a.AnalyteId != form.AnalyteId && a.AnalyteCategoryId == form.AnalyteCategoryId
 				&& a.AnalyteName == name && (a.DefaultUnit ?? "") == unit, ct)) return ("", duplicate);
+
+			if (analyte != null && await UnconvertibleAsync(analyte, unit, ct) is { } problem)
+				return ("", [new FieldError(nameof(form.DefaultUnit), problem)]);
 
 			if (analyte == null)
 			{
@@ -126,6 +129,20 @@ namespace tHerdBackend.Services.CNT
 				return ("", duplicate);
 			}
 			return ($"營養素「{name}」已儲存", []);
+		}
+
+		/// <summary>改了預設單位之後，前台比較與排行換算不過去的數值有幾筆；沒有問題是 null</summary>
+		private async Task<string?> UnconvertibleAsync(CntAnalyte analyte, string unit, CancellationToken ct)
+		{
+			var current = NutrientUnits.Canonical(analyte.DefaultUnit);
+			if (current.Equals(unit, StringComparison.OrdinalIgnoreCase)) return null;
+
+			var used = await _db.CntMeasurements.Where(m => m.AnalyteId == analyte.AnalyteId && m.ValuePer100g != null)
+				.GroupBy(m => m.Unit).Select(g => new { Unit = g.Key, Count = g.Count() }).ToListAsync(ct);
+			// 沒寫單位的數值跟著預設單位走，不用換算
+			var lost = used.Where(u => !string.IsNullOrWhiteSpace(u.Unit) && NutrientUnits.Convert(1, u.Unit, unit) == null
+				&& NutrientUnits.Convert(1, u.Unit, current) != null).Sum(u => u.Count);
+			return lost == 0 ? null : $"有 {lost} 筆數值沒辦法換算成「{(unit.Length == 0 ? "沒有單位" : unit)}」，改了之後前台的比較與排行會看不到它們";
 		}
 
 		public async Task<string> DeleteAsync(IReadOnlyCollection<int> ids, CancellationToken ct = default)
