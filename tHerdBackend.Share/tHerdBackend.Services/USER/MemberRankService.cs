@@ -6,6 +6,7 @@ using tHerdBackend.Core.DTOs.USER;
 using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Utilities;
 using tHerdBackend.Infra.DBSetting;
+using tHerdBackend.Infra.Helpers;
 using tHerdBackend.Infra.Models;
 
 namespace tHerdBackend.Services.USER
@@ -66,8 +67,7 @@ namespace tHerdBackend.Services.USER
 		/// </summary>
 		private async Task<decimal> SpentAsync(int userNumberId, int year, CancellationToken ct)
 		{
-			var orders = _db.OrdOrders.Where(o => o.UserNumberId == userNumberId
-				&& (o.OrderStatusId == OrderStatuses.Completed || (o.OrderStatusId == OrderStatuses.Returning && o.CompletedDate != null))
+			var orders = _db.OrdOrders.CompletedOnce().Where(o => o.UserNumberId == userNumberId
 				&& o.PaymentStatus != PaymentStatuses.Refunded
 				&& (o.CompletedDate ?? o.CreatedDate).Year == year);
 			var paid = await orders.SumAsync(o => o.Subtotal - o.DiscountTotal, ct);

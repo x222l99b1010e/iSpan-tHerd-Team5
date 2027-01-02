@@ -4,6 +4,7 @@ using tHerdBackend.Core.DTOs.PROD;
 using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Utilities;
 using tHerdBackend.Infra.DBSetting;
+using tHerdBackend.Infra.Helpers;
 using tHerdBackend.Infra.Models;
 
 namespace tHerdBackend.Services.PROD
@@ -24,8 +25,8 @@ namespace tHerdBackend.Services.PROD
 		{
 			if (await _db.ProdProductReviews.AnyAsync(r => r.ProductId == productId && r.UserNumberId == userNumberId, ct)) return "您已經評價過這個商品";
 
-			var bought = await _db.OrdOrderItems.AnyAsync(i => i.ProductId == productId
-				&& i.Order.UserNumberId == userNumberId && i.Order.OrderStatusId == OrderStatuses.Completed, ct);
+			var completed = _db.OrdOrders.CompletedOnce().Where(o => o.UserNumberId == userNumberId);
+			var bought = await _db.OrdOrderItems.AnyAsync(i => i.ProductId == productId && completed.Any(o => o.OrderId == i.OrderId), ct);
 			return bought ? null : "買過這個商品、訂單完成之後才能寫評價";
 		}
 
