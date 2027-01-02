@@ -12,7 +12,7 @@
         <dt>前台結帳</dt>
         <dd>@(Model.IsCheckoutOption ? "可以選" : "不開放")</dd>
         <dt>運費區間</dt>
-        <dd>@(Model.RateCount == 0 ? "還沒有設定" : $"{Model.RateCount} 段啟用中")</dd>
+        <dd>@(Model.RateCount > 0 ? $"{Model.RateCount} 段啟用中" : Model.AllRateCount > 0 ? "全部停用" : "還沒有設定")</dd>
         <partial name="_AuditInfo" model="Model.Audit" />
     </dl>
 </div>

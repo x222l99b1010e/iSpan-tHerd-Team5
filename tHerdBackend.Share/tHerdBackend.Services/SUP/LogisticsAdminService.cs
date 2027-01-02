@@ -48,7 +48,8 @@ namespace tHerdBackend.Services.SUP
 					ShippingMethod = l.ShippingMethod,
 					IsActive = l.IsActive,
 					IsCheckoutOption = l.IsCheckoutOption,
-					RateCount = l.SupLogisticsRates.Count(r => r.IsActive)
+					RateCount = l.SupLogisticsRates.Count(r => r.IsActive),
+					AllRateCount = l.SupLogisticsRates.Count()
 				})
 				.ToListAsync(ct);
 
@@ -66,6 +67,7 @@ namespace tHerdBackend.Services.SUP
 					IsActive = l.IsActive,
 					IsCheckoutOption = l.IsCheckoutOption,
 					RateCount = l.SupLogisticsRates.Count(r => r.IsActive),
+					AllRateCount = l.SupLogisticsRates.Count(),
 					Audit = new AuditInfoDto
 					{
 						CreatorId = l.Creator,
@@ -179,8 +181,9 @@ namespace tHerdBackend.Services.SUP
 				Range = Range(rate.WeightMin, rate.WeightMax),
 				ShippingFee = rate.ShippingFee,
 				IsActive = rate.IsActive,
-				DisableEffect = NotShipped(rate),
-				DeleteEffect = DeleteEffect(rates, rate)
+				// 最後一段啟用中的停用或刪掉之後，任何重量都算不出運費
+				DisableEffect = IsLastActive(rates, rate) ? NoneLeft : NotShipped(rate),
+				DeleteEffect = IsLastActive(rates, rate) ? NoneLeft : DeleteEffect(rates, rate)
 			}).ToList();
 		}
 
@@ -329,6 +332,11 @@ namespace tHerdBackend.Services.SUP
 			if (next != null) next.WeightMin = 0;
 			return next;
 		}
+
+		private const string NoneLeft = "這家物流商就沒有啟用中的運費區間，任何訂單都不能選它";
+
+		private static bool IsLastActive(List<SupLogisticsRate> rates, SupLogisticsRate rate)
+			=> rate.IsActive && rates.Count(r => r.IsActive) == 1;
 
 		private static string NotShipped(SupLogisticsRate rate) => $"{Range(rate.WeightMin, rate.WeightMax)}的訂單不能選這家物流";
 
