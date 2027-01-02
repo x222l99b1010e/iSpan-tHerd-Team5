@@ -5,6 +5,9 @@ namespace tHerdBackend.Core.DTOs.CS
 		/// <summary>後台簽給客服的憑證帶有這一項，聊天室只認它，不看角色</summary>
 		public const string StaffClaim = "chat_staff";
 
+		/// <summary>客服模組的代碼，見角色與權限</summary>
+		public const string ModuleId = "CS";
+
 		public const int MaxMessageLength = 1000;
 
 		public const int ChannelWeb = 1;

@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore;
+using tHerdBackend.Core.Abstractions.Security;
 using tHerdBackend.Core.DTOs.CS;
 using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Services.CS;
@@ -34,6 +36,37 @@ namespace tHerdBackend.Tests.CS
 			Assert.Equal((_amy, "艾米", 0), (replied.StaffId, replied.StaffName, replied.WaitingCount));
 			// 自己處理中的，畫面還沒更新時照樣可以再回
 			await ReplyAsync(room, _amy, "還有什麼可以幫您");
+		}
+
+		[Fact]
+		public async Task 角色不能再用客服模組就不能待在聊天室()
+		{
+			var role = await _data.RoleAsync("CS", "ORD");
+			var (agent, member) = (await AccountAsync(role), await AccountAsync(RoleNames.Member));
+			var admin = await AccountAsync(RoleNames.SuperAdmin);
+			Assert.Equal(new HashSet<string> { agent, admin }, await WithAccessAsync(agent, member, admin));
+
+			await using (var scope = database.NewScope())
+				await _data.SetModulesAsync(await scope.Db.AspNetRoles.Where(r => r.Name == role).Select(r => r.Id).SingleAsync(), "ORD");
+
+			Assert.Equal(new HashSet<string> { admin }, await WithAccessAsync(agent, member, admin));
+		}
+
+		/// <summary>有這個角色的帳號</summary>
+		private async Task<string> AccountAsync(string role)
+		{
+			var number = await _data.MemberAsync();
+			await using var scope = database.NewScope();
+			var user = await scope.Db.AspNetUsers.Include(u => u.Roles).SingleAsync(u => u.UserNumberId == number);
+			user.Roles = [await scope.Db.AspNetRoles.SingleAsync(r => r.Name == role)];
+			await scope.Db.SaveChangesAsync();
+			return user.Id;
+		}
+
+		private async Task<HashSet<string>> WithAccessAsync(params string[] userIds)
+		{
+			await using var scope = database.NewScope();
+			return await scope.Get<ChatSessionService>().StaffWithAccessAsync(userIds);
 		}
 
 		[Fact]
