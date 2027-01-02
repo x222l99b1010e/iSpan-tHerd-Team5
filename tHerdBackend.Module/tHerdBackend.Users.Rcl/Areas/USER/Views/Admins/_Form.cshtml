@@ -5,6 +5,8 @@
     ViewData["ActiveHelp"] = "關掉後這位員工立刻無法登入，已登入的連線也會被登出。不能停用自己，也不能停用最後一位超級管理員。";
 }
 <form asp-action="Save" method="post" novalidate>
+    @* 在欄位裡按 Enter，瀏覽器會按下表單的第一個送出鈕。沒有這一個的話會變成變更密碼 *@
+    <button type="submit" class="d-none" tabindex="-1" aria-hidden="true"></button>
     <div class="modal-body">
         <div class="row g-3">
             <partial name="_NameFields" />

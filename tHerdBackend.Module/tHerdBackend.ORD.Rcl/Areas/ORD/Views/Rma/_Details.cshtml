@@ -3,7 +3,7 @@
     var canApprove = Model.CanReview && Model.WhyNotApprove == null;
     var showRefund = Model.CanReview || Model.Handling == ReturnCodes.Refund;
 }
-<form asp-action="@(Model.CanReview ? "Review" : "Complete")" method="post" novalidate>
+<form asp-action="@(Model.CanReview ? "Review" : "Complete")" method="post" novalidate data-no-enter>
     <input type="hidden" asp-for="ReturnRequestId" />
     <div class="modal-body">
         @if (Model.CanReview && Model.WhyNotApprove != null)
