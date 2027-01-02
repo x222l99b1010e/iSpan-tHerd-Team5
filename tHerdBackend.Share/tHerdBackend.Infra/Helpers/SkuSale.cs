@@ -76,7 +76,7 @@ namespace tHerdBackend.Infra.Helpers
 				BrandId = x.Brand.BrandId,
 				BrandName = x.Brand.BrandName,
 				// 和 BrandDiscount.RunningRate 同一條規則
-				BrandRate = x.Brand.DiscountRate > 0 && x.Brand.DiscountRate < 1 && x.Brand.StartDate <= day && x.Brand.EndDate >= day
+				BrandRate = x.Brand.IsActive && x.Brand.DiscountRate > 0 && x.Brand.DiscountRate < 1 && x.Brand.StartDate <= day && x.Brand.EndDate >= day
 					? x.Brand.DiscountRate : null
 			});
 		}

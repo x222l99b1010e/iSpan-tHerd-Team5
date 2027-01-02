@@ -17,7 +17,9 @@
 
     <h1 class="product-title">{{ product.productName }}</h1>
     <p class="text-muted mb-2">
-      由 <router-link :to="toBrandSlug(product.brandName, product.brandId)">{{ product.brandName }}</router-link>
+      由
+      <router-link v-if="product.isBrandActive" :to="toBrandSlug(product.brandName, product.brandId)">{{ product.brandName }}</router-link>
+      <template v-else>{{ product.brandName }}</template>
     </p>
 
     <div class="d-flex align-items-center gap-2 mb-3">

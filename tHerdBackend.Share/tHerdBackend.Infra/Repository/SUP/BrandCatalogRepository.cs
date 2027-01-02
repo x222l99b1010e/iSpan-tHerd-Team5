@@ -65,11 +65,11 @@ SELECT TOP (@Top) b.BrandId, b.BrandName, logo.FileUrl AS LogoUrl
 			var brands = await _db.SupBrands.AsNoTracking()
 				.Where(b => b.IsActive)
 				.OrderBy(b => b.BrandName)
-				.Select(b => new { b.BrandId, b.BrandName, b.DiscountRate, b.StartDate, b.EndDate })
+				.Select(b => new { b.BrandId, b.BrandName, b.IsActive, b.DiscountRate, b.StartDate, b.EndDate })
 				.ToListAsync(ct);
 			return brands
 				.GroupBy(b => LetterOf(b.BrandName), b => new BrandGroupItemDto(b.BrandId, b.BrandName,
-					BrandDiscount.RunningRate(b.DiscountRate, b.StartDate, b.EndDate, today)))
+					BrandDiscount.RunningRate(b.IsActive, b.DiscountRate, b.StartDate, b.EndDate, today)))
 				.OrderBy(g => g.Key == OtherLetters).ThenBy(g => g.Key, StringComparer.Ordinal)
 				.Select(g => new BrandGroupDto(g.Key, g.ToList()))
 				.ToList();
@@ -87,6 +87,7 @@ SELECT TOP (@Top) b.BrandId, b.BrandName, logo.FileUrl AS LogoUrl
 				.Where(b => b.BrandId == brandId && b.IsActive)
 				.Select(b => new
 				{
+					b.IsActive,
 					b.DiscountRate,
 					b.StartDate,
 					b.EndDate,
@@ -105,7 +106,7 @@ SELECT TOP (@Top) b.BrandId, b.BrandName, logo.FileUrl AS LogoUrl
 			if (brand == null) return null;
 
 			var page = brand.Page;
-			page.DiscountRate = BrandDiscount.RunningRate(brand.DiscountRate, brand.StartDate, brand.EndDate, DateOnly.FromDateTime(TaiwanTime.Today));
+			page.DiscountRate = BrandDiscount.RunningRate(brand.IsActive, brand.DiscountRate, brand.StartDate, brand.EndDate, DateOnly.FromDateTime(TaiwanTime.Today));
 			if (page.DiscountRate != null) page.DiscountEnd = brand.EndDate;
 
 			page.Buttons = await GetButtonsAsync(brandId, ct);

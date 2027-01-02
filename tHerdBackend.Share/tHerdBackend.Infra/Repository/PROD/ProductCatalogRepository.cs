@@ -78,6 +78,7 @@ namespace tHerdBackend.Infra.Repository.PROD
 						ProductCode = p.ProductCode,
 						BrandId = p.BrandId,
 						BrandName = p.Brand.BrandName,
+						IsBrandActive = p.Brand.IsActive,
 						Badge = p.Badge,
 						BadgeName = _db.SysCodes.Where(c => c.ModuleId == ProductSearchSql.BadgeModule && c.CodeId == ProductSearchSql.BadgeCodeId && c.CodeNo == p.Badge).Select(c => c.CodeDesc).FirstOrDefault(),
 						ShortDesc = p.ShortDesc,
@@ -91,7 +92,7 @@ namespace tHerdBackend.Infra.Repository.PROD
 			if (product == null) return null;
 
 			var detail = product.Detail;
-			detail.BrandDiscountRate = BrandDiscount.RunningRate(product.DiscountRate, product.StartDate, product.EndDate, DateOnly.FromDateTime(TaiwanTime.Today));
+			detail.BrandDiscountRate = BrandDiscount.RunningRate(detail.IsBrandActive, product.DiscountRate, product.StartDate, product.EndDate, DateOnly.FromDateTime(TaiwanTime.Today));
 			if (detail.BrandDiscountRate != null)
 			{
 				detail.BrandDiscountStart = product.StartDate;

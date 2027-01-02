@@ -90,6 +90,26 @@ namespace tHerdBackend.Tests.PROD
 		}
 
 		[Fact]
+		public async Task 停用的品牌沒有折扣()
+		{
+			var sku = await MainSkuAsync(s =>
+			{
+				TestData.Discount(s, 0.8m);
+				s.Product.Brand.IsActive = false;
+			});
+			await _data.StockInAsync(sku.SkuId, 1);
+
+			var card = await CardAsync(sku.ProductId);
+			await using var scope = database.NewScope();
+			var detail = (await scope.Get<IProductCatalogRepository>().GetDetailAsync(sku.ProductId))!;
+			var (order, _) = await _data.PlaceAsync(await _data.DraftAsync(await _data.MemberAsync(), items: (sku.SkuId, 1)));
+
+			Assert.Equal((null, null), (card.BrandDiscountRate, card.DiscountedPrice));
+			Assert.Equal((false, null), (detail.IsBrandActive, detail.BrandDiscountRate));
+			Assert.Equal(0, order.DiscountTotal);
+		}
+
+		[Fact]
 		public async Task 篩選欄只列有上架商品的品牌()
 		{
 			var shown = await _data.SkuAsync();
