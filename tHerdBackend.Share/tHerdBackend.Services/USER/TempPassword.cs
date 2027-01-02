@@ -2,7 +2,7 @@ using System.Security.Cryptography;
 
 namespace tHerdBackend.Services.USER
 {
-	/// <summary>後台重設密碼時寄給員工的臨時密碼</summary>
+	/// <summary>後台建立帳號、重設密碼時產生的臨時密碼，只在畫面顯示一次，由員工轉交</summary>
 	public static class TempPassword
 	{
 		public static string Generate(int length)

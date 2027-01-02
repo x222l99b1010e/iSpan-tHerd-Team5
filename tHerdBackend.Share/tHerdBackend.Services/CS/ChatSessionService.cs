@@ -22,7 +22,7 @@ namespace tHerdBackend.Services.CS
 
 		public ChatSessionService(tHerdDBContext db) => _db = db;
 
-		/// <summary>這些帳號裡現在能用客服模組的（後台「角色與權限」勾選的，或超級管理員）</summary>
+		/// <summary>這些帳號裡現在能用客服模組的（後台「系統權限管理」勾選的，或超級管理員）</summary>
 		public Task<HashSet<string>> StaffWithAccessAsync(IReadOnlyCollection<string> userIds, CancellationToken ct = default)
 			=> _db.AspNetUsers.AsNoTracking()
 				.Where(u => userIds.Contains(u.Id) && u.Roles.Any(r => r.Name == RoleNames.SuperAdmin || r.UserRoleModules.Any(m => m.ModuleId == ChatCodes.ModuleId)))

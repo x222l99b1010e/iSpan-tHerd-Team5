@@ -172,6 +172,6 @@ namespace tHerdBackend.Services.USER
 			=> _db.SysCodes.AsNoTracking().Where(c => c.ModuleId == "SYS" && c.CodeId == "01" && c.IsActive);
 
 		private void Log(ApplicationRole role, string action)
-			=> _logger.LogInformation("角色與權限：{Operator} 對 {Role} {Action}", _me.UserNumberId, role.Name, action);
+			=> _logger.LogInformation("系統權限管理：{Operator} 對 {Role} {Action}", _me.UserNumberId, role.Name, action);
 	}
 }
