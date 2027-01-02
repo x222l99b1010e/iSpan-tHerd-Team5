@@ -1,3 +1,5 @@
+using tHerdBackend.Core.DTOs.CS;
+using tHerdBackend.Core.Interfaces.CS;
 using System.ComponentModel.DataAnnotations;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -268,9 +270,22 @@ namespace tHerdBackend.Tests.CNT
 			Assert.Equal(0, await TicketsAsync(waiting));
 			Assert.Equal(1, await TicketsAsync(stuck));
 
+			// 工單上只有開單時系統寫的那一則，不算回覆過，也沒有信可以重寄
+			var ticket = await TicketOfAsync(stuck);
+			await using (var scope = database.NewScope())
+			{
+				var tickets = scope.Get<ICsTicketAdminService>();
+				Assert.False((await tickets.GetDetailsAsync(ticket))!.HasReply);
+				await Assert.ThrowsAsync<UserFacingException>(() => tickets.ResendAsync(ticket, TestData.StaffId));
+			}
+
 			await SettleAsync("""{"returnCode":"0000","info":{}}""");
 			await using var last = database.NewScope();
 			Assert.Equal(PurchaseStatus.Refunded, await last.Db.CntPurchases.Where(p => p.PurchaseId == stuck).Select(p => p.PaymentStatus).SingleAsync());
+			var details = (await last.Get<ICsTicketAdminService>().GetDetailsAsync(ticket))!;
+			Assert.True(details.HasReply);
+			Assert.Equal(TicketCodes.StatusReplied, details.Status);
+			Assert.Contains("多收的款項已經退回", System.Net.WebUtility.HtmlDecode(details.Messages[^1].Text));
 		}
 
 		/// <summary>LINE Pay 都這樣回答時，執行一次背景確認</summary>
@@ -284,6 +299,12 @@ namespace tHerdBackend.Tests.CNT
 		{
 			await using var scope = database.NewScope();
 			return await scope.Db.CsTickets.CountAsync(t => t.Subject.Contains($"文章購買 {purchase} "));
+		}
+
+		private async Task<int> TicketOfAsync(int purchase)
+		{
+			await using var scope = database.NewScope();
+			return await scope.Db.CsTickets.Where(t => t.Subject.Contains($"文章購買 {purchase} ")).Select(t => t.TicketId).SingleAsync();
 		}
 
 		/// <summary>一篇付費文章，和一筆正在 LINE Pay 付款的購買</summary>

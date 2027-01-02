@@ -66,6 +66,24 @@ namespace tHerdBackend.Tests.CS
 			Assert.Equal(["寄到工單上的 Email"], notes);
 		}
 
+		[Fact]
+		public async Task 刪除帳戶後留下的假信箱不寄信()
+		{
+			var member = await _data.MemberAsync();
+			var id = await TicketAsync(member);
+			await using var scope = database.NewScope();
+			var deleted = UserProfileRules.DeletedEmail(member);
+			await scope.Db.CsTickets.Where(t => t.TicketId == id).ExecuteUpdateAsync(set => set.SetProperty(t => t.Email, deleted));
+			await scope.Db.AspNetUsers.Where(u => u.UserNumberId == member).ExecuteUpdateAsync(set => set.SetProperty(u => u.Email, deleted));
+			var lastMessage = await scope.Db.CsTicketMessages.Where(m => m.TicketId == id).MaxAsync(m => m.MessageId);
+			var tickets = scope.Get<ICsTicketAdminService>();
+
+			Assert.Null((await tickets.GetDetailsAsync(id))!.Email);
+			await tickets.ReplyAsync(new TicketReplyDto { TicketId = id, LastMessageId = lastMessage, ReplyHtml = "<p>您好</p>" }, TestData.StaffId);
+
+			Assert.Empty(scope.Get<SentMails>().To(deleted));
+		}
+
 		private async Task<int> TicketAsync(int member, int status = TicketCodes.StatusPending)
 		{
 			await using var scope = database.NewScope();

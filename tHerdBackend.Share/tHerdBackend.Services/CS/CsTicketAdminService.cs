@@ -147,8 +147,10 @@ namespace tHerdBackend.Services.CS
 			var repliers = histories.Where(h => h.Action == ActionReply).GroupBy(h => h.ChangedDate).ToDictionary(g => g.Key, g => NameOf(g.First().ChangedBy));
 			var member = row.UserId is { } userId ? users.GetValueOrDefault(userId) : null;
 			var customer = CustomerName(row.UserId, member?.Name);
+			var openings = OpeningTimes(histories);
 			return new TicketDetailsDto
 			{
+				HasReply = messages.Any(m => m.SenderType == TicketCodes.SenderStaff && !openings.Contains(m.CreatedDate)),
 				TicketId = id,
 				Subject = row.Subject,
 				Category = ticket.Category,
@@ -175,9 +177,14 @@ namespace tHerdBackend.Services.CS
 			};
 		}
 
+		/// <summary>系統開單的時間。開單時寫給客戶的那一則和處理紀錄是同時寫入的</summary>
+		private static HashSet<DateTime> OpeningTimes(IEnumerable<CsTicketHistory> histories)
+			=> histories.Where(h => h.Action == RefundTickets.ActionOpen && h.ChangedBy == AuditInfoDto.SystemUserId).Select(h => h.ChangedDate).ToHashSet();
+
+		// 刪除帳戶後留下的假信箱寄不到人，工單上抄到的也一樣
 		private static string? MailAddress(string? ticketEmail, string? accountEmail)
-			=> !string.IsNullOrWhiteSpace(ticketEmail) ? ticketEmail.Trim()
-				: string.IsNullOrWhiteSpace(accountEmail) || UserProfileRules.IsDeletedEmail(accountEmail) ? null : accountEmail.Trim();
+			=> new[] { ticketEmail, accountEmail }
+				.FirstOrDefault(email => !string.IsNullOrWhiteSpace(email) && !UserProfileRules.IsDeletedEmail(email.Trim()))?.Trim();
 
 		#endregion
 
@@ -218,8 +225,10 @@ namespace tHerdBackend.Services.CS
 
 		public async Task<string> ResendAsync(int id, int userId, CancellationToken ct = default)
 		{
+			var histories = await _db.CsTicketHistories.AsNoTracking().Where(h => h.TicketId == id && h.Action == RefundTickets.ActionOpen).ToListAsync(ct);
+			var openings = OpeningTimes(histories);
 			var reply = await _db.CsTicketMessages.AsNoTracking()
-				.Where(m => m.TicketId == id && m.SenderType == TicketCodes.SenderStaff)
+				.Where(m => m.TicketId == id && m.SenderType == TicketCodes.SenderStaff && !openings.Contains(m.CreatedDate))
 				.OrderByDescending(m => m.CreatedDate).ThenByDescending(m => m.MessageId)
 				.Select(m => m.MessageText)
 				.FirstOrDefaultAsync(ct) ?? throw new UserFacingException("這張工單還沒有回覆，沒有信可以寄");

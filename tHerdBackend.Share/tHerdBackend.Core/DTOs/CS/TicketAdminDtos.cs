@@ -60,7 +60,9 @@ namespace tHerdBackend.Core.DTOs.CS
 
 		public bool IsClosed => Status == TicketCodes.StatusClosed;
 		public int LastMessageId => Messages.Count == 0 ? 0 : Messages.Max(m => m.MessageId);
-		public bool HasReply => Messages.Any(m => m.IsStaff);
+
+		/// <summary>有沒有回覆過客戶。系統開單時自動寫的那一則不算</summary>
+		public bool HasReply { get; set; }
 	}
 
 	public class TicketConversationDto
