@@ -1,7 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using tHerdBackend.Core.Abstractions;
-using tHerdBackend.Core.Abstractions.Security;
 using tHerdBackend.Core.DTOs.USER;
 using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Interfaces.USER;
@@ -15,17 +14,17 @@ namespace tHerdBackend.Services.USER
 		private readonly UserManager<ApplicationUser> _users;
 		private readonly SignInManager<ApplicationUser> _signIn;
 		private readonly AccountEditor _editor;
-		private readonly IRefreshTokenService _refreshTokens;
+		private readonly OwnPassword _password;
 		private readonly ICurrentUser _me;
 
 		public MyAccountService(tHerdDBContext db, UserManager<ApplicationUser> users, SignInManager<ApplicationUser> signIn,
-			AccountEditor editor, IRefreshTokenService refreshTokens, ICurrentUser me)
+			AccountEditor editor, OwnPassword password, ICurrentUser me)
 		{
 			_db = db;
 			_users = users;
 			_signIn = signIn;
 			_editor = editor;
-			_refreshTokens = refreshTokens;
+			_password = password;
 			_me = me;
 		}
 
@@ -62,8 +61,8 @@ namespace tHerdBackend.Services.USER
 		public async Task ChangePasswordAsync(MyPasswordDto form)
 		{
 			var user = await FindMeAsync();
-			AccountEditor.Ensure(await _users.ChangePasswordAsync(user, form.OldPassword!, form.NewPassword!));
-			await FinishPasswordChangeAsync(user);
+			await _password.ChangeAsync(user, form.OldPassword, form.NewPassword);
+			await _signIn.RefreshSignInAsync(user);
 		}
 
 		public async Task<bool> HasHandedPasswordAsync() => await _users.HasHandedPasswordAsync(await FindMeAsync());
@@ -76,18 +75,9 @@ namespace tHerdBackend.Services.USER
 			if (await _users.CheckPasswordAsync(user, newPassword))
 				throw new UserFacingException("新密碼不能和管理員給的一樣，請換一組", nameof(NewPasswordDto.NewPassword));
 
-			var token = await _users.GeneratePasswordResetTokenAsync(user);
-			AccountEditor.Ensure(await _users.ResetPasswordAsync(user, token, newPassword));
-			await FinishPasswordChangeAsync(user);
-			return true;
-		}
-
-		/// <summary>前後台共用帳號：前台的 refresh token 一起撤銷；後台這次的登入換成新的 SecurityStamp</summary>
-		private async Task FinishPasswordChangeAsync(ApplicationUser user)
-		{
-			await _users.ClearHandedPasswordAsync(user);
-			await _refreshTokens.RevokeAllForUserAsync(user.Id, "password changed");
+			await _password.ReplaceHandedAsync(user, newPassword);
 			await _signIn.RefreshSignInAsync(user);
+			return true;
 		}
 
 		private async Task<ApplicationUser> FindMeAsync()

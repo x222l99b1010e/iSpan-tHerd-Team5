@@ -31,17 +31,5 @@ namespace tHerdBackend.Services.USER
 			var marks = (await users.GetClaimsAsync(user)).Where(c => c.Type == ClaimType).ToList();
 			if (marks.Count > 0) AccountEditor.Ensure(await users.RemoveClaimsAsync(user, marks));
 		}
-
-		/// <summary>
-		/// 本人用信裡的連結設定新密碼。設成和原本一樣的不算換過，也不說出來：
-		/// 這時還沒確認連結有沒有效，說了會被拿來猜別人的密碼
-		/// </summary>
-		public static async Task<IdentityResult> ResetPasswordByLinkAsync(this UserManager<ApplicationUser> users, ApplicationUser user, string token, string newPassword)
-		{
-			var isSame = await users.CheckPasswordAsync(user, newPassword);
-			var result = await users.ResetPasswordAsync(user, token, newPassword);
-			if (result.Succeeded && !isSame) await users.ClearHandedPasswordAsync(user);
-			return result;
-		}
 	}
 }

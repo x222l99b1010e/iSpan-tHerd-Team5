@@ -10,8 +10,8 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.WebUtilities;
-using tHerdBackend.Core.Abstractions.Security;
 using tHerdBackend.Core.DTOs.USER;
+using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Utilities;
 using tHerdBackend.Services.USER;
 
@@ -20,12 +20,12 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account
     public class ResetPasswordModel : PageModel
     {
         private readonly UserManager<ApplicationUser> _userManager;
-        private readonly IRefreshTokenService _refreshTokens;
+        private readonly OwnPassword _password;
 
-        public ResetPasswordModel(UserManager<ApplicationUser> userManager, IRefreshTokenService refreshTokens)
+        public ResetPasswordModel(UserManager<ApplicationUser> userManager, OwnPassword password)
         {
             _userManager = userManager;
-            _refreshTokens = refreshTokens;
+            _password = password;
         }
 
         [BindProperty]
@@ -76,21 +76,16 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account
             InvalidLink = string.IsNullOrEmpty(Input?.Code);
             if (InvalidLink || !ModelState.IsValid) return Page();
 
-            // 帳號不存在也顯示完成，不讓人查出誰有帳號
-            var user = await _userManager.FindByEmailAsync(Input.Email);
-            if (user == null) return RedirectToPage("./ResetPasswordConfirmation");
-
-            var result = await _userManager.ResetPasswordByLinkAsync(user, Input.Code, Input.Password);
-            if (!result.Succeeded)
+            try
             {
-                foreach (var error in result.Errors)
-                    ModelState.AddModelError(string.Empty, error.Description);
+                await _password.ResetByLinkAsync(await _userManager.FindByEmailAsync(Input.Email), Input.Code, Input.Password);
+                return RedirectToPage("./ResetPasswordConfirmation");
+            }
+            catch (UserFacingException ex)
+            {
+                ModelState.AddModelError(string.Empty, $"{ex.Message}。也請確認電子郵件是申請時填的那一個。");
                 return Page();
             }
-
-            // 前後台共用帳號：後台的登入由 SecurityStamp 失效，前台的 refresh token 要另外撤銷
-            await _refreshTokens.RevokeAllForUserAsync(user.Id, "password reset by email link");
-            return RedirectToPage("./ResetPasswordConfirmation");
         }
     }
 }

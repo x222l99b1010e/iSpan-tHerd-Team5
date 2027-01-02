@@ -50,15 +50,31 @@ namespace tHerdBackend.Tests.USER
 		}
 
 		[Fact]
-		public async Task 管理員幫別人改密碼後對方要再換改自己的不用()
+		public async Task 管理員幫別人改密碼後對方要再換()
 		{
 			var (admin, staff) = (await ReadyStaffAsync(), await ReadyStaffAsync());
 
 			await AsAsync(admin, scope => scope.Get<IStaffAdminService>().ChangePasswordAsync(staff, AdminPassword));
-			await AsAsync(admin, scope => scope.Get<IStaffAdminService>().ChangePasswordAsync(admin, AdminPassword));
 
 			Assert.True(await MustChangeAsync(staff));
-			Assert.False(await MustChangeAsync(admin));
+		}
+
+		[Fact]
+		public async Task 在員工管理不能改自己的密碼或關閉自己的雙因素驗證()
+		{
+			var admin = await ReadyStaffAsync();
+			await AsAsync(admin, async scope =>
+			{
+				var users = scope.Get<UserManager<ApplicationUser>>();
+				await users.SetTwoFactorEnabledAsync((await users.FindByIdAsync(admin))!, true);
+			});
+
+			await Assert.ThrowsAsync<UserFacingException>(() => AsAsync(admin, scope => scope.Get<IStaffAdminService>().ChangePasswordAsync(admin, AdminPassword)));
+			await Assert.ThrowsAsync<UserFacingException>(() => AsAsync(admin, scope => scope.Get<IStaffAdminService>().ResetTwoFactorAsync(admin)));
+
+			Assert.True(await IsPasswordAsync(admin, MyPassword));
+			await using var check = database.NewScope();
+			Assert.True(check.Db.AspNetUsers.Single(u => u.Id == admin).TwoFactorEnabled);
 		}
 
 		[Theory]
@@ -73,7 +89,7 @@ namespace tHerdBackend.Tests.USER
 				var users = scope.Get<UserManager<ApplicationUser>>();
 				var user = (await users.FindByIdAsync(id))!;
 				var token = await users.GeneratePasswordResetTokenAsync(user);
-				Assert.True((await users.ResetPasswordByLinkAsync(user, token, sameAsGiven ? given : MyPassword)).Succeeded);
+				await scope.Get<OwnPassword>().ResetByLinkAsync(user, token, sameAsGiven ? given : MyPassword);
 			});
 
 			Assert.Equal(sameAsGiven, await MustChangeAsync(id));
@@ -87,7 +103,7 @@ namespace tHerdBackend.Tests.USER
 			await AsAsync(id, async scope =>
 			{
 				var users = scope.Get<UserManager<ApplicationUser>>();
-				await scope.Get<MemberProfileService>().ChangePasswordAsync((await users.FindByIdAsync(id))!, given, MyPassword);
+				await scope.Get<OwnPassword>().ChangeAsync((await users.FindByIdAsync(id))!, given, MyPassword);
 			});
 
 			Assert.False(await MustChangeAsync(id));

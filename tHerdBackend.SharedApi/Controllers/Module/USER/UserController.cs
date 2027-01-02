@@ -54,10 +54,10 @@ namespace tHerdBackend.SharedApi.Controllers.Module.USER
 		/// <summary>改完密碼其他裝置都要重新登入，這個瀏覽器換上回傳的新憑證</summary>
 		[HttpPost("change-password")]
 		[EnableRateLimiting(RateLimits.SignIn)]
-		public async Task<ApiResponse<SignInDto>> ChangePassword([FromBody] ChangePasswordDto form)
+		public async Task<ApiResponse<SignInDto>> ChangePassword([FromServices] OwnPassword password, [FromBody] ChangePasswordDto form)
 		{
 			var user = await _current.GetRequiredUserAsync();
-			await _profiles.ChangePasswordAsync(user, form.OldPassword, form.NewPassword);
+			await password.ChangeAsync(user, form.OldPassword, form.NewPassword);
 			return ApiResponse<SignInDto>.Ok(await _session.RestartAsync(user, "password changed"), "密碼已變更，其他裝置需要重新登入");
 		}
 

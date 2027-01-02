@@ -34,7 +34,12 @@
             }
         </div>
 
-        @if (!isNew)
+        @if (Model.IsMe)
+        {
+            <hr class="my-3" />
+            <p class="mb-0">自己的密碼和雙因素驗證，請到<a asp-controller="Me" asp-action="Index">個人資料</a>修改。</p>
+        }
+        else if (!isNew)
         {
             <hr class="my-3" />
             <h6 class="mb-2">變更密碼</h6>
@@ -53,7 +58,7 @@
             </div>
             <span data-valmsg-for="NewPassword" class="d-block"></span>
             <span data-valmsg-for="ConfirmPassword" class="d-block"></span>
-            <div class="form-text">@UserProfileRules.PasswordHint 幫別人改的，對方登入後要先換成自己的密碼才能使用後台。</div>
+            <div class="form-text">@UserProfileRules.PasswordHint 這位員工登入後，要先換成自己的密碼才能使用後台。</div>
 
             @if (Model.TwoFactorEnabled)
             {

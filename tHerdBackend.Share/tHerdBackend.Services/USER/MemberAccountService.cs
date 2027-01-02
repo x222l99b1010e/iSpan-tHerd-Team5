@@ -22,15 +22,15 @@ namespace tHerdBackend.Services.USER
 
 		private readonly ApplicationDbContext _app;
 		private readonly UserManager<ApplicationUser> _users;
-		private readonly IRefreshTokenService _refreshTokens;
+		private readonly OwnPassword _password;
 		private readonly AccountMailer _mailer;
 		private readonly FrontSite _site;
 
-		public MemberAccountService(ApplicationDbContext app, UserManager<ApplicationUser> users, IRefreshTokenService refreshTokens, AccountMailer mailer, FrontSite site)
+		public MemberAccountService(ApplicationDbContext app, UserManager<ApplicationUser> users, OwnPassword password, AccountMailer mailer, FrontSite site)
 		{
 			_app = app;
 			_users = users;
-			_refreshTokens = refreshTokens;
+			_password = password;
 			_mailer = mailer;
 			_site = site;
 		}
@@ -196,19 +196,7 @@ namespace tHerdBackend.Services.USER
 		{
 			await CheckPasswordRulesAsync(dto.NewPassword);
 			var user = await FindByLinkAsync(dto);
-			await _app.InTransactionAsync(async () =>
-			{
-				if (user is not { IsActive: true } || !(await _users.ResetPasswordByLinkAsync(user, Decode(dto.Token), dto.NewPassword!)).Succeeded)
-					throw new UserFacingException("連結已經失效或用過了，請重新申請");
-
-				// 收得到信就證明信箱是本人的
-				user.EmailConfirmed = true;
-				user.LockoutEnd = null;
-				user.AccessFailedCount = 0;
-				AccountEditor.Ensure(await _users.UpdateAsync(user));
-				await _refreshTokens.RevokeAllForUserAsync(user.Id, "password reset by email link");
-				return true;
-			});
+			await _password.ResetByLinkAsync(user, Decode(dto.Token), dto.NewPassword!);
 		}
 
 		#endregion
