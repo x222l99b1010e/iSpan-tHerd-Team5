@@ -33,6 +33,7 @@ namespace tHerdBackend.Admin
             // 帳號（Identity）與業務資料各用一個連線字串，缺一個都不啟動，免得第一次查資料才出錯
             var identityConnection = RequireConnectionString(builder.Configuration, "DefaultConnection");
             var dataConnection = RequireConnectionString(builder.Configuration, "THerdDB");
+			var missingSettings = RequiredSettings.Check(builder.Configuration, builder.Environment);
 
             builder.Services.AddDbContext<ApplicationDbContext>(options =>
                 options.UseSqlServer(identityConnection, sql =>
@@ -141,6 +142,7 @@ namespace tHerdBackend.Admin
 			});
 
 			var app = builder.Build();
+			if (missingSettings.Length > 0) app.Logger.LogWarning("這些設定還沒填，對應的功能不能用：{Settings}", string.Join("、", missingSettings));
 
 			if (app.Environment.IsDevelopment())
             {
