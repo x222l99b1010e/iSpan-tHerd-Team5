@@ -111,6 +111,8 @@
             var cell = e.target.closest('.cell-edit');
             if (!cell) return;
             if (e.key === 'Enter') {
+                // 中文輸入法選字的 Enter 不算
+                if (!tHerd.isEnter(e)) return;
                 e.preventDefault();
                 if (cell.isContentEditable) finish(cell, true);
                 else start(cell);

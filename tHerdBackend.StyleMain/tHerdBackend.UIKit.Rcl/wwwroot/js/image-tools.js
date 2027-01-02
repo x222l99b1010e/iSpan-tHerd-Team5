@@ -186,7 +186,7 @@
         loadPicker(1);
     });
     document.getElementById('imagePickerKeyword').addEventListener('keydown', function (e) {
-        if (e.key === 'Enter') { e.preventDefault(); loadPicker(1); }
+        if (tHerd.isEnter(e)) { e.preventDefault(); loadPicker(1); }
     });
     part('picker', 'confirm').addEventListener('click', function () {
         picker.confirmed = true;
