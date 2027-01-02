@@ -3292,6 +3292,7 @@ public partial class tHerdDBContext : DbContext
                 .HasComment("建檔時間");
             entity.Property(e => e.Creator).HasComment("建檔人員");
             entity.Property(e => e.IsActive).HasComment("是否啟用");
+            entity.Property(e => e.IsCheckoutOption).HasComment("前台結帳可以選");
             entity.Property(e => e.LogisticsName)
                 .HasMaxLength(50)
                 .HasComment("物流商名稱");

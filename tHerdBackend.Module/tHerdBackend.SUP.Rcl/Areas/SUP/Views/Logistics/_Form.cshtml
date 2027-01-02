@@ -8,10 +8,14 @@
             <input asp-for="LogisticsName" class="form-control" placeholder="例如 黑貓宅急便" />
             <span asp-validation-for="LogisticsName"></span>
         </div>
-        <div>
+        <div class="mb-3">
             <label asp-for="ShippingMethod" class="form-label required" data-help="同一家物流商可以有好幾種配送方式，每一種各自設定運費，例如「宅配到府」和「低溫宅配」。"></label>
             <input asp-for="ShippingMethod" class="form-control" placeholder="例如 低溫宅配" />
             <span asp-validation-for="ShippingMethod"></span>
+        </div>
+        <div class="form-check form-switch">
+            <input asp-for="IsCheckoutOption" class="form-check-input" role="switch" />
+            <label asp-for="IsCheckoutOption" class="form-check-label" data-help="勾選而且啟用中的物流商，才會出現在結帳頁。超商店到店、i 郵箱要先選取貨地點，結帳頁還沒有這個步驟，勾了會收不到取貨地點。"></label>
         </div>
     </div>
     <div class="modal-footer">

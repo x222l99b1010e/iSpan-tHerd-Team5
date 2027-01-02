@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 using tHerdBackend.Core.DTOs.ORD;
 using tHerdBackend.Core.DTOs.PROD.ORD;
 using tHerdBackend.Core.Exceptions;
@@ -99,6 +98,7 @@ namespace tHerdBackend.Tests.ORD
 		public async Task 結帳連按兩次只成立一張訂單()
 		{
 			var (member, logistics) = (await _data.MemberAsync(), await _data.LogisticsAsync());
+			await _data.CheckoutOptionsAsync(logistics);
 			var sku = await _data.StockedSkuAsync();
 			await AddSkuAsync(sku.SkuId, 2, member);
 
@@ -114,6 +114,7 @@ namespace tHerdBackend.Tests.ORD
 		public async Task 購物車和畫面不同時不成立訂單(int? seenQty)
 		{
 			var (member, logistics) = (await _data.MemberAsync(), await _data.LogisticsAsync());
+			await _data.CheckoutOptionsAsync(logistics);
 			var sku = await _data.StockedSkuAsync();
 			await AddSkuAsync(sku.SkuId, 2, member);
 			await using var scope = database.NewScope();
@@ -126,7 +127,7 @@ namespace tHerdBackend.Tests.ORD
 
 		private static Task<CheckoutResultDto> CheckoutAsync(TestScope scope, int member, int logistics, OrderItemDto item)
 		{
-			var shipping = new ShippingOptionsService(scope.Db, Options.Create(new OrderSettings { CheckoutLogisticsIds = logistics.ToString() }));
+			var shipping = new ShippingOptionsService(scope.Db);
 			return new CartService(scope.Db, scope.Get<IOrderCalculationService>(), scope.Get<OrderPlacer>(), scope.Get<IECPayService>(), shipping).CheckoutAsync(member, new CheckoutRequest
 			{
 				CartItems = [item],

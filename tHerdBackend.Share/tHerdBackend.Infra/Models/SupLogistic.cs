@@ -28,6 +28,11 @@ public partial class SupLogistic
     public bool IsActive { get; set; }
 
     /// <summary>
+    /// 前台結帳可以選
+    /// </summary>
+    public bool IsCheckoutOption { get; set; }
+
+    /// <summary>
     /// 建檔人員
     /// </summary>
     public int? Creator { get; set; }

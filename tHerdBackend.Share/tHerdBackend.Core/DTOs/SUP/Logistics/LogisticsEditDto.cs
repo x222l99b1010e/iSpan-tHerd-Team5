@@ -11,6 +11,9 @@ namespace tHerdBackend.Core.DTOs.SUP.Logistics
 		public string? ShippingMethod { get; set; }
 		public bool IsActive { get; set; }
 
+		/// <summary>前台結帳可以選</summary>
+		public bool IsCheckoutOption { get; set; }
+
 		/// <summary>啟用中的運費區間數；0 的話結帳算不出運費</summary>
 		public int RateCount { get; set; }
 	}
@@ -38,6 +41,9 @@ namespace tHerdBackend.Core.DTOs.SUP.Logistics
 		[Required(ErrorMessage = "請填配送方式")]
 		[StringLength(50, ErrorMessage = "配送方式最多 50 字")]
 		public string ShippingMethod { get; set; } = string.Empty;
+
+		[Display(Name = "前台結帳可以選")]
+		public bool IsCheckoutOption { get; set; }
 	}
 
 	/// <summary>
