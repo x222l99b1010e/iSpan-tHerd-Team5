@@ -150,12 +150,20 @@ namespace tHerdBackend.Services.USER
 				.Select(h => new RankStanding(h.FromRankId, h.FromExpireDate))
 				.FirstOrDefaultAsync(ct);
 
-		/// <summary>等級到期的會員逐一保級或降級，回傳處理幾位</summary>
-		public async Task<int> CheckExpiredAsync(CancellationToken ct = default)
+		/// <summary>一輪最多處理幾位</summary>
+		public const int ExpiredBatch = 200;
+
+		/// <summary>
+		/// 等級到期的會員逐一保級或降級，一輪最多 <see cref="ExpiredBatch"/> 位。
+		/// after 是上一輪處理到的會員編號，下一輪從後面接著做，一直失敗的人才不會永遠排在最前面擋住別人
+		/// </summary>
+		/// <returns>這一輪處理幾位，以及下一輪要從哪裡接著做；已經做到最後一位是 0</returns>
+		public async Task<(int Count, int Next)> CheckExpiredAsync(int after = 0, CancellationToken ct = default)
 		{
 			var today = Today;
 			var checkedCount = 0;
-			var expired = await _db.AspNetUsers.Where(u => u.MemberRankExpireDate < today).OrderBy(u => u.UserNumberId).Select(u => u.UserNumberId).ToListAsync(ct);
+			var expired = await _db.AspNetUsers.Where(u => u.MemberRankExpireDate < today && u.UserNumberId > after)
+				.OrderBy(u => u.UserNumberId).Take(ExpiredBatch).Select(u => u.UserNumberId).ToListAsync(ct);
 			foreach (var userNumberId in expired)
 			{
 				try
@@ -168,7 +176,7 @@ namespace tHerdBackend.Services.USER
 					_logger.LogError(ex, "會員 {UserNumberId} 的等級到期，重新計算失敗，下一輪再試", userNumberId);
 				}
 			}
-			return checkedCount;
+			return (checkedCount, expired.Count == ExpiredBatch ? expired[^1] : 0);
 		}
 
 		#endregion
