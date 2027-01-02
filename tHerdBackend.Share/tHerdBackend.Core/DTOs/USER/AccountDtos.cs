@@ -174,6 +174,9 @@ namespace tHerdBackend.Core.DTOs.USER
 		[BindNever]
 		public bool TwoFactorEnabled { get; set; }
 
+		/// <summary>打開頁面時的版本，存檔時資料已經被改過就不覆蓋</summary>
+		public string? Version { get; set; }
+
 		[Display(Name = "目前密碼（修改電子郵件時需要）")]
 		public string? CurrentPassword { get; set; }
 	}

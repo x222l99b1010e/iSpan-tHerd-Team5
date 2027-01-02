@@ -37,12 +37,14 @@ namespace tHerdBackend.Services.USER
 			if (user == null) return null;
 			var profile = new MyProfileDto { TwoFactorEnabled = user.TwoFactorEnabled };
 			profile.Fill(user);
+			profile.Version = ProfileVersion.Of(user.LastName, user.FirstName, user.Email, user.PhoneNumber, user.Gender, user.BirthDate, user.Address);
 			return profile;
 		}
 
-		public async Task UpdateProfileAsync(MyProfileDto form)
+		public async Task<string> UpdateProfileAsync(MyProfileDto form)
 		{
 			var user = await FindMeAsync();
+			ProfileVersion.Ensure(user, form.Version);
 
 			// Email 就是登入帳號，改它要再輸入目前密碼。密碼錯誤的次數會立刻存檔，所以要在寫入新資料之前檢查
 			if (AccountEditor.IsNewEmail(user, form.Email!))
@@ -63,6 +65,7 @@ namespace tHerdBackend.Services.USER
 
 			// 換發這次的登入：右上角的姓名跟著更新，也不會被上面的登出影響
 			await _signIn.RefreshSignInAsync(user);
+			return ProfileVersion.Of(user);
 		}
 
 		public async Task ChangePasswordAsync(MyPasswordDto form)

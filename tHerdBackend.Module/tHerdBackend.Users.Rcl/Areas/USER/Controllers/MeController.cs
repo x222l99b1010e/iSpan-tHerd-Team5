@@ -25,8 +25,8 @@ namespace tHerdBackend.USER.Rcl.Areas.USER.Controllers
 		public async Task<IActionResult> UpdateProfile(MyProfileDto form)
 		{
 			if (!ModelState.IsValid) return this.InvalidForm();
-			await _account.UpdateProfileAsync(form);
-			return this.Saved("個人資料已儲存");
+			var version = await _account.UpdateProfileAsync(form);
+			return Json(new { success = true, message = "個人資料已儲存", version });
 		}
 
 		[HttpPost]

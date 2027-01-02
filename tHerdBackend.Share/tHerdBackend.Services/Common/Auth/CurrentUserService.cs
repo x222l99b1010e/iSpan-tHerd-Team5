@@ -4,6 +4,7 @@ using System.Security.Claims;
 using tHerdBackend.Core.DTOs.USER;
 using tHerdBackend.Core.Interfaces.USER;
 using tHerdBackend.Infra.Models;
+using tHerdBackend.Services.USER;
 using tHerdBackend.Services.Common.Auth;
 
 namespace tHerdBackend.Services.Common.Auth
@@ -53,7 +54,8 @@ namespace tHerdBackend.Services.Common.Auth
 					BirthDate = x.BirthDate,
 					ReferralCode = x.ReferralCode,
 					UsedReferralCode = x.UsedReferralCode,
-					CreatedDate = x.CreatedDate
+					CreatedDate = x.CreatedDate,
+					Version = ProfileVersion.Of(x.LastName, x.FirstName, x.Email, x.PhoneNumber, x.Gender, x.BirthDate, x.Address)
 				})
 				.FirstOrDefaultAsync(ct)
 				?? throw new UnauthorizedAccessException(NotSignedIn);

@@ -7,6 +7,7 @@
 <div class="card mb-4">
     <div class="card-body">
         <form asp-action="UpdateProfile" method="post" id="profileForm" novalidate data-warn-unsaved>
+            <input type="hidden" asp-for="Version" />
             <div class="row g-3">
                 <div class="col-md-3">
                     <label class="form-label" for="UserNumberId">員編</label>
@@ -76,18 +77,20 @@
             }
             email.addEventListener('input', askPassword);
 
-            // 送出表單；存好後回傳 true
+            // 送出表單；存好後回傳伺服器的結果，沒存成功回傳空的
             async function save(e) {
                 e.preventDefault();
                 const form = e.target;
-                if (!$(form).valid()) return false;
+                if (!$(form).valid()) return null;
                 const result = await tHerd.post(form.action, new FormData(form), { button: e.submitter, form });
                 if (result) tHerd.toast(result.message);
-                return !!result;
+                return result;
             }
 
             profile.addEventListener('submit', async e => {
-                if (!await save(e)) return;
+                const result = await save(e);
+                if (!result) return;
+                profile.elements.Version.value = result.version;
                 savedEmail = email.value;
                 askPassword();
                 profile.dispatchEvent(new Event('form:saved'));

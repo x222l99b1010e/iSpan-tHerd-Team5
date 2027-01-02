@@ -44,12 +44,10 @@ namespace tHerdBackend.SharedApi.Controllers.Module.USER
 		public async Task<ApiResponse<UserDetailDto>> GetMyDetail(CancellationToken ct)
 			=> ApiResponse<UserDetailDto>.Ok(await _current.GetRequiredUserDetailAsync(ct));
 
+		/// <summary>回傳新的版本，同一頁再存一次時要送回來</summary>
 		[HttpPut("me")]
-		public async Task<ApiResponse<object>> UpdateMe([FromBody] MemberProfileDto form)
-		{
-			await _profiles.SaveAsync(await _current.GetRequiredUserAsync(), form);
-			return ApiResponse<object>.Ok(null!, "個人資料已更新");
-		}
+		public async Task<ApiResponse<string>> UpdateMe([FromBody] MemberProfileDto form)
+			=> ApiResponse<string>.Ok(await _profiles.SaveAsync(await _current.GetRequiredUserAsync(), form), "個人資料已更新");
 
 		/// <summary>改完密碼其他裝置都要重新登入，這個瀏覽器換上回傳的新憑證</summary>
 		[HttpPost("change-password")]

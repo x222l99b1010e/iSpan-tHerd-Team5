@@ -26,8 +26,10 @@ namespace tHerdBackend.Services.USER
 			_assets = assets;
 		}
 
-		public async Task SaveAsync(ApplicationUser user, MemberProfileDto form)
+		/// <summary>回傳存檔後的版本，同一頁再改時要用</summary>
+		public async Task<string> SaveAsync(ApplicationUser user, MemberProfileDto form)
 		{
+			ProfileVersion.Ensure(user, form.Version);
 			var error = UserProfileRules.CheckProfile(form.LastName, form.FirstName, form.PhoneNumber, form.Address,
 				form.Gender, user.Gender, form.BirthDate, TaiwanTime.Today);
 			if (error != null) throw new UserFacingException(error);
@@ -39,6 +41,7 @@ namespace tHerdBackend.Services.USER
 			user.BirthDate = form.BirthDate?.Date;
 			if (Clean(form.Gender) is { } gender) user.Gender = gender;
 			await UpdateAsync(user);
+			return ProfileVersion.Of(user);
 		}
 
 		#region 大頭貼

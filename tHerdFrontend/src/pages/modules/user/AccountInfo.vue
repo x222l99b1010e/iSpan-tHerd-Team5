@@ -105,6 +105,7 @@ const deleteDialog = useTemplateRef('deleteDialog')
 
 const email = ref('')
 const form = reactive({ lastName: '', firstName: '', phoneNumber: '', address: '', gender: '', birthDate: '' })
+let version = ''
 const now = new Date()
 const today = new Date(now - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10)
 const saving = ref(false)
@@ -136,6 +137,7 @@ async function load() {
     const { data } = await http.get('/user/me/detail')
     const member = data.data
     email.value = member.email
+    version = member.version
     for (const key of ['lastName', 'firstName', 'phoneNumber', 'address', 'gender']) form[key] = member[key] ?? ''
     form.birthDate = member.birthDate?.slice(0, 10) ?? ''
   } catch (err) {
@@ -150,7 +152,8 @@ async function saveProfile() {
   if (hasError(profileErrors.value) || birthdayError.value) return
   saving.value = true
   try {
-    await http.put('/user/me', { ...form, birthDate: form.birthDate || null })
+    const { data } = await http.put('/user/me', { ...form, birthDate: form.birthDate || null, version })
+    version = data.data
     toast('個人資料已經更新')
   } catch (err) {
     return errorToast(errorText(err, '個人資料沒有儲存，請稍後再試'))
