@@ -4093,7 +4093,7 @@ public partial class tHerdDBContext : DbContext
                     tb.HasTrigger("TR_USER_RoleModule_ModuleIdCheck");
                 });
 
-            entity.HasIndex(e => e.AdminRoleId, "IX_USER_RoleModule_AdminRoleId");
+            entity.HasIndex(e => new { e.AdminRoleId, e.ModuleId }, "UQ_USER_RoleModule_AdminRoleId_ModuleId").IsUnique();
 
             entity.HasIndex(e => e.ModuleId, "IX_USER_RoleModule_ModuleId");
 

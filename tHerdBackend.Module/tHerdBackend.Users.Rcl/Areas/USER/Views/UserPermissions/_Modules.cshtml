@@ -2,6 +2,7 @@
 <form asp-action="SaveModules" method="post" novalidate>
     <div class="modal-body">
         <input type="hidden" asp-for="RoleId" />
+        <input type="hidden" asp-for="Version" />
         <div class="row gy-2">
             @foreach (var module in Model.Options)
             {

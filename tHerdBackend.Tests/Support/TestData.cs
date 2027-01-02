@@ -69,9 +69,18 @@ namespace tHerdBackend.Tests.Support
 		public async Task<string> RoleAsync(params string[] modules)
 		{
 			var role = await SaveAsync(SeedData.NewRole($"測試角色{Guid.NewGuid():N}"));
-			await using var scope = _database.NewScope();
-			await scope.Get<IRoleAdminService>().SaveModulesAsync(new RoleModulesDto { RoleId = role.Id, Modules = [.. modules] });
+			await SetModulesAsync(role.Id, modules);
 			return role.Name;
+		}
+
+		/// <summary>打開角色的模組設定，改成勾選這些模組後存檔</summary>
+		public async Task SetModulesAsync(string roleId, params string[] modules)
+		{
+			await using var scope = _database.NewScope();
+			var roles = scope.Get<IRoleAdminService>();
+			var form = (await roles.GetModulesAsync(roleId))!;
+			form.Modules = [.. modules];
+			await roles.SaveModulesAsync(form);
 		}
 
 		/// <summary>登入後台、有這些角色的員工</summary>

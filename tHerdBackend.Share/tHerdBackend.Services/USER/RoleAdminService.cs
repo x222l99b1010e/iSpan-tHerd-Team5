@@ -8,6 +8,7 @@ using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Interfaces.USER;
 using tHerdBackend.Core.Utilities;
 using tHerdBackend.Core.Web_Datatables;
+using tHerdBackend.Infra.DBSetting;
 using tHerdBackend.Infra.Models;
 
 namespace tHerdBackend.Services.USER
@@ -105,10 +106,12 @@ namespace tHerdBackend.Services.USER
 		public async Task<RoleModulesDto?> GetModulesAsync(string? id, CancellationToken ct = default)
 		{
 			if (!await _db.AspNetRoles.AnyAsync(r => r.Id == id, ct)) return null;
+			var modules = await _db.UserRoleModules.AsNoTracking().Where(x => x.AdminRoleId == id).Select(x => x.ModuleId).ToListAsync(ct);
 			return new RoleModulesDto
 			{
 				RoleId = id,
-				Modules = await _db.UserRoleModules.AsNoTracking().Where(x => x.AdminRoleId == id).Select(x => x.ModuleId).ToListAsync(ct),
+				Version = VersionOf(modules),
+				Modules = modules,
 				Options = await Modules().OrderBy(c => c.CodeNo).Select(c => new RoleModuleOptionDto(c.CodeNo, c.CodeDesc)).ToListAsync(ct)
 			};
 		}
@@ -120,23 +123,32 @@ namespace tHerdBackend.Services.USER
 			var selected = form.Modules.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 			if (selected.Except(known, StringComparer.OrdinalIgnoreCase).Any()) throw new UserFacingException("有不存在的模組，請重新整理");
 
-			var current = await _db.UserRoleModules.Where(x => x.AdminRoleId == role.Id).ToListAsync(ct);
-			var removed = current.Where(x => !selected.Contains(x.ModuleId, StringComparer.OrdinalIgnoreCase)).ToList();
-			var added = selected.Except(current.Select(x => x.ModuleId), StringComparer.OrdinalIgnoreCase).ToList();
-
-			_db.UserRoleModules.RemoveRange(removed);
-			_db.UserRoleModules.AddRange(added.Select(module => new UserRoleModule
+			var (added, removed) = await _db.InTransactionAsync(async () =>
 			{
-				AdminRoleId = role.Id,
-				ModuleId = module,
-				Creator = _me.UserNumberId,
-				CreatedDate = TaiwanTime.Now
-			}));
-			await _db.SaveChangesAsync(ct);
+				// 同一個角色一次只存一份，兩個人同時存時後面那個才看得到前面改的
+				await _db.Database.ExecuteSqlAsync($"SELECT 1 FROM AspNetRoles WITH (UPDLOCK) WHERE Id = {role.Id}", ct);
+				var current = await _db.UserRoleModules.Where(x => x.AdminRoleId == role.Id).ToListAsync(ct);
+				if (VersionOf(current.Select(x => x.ModuleId)) != form.Version) throw new UserFacingException(UserFacingException.ChangedByOthers);
+
+				var removed = current.Where(x => !selected.Contains(x.ModuleId, StringComparer.OrdinalIgnoreCase)).ToList();
+				var added = selected.Except(current.Select(x => x.ModuleId), StringComparer.OrdinalIgnoreCase).ToList();
+				_db.UserRoleModules.RemoveRange(removed);
+				_db.UserRoleModules.AddRange(added.Select(module => new UserRoleModule
+				{
+					AdminRoleId = role.Id,
+					ModuleId = module,
+					Creator = _me.UserNumberId,
+					CreatedDate = TaiwanTime.Now
+				}));
+				await _db.SaveChangesAsync(ct);
+				return (added, removed.ConvertAll(x => x.ModuleId));
+			}, ct);
 			ModuleAccessService.Invalidate();
 
-			Log(role, $"模組權限加入 [{string.Join(",", added)}]、移除 [{string.Join(",", removed.Select(x => x.ModuleId))}]");
+			Log(role, $"模組權限加入 [{string.Join(",", added)}]、移除 [{string.Join(",", removed)}]");
 		}
+
+		private static string VersionOf(IEnumerable<string> modules) => ContentVersion.Of([.. modules.OrderBy(m => m, StringComparer.Ordinal)]);
 
 		/// <summary>Member 是前台會員，不在這裡管理</summary>
 		private async Task<ApplicationRole> FindAsync(string? id)

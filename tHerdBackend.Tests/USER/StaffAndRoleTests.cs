@@ -136,6 +136,33 @@ namespace tHerdBackend.Tests.USER
 		}
 
 		[Fact]
+		public async Task 別人先改過模組時要重新打開再改()
+		{
+			await using var scope = database.NewScope();
+			var roles = scope.Get<IRoleAdminService>();
+			var (first, second) = ((await roles.GetModulesAsync(_staffRole.Id))!, (await roles.GetModulesAsync(_staffRole.Id))!);
+			(first.Modules, second.Modules) = (["ORD"], ["CS"]);
+			await roles.SaveModulesAsync(first);
+
+			await Assert.ThrowsAsync<UserFacingException>(() => roles.SaveModulesAsync(second));
+
+			Assert.Equal(["ORD"], (await roles.GetModulesAsync(_staffRole.Id))!.Modules);
+		}
+
+		[Fact]
+		public async Task 兩個人同時勾選同一個模組只存一份()
+		{
+			await using var scope = database.NewScope();
+			var form = (await scope.Get<IRoleAdminService>().GetModulesAsync(_staffRole.Id))!;
+			form.Modules = ["ORD"];
+
+			var saved = await Concurrently.RunAsync(database, 4, (s, _) => s.Get<IRoleAdminService>().SaveModulesAsync(form));
+
+			Assert.Equal(1, saved);
+			Assert.Equal(1, await scope.Db.UserRoleModules.CountAsync(m => m.AdminRoleId == _staffRole.Id));
+		}
+
+		[Fact]
 		public async Task 會員角色不在角色管理裡()
 		{
 			Assert.Null(await RoleFormAsync(RoleNames.Member));
