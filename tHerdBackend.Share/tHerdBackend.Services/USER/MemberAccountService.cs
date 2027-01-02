@@ -91,7 +91,7 @@ namespace tHerdBackend.Services.USER
 				MemberRankId = DefaultRank,
 				CreatedDate = now,
 				ActivationDate = now,
-				ReferralCode = await NewReferralCodeAsync(ct)
+				ReferralCode = await ReferralCodes.NewAsync(_users, ct)
 			};
 		}
 
@@ -123,15 +123,6 @@ namespace tHerdBackend.Services.USER
 			catch (Exception ex) when (SqlErrors.IsDeadlock(ex))
 			{
 				throw new UserFacingException(TryAgain);
-			}
-		}
-
-		private async Task<string> NewReferralCodeAsync(CancellationToken ct)
-		{
-			while (true)
-			{
-				var code = "REF-" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
-				if (!await _users.Users.AnyAsync(u => u.ReferralCode == code, ct)) return code;
 			}
 		}
 

@@ -43,11 +43,9 @@ namespace tHerdBackend.Core.DTOs.USER
 		public int UserNumberId { get; set; }
 
 		[Display(Name = "姓")]
-		[Required(ErrorMessage = Required)]
 		public string? LastName { get; set; }
 
 		[Display(Name = "名")]
-		[Required(ErrorMessage = Required)]
 		public string? FirstName { get; set; }
 
 		[Display(Name = "電子郵件")]
@@ -70,11 +68,9 @@ namespace tHerdBackend.Core.DTOs.USER
 		public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
 			=> Check().Where(x => x.Error != null).Select(x => new ValidationResult(x.Error, new[] { x.Field }));
 
-		/// <summary>必填以外的檢查，每一欄一個結果。性別可以是舊資料原本的值，存檔時才知道，不在這裡檢查</summary>
+		/// <summary>必填以外的檢查，每一欄一個結果。姓名和性別可以是舊資料原本的值，存檔時才知道，不在這裡檢查</summary>
 		protected virtual IEnumerable<(string Field, string? Error)> Check()
 		{
-			yield return (nameof(LastName), UserProfileRules.CheckLastName(LastName));
-			yield return (nameof(FirstName), UserProfileRules.CheckFirstName(FirstName));
 			yield return (nameof(Email), UserProfileRules.CheckEmail(Email));
 			yield return (nameof(PhoneNumber), UserProfileRules.CheckPhone(PhoneNumber));
 			yield return (nameof(BirthDate), UserProfileRules.CheckBirthDate(BirthDate, TaiwanTime.Today));
