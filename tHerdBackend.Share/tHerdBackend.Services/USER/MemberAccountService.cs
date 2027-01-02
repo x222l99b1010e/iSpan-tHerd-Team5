@@ -17,7 +17,6 @@ namespace tHerdBackend.Services.USER
 	/// </summary>
 	public class MemberAccountService
 	{
-		private const string DefaultRank = "MR001";
 		private const string TryAgain = "系統忙碌中，請再試一次";
 
 		private readonly ApplicationDbContext _app;
@@ -88,7 +87,7 @@ namespace tHerdBackend.Services.USER
 				LastName = Cut(lastName),
 				FirstName = Cut(firstName),
 				IsActive = true,
-				MemberRankId = DefaultRank,
+				MemberRankId = ApplicationUser.DefaultRankId,
 				CreatedDate = now,
 				ActivationDate = now,
 				ReferralCode = await ReferralCodes.NewAsync(_users, ct)

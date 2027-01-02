@@ -42,7 +42,7 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account
             public string Email { get; set; }
 
             [Required(ErrorMessage = "請填寫{0}。")]
-            [StringLength(100, ErrorMessage = "{0}最多 {1} 個字元。")]
+            [StringLength(UserProfileRules.MaxPasswordLength, ErrorMessage = "{0}最多 {1} 個字元。")]
             [RegularExpression(UserProfileRules.PasswordPattern, ErrorMessage = UserProfileRules.PasswordHint)]
             [DataType(DataType.Password)]
             [Display(Name = "新密碼")]
