@@ -364,7 +364,6 @@ public partial class tHerdDBContext : DbContext
 
             entity.ToTable("CNT_AnalyteCategory", tb => tb.HasComment("營養素分類主檔（維生素、礦物質、脂肪酸等）"));
 
-            entity.HasIndex(e => e.CategoryName, "IX_CNT_AnalyteCategory_CategoryName");
 
             entity.HasIndex(e => e.CategoryName, "UQ_CNT_AnalyteCategory_CategoryName").IsUnique();
 
@@ -381,7 +380,6 @@ public partial class tHerdDBContext : DbContext
 
             entity.ToTable("CNT_DataType", tb => tb.HasComment("資料類別主檔（樣品基本資料、加工程度等）"));
 
-            entity.HasIndex(e => e.TypeName, "IX_CNT_DataType_TypeName");
 
             entity.HasIndex(e => e.TypeName, "UQ_CNT_DataType_TypeName").IsUnique();
 
@@ -398,7 +396,6 @@ public partial class tHerdDBContext : DbContext
 
             entity.ToTable("CNT_FoodCategory", tb => tb.HasComment("食品分類主檔"));
 
-            entity.HasIndex(e => e.CategoryName, "IX_CNT_FoodCategory_CategoryName");
 
             entity.HasIndex(e => e.CategoryName, "UQ_CNT_FoodCategory_CategoryName").IsUnique();
 
@@ -3704,7 +3701,6 @@ public partial class tHerdDBContext : DbContext
 
             entity.ToTable("SYS_SeoMeta", tb => tb.HasComment("SEO 設定表"));
 
-            entity.HasIndex(e => e.SeoSlug, "IX_SYS_SeoMeta_SeoSlug");
 
             entity.HasIndex(e => new { e.RefTable, e.RefId }, "UQ_SYS_SeoMeta_RefTable_RefId").IsUnique();
 
