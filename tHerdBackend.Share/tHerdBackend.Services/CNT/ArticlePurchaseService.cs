@@ -1,3 +1,5 @@
+using System.Net;
+using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using tHerdBackend.Core.DTOs.CNT;
@@ -32,12 +34,14 @@ namespace tHerdBackend.Services.CNT
 
 		private readonly tHerdDBContext _db;
 		private readonly LinePayClient _linePay;
+		private readonly IEmailSender _email;
 		private readonly ILogger<ArticlePurchaseService> _logger;
 
-		public ArticlePurchaseService(tHerdDBContext db, LinePayClient linePay, ILogger<ArticlePurchaseService> logger)
+		public ArticlePurchaseService(tHerdDBContext db, LinePayClient linePay, IEmailSender email, ILogger<ArticlePurchaseService> logger)
 		{
 			_db = db;
 			_linePay = linePay;
+			_email = email;
 			_logger = logger;
 		}
 
@@ -313,19 +317,53 @@ namespace tHerdBackend.Services.CNT
 			try
 			{
 				await _linePay.RefundAsync(purchase.GatewayTransactionId!, CancellationToken.None);
-				await _db.InTransactionAsync(async () =>
+				var toldInTicket = await _db.InTransactionAsync(async () =>
 				{
 					await SetStatusAsync(purchase.PurchaseId, purchase.GatewayTransactionId!, PurchaseStatus.Refunded);
 					// 之前退不成功時開過工單的話，在上面告訴客戶
-					await _db.ReportRefundedAsync(purchase.UserNumberId, RefundSubject(purchase.PurchaseId), CancellationToken.None);
-					return await _db.SaveChangesAsync(CancellationToken.None);
+					var reported = await _db.ReportRefundedAsync(purchase.UserNumberId, RefundSubject(purchase.PurchaseId), CancellationToken.None);
+					await _db.SaveChangesAsync(CancellationToken.None);
+					return reported;
 				}, CancellationToken.None);
+				// 很快就退成功的沒有工單，寄信告訴會員
+				if (!toldInTicket) await MailRefundedAsync(purchase);
 				return true;
 			}
 			catch (LinePayException ex)
 			{
 				_logger.LogError(ex, "重複付款的退款還沒成功，稍後再試：PurchaseId={PurchaseId}", purchase.PurchaseId);
 				return false;
+			}
+		}
+
+		/// <summary>錢已經退了，這封信寄不出去只記下來，不能讓付款流程變成失敗。不等寄完，寄信最久要半分鐘</summary>
+		private async Task MailRefundedAsync(CntPurchase purchase)
+		{
+			try
+			{
+				var email = await _db.AspNetUsers.Where(u => u.UserNumberId == purchase.UserNumberId).Select(u => u.Email).FirstOrDefaultAsync();
+				if (string.IsNullOrEmpty(email) || UserProfileRules.IsDeletedEmail(email)) return;
+
+				var title = await _db.CntPages.Where(p => p.PageId == purchase.PageId).Select(p => p.Title).FirstOrDefaultAsync();
+				var body = $"<p>您好：</p><p>您購買的文章「{WebUtility.HtmlEncode(title)}」重複付了一次款，多收的 {purchase.UnitPrice.ToMoney()} 已經退回，不需要再做任何事。</p>"
+					+ "<p>有問題請到網站的客服表單留言。</p>";
+				_ = DeliverAsync(email, "重複付款的款項已經退回", body, purchase.PurchaseId);
+			}
+			catch (Exception ex)
+			{
+				_logger.LogError(ex, "沒有寄出退款通知：PurchaseId={PurchaseId}", purchase.PurchaseId);
+			}
+		}
+
+		private async Task DeliverAsync(string email, string subject, string body, int purchaseId)
+		{
+			try
+			{
+				await _email.SendEmailAsync(email, subject, body);
+			}
+			catch (Exception ex)
+			{
+				_logger.LogError(ex, "退款通知寄送失敗：PurchaseId={PurchaseId}", purchaseId);
 			}
 		}
 
