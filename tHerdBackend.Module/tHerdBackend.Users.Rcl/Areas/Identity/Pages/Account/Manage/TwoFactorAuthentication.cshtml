@@ -2,8 +2,8 @@
 @using tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account.Manage
 @model TwoFactorAuthenticationModel
 @{
-    ViewData["Title"] = "雙因素驗證";
-    ViewData["PageTitle"] = "雙因素驗證";
+    ViewData["Title"] = "兩步驟驗證";
+    ViewData["PageTitle"] = "兩步驟驗證";
 }
 
 <partial name="_StatusMessage" for="StatusMessage" />
@@ -32,7 +32,7 @@
             </form>
         }
         <a asp-page="./GenerateRecoveryCodes" class="btn btn-outline-primary">重新產生復原碼</a>
-        <a asp-page="./Disable2fa" class="btn btn-outline-danger">停用雙因素驗證</a>
+        <a asp-page="./Disable2fa" class="btn btn-outline-danger">停用兩步驟驗證</a>
     </div>
 }
 

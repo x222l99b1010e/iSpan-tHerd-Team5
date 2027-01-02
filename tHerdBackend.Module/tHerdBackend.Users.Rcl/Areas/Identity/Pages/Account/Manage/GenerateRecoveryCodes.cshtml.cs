@@ -58,7 +58,7 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account.Manage
 
         private IActionResult NotEnabled()
         {
-            StatusMessage = "錯誤：要先啟用雙因素驗證才能產生復原碼。";
+            StatusMessage = "錯誤：要先啟用兩步驟驗證才能產生復原碼。";
             return RedirectToPage("./TwoFactorAuthentication");
         }
     }

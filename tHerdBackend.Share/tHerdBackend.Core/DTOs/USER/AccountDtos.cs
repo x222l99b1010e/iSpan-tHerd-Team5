@@ -101,7 +101,7 @@ namespace tHerdBackend.Core.DTOs.USER
 		[BindNever]
 		public bool TwoFactorEnabled { get; set; }
 
-		/// <summary>正在看自己的資料，不能在這裡改密碼和關閉雙因素驗證</summary>
+		/// <summary>正在看自己的資料，不能在這裡改密碼和關閉兩步驟驗證</summary>
 		[BindNever]
 		public bool IsMe { get; set; }
 

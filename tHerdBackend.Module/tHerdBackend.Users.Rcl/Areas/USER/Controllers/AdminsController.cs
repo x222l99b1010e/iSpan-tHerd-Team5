@@ -84,7 +84,7 @@ namespace tHerdBackend.USER.Rcl.Areas.USER.Controllers
 		public async Task<IActionResult> ResetTwoFactor(string id, CancellationToken ct)
 		{
 			await _staff.ResetTwoFactorAsync(id, ct);
-			return this.Saved("雙因素驗證已關閉，請員工登入後重新設定");
+			return this.Saved("兩步驟驗證已關閉，請員工登入後重新設定");
 		}
 	}
 }

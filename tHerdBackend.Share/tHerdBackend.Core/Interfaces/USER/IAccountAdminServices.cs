@@ -23,7 +23,7 @@ namespace tHerdBackend.Core.Interfaces.USER
 		Task ChangeRoleAsync(string? id, string? roleId, CancellationToken ct = default);
 		Task ChangePasswordAsync(string? id, string password, CancellationToken ct = default);
 
-		/// <summary>手機遺失又沒有復原碼的員工登不進來時，關掉雙因素驗證，登入後再自己重新設定</summary>
+		/// <summary>手機遺失又沒有復原碼的員工登不進來時，關掉兩步驟驗證，登入後再自己重新設定</summary>
 		Task ResetTwoFactorAsync(string? id, CancellationToken ct = default);
 	}
 

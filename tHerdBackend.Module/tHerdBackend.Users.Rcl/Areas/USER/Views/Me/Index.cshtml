@@ -43,7 +43,7 @@
 
         <hr class="my-4" />
 
-        <h6>雙因素驗證</h6>
+        <h6>兩步驟驗證</h6>
         <p>
             目前狀態：
             <span class="badge @(Model.TwoFactorEnabled ? "bg-success" : "bg-secondary")">@(Model.TwoFactorEnabled ? "已啟用" : "未啟用")</span>
@@ -51,11 +51,11 @@
         </p>
         @if (Model.TwoFactorEnabled)
         {
-            <a class="btn btn-outline-secondary" asp-area="Identity" asp-page="/Account/Manage/TwoFactorAuthentication">管理雙因素驗證</a>
+            <a class="btn btn-outline-secondary" asp-area="Identity" asp-page="/Account/Manage/TwoFactorAuthentication">管理兩步驟驗證</a>
         }
         else
         {
-            <a class="btn btn-primary" asp-area="Identity" asp-page="/Account/Manage/EnableAuthenticator">啟用雙因素驗證</a>
+            <a class="btn btn-primary" asp-area="Identity" asp-page="/Account/Manage/EnableAuthenticator">啟用兩步驟驗證</a>
         }
     </div>
 </div>

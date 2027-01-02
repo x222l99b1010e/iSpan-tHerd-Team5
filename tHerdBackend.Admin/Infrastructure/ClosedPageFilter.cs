@@ -45,7 +45,7 @@ namespace tHerdBackend.Admin.Infrastructure
 			("/Account/Manage/ExternalLogins", "/USER/Me/Index"),
 			("/Account/Manage/PersonalData", "/USER/Me/Index"),
 			("/Account/Manage/DownloadPersonalData", "/USER/Me/Index"),
-			// 套件版不用輸入密碼就能停用雙因素驗證，換驗證器在設定頁做
+			// 套件版不用輸入密碼就能停用兩步驟驗證，換驗證器在設定頁做
 			("/Account/Manage/ResetAuthenticator", "/Identity/Account/Manage/EnableAuthenticator"),
 			// 自行刪除帳號沒有任何保護（唯一的超級管理員也能刪掉自己）
 			("/Account/Manage/DeletePersonalData", "/USER/Me/Index"),

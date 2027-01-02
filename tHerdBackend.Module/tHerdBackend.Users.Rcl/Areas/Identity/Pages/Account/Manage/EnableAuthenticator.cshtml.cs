@@ -104,7 +104,7 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account.Manage
             return RedirectToPage("./ShowRecoveryCodes");
         }
 
-        /// <summary>改雙因素驗證會讓所有登入失效：前台的一起撤銷，這次的登入換成新的</summary>
+        /// <summary>改兩步驟驗證會讓所有登入失效：前台的一起撤銷，這次的登入換成新的</summary>
         private async Task KeepSignedInAsync(ApplicationUser user, string reason)
         {
             await _refreshTokens.RevokeAllForUserAsync(user.Id, reason);

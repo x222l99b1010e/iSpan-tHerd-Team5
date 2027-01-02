@@ -52,7 +52,7 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account.Manage
 
             if (!await _userManager.GetTwoFactorEnabledAsync(user))
             {
-                StatusMessage = "錯誤：雙因素驗證目前沒有啟用。";
+                StatusMessage = "錯誤：兩步驟驗證目前沒有啟用。";
                 return RedirectToPage("./TwoFactorAuthentication");
             }
 
@@ -68,7 +68,7 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account.Manage
             }
 
             if (!ModelState.IsValid) return Page();
-            // 離開座位沒鎖螢幕時，不能讓別人直接關掉雙因素驗證；輸錯會計入帳號鎖定
+            // 離開座位沒鎖螢幕時，不能讓別人直接關掉兩步驟驗證；輸錯會計入帳號鎖定
             if (!(await _signInManager.CheckPasswordSignInAsync(user, Password, lockoutOnFailure: true)).Succeeded)
             {
                 ModelState.AddModelError(nameof(Password), "密碼不正確，或帳號因連續輸錯而暫時鎖定。");
@@ -78,7 +78,7 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account.Manage
             var disable2faResult = await _userManager.SetTwoFactorEnabledAsync(user, false);
             if (!disable2faResult.Succeeded)
             {
-                StatusMessage = "錯誤：停用雙因素驗證失敗，請稍後再試。";
+                StatusMessage = "錯誤：停用兩步驟驗證失敗，請稍後再試。";
                 return RedirectToPage("./TwoFactorAuthentication");
             }
 
@@ -86,8 +86,8 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account.Manage
             await _refreshTokens.RevokeAllForUserAsync(user.Id, "two-factor disabled");
             // 停用會讓目前的登入失效，換發新的，本人不用重新登入
             await _signInManager.RefreshSignInAsync(user);
-            _logger.LogInformation("員工 {UserNumberId} 停用雙因素驗證", user.UserNumberId);
-            StatusMessage = "已停用雙因素驗證；要再啟用請重新設定驗證器。";
+            _logger.LogInformation("員工 {UserNumberId} 停用兩步驟驗證", user.UserNumberId);
+            StatusMessage = "已停用兩步驟驗證；要再啟用請重新設定驗證器。";
             return RedirectToPage("./TwoFactorAuthentication");
         }
     }

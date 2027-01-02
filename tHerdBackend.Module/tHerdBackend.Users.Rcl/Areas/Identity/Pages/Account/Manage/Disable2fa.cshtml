@@ -2,8 +2,8 @@
 @using tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account.Manage
 @model Disable2faModel
 @{
-    ViewData["Title"] = "停用雙因素驗證";
-    ViewData["PageTitle"] = "停用雙因素驗證";
+    ViewData["Title"] = "停用兩步驟驗證";
+    ViewData["PageTitle"] = "停用兩步驟驗證";
 }
 
 <partial name="_StatusMessage" for="StatusMessage" />
@@ -17,6 +17,6 @@
         <input asp-for="Password" class="form-control" autocomplete="current-password" />
         <span asp-validation-for="Password" class="text-danger small"></span>
     </div>
-    <button class="btn btn-danger" type="submit">停用雙因素驗證</button>
+    <button class="btn btn-danger" type="submit">停用兩步驟驗證</button>
     <a asp-page="./TwoFactorAuthentication" class="btn btn-outline-secondary">返回</a>
 </form>
