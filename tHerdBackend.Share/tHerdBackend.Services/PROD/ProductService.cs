@@ -1,8 +1,11 @@
+using Microsoft.EntityFrameworkCore;
 using tHerdBackend.Core.DTOs.Common;
 using tHerdBackend.Core.DTOs.PROD;
 using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Interfaces.PROD;
 using tHerdBackend.Core.Interfaces.Products;
+using tHerdBackend.Infra.Models;
+using tHerdBackend.Services.Common.SYS;
 
 namespace tHerdBackend.Services.PROD
 {
@@ -15,8 +18,9 @@ namespace tHerdBackend.Services.PROD
 
 		private readonly IProdProductRepository _listRepo;
 		private readonly IProductEditRepository _editRepo;
+		private readonly tHerdDBContext _db;
 
-		public ProductService(IProdProductRepository listRepo, IProductEditRepository editRepo)
+		public ProductService(IProdProductRepository listRepo, IProductEditRepository editRepo, tHerdDBContext db)
 		{
 			_listRepo = listRepo;
 			_editRepo = editRepo;
@@ -48,6 +52,8 @@ namespace tHerdBackend.Services.PROD
 					errors.Add(Sku(i, nameof(ProductEditSkuDto.Barcode), $"條碼「{barcode}」重複"));
 			}
 
+			await CheckImagesAsync(form, errors, ct);
+
 			if (errors.Count > 0) return errors;
 
 			try
@@ -59,6 +65,18 @@ namespace tHerdBackend.Services.PROD
 				errors.Add(new(string.Empty, ex.Message));
 			}
 			return errors;
+		}
+
+		// 只檢查這次新加的圖片；原本就掛在商品上的不擋，改價格、庫存時不用先換圖
+		private async Task CheckImagesAsync(ProductEditDto form, List<FieldError> errors, CancellationToken ct)
+		{
+			if (form.ImageIds.Count == 0 || form.ImageIds.Count > MaxImages) return;
+
+			var kept = await _db.ProdProductImages.Where(i => i.ProductId == form.ProductId && i.ImgId != null).Select(i => i.ImgId!.Value).ToListAsync(ct);
+			var added = form.ImageIds.Except(kept).ToList();
+			var showable = await _db.SysAssetFiles.Where(f => added.Contains(f.FileId)).ShowableImages().Select(f => f.FileId).ToListAsync(ct);
+			if (added.Except(showable).Any())
+				errors.Add(new(nameof(form.ImageIds), AssetImages.NotImage));
 		}
 
 		private static List<FieldError> Check(ProductEditDto form)
@@ -103,7 +121,7 @@ namespace tHerdBackend.Services.PROD
 					errors.Add(Sku(i, nameof(sku.SalePrice), "優惠價不可高於單價"));
 				if (sku.ReorderPoint < sku.SafetyStockQty)
 					errors.Add(Sku(i, nameof(sku.ReorderPoint), "再訂購點不可低於安全庫存量"));
-				if (sku.MaxStockQty < sku.ReorderPoint)
+				if (sku.MaxStockQty != 0 && sku.MaxStockQty < sku.ReorderPoint)
 					errors.Add(Sku(i, nameof(sku.MaxStockQty), "最大庫存量不可低於再訂購點"));
 				if (sku.EndDate < sku.StartDate)
 					errors.Add(Sku(i, nameof(sku.EndDate), "下架日期不可早於上架日期"));

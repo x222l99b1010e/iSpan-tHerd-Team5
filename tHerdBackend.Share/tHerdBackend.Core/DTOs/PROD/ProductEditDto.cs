@@ -149,7 +149,7 @@ namespace tHerdBackend.Core.DTOs.PROD
 
 		[Display(Name = "最大庫存量")]
 		[Required(ErrorMessage = "請填寫{0}")]
-		[Range(1, int.MaxValue, ErrorMessage = "{0}需大於 0")]
+		[Range(0, int.MaxValue, ErrorMessage = "{0}不可小於 0")]
 		public int? MaxStockQty { get; set; }
 
 		[Display(Name = "有效天數")]
