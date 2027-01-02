@@ -163,6 +163,26 @@ namespace tHerdBackend.Tests.USER
 		}
 
 		[Fact]
+		public async Task 換了電子郵件就解除綁定過的Google登入()
+		{
+			var admin = await StaffAsync(RoleNames.SuperAdmin);
+			var (moved, same) = (await StaffAsync(_staffRole.Name), await StaffAsync(_staffRole.Name));
+			foreach (var user in new[] { moved, same })
+			{
+				await using var scope = database.NewScope();
+				var users = scope.Get<UserManager<ApplicationUser>>();
+				Assert.True((await users.AddLoginAsync((await users.FindByIdAsync(user.Id))!, new UserLoginInfo("Google", user.Id, "Google"))).Succeeded);
+			}
+
+			await AsAsync(admin, s => s.UpdateFieldAsync(moved.Id, nameof(AccountProfileDto.Email), $"new{Guid.NewGuid():N}@example.com"));
+			await AsAsync(admin, s => s.UpdateFieldAsync(same.Id, nameof(AccountProfileDto.LastName), "新姓"));
+
+			await using var check = database.NewScope();
+			Assert.Null(await check.Get<UserManager<ApplicationUser>>().FindByLoginAsync("Google", moved.Id));
+			Assert.NotNull(await check.Get<UserManager<ApplicationUser>>().FindByLoginAsync("Google", same.Id));
+		}
+
+		[Fact]
 		public async Task 會員角色不在角色管理裡()
 		{
 			Assert.Null(await RoleFormAsync(RoleNames.Member));

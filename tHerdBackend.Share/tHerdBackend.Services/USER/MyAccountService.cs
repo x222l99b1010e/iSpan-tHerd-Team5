@@ -4,6 +4,7 @@ using tHerdBackend.Core.Abstractions;
 using tHerdBackend.Core.DTOs.USER;
 using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Interfaces.USER;
+using tHerdBackend.Infra.DBSetting;
 using tHerdBackend.Infra.Models;
 
 namespace tHerdBackend.Services.USER
@@ -11,16 +12,18 @@ namespace tHerdBackend.Services.USER
 	public class MyAccountService : IMyAccountService
 	{
 		private readonly tHerdDBContext _db;
+		private readonly ApplicationDbContext _app;
 		private readonly UserManager<ApplicationUser> _users;
 		private readonly SignInManager<ApplicationUser> _signIn;
 		private readonly AccountEditor _editor;
 		private readonly OwnPassword _password;
 		private readonly ICurrentUser _me;
 
-		public MyAccountService(tHerdDBContext db, UserManager<ApplicationUser> users, SignInManager<ApplicationUser> signIn,
+		public MyAccountService(tHerdDBContext db, ApplicationDbContext app, UserManager<ApplicationUser> users, SignInManager<ApplicationUser> signIn,
 			AccountEditor editor, OwnPassword password, ICurrentUser me)
 		{
 			_db = db;
+			_app = app;
 			_users = users;
 			_signIn = signIn;
 			_editor = editor;
@@ -50,9 +53,13 @@ namespace tHerdBackend.Services.USER
 					throw new UserFacingException("目前密碼不正確，或帳號因連續輸錯而暫時鎖定", nameof(form.CurrentPassword));
 			}
 
-			var emailChanged = AccountEditor.Apply(user, form);
-			await _editor.SaveAsync(user, "修改自己的資料");
-			if (emailChanged) await _editor.SignOutAsync(user, "email changed");
+			await _app.InTransactionAsync(async () =>
+			{
+				var emailChanged = AccountEditor.Apply(user, form);
+				await _editor.SaveAsync(user, "修改自己的資料");
+				if (emailChanged) await _editor.ChangeLoginAsync(user, "email changed");
+				return true;
+			});
 
 			// 換發這次的登入：右上角的姓名跟著更新，也不會被上面的登出影響
 			await _signIn.RefreshSignInAsync(user);

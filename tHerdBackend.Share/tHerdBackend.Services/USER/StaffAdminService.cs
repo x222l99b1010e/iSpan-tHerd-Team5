@@ -97,7 +97,8 @@ namespace tHerdBackend.Services.USER
 				var deactivated = AccountEditor.ApplyActive(user, form.IsActive);
 				await _editor.SaveAsync(user, deactivated ? "修改詳細資料並停用" : "修改詳細資料");
 				await ReplaceRoleAsync(user, role);
-				if (emailChanged || deactivated) await _editor.SignOutAsync(user, "staff updated");
+				if (emailChanged) await _editor.ChangeLoginAsync(user, "staff updated");
+				else if (deactivated) await _editor.SignOutAsync(user, "staff updated");
 			}, ct);
 
 		public Task UpdateFieldAsync(string? id, string? field, string? value, CancellationToken ct = default)
@@ -106,7 +107,7 @@ namespace tHerdBackend.Services.USER
 				var user = await FindAsync(id);
 				var emailChanged = AccountEditor.ApplyField(user, field, value);
 				await _editor.SaveAsync(user, $"修改 {field}");
-				if (emailChanged) await _editor.SignOutAsync(user, "staff updated");
+				if (emailChanged) await _editor.ChangeLoginAsync(user, "staff updated");
 			}, ct);
 
 		public Task SetActiveAsync(string? id, bool isActive, CancellationToken ct = default)
