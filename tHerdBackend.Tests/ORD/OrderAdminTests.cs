@@ -304,6 +304,26 @@ namespace tHerdBackend.Tests.ORD
 			Assert.Equal("success", await check.Db.OrdPayments.Where(p => p.MerchantTradeNo == retry).Select(p => p.Status).SingleAsync());
 		}
 
+		[Fact]
+		public async Task 連續取消同一個批號的訂單時不會蓋掉剛賣出的數量()
+		{
+			var sku = await _data.StockedSkuAsync(qty: 10);
+			var overdue = new List<OrdOrder>();
+			for (var i = 0; i < 2; i++)
+				overdue.Add(await _data.OrderAsync(await _data.MemberAsync(), (sku.SkuId, 2), change: o => (o.PaymentStatus, o.CreatedDate) = (PaymentStatuses.Pending, TaiwanTime.Now.AddDays(-4))));
+			var buyer = await _data.MemberAsync();
+
+			// 第一張取消之後、問第二張有沒有付款的時候，有人買走一件
+			await CancelOverdueAsync(tradeNo =>
+			{
+				if (tradeNo == overdue[1].OrderNo) Task.Run(() => _data.OrderAsync(buyer, (sku.SkuId, 1))).GetAwaiter().GetResult();
+				return overdue.Find(o => o.OrderNo == tradeNo) is { } order ? FakeEcpay.Answer(order, tradeNo, FakeEcpay.Unpaid) : null;
+			});
+
+			var stock = await _data.StockOfAsync(sku.SkuId);
+			Assert.Equal((9, 9), (stock.Total, stock.Batches.Values.Sum()));
+		}
+
 		[Theory]
 		[InlineData(4, false)]
 		[InlineData(8, true)]
