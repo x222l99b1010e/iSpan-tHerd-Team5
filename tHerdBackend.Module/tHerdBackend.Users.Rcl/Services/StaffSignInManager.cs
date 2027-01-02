@@ -54,7 +54,7 @@ namespace tHerdBackend.USER.Rcl.Services
 		private async Task<SignInResult> RedeemRecoveryCodeAsync(ApplicationUser user, string recoveryCode)
 		{
 			if (await PreSignInCheck(user) is { } refused) return refused;
-			var result = await base.TwoFactorRecoveryCodeSignInAsync(recoveryCode);
+			var result = await base.TwoFactorRecoveryCodeSignInAsync(TwoFactorService.AsRecoveryCode(recoveryCode));
 			if (result.Succeeded) return result;
 
 			AccountEditor.Ensure(await UserManager.AccessFailedAsync(user));
