@@ -69,6 +69,8 @@ namespace tHerdBackend.Services.ORD
 			if (to == ShippingStatuses.Returned) return now.IsBeforeShipment ? "還沒出貨，不會有退回的商品" : null;
 			if (now.IsBeforeShipment)
 			{
+				if (OrderState.Is(now.Payment, PaymentStatuses.Refunding) || OrderState.Is(now.Payment, PaymentStatuses.Refunded))
+					return "款項退款中或已經退款，不能出貨";
 				if (!now.IsPaid) return "還沒付款，不能出貨";
 				return to == ShippingStatuses.Shipped ? null : "要先改成已出貨，才會產生出貨單號";
 			}
