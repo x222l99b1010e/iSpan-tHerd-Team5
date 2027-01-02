@@ -331,7 +331,8 @@ namespace tHerdBackend.Services.CNT
 			foreach (var row in filled)
 			{
 				var unit = (string.IsNullOrEmpty(row.Unit) ? row.Analyte.DefaultUnit : row.Unit) ?? "";
-				var highest = others.FirstOrDefault(o => o.AnalyteId == row.AnalyteId && string.Equals(o.Unit ?? "", unit, StringComparison.OrdinalIgnoreCase))?.Highest;
+				// 別的食材可能用別的重量單位（預設單位改過），換算成這一筆的單位再比
+				var highest = others.Where(o => o.AnalyteId == row.AnalyteId).Max(o => NutrientUnits.Convert(o.Highest, o.Unit, unit));
 				var overLimit = LimitsPer100g.TryGetValue(unit, out var limit) && row.ValuePer100g > limit;
 				if (!overLimit && !(row.ValuePer100g > highest)) continue;
 
