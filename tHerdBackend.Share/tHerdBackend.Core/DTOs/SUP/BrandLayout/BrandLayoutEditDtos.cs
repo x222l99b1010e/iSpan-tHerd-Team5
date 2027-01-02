@@ -90,6 +90,10 @@ namespace tHerdBackend.Core.DTOs.SUP.BrandLayout
 
 		public int? FileId { get; set; }
 		public string? FileUrl { get; set; }
+
+		/// <summary>橫幅圖片停用或刪除，前台不顯示；只用來在編輯頁提醒</summary>
+		public bool IsHidden { get; set; }
+
 		public string? LinkUrl { get; set; }
 	}
 }

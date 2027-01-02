@@ -32,7 +32,15 @@
 
     // ---------- 橫幅 ----------
     function renderBanner() {
-        if (banner) bannerBox.replaceChildren(tHerd.images.thumb(banner));
+        if (banner) {
+            bannerBox.replaceChildren(tHerd.images.thumb(banner));
+            if (banner.isHidden) {
+                const note = document.createElement('div');
+                note.className = 'form-text text-danger';
+                note.textContent = '這張圖片已停用，前台不顯示橫幅。請到圖片管理啟用，或換一張。';
+                bannerBox.append(note);
+            }
+        }
         else {
             const empty = document.createElement('div');
             empty.className = 'image-empty';
