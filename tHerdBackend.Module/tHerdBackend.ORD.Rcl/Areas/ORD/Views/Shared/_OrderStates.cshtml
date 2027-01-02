@@ -1,0 +1,5 @@
+@model OrderDetailsDto
+@* 訂單的三種狀態，訂單明細與退換貨審核共用 *@
+<span class="badge badge-tag">付款：@Model.PaymentText</span>
+<span class="badge badge-tag">配送：@Model.ShippingText</span>
+<span class="badge badge-tag">訂單：@Model.OrderText</span>

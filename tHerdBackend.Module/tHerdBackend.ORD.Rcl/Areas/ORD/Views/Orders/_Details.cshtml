@@ -3,9 +3,7 @@
     <dl class="info-list">
         <dt>狀態</dt>
         <dd>
-            <span class="badge badge-tag">付款：@Model.PaymentText</span>
-            <span class="badge badge-tag">配送：@Model.ShippingText</span>
-            <span class="badge badge-tag">訂單：@Model.OrderText</span>
+            <partial name="_OrderStates" model="Model" />
         </dd>
         <dt>會員</dt>
         <dd>@(Model.MemberName ?? "－")</dd>

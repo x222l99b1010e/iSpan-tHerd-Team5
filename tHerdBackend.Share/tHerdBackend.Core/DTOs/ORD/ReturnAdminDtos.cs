@@ -59,6 +59,9 @@ namespace tHerdBackend.Core.DTOs.ORD
 		/// <summary>補寄中的申請，核准時從哪些批號扣掉庫存</summary>
 		public List<ReturnReshipRowDto> Reshipped { get; set; } = new();
 
+		/// <summary>訂單現在的狀態不能核准的原因，只能駁回；可以核准時是 null</summary>
+		public string? WhyNotApprove { get; set; }
+
 		public bool CanReview => Status is ReturnStatuses.Pending or ReturnStatuses.Review;
 		public bool CanComplete => Status is ReturnStatuses.Refunding or ReturnStatuses.Reshipping;
 	}
