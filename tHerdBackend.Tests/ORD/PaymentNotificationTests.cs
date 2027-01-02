@@ -146,6 +146,22 @@ namespace tHerdBackend.Tests.ORD
 			Assert.Equal(receipts, Assert.Single(await orders.GetDetailsAsync([order.OrderId])).Receipts.Count);
 		}
 
+		[Theory]
+		[InlineData(PaymentStatuses.Refunding, OrderStatuses.Pending)]
+		[InlineData(PaymentStatuses.Refunded, OrderStatuses.Pending)]
+		[InlineData(PaymentStatuses.Paid, OrderStatuses.Cancelled)]
+		[InlineData(PaymentStatuses.Refunded, OrderStatuses.Cancelled)]
+		public async Task 人工改成已付款又退款或取消後才收到通知時不會再退一次(string payment, string status)
+		{
+			var order = await OrderAsync(o => (o.PaymentStatus, o.OrderStatusId) = (payment, status));
+
+			Assert.Equal(Received, await NotifyAsync(order));
+
+			Assert.Equal(payment, await PaymentStatusOfAsync(order));
+			Assert.Contains("付款狀態不變", Assert.Single(await _data.PaymentHistoryAsync(order.OrderId)).Reason);
+			Assert.Equal(0, await TicketCountAsync(order));
+		}
+
 		[Fact]
 		public async Task 同一張訂單付了兩次會開退款工單()
 		{
