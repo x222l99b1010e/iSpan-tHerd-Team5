@@ -23,8 +23,13 @@ namespace tHerdBackend.Admin.Infrastructure.Auth
 		};
 
 		private readonly ModuleAccessService _access;
+		private readonly StaffMenu _menu;
 
-		public ModuleAccessFilter(ModuleAccessService access) => _access = access;
+		public ModuleAccessFilter(ModuleAccessService access, StaffMenu menu)
+		{
+			_access = access;
+			_menu = menu;
+		}
 
 		public async Task OnAuthorizationAsync(AuthorizationFilterContext context)
 		{
@@ -54,10 +59,10 @@ namespace tHerdBackend.Admin.Infrastructure.Auth
 
 			var isPageRequest = http.Request.IsPage();
 
-			// 網站根網址原本落在 CS 儀表板：沒有客服權限的員工改導到自己有權限的第一個頁面
+			// 網站根網址原本落在 CS 儀表板：沒有客服權限的員工改導到自己打得開的第一個頁面
 			if (isPageRequest && http.Request.Path == "/" && modules.Count > 0)
 			{
-				var landing = await _access.GetLandingUrlAsync(modules);
+				var landing = await _menu.GetFirstUrlAsync(http.User);
 				if (landing != null)
 				{
 					context.Result = new LocalRedirectResult(landing);

@@ -19,6 +19,7 @@ using tHerdBackend.Infra.Models;
 using tHerdBackend.Services.Common;
 using tHerdBackend.Services.USER;
 using tHerdBackend.UIKit.Rcl;
+using tHerdBackend.UIKit.Rcl.Infrastructure;
 using tHerdBackend.USER.Rcl.Services;
 
 namespace tHerdBackend.Admin
@@ -102,6 +103,7 @@ namespace tHerdBackend.Admin
 			builder.Services.AddHttpContextAccessor();
 			builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 			builder.Services.AddUserAdmin();
+			builder.Services.AddScoped<StaffMenu>();
 			builder.Services.AddScoped<PasswordResetLink>();
 			builder.Services.AddKeyStorage(builder.Configuration, "tHerdBackend.Admin", "AdminKeys");
 
