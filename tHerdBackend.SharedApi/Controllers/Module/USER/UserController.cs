@@ -44,20 +44,18 @@ namespace tHerdBackend.SharedApi.Controllers.Module.USER
 		public async Task<ApiResponse<UserDetailDto>> GetMyDetail(CancellationToken ct)
 			=> ApiResponse<UserDetailDto>.Ok(await _current.GetRequiredUserDetailAsync(ct));
 
+		/// <summary>回傳新的版本，同一頁再存一次時要送回來</summary>
 		[HttpPut("me")]
-		public async Task<ApiResponse<object>> UpdateMe([FromBody] MemberProfileDto form)
-		{
-			await _profiles.SaveAsync(await _current.GetRequiredUserAsync(), form);
-			return ApiResponse<object>.Ok(null!, "個人資料已更新");
-		}
+		public async Task<ApiResponse<string>> UpdateMe([FromBody] MemberProfileDto form)
+			=> ApiResponse<string>.Ok(await _profiles.SaveAsync(await _current.GetRequiredUserAsync(), form), "個人資料已更新");
 
 		/// <summary>改完密碼其他裝置都要重新登入，這個瀏覽器換上回傳的新憑證</summary>
 		[HttpPost("change-password")]
 		[EnableRateLimiting(RateLimits.SignIn)]
-		public async Task<ApiResponse<SignInDto>> ChangePassword([FromBody] ChangePasswordDto form)
+		public async Task<ApiResponse<SignInDto>> ChangePassword([FromServices] OwnPassword password, [FromBody] ChangePasswordDto form)
 		{
 			var user = await _current.GetRequiredUserAsync();
-			await _profiles.ChangePasswordAsync(user, form.OldPassword, form.NewPassword);
+			await password.ChangeAsync(user, form.OldPassword, form.NewPassword);
 			return ApiResponse<SignInDto>.Ok(await _session.RestartAsync(user, "password changed"), "密碼已變更，其他裝置需要重新登入");
 		}
 

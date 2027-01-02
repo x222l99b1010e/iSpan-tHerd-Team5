@@ -9,6 +9,9 @@ namespace tHerdBackend.Core.DTOs.PROD
 		public int BrandId { get; set; }
 		public string BrandName { get; set; } = "";
 
+		/// <summary>停用的品牌沒有品牌頁，畫面只顯示名稱，不給連結</summary>
+		public bool IsBrandActive { get; set; }
+
 		/// <summary>標籤代碼，畫面用它決定顏色</summary>
 		public string? Badge { get; set; }
 		public string? BadgeName { get; set; }

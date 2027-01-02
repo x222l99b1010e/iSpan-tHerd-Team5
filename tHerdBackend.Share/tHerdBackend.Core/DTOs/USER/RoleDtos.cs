@@ -37,6 +37,9 @@ namespace tHerdBackend.Core.DTOs.USER
 	public class RoleModulesDto
 	{
 		public string? RoleId { get; set; }
+
+		/// <summary>打開視窗時勾選的內容，存檔時已經被別人改過就不覆蓋</summary>
+		public string? Version { get; set; }
 		public List<string> Modules { get; set; } = new();
 
 		[BindNever]

@@ -89,7 +89,7 @@ usePageTitle(() => product.value?.productName)
 const breadcrumbs = computed(() => [
   { name: '首頁', path: '/' },
   { name: '品牌 A-Z', path: '/brands' },
-  { name: product.value.brandName, path: toBrandSlug(product.value.brandName, product.value.brandId) },
+  { name: product.value.brandName, path: product.value.isBrandActive ? toBrandSlug(product.value.brandName, product.value.brandId) : null },
   { name: product.value.productName },
 ])
 

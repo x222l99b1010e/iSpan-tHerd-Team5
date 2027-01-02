@@ -2,14 +2,19 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Abstractions;
+using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.AspNetCore.Routing;
+using System.Reflection;
 using tHerdBackend.Admin.Infrastructure.Auth;
 using tHerdBackend.Core.Abstractions.Security;
-using tHerdBackend.Core.DTOs.USER;
-using tHerdBackend.Core.Interfaces.USER;
+using tHerdBackend.Core.DTOs.SYS;
+using tHerdBackend.Core.Interfaces.SYS;
 using tHerdBackend.Services.USER;
 using tHerdBackend.Tests.Support;
+using tHerdBackend.UIKit.Rcl.Infrastructure;
+using tHerdBackend.USER.Rcl.Areas.USER.Controllers;
 
 namespace tHerdBackend.Tests.USER
 {
@@ -17,6 +22,8 @@ namespace tHerdBackend.Tests.USER
 	[Collection(DatabaseCollection.Name)]
 	public class ModuleAccessFilterTests(TestDatabase database)
 	{
+		private readonly TestData _data = new(database);
+
 		[Fact]
 		public async Task 只能進角色有勾選的模組()
 		{
@@ -85,16 +92,29 @@ namespace tHerdBackend.Tests.USER
 			Assert.Null(await OpenAsync("ORD", "Orders", "Index", role));
 
 			await using (var scope = database.NewScope())
-			{
-				var id = scope.Db.AspNetRoles.Single(r => r.Name == role).Id;
-				await scope.Get<IRoleAdminService>().SaveModulesAsync(new RoleModulesDto { RoleId = id, Modules = ["CS"] });
-			}
+				await _data.SetModulesAsync(scope.Db.AspNetRoles.Single(r => r.Name == role).Id, "CS");
 
 			Assert.IsType<ForbidResult>(await OpenAsync("ORD", "Orders", "Index", role));
 			Assert.Null(await OpenAsync("CS", "Tickets", "Index", role));
 		}
 
-		private Task<string> RoleAsync(params string[] modules) => new TestData(database).RoleAsync(modules);
+		[Fact]
+		public async Task 沒有客服權限時首頁導到選單上第一個打得開的頁面()
+		{
+			var role = await RoleAsync("USER");
+
+			var landing = Assert.IsType<LocalRedirectResult>(await OpenAsync("CS", "Dashboard", "Index", HomePage, role));
+			Assert.Equal("/USER/Members/Index", landing.Url);
+			Assert.IsType<ForbidResult>(await OpenAsync("CS", "Dashboard", "Index", HomePage, await RoleAsync("MKT")));
+
+			static void HomePage(HttpContext http)
+			{
+				http.Request.Headers.Accept = "text/html";
+				http.Request.Path = "/";
+			}
+		}
+
+		private Task<string> RoleAsync(params string[] modules) => _data.RoleAsync(modules);
 
 		private Task<IActionResult?> OpenAsync(string area, string controller, string action, params string[] roles)
 			=> OpenAsync(area, controller, action, http => http.Request.Headers.Accept = "text/html", roles);
@@ -110,8 +130,28 @@ namespace tHerdBackend.Tests.USER
 			var context = new AuthorizationFilterContext(new ActionContext(http, route, new ActionDescriptor { EndpointMetadata = [] }), []);
 
 			await using var scope = database.NewScope();
-			await new ModuleAccessFilter(scope.Get<ModuleAccessService>()).OnAuthorizationAsync(context);
+			var access = scope.Get<ModuleAccessService>();
+			await new ModuleAccessFilter(access, new StaffMenu(new Menu(), access, new Menu())).OnAuthorizationAsync(context);
 			return context.Result;
+		}
+
+		/// <summary>「會員 / 權限」的選單，順序和正式資料一樣：前兩頁只有超級管理員能進</summary>
+		private sealed class Menu : ISysProgramConfigRepository, IActionDescriptorCollectionProvider
+		{
+			private static readonly Type[] Pages = [typeof(UserPermissionsController), typeof(AdminsController), typeof(MembersController)];
+
+			public Task<IReadOnlyList<MenuModuleDto>> GetSidebarAsync() => Task.FromResult<IReadOnlyList<MenuModuleDto>>(
+				[new() { ModuleId = "USER", Items = [.. Pages.Select((page, i) => new MenuItemDto { Area = "USER", Controller = NameOf(page), ActionName = "Index", OrderSeq = i })] }]);
+
+			public ActionDescriptorCollection ActionDescriptors => new(
+				[.. Pages.Select(page => new ControllerActionDescriptor
+				{
+					ControllerName = NameOf(page),
+					ControllerTypeInfo = page.GetTypeInfo(),
+					RouteValues = new Dictionary<string, string?> { ["area"] = "USER" }
+				})], 1);
+
+			private static string NameOf(Type page) => page.Name.Replace("Controller", "");
 		}
 	}
 }

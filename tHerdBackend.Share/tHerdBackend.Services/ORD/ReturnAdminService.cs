@@ -102,6 +102,9 @@ namespace tHerdBackend.Services.ORD
 				{
 					Row = r,
 					r.AttachmentUrl.FileUrl,
+					r.Order.PaymentStatus,
+					r.Order.ShippingStatusId,
+					r.Order.OrderStatusId,
 					ReviewerName = _db.AspNetUsers.Where(u => u.UserNumberId == r.Reviewer).Select(u => u.LastName + u.FirstName).FirstOrDefault(),
 					Items = r.OrdReturnItems.OrderBy(i => i.RmaItemId).Select(i => new
 					{
@@ -147,6 +150,7 @@ namespace tHerdBackend.Services.ORD
 					ReturnStatuses.Reshipping => ReturnCodes.Reship,
 					_ => request.Items.Any(i => i.RefundQty > 0) ? ReturnCodes.Refund : request.Items.Any(i => i.ReshipQty > 0) ? ReturnCodes.Reship : null
 				},
+				WhyNotApprove = ReturnPolicy.WhyNotApprove(new OrderState(request.PaymentStatus, request.ShippingStatusId, request.OrderStatusId)),
 				Order = order,
 				Items = request.Items.ConvertAll(i => new ReturnItemRowDto
 				{
@@ -304,6 +308,11 @@ namespace tHerdBackend.Services.ORD
 
 		private async Task<(string Message, List<FieldError> Errors)> ApproveAsync(OrdReturnRequest request, ReturnReviewDto form, int userId, DateTime now, CancellationToken ct)
 		{
+			// 和訂單改狀態互相等待，才不會一邊核准退款、一邊改成已退款
+			var order = await _db.OrdOrders.FromSql($"SELECT * FROM ORD_Order WITH (UPDLOCK) WHERE OrderId = {request.OrderId}").AsNoTracking().FirstAsync(ct);
+			var state = new OrderState(order.PaymentStatus, order.ShippingStatusId, order.OrderStatusId);
+			if (ReturnPolicy.WhyNotApprove(state) is { } whyNot) throw new UserFacingException(whyNot);
+
 			var errors = new List<FieldError>();
 			if (form.Handling is not (ReturnCodes.Refund or ReturnCodes.Reship))
 			{
@@ -314,8 +323,7 @@ namespace tHerdBackend.Services.ORD
 			if (!OrderState.Is(request.RequestType, form.Handling) && string.IsNullOrWhiteSpace(form.Comment))
 				errors.Add(new FieldError(nameof(form.Comment), $"會員申請的是{(isRefund ? "補寄" : "退款")}，改成{(isRefund ? "退款" : "補寄")}請寫下原因"));
 
-			var order = await _db.OrdOrders.AsNoTracking().FirstAsync(o => o.OrderId == request.OrderId, ct);
-			if (!isRefund && new OrderState(order.PaymentStatus, order.ShippingStatusId, order.OrderStatusId).IsBeforeShipment)
+			if (!isRefund && state.IsBeforeShipment)
 				errors.Add(new FieldError(nameof(form.Handling), "訂單還沒出貨，直接出貨就可以，不用補寄"));
 
 			var isWholeOrder = ReturnCodes.IsWholeOrder(request.RefundScope);
@@ -359,12 +367,12 @@ namespace tHerdBackend.Services.ORD
 		{
 			if (items.Count == 0) throw new UserFacingException("這張申請沒有任何品項，資料不完整，不能核准");
 
-			// 同一張訂單的其他申請已經核可的件數，加起來不能超過當初買的
+			// 同一項商品在其他申請退掉的件數要扣掉。補寄的不扣：補寄來的商品有問題，會員可以再申請
 			var orderItemIds = items.Select(i => i.OrderItemId).ToList();
-			var others = await _db.OrdReturnItems
+			var refunded = await _db.OrdReturnItems
 				.Where(i => orderItemIds.Contains(i.OrderItemId) && i.ReturnRequestId != form.ReturnRequestId && i.ReturnRequest.Status != ReturnStatuses.Rejected)
 				.GroupBy(i => i.OrderItemId)
-				.Select(g => new { g.Key, Qty = g.Sum(i => i.ApprovedQty) })
+				.Select(g => new { g.Key, Qty = g.Sum(i => i.RefundQty) })
 				.ToDictionaryAsync(g => g.Key, g => g.Qty, ct);
 
 			var errors = new List<FieldError>();
@@ -372,7 +380,7 @@ namespace tHerdBackend.Services.ORD
 			{
 				var index = form.Items.FindIndex(i => i.RmaItemId == item.RmaItemId);
 				if (index < 0) throw new UserFacingException("這張申請的品項有變動，請關掉視窗重新打開");
-				var most = Math.Min(item.Qty, item.OrderItem.Qty - others.GetValueOrDefault(item.OrderItemId));
+				var most = Math.Min(item.Qty, item.OrderItem.Qty - refunded.GetValueOrDefault(item.OrderItemId));
 				if (form.Items[index].ApprovedQty is not { } qty || qty < 0 || qty > most)
 					errors.Add(new FieldError($"Items[{index}].ApprovedQty", $"請填 0 到 {Math.Max(most, 0)}"));
 			}

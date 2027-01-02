@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using tHerdBackend.Core.Abstractions;
 using tHerdBackend.Core.Abstractions.Security;
@@ -148,6 +149,16 @@ namespace tHerdBackend.Services.USER
 			await _users.ResetAccessFailedCountAsync(user);
 			await SignOutAsync(user, "two-factor reset by admin");
 			Log(user, "關閉兩步驟驗證");
+		}
+
+		/// <summary>
+		/// 換了電子郵件之後呼叫：綁定過的 Google 登入一併解除，不然原本信箱的人還能用 Google 登進來；
+		/// 新信箱的人下次用 Google 登入會重新綁定
+		/// </summary>
+		public async Task ChangeLoginAsync(ApplicationUser user, string reason)
+		{
+			await _app.UserLogins.Where(l => l.UserId == user.Id).ExecuteDeleteAsync();
+			await SignOutAsync(user, reason);
 		}
 
 		/// <summary>讓目前的登入失效：更新 SecurityStamp（後台 cookie 一分鐘內失效），並撤銷前台的 refresh token</summary>

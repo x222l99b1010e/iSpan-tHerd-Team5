@@ -7,6 +7,7 @@ using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Interfaces.PROD;
 using tHerdBackend.Core.Utilities;
 using tHerdBackend.Infra.DBSetting;
+using tHerdBackend.Infra.Helpers;
 
 namespace tHerdBackend.Infra.Repository.PROD
 {
@@ -221,7 +222,13 @@ namespace tHerdBackend.Infra.Repository.PROD
 
 		private async Task<int> UpdateProductAsync(IDbConnection conn, IDbTransaction tran, ProductEditDto form)
 		{
-			// 先鎖住商品再比對版本，兩個人同時存檔時後面那位會看到前一位的結果
+			// 先鎖 SKU 再鎖商品，和結帳、入庫同一個順序
+			var skuIds = await conn.QueryAsync<int>("SELECT SkuId FROM PROD_ProductSku WHERE ProductId = @ProductId;", new { form.ProductId }, tran);
+			var locked = new DynamicParameters();
+			locked.Add(SkuLock.Parameter, SkuLock.ValueOf(skuIds));
+			await conn.ExecuteAsync(SkuLock.Sql, locked, tran);
+
+			// 鎖住商品再比對版本，兩個人同時存檔時後面那位會看到前一位的結果
 			var saved = await conn.QueryFirstOrDefaultAsync<ProductEditDto>(
 				"SELECT CreatedDate, RevisedDate FROM PROD_Product WITH (UPDLOCK, HOLDLOCK) WHERE ProductId = @ProductId;",
 				new { form.ProductId }, tran)
@@ -475,6 +482,7 @@ namespace tHerdBackend.Infra.Repository.PROD
 			2601 or 2627 when ex.Message.Contains("ProductName") => "商品名稱已經有其他商品使用",
 			2601 or 2627 when ex.Message.Contains("Barcode") => "條碼已經有其他 SKU 使用",
 			2601 or 2627 => "資料和現有的商品重複，請檢查後再存檔",
+			1205 => "剛好有人在購買這個商品或調整庫存，這次沒有存檔，請再按一次儲存",
 			547 => "品牌、分類或圖片剛被刪除，請重新選擇後再存檔",
 			_ => null
 		};

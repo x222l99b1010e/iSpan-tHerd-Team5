@@ -15,6 +15,7 @@ namespace tHerdBackend.Services.USER
 			services.AddScoped<OfferMailer>();
 			services.AddScoped<LockoutGuard>();
 			services.AddScoped<TwoFactorService>();
+			services.AddScoped<OwnPassword>();
 			services.AddScoped<MemberAccountService>();
 			services.AddScoped<MemberSignInService>();
 			services.AddScoped<MemberProfileService>();

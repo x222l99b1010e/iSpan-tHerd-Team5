@@ -3,7 +3,6 @@ using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Primitives;
 using System.Security.Claims;
 using tHerdBackend.Core.Abstractions.Security;
-using tHerdBackend.Core.Interfaces.SYS;
 using tHerdBackend.Infra.Models;
 
 namespace tHerdBackend.Services.USER
@@ -20,14 +19,12 @@ namespace tHerdBackend.Services.USER
 		private readonly IMemoryCache _cache;
 		private readonly tHerdDBContext _db;
 		private readonly ApplicationDbContext _app;
-		private readonly ISysProgramConfigRepository _menu;
 
-		public ModuleAccessService(IMemoryCache cache, tHerdDBContext db, ApplicationDbContext app, ISysProgramConfigRepository menu)
+		public ModuleAccessService(IMemoryCache cache, tHerdDBContext db, ApplicationDbContext app)
 		{
 			_cache = cache;
 			_db = db;
 			_app = app;
-			_menu = menu;
 		}
 
 		/// <summary>角色設定改過之後，讓所有快取失效</summary>
@@ -66,23 +63,6 @@ namespace tHerdBackend.Services.USER
 				.SetAbsoluteExpiration(CacheTtl)
 				.AddExpirationToken(new CancellationChangeToken(_reset.Token)));
 			return set;
-		}
-
-		/// <summary>有權限的第一個模組裡，第一個選單頁面的網址；沒有就回 null</summary>
-		public async Task<string?> GetLandingUrlAsync(IReadOnlySet<string> modules)
-		{
-			var menu = await _menu.GetSidebarAsync();
-			foreach (var module in menu)
-			{
-				if (!modules.Contains(module.ModuleId)) continue;
-				var item = module.Items
-					.Where(i => !string.IsNullOrWhiteSpace(i.Area) && !string.IsNullOrWhiteSpace(i.Controller))
-					.OrderBy(i => i.OrderSeq)
-					.FirstOrDefault();
-				if (item != null)
-					return $"/{item.Area}/{item.Controller}/{(string.IsNullOrWhiteSpace(item.ActionName) ? "Index" : item.ActionName)}";
-			}
-			return null;
 		}
 	}
 }

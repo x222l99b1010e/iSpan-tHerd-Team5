@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using tHerdBackend.Core.DTOs.Common;
 using tHerdBackend.Core.DTOs.ORD;
 using tHerdBackend.Core.DTOs.SUP.Stock;
+using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Interfaces.ORD;
 using tHerdBackend.Core.Utilities;
 using tHerdBackend.Infra.Models;
@@ -131,6 +132,86 @@ namespace tHerdBackend.Tests.ORD
 
 			Assert.Contains("還沒出貨", error.Message);
 			Assert.Equal(7, (await _data.StockOfAsync(sku.SkuId)).Total);
+		}
+
+		[Theory]
+		[InlineData(PaymentStatuses.Refunding, OrderStatuses.Returning, "退款中")]
+		[InlineData(PaymentStatuses.Refunded, OrderStatuses.Returning, "已經退款")]
+		[InlineData(PaymentStatuses.Paid, OrderStatuses.Cancelled, "已經取消")]
+		public async Task 訂單已經退款或取消時只能駁回(string payment, string status, string reason)
+		{
+			var sku = await _data.StockedSkuAsync(qty: 10);
+			var order = await DeliveredAsync((sku.SkuId, 2));
+			var request = await AddAsync(order, r => r.OrdReturnItems.Add(Item(order.OrdOrderItems.Single(), 2)));
+			await using (var scope = database.NewScope())
+				await scope.Db.OrdOrders.Where(o => o.OrderId == order.OrderId)
+					.ExecuteUpdateAsync(set => set.SetProperty(o => o.PaymentStatus, payment).SetProperty(o => o.OrderStatusId, status));
+
+			Assert.Contains(reason, (await DetailsAsync(request)).WhyNotApprove);
+			foreach (var handling in new[] { ReturnCodes.Refund, ReturnCodes.Reship })
+				Assert.Contains(reason, (await Assert.ThrowsAsync<UserFacingException>(() => ApproveAsync(request, 2, handling))).Message);
+			Assert.Equal(8, (await _data.StockOfAsync(sku.SkuId)).Total);
+
+			await using (var scope = database.NewScope())
+				Assert.Empty((await scope.Get<IReturnAdminService>().ReviewAsync(new ReturnReviewDto { ReturnRequestId = request, Comment = "測試" }, TestData.StaffId)).Errors);
+			Assert.Equal(ReturnStatuses.Rejected, (await DetailsAsync(request)).Status);
+		}
+
+		[Theory]
+		[InlineData(ReturnStatuses.Pending, true)]
+		[InlineData(ReturnStatuses.Rejected, false)]
+		public async Task 把訂單改成已退款時提醒還有申請在處理(string status, bool isReminded)
+		{
+			var sku = await _data.StockedSkuAsync(qty: 10);
+			var order = await DeliveredAsync((sku.SkuId, 2));
+			await AddAsync(order, r => r.Status = status);
+
+			await using var scope = database.NewScope();
+			var message = await scope.Get<IOrderAdminService>().ChangeStatusAsync(new OrderStatusChangeDto
+			{
+				OrderId = order.OrderId, Field = OrderStatusField.Payment, From = PaymentStatuses.Paid, To = PaymentStatuses.Refunded
+			}, TestData.StaffId);
+
+			Assert.Equal(isReminded, message.Contains("退換貨申請還沒結案"));
+		}
+
+		[Fact]
+		public async Task 補寄過的商品可以再核准退款()
+		{
+			var sku = await _data.StockedSkuAsync(price: 100, qty: 10);
+			var order = await DeliveredAsync((sku.SkuId, 2));
+			var item = order.OrdOrderItems.Single();
+			await AddAsync(order, r =>
+			{
+				r.Status = ReturnStatuses.Done;
+				var reshipped = Item(item, 2);
+				(reshipped.ApprovedQty, reshipped.ReshipQty) = (2, 2);
+				r.OrdReturnItems.Add(reshipped);
+			});
+			var request = await AddAsync(order, r => r.OrdReturnItems.Add(Item(item, 2)));
+
+			var (message, errors) = await ApproveAsync(request, 2, ReturnCodes.Refund);
+
+			Assert.Empty(errors);
+			Assert.Contains("應退 NT$200", message);
+		}
+
+		[Fact]
+		public async Task 已經退款的件數不能再退()
+		{
+			var sku = await _data.StockedSkuAsync(qty: 10);
+			var order = await DeliveredAsync((sku.SkuId, 2));
+			var item = order.OrdOrderItems.Single();
+			await AddAsync(order, r =>
+			{
+				r.Status = ReturnStatuses.Done;
+				r.OrdReturnItems.Add(Item(item, 1, refunded: 1));
+			});
+			var request = await AddAsync(order, r => r.OrdReturnItems.Add(Item(item, 2)));
+
+			var error = Assert.Single((await ApproveAsync(request, 2, ReturnCodes.Refund)).Errors);
+
+			Assert.Equal("請填 0 到 1", error.Message);
 		}
 
 		[Fact]

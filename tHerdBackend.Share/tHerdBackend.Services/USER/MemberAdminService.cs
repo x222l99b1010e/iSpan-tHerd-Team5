@@ -101,7 +101,8 @@ namespace tHerdBackend.Services.USER
 				else await CloseBlocksAsync(user.UserNumberId, ct);
 				await _db.SaveChangesAsync(ct);
 
-				if (emailChanged || deactivated) await _editor.SignOutAsync(user, "member updated by admin");
+				if (emailChanged) await _editor.ChangeLoginAsync(user, "member updated by admin");
+				else if (deactivated) await _editor.SignOutAsync(user, "member updated by admin");
 				return true;
 			}, ct);
 		}
@@ -109,9 +110,13 @@ namespace tHerdBackend.Services.USER
 		public async Task UpdateFieldAsync(string? id, string? field, string? value, CancellationToken ct = default)
 		{
 			var user = await FindAsync(id, ct);
-			var emailChanged = AccountEditor.ApplyField(user, field, value);
-			await _editor.SaveAsync(user, $"修改 {field}");
-			if (emailChanged) await _editor.SignOutAsync(user, "member updated by admin");
+			await _app.InTransactionAsync(async () =>
+			{
+				var emailChanged = AccountEditor.ApplyField(user, field, value);
+				await _editor.SaveAsync(user, $"修改 {field}");
+				if (emailChanged) await _editor.ChangeLoginAsync(user, "member updated by admin");
+				return true;
+			}, ct);
 		}
 
 		public async Task SetActiveAsync(string? id, bool isActive, CancellationToken ct = default)

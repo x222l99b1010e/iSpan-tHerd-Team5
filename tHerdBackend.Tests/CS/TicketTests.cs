@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using tHerdBackend.Core.DTOs.CS;
 using tHerdBackend.Core.Exceptions;
+using tHerdBackend.Core.Interfaces.CS;
 using tHerdBackend.Core.Utilities;
 using tHerdBackend.Infra.Models;
 using tHerdBackend.Services.CS;
@@ -49,6 +50,20 @@ namespace tHerdBackend.Tests.CS
 			await using var scope = database.NewScope();
 
 			await Assert.ThrowsAsync<UserFacingException>(() => scope.Get<TicketService>().FollowUpAsync(id, member, "補充說明"));
+		}
+
+		[Fact]
+		public async Task 處理紀錄不寫出客人的信箱()
+		{
+			var id = await TicketAsync(await _data.MemberAsync());
+			await using var scope = database.NewScope();
+			var lastMessage = await scope.Db.CsTicketMessages.Where(m => m.TicketId == id).MaxAsync(m => m.MessageId);
+
+			await scope.Get<ICsTicketAdminService>().ReplyAsync(new TicketReplyDto { TicketId = id, LastMessageId = lastMessage, ReplyHtml = "<p>您好</p>" }, TestData.StaffId);
+
+			Assert.NotEmpty(scope.Get<SentMails>().To("member@example.com"));
+			var notes = await scope.Db.CsTicketHistories.Where(h => h.TicketId == id && h.Note != null).Select(h => h.Note).ToListAsync();
+			Assert.Equal(["寄到工單上的 Email"], notes);
 		}
 
 		private async Task<int> TicketAsync(int member, int status = TicketCodes.StatusPending)

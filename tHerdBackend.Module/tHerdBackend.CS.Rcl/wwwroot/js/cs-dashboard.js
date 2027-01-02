@@ -31,8 +31,8 @@
     const compareLabel = () => field.compareWith.value === 'yoy' ? '去年同期' : '上期';
 
     // ---------- 取數 ----------
-    async function get(path, params) {
-        const response = await fetch(`${root.dataset.api}/${path}?${new URLSearchParams(params)}`);
+    async function get(path, params, headers) {
+        const response = await fetch(`${root.dataset.api}/${path}?${new URLSearchParams(params)}`, { headers });
         if (!response.ok) throw new Error(`${path} 回應 ${response.status}`);
         return response.json();
     }
@@ -40,16 +40,18 @@
     // 連續切換條件時，只採用最後一次的結果
     let latest = 0;
 
-    async function refresh(silent) {
+    // automatic：自動刷新的，沒有人在操作
+    async function refresh(automatic) {
         const turn = ++latest;
         const days = field.days.value;
+        const headers = automatic ? tHerd.automatic : {};
         try {
             const [overview, sales, members, logistics, issues] = await Promise.all([
-                get('overview', { days: days, compare: field.compareOn.checked ? field.compareWith.value : '' }),
-                get('sales', { days: days, category: field.category.value }),
-                get('members', { days: days }),
-                get('logistics', { days: days }),
-                get('issues', {})
+                get('overview', { days: days, compare: field.compareOn.checked ? field.compareWith.value : '' }, headers),
+                get('sales', { days: days, category: field.category.value }, headers),
+                get('members', { days: days }, headers),
+                get('logistics', { days: days }, headers),
+                get('issues', {}, headers)
             ]);
             if (turn !== latest) return;
             Object.assign(data, { overview, sales, members, logistics, issues });
@@ -59,7 +61,7 @@
             if (turn !== latest) return;
             console.error(error);
             $id('updated').textContent = '更新失敗，畫面上不是最新資料';
-            if (!silent) tHerd.error('儀表板資料讀取失敗，請稍後再試');
+            if (!automatic) tHerd.error('儀表板資料讀取失敗，請稍後再試');
         }
     }
 

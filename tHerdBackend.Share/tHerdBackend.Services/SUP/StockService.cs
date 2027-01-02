@@ -1,10 +1,11 @@
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
-using System.Text.Json;
 using tHerdBackend.Core.DTOs.SUP.Stock;
 using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Interfaces.SUP;
 using tHerdBackend.Core.Utilities;
 using tHerdBackend.Infra.DBSetting;
+using tHerdBackend.Infra.Helpers;
 using tHerdBackend.Infra.Models;
 
 namespace tHerdBackend.Services.SUP
@@ -284,20 +285,11 @@ namespace tHerdBackend.Services.SUP
 		private async Task<Dictionary<int, ProdProductSku>> LockSkusAsync(IEnumerable<int> skuIds, CancellationToken ct)
 		{
 			var ids = skuIds.Distinct().ToList();
-			await _db.Database.ExecuteSqlAsync($"""
-				DECLARE @ids TABLE (Id int PRIMARY KEY);
-				INSERT INTO @ids SELECT CAST(value AS int) FROM OPENJSON({JsonSerializer.Serialize(ids)});
-				DECLARE @id int = (SELECT MIN(Id) FROM @ids), @locked int;
-				WHILE @id IS NOT NULL
-				BEGIN
-					SELECT @locked = SkuId FROM PROD_ProductSku WITH (UPDLOCK, HOLDLOCK) WHERE SkuId = @id;
-					SET @id = (SELECT MIN(Id) FROM @ids WHERE Id > @id);
-				END
-				""", ct);
+			await _db.Database.ExecuteSqlRawAsync(SkuLock.Sql, [new SqlParameter(SkuLock.Parameter, SkuLock.ValueOf(ids))], ct);
 
-			// 同一個請求先前讀過的 SKU 會拿到追蹤中的舊值，以鎖住之後的為準
-			foreach (var known in _db.ChangeTracker.Entries<ProdProductSku>().Where(e => ids.Contains(e.Entity.SkuId)).ToList())
-				await known.ReloadAsync(ct);
+			// 先前讀過的 SKU 與批號會拿到追蹤中的舊值，以鎖住之後的為準
+			await _db.ProdProductSkus.Where(s => ids.Contains(s.SkuId)).RefreshTrackedAsync(_db, s => s.SkuId, s => ids.Contains(s.SkuId), ct);
+			await _db.SupStockBatches.Where(b => ids.Contains(b.SkuId)).RefreshTrackedAsync(_db, b => b.StockBatchId, b => ids.Contains(b.SkuId), ct);
 			var skus = await _db.ProdProductSkus
 				.Include(s => s.Product).ThenInclude(p => p.Brand).ThenInclude(b => b.Supplier)
 				.Where(s => ids.Contains(s.SkuId))

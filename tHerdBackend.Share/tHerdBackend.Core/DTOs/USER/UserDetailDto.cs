@@ -14,4 +14,7 @@ public class UserDetailDto
 	public string? ReferralCode { get; set; }
 	public string? UsedReferralCode { get; set; }
 	public DateTime CreatedDate { get; set; }
+
+	/// <summary>改個人資料時要一起送回來</summary>
+	public string Version { get; set; } = default!;
 }

@@ -1,29 +1,26 @@
-﻿// Licensed to the .NET Foundation under one or more agreements.
-// The .NET Foundation licenses this file to you under the MIT license.
 #nullable disable
 
-using System;
 using System.Linq;
 using System.Threading.Tasks;
-using tHerdBackend.Core.DTOs.USER;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using Microsoft.Extensions.Logging;
+using tHerdBackend.Core.DTOs.USER;
+using tHerdBackend.Core.Exceptions;
+using tHerdBackend.Services.USER;
 
 namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account.Manage
 {
+    /// <summary>換一批復原碼。復原碼等於驗證器，要輸入目前密碼，離開座位沒鎖螢幕時別人才拿不走</summary>
     public class GenerateRecoveryCodesModel : PageModel
     {
         private readonly UserManager<ApplicationUser> _userManager;
-        private readonly ILogger<GenerateRecoveryCodesModel> _logger;
+        private readonly TwoFactorService _twoFactor;
 
-        public GenerateRecoveryCodesModel(
-            UserManager<ApplicationUser> userManager,
-            ILogger<GenerateRecoveryCodesModel> logger)
+        public GenerateRecoveryCodesModel(UserManager<ApplicationUser> userManager, TwoFactorService twoFactor)
         {
             _userManager = userManager;
-            _logger = logger;
+            _twoFactor = twoFactor;
         }
 
         [TempData]
@@ -35,42 +32,34 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account.Manage
         public async Task<IActionResult> OnGetAsync()
         {
             var user = await _userManager.GetUserAsync(User);
-            if (user == null)
-            {
-                return NotFound("找不到這個帳號。");
-            }
-
-            var isTwoFactorEnabled = await _userManager.GetTwoFactorEnabledAsync(user);
-            if (!isTwoFactorEnabled)
-            {
-                StatusMessage = "錯誤：要先啟用雙因素驗證才能產生復原碼。";
-                return RedirectToPage("./TwoFactorAuthentication");
-            }
-
-            return Page();
+            if (user == null) return NotFound("找不到這個帳號。");
+            return user.TwoFactorEnabled ? Page() : NotEnabled();
         }
 
-        public async Task<IActionResult> OnPostAsync()
+        public async Task<IActionResult> OnPostAsync(string password)
         {
             var user = await _userManager.GetUserAsync(User);
-            if (user == null)
+            if (user == null) return NotFound("找不到這個帳號。");
+            if (!user.TwoFactorEnabled) return NotEnabled();
+
+            try
             {
-                return NotFound("找不到這個帳號。");
+                RecoveryCodes = (await _twoFactor.RenewRecoveryCodesAsync(user, password)).ToArray();
             }
-
-            var isTwoFactorEnabled = await _userManager.GetTwoFactorEnabledAsync(user);
-            if (!isTwoFactorEnabled)
+            catch (UserFacingException ex)
             {
-                StatusMessage = "錯誤：要先啟用雙因素驗證才能產生復原碼。";
-                return RedirectToPage("./TwoFactorAuthentication");
+                ModelState.Clear();
+                ModelState.AddModelError(nameof(password), ex.Message);
+                return Page();
             }
-
-            var recoveryCodes = await _userManager.GenerateNewTwoFactorRecoveryCodesAsync(user, 10);
-            RecoveryCodes = recoveryCodes.ToArray();
-
-            _logger.LogInformation("員工 {UserNumberId} 重新產生復原碼", user.UserNumberId);
-            StatusMessage = "已產生新的復原碼。";
+            StatusMessage = "已產生新的復原碼，舊的都不能用了。";
             return RedirectToPage("./ShowRecoveryCodes");
+        }
+
+        private IActionResult NotEnabled()
+        {
+            StatusMessage = "錯誤：要先啟用雙因素驗證才能產生復原碼。";
+            return RedirectToPage("./TwoFactorAuthentication");
         }
     }
 }

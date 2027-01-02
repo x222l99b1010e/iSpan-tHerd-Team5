@@ -11,6 +11,9 @@ namespace tHerdBackend.Services.USER
 			services.AddScoped<ModuleAccessService>();
 			services.AddScoped<AccountEditor>();
 			services.AddScoped<AccountMailer>();
+			services.AddScoped<LockoutGuard>();
+			services.AddScoped<TwoFactorService>();
+			services.AddScoped<OwnPassword>();
 			services.AddScoped<IStaffAdminService, StaffAdminService>();
 			services.AddScoped<IMemberAdminService, MemberAdminService>();
 			services.AddScoped<IRoleAdminService, RoleAdminService>();

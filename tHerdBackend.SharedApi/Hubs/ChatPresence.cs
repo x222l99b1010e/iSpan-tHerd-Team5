@@ -24,8 +24,8 @@ namespace tHerdBackend.SharedApi.Hubs
 		public void Disconnected(string connectionId) => _signedIn.TryRemove(connectionId, out _);
 	}
 
-	/// <summary>一個有登入的連線。Stamp 是登入當時的帳號指紋，見 JwtTokenService.Fingerprint</summary>
-	public sealed record SignedInConnection(string UserId, string? Stamp, Action Abort);
+	/// <summary>一個有登入的連線。Stamp 是登入當時的帳號指紋，見 JwtTokenService.Fingerprint；IsStaff 是從後台的「即時客服」連來的</summary>
+	public sealed record SignedInConnection(string UserId, string? Stamp, bool IsStaff, Action Abort);
 
 	/// <summary>同一個人可以同時開很多分頁，最後一個關掉才算離線</summary>
 	public sealed class OnlinePeople<TKey> where TKey : notnull

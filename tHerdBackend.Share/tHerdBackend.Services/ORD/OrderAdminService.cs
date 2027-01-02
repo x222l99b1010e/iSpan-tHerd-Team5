@@ -224,6 +224,9 @@ namespace tHerdBackend.Services.ORD
 				var notes = await ApplyAsync(order, state, change.Field, to.Value, reason, userId, ct);
 				await _db.SaveChangesAsync(ct);
 				if (AffectsRank(change.Field, state, order) && await _ranks.RefreshAsync(order.UserNumberId, ct) is { } rank) notes.Add(rank);
+				if (to.Value is PaymentStatuses.Refunding or PaymentStatuses.Refunded or OrderStatuses.Cancelled
+					&& await _db.OrdReturnRequests.AnyAsync(r => r.OrderId == order.OrderId && ReturnStatuses.InProcess.Contains(r.Status), ct))
+					notes.Add("這張訂單有退換貨申請還沒結案，請到售後申請審核處理，不要重複退款或補寄");
 				return string.Join('\n', notes.Prepend($"{name}已改成「{to.Text}」"));
 			}, ct);
 		}

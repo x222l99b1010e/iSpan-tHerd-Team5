@@ -1,43 +1,35 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using tHerdBackend.Core.Abstractions.Security;
 using tHerdBackend.Core.DTOs;
 using tHerdBackend.Core.DTOs.SYS;
 using tHerdBackend.Core.DTOs.USER;
 using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Interfaces.SYS;
 using tHerdBackend.Core.Utilities;
-using tHerdBackend.Infra.DBSetting;
-using tHerdBackend.Infra.Models;
 
 namespace tHerdBackend.Services.USER
 {
-	/// <summary>會員改自己的資料、密碼與大頭貼</summary>
+	/// <summary>會員改自己的資料與大頭貼</summary>
 	public class MemberProfileService
 	{
 		private const int MaxAvatarMegaBytes = 5;
 
-		private readonly ApplicationDbContext _app;
 		private readonly UserManager<ApplicationUser> _users;
-		private readonly LockoutGuard _guard;
-		private readonly IRefreshTokenService _refreshTokens;
 		private readonly ISysAssetFileService _files;
 		private readonly ISysAssetFileRepository _assets;
 
-		public MemberProfileService(ApplicationDbContext app, UserManager<ApplicationUser> users, LockoutGuard guard, IRefreshTokenService refreshTokens,
-			ISysAssetFileService files, ISysAssetFileRepository assets)
+		public MemberProfileService(UserManager<ApplicationUser> users, ISysAssetFileService files, ISysAssetFileRepository assets)
 		{
-			_app = app;
 			_users = users;
-			_guard = guard;
-			_refreshTokens = refreshTokens;
 			_files = files;
 			_assets = assets;
 		}
 
-		public async Task SaveAsync(ApplicationUser user, MemberProfileDto form)
+		/// <summary>回傳存檔後的版本，同一頁再改時要用</summary>
+		public async Task<string> SaveAsync(ApplicationUser user, MemberProfileDto form)
 		{
+			ProfileVersion.Ensure(user, form.Version);
 			var error = UserProfileRules.CheckProfile(form.LastName, form.FirstName, form.PhoneNumber, form.Address,
 				form.Gender, user.Gender, form.BirthDate, TaiwanTime.Today);
 			if (error != null) throw new UserFacingException(error);
@@ -49,25 +41,7 @@ namespace tHerdBackend.Services.USER
 			user.BirthDate = form.BirthDate?.Date;
 			if (Clean(form.Gender) is { } gender) user.Gender = gender;
 			await UpdateAsync(user);
-		}
-
-		/// <summary>改密碼會更新安全戳記，續期憑證也一起作廢，其他裝置都要重新登入</summary>
-		public async Task ChangePasswordAsync(ApplicationUser user, string? oldPassword, string? newPassword)
-		{
-			if (string.IsNullOrEmpty(newPassword)) throw new UserFacingException("請輸入新密碼");
-			if (newPassword.Length > UserProfileRules.MaxPasswordLength) throw new UserFacingException($"密碼最多 {UserProfileRules.MaxPasswordLength} 字");
-			await _guard.RequirePasswordAsync(user, oldPassword, "目前的密碼不正確");
-			if (newPassword == oldPassword) throw new UserFacingException("新密碼和目前的密碼一樣，請換一組");
-
-			// 上面檢查密碼時會記錯誤次數，不能放進交易裡，否則失敗時次數也被還原
-			await _app.InTransactionAsync(async () =>
-			{
-				AccountEditor.Ensure(await _users.ChangePasswordAsync(user, oldPassword!, newPassword));
-				await _users.ClearHandedPasswordAsync(user);
-				await UpdateAsync(user);
-				await _refreshTokens.RevokeAllForUserAsync(user.Id, "password changed");
-				return true;
-			});
+			return ProfileVersion.Of(user);
 		}
 
 		#region 大頭貼

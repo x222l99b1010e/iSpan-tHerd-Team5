@@ -2,11 +2,26 @@
 @using tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account.Manage
 @model EnableAuthenticatorModel
 @{
-    ViewData["Title"] = "設定驗證器 App";
-    ViewData["PageTitle"] = "設定驗證器 App";
+    ViewData["Title"] = ViewData["PageTitle"] = Model.IsReplacing ? "重設驗證器" : "設定驗證器 App";
 }
 
 <partial name="_StatusMessage" for="StatusMessage" />
+@if (string.IsNullOrEmpty(Model.SharedKey))
+{
+    if (Model.IsReplacing)
+    {
+        <div class="alert alert-warning" role="alert">
+            <p><strong>重設後，原本的驗證器和復原碼會失效，要重新設定。</strong></p>
+            <p class="mb-0">在重新設定完成前，雙因素驗證會停用。</p>
+        </div>
+    }
+    <form method="post" asp-page-handler="Start">
+        <partial name="_PasswordField" />
+        <button type="submit" class="btn @(Model.IsReplacing ? "btn-danger" : "btn-primary")">@(Model.IsReplacing ? "重設驗證器" : "下一步")</button>
+        <a asp-page="./TwoFactorAuthentication" class="btn btn-outline-secondary">返回</a>
+    </form>
+    return;
+}
 <ol>
     <li class="mb-3">
         在手機安裝 Microsoft Authenticator
@@ -23,14 +38,15 @@
         <p>掃描完成後，把 App 顯示的驗證碼填到下面。</p>
         <div class="row">
             <div class="col-md-6">
-                <form id="send-code" method="post">
+                <form id="send-code" method="post" asp-page-handler="Enable">
+                    <input type="hidden" asp-for="SharedKey" />
+                    <input type="hidden" asp-for="AuthenticatorUri" />
                     <div class="mb-3">
-                        <label asp-for="Input.Code" class="form-label">驗證碼</label>
-                        <input asp-for="Input.Code" class="form-control" autocomplete="off" />
-                        <span asp-validation-for="Input.Code" class="text-danger"></span>
+                        <label for="code" class="form-label">驗證碼</label>
+                        <input name="code" id="code" class="form-control" inputmode="numeric" autocomplete="one-time-code" required />
+                        @Html.ValidationMessage("code", new { @class = "text-danger" })
                     </div>
                     <button type="submit" class="btn btn-primary">驗證</button>
-                    <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
                 </form>
             </div>
         </div>

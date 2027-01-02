@@ -78,6 +78,8 @@ namespace tHerdBackend.SharedApi.Hubs
 
 		private Connection? State => Context.Items.TryGetValue(StateKey, out var state) ? (Connection?)state : null;
 
+		private bool IsFromStaffPage => Context.User?.HasClaim(c => c.Type == ChatCodes.StaffClaim) == true;
+
 		private int? CurrentUserId => int.TryParse(Context.User?.FindFirstValue(JwtTokenService.UserNumberIdClaim), out var id) && id > 0 ? id : null;
 
 		#region 客人
@@ -147,7 +149,9 @@ namespace tHerdBackend.SharedApi.Hubs
 		public Task<ApiResponse<ChatStaffOpenedDto>> OpenStaff() => RunAsync(async () =>
 		{
 			if (State != null) throw new UserFacingException("聊天室已經開了");
-			if (Context.User?.HasClaim(c => c.Type == ChatCodes.StaffClaim) != true || CurrentUserId is not { } staffId) throw new UserFacingException("聊天室沒有認出客服身分，請從後台的「即時客服」進入");
+			if (!IsFromStaffPage || CurrentUserId is not { } staffId) throw new UserFacingException("聊天室沒有認出客服身分，請從後台的「即時客服」進入");
+			var userId = Context.User!.FindFirstValue("sub")!;
+			if (!(await _sessions.StaffWithAccessAsync([userId], Context.ConnectionAborted)).Contains(userId)) throw new UserFacingException("您的角色不能使用即時客服，請聯絡超級管理員");
 
 			Context.Items[StateKey] = new Connection { StaffId = staffId };
 			await Groups.AddToGroupAsync(Context.ConnectionId, StaffGroup);
@@ -210,7 +214,7 @@ namespace tHerdBackend.SharedApi.Hubs
 		public override Task OnConnectedAsync()
 		{
 			if (Context.User?.FindFirstValue("sub") is { } userId)
-				_presence.Connected(Context.ConnectionId, new SignedInConnection(userId, Context.User.FindFirstValue(JwtTokenService.StampClaim), Context.Abort));
+				_presence.Connected(Context.ConnectionId, new SignedInConnection(userId, Context.User.FindFirstValue(JwtTokenService.StampClaim), IsFromStaffPage, Context.Abort));
 			return base.OnConnectedAsync();
 		}
 

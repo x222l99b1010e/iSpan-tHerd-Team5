@@ -154,10 +154,10 @@ namespace tHerdBackend.Services.ORD
 			}
 
 			var cancelled = OrderState.Is(order.OrderStatusId, OrderStatuses.Cancelled);
-			if (!cancelled && await IsMarkedPaidByStaffAsync(order, notice, ct))
+			if (await IsMarkedPaidByStaffAsync(order, notice, ct))
 			{
-				order.ChangePaymentStatus(PaymentStatuses.Paid, AuditInfoDto.SystemUserId,
-					$"訂單之前由人工改成已付款，現在才收到綠界的付款通知，交易編號 {notice.TradeNo}。沒有其他收款紀錄，當成同一筆");
+				order.ChangePaymentStatus(order.PaymentStatus, AuditInfoDto.SystemUserId,
+					$"訂單之前由人工改成已付款，現在才收到綠界的付款通知，交易編號 {notice.TradeNo}。沒有其他收款紀錄，當成同一筆，付款狀態不變");
 				return;
 			}
 
@@ -169,9 +169,12 @@ namespace tHerdBackend.Services.ORD
 				$"您的訂單 {order.OrderNo} {reason}，之後又收到一筆 {((decimal)notice.Amount).ToMoney()} 的款項（綠界交易編號 {notice.TradeNo}）。", ct);
 		}
 
-		/// <summary>訂單是不是漏接通知時由人工改成已付款的，也就是在這一筆之前沒有收款紀錄。用其他方式收款的，改狀態時就寫了一筆</summary>
+		/// <summary>
+		/// 訂單是不是漏接通知時由人工改成已付款的，也就是在這一筆之前沒有收款紀錄。用其他方式收款的，改狀態時就寫了一筆。
+		/// 改成已付款之後又取消或退款的也算，不然會請客服再退一次
+		/// </summary>
 		private async Task<bool> IsMarkedPaidByStaffAsync(OrdOrder order, PaymentNotice notice, CancellationToken ct)
-			=> OrderState.Is(order.PaymentStatus, PaymentStatuses.Paid)
+			=> new[] { PaymentStatuses.Paid, PaymentStatuses.Refunding, PaymentStatuses.Refunded }.Contains(order.PaymentStatus, StringComparer.OrdinalIgnoreCase)
 				&& !await _db.OrdPayments.AnyAsync(p => p.OrderId == order.OrderId && p.MerchantTradeNo != notice.MerchantTradeNo
 					&& p.Status == PaymentResults.Success && !p.SimulatePaid, ct);
 

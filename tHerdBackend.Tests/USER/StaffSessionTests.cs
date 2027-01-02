@@ -25,7 +25,16 @@ namespace tHerdBackend.Tests.USER
 			services.AddLogging();
 			services.AddDataProtection().UseEphemeralDataProtectionProvider();
 			services.AddSingleton<TimeProvider>(_clock);
-			services.AddAuthentication(Scheme).AddCookie(StaffSession.Apply);
+			services.AddAuthentication(Scheme).AddCookie(options =>
+			{
+				// 跟後台一樣，比對帳號狀態之後會換發登入
+				options.Events.OnValidatePrincipal = context =>
+				{
+					context.ShouldRenew = true;
+					return Task.CompletedTask;
+				};
+				StaffSession.Apply(options);
+			});
 			_services = services.BuildServiceProvider();
 		}
 
@@ -52,6 +61,21 @@ namespace tHerdBackend.Tests.USER
 		}
 
 		[Fact]
+		public async Task 網頁自動送的請求不算有在使用()
+		{
+			await SignInAsync(remember: false);
+
+			for (var hour = 1; hour < 8; hour++)
+			{
+				_clock.Now += TimeSpan.FromHours(1);
+				Assert.True(await VisitAsync(isAutomatic: true));
+			}
+			_clock.Now += TimeSpan.FromHours(1.1);
+
+			Assert.False(await VisitAsync(isAutomatic: true));
+		}
+
+		[Fact]
 		public async Task 勾記住我關掉瀏覽器後還在()
 		{
 			Assert.Null((await SignInAsync(remember: false)).Expires);
@@ -67,9 +91,10 @@ namespace tHerdBackend.Tests.USER
 		}
 
 		/// <summary>打開一頁，回傳還有沒有登入</summary>
-		private async Task<bool> VisitAsync()
+		private async Task<bool> VisitAsync(bool isAutomatic = false)
 		{
 			var context = NewRequest();
+			if (isAutomatic) context.Request.Headers[StaffSession.AutomaticHeader] = "1";
 			var result = await context.AuthenticateAsync(Scheme);
 			await context.Features.GetRequiredFeature<Response>().StartAsync();
 			Keep(context);

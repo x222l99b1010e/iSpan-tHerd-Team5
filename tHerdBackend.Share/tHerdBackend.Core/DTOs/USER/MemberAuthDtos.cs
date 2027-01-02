@@ -105,6 +105,9 @@ namespace tHerdBackend.Core.DTOs.USER
 		public string? Address { get; set; }
 		public string? Gender { get; set; }
 		public DateTime? BirthDate { get; set; }
+
+		/// <summary>讀取資料時的版本，存檔時資料已經被改過就不覆蓋</summary>
+		public string? Version { get; set; }
 	}
 
 	public class ChangePasswordDto

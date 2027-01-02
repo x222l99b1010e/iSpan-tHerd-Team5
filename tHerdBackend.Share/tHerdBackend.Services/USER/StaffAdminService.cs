@@ -75,6 +75,7 @@ namespace tHerdBackend.Services.USER
 			form.Fill(user);
 			form.RoleId = Primary(user.Roles, r => r.Name)?.Id;
 			form.TwoFactorEnabled = user.TwoFactorEnabled;
+			form.IsMe = user.Id == _me.Id;
 			return form;
 		}
 
@@ -96,7 +97,8 @@ namespace tHerdBackend.Services.USER
 				var deactivated = AccountEditor.ApplyActive(user, form.IsActive);
 				await _editor.SaveAsync(user, deactivated ? "修改詳細資料並停用" : "修改詳細資料");
 				await ReplaceRoleAsync(user, role);
-				if (emailChanged || deactivated) await _editor.SignOutAsync(user, "staff updated");
+				if (emailChanged) await _editor.ChangeLoginAsync(user, "staff updated");
+				else if (deactivated) await _editor.SignOutAsync(user, "staff updated");
 			}, ct);
 
 		public Task UpdateFieldAsync(string? id, string? field, string? value, CancellationToken ct = default)
@@ -105,7 +107,7 @@ namespace tHerdBackend.Services.USER
 				var user = await FindAsync(id);
 				var emailChanged = AccountEditor.ApplyField(user, field, value);
 				await _editor.SaveAsync(user, $"修改 {field}");
-				if (emailChanged) await _editor.SignOutAsync(user, "staff updated");
+				if (emailChanged) await _editor.ChangeLoginAsync(user, "staff updated");
 			}, ct);
 
 		public Task SetActiveAsync(string? id, bool isActive, CancellationToken ct = default)
@@ -121,19 +123,19 @@ namespace tHerdBackend.Services.USER
 		public Task ChangeRoleAsync(string? id, string? roleId, CancellationToken ct = default)
 			=> GuardedAsync(async () => await ReplaceRoleAsync(await FindAsync(id), await FindRoleAsync(roleId)), ct);
 
-		/// <summary>幫別人改的，對方登入後要先換成自己的密碼</summary>
+		/// <summary>對方登入後要先換成自己的密碼</summary>
 		public Task ChangePasswordAsync(string? id, string password, CancellationToken ct = default)
 			=> _app.InTransactionAsync(async () =>
 			{
-				var user = await FindAsync(id);
+				var user = await FindOtherAsync(id);
 				await _editor.SetPasswordAsync(user, password);
-				if (user.Id != _me.Id) await _users.MarkHandedPasswordAsync(user);
+				await _users.MarkHandedPasswordAsync(user);
 				return true;
 			}, ct);
 
 		public async Task ResetTwoFactorAsync(string? id, CancellationToken ct = default)
 		{
-			var user = await FindAsync(id);
+			var user = await FindOtherAsync(id);
 			if (!user.TwoFactorEnabled) throw new UserFacingException("這位員工沒有啟用雙因素驗證");
 			await _editor.CloseTwoFactorAsync(user);
 		}
@@ -144,6 +146,13 @@ namespace tHerdBackend.Services.USER
 			if (user == null || !RoleNames.IsStaff(await _users.GetRolesAsync(user)))
 				throw new UserFacingException("找不到這位員工，請重新整理");
 			return user;
+		}
+
+		/// <summary>自己的密碼和雙因素驗證在「個人資料」改，那裡要先輸入目前密碼；這裡不用，不能拿來繞過</summary>
+		private async Task<ApplicationUser> FindOtherAsync(string? id)
+		{
+			if (id == _me.Id) throw new UserFacingException("自己的密碼和雙因素驗證請到「個人資料」修改");
+			return await FindAsync(id);
 		}
 
 		private async Task<ApplicationRole> FindRoleAsync(string? id)

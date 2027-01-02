@@ -27,8 +27,6 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account.Manage
             _logger = logger;
         }
 
-        public bool HasAuthenticator { get; set; }
-
         public int RecoveryCodesLeft { get; set; }
 
         [BindProperty]
@@ -47,7 +45,6 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account.Manage
                 return NotFound("找不到這個帳號。");
             }
 
-            HasAuthenticator = await _userManager.GetAuthenticatorKeyAsync(user) != null;
             Is2faEnabled = await _userManager.GetTwoFactorEnabledAsync(user);
             IsMachineRemembered = await _signInManager.IsTwoFactorClientRememberedAsync(user);
             RecoveryCodesLeft = await _userManager.CountRecoveryCodesAsync(user);

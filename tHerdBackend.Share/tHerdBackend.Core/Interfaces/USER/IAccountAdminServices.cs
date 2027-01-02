@@ -67,7 +67,8 @@ namespace tHerdBackend.Core.Interfaces.USER
 	public interface IMyAccountService
 	{
 		Task<MyProfileDto?> GetProfileAsync(CancellationToken ct = default);
-		Task UpdateProfileAsync(MyProfileDto form);
+		/// <summary>回傳存檔後的版本，同一頁再改時要用</summary>
+		Task<string> UpdateProfileAsync(MyProfileDto form);
 		Task ChangePasswordAsync(MyPasswordDto form);
 
 		/// <summary>現在的密碼是不是管理員給的</summary>

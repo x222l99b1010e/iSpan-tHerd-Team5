@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using tHerdBackend.Core.Abstractions.Security;
 using tHerdBackend.Core.DTOs.CS;
 using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Utilities;
@@ -20,6 +21,13 @@ namespace tHerdBackend.Services.CS
 		private readonly tHerdDBContext _db;
 
 		public ChatSessionService(tHerdDBContext db) => _db = db;
+
+		/// <summary>這些帳號裡現在能用客服模組的（後台「角色與權限」勾選的，或超級管理員）</summary>
+		public Task<HashSet<string>> StaffWithAccessAsync(IReadOnlyCollection<string> userIds, CancellationToken ct = default)
+			=> _db.AspNetUsers.AsNoTracking()
+				.Where(u => userIds.Contains(u.Id) && u.Roles.Any(r => r.Name == RoleNames.SuperAdmin || r.UserRoleModules.Any(m => m.ModuleId == ChatCodes.ModuleId)))
+				.Select(u => u.Id)
+				.ToHashSetAsync(ct);
 
 		private IQueryable<CsChatSession> Sessions => _db.CsChatSessions.Where(s => s.Status == ChatCodes.StatusLive);
 

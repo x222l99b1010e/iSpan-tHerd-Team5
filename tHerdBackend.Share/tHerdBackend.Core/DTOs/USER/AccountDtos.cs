@@ -101,6 +101,10 @@ namespace tHerdBackend.Core.DTOs.USER
 		[BindNever]
 		public bool TwoFactorEnabled { get; set; }
 
+		/// <summary>正在看自己的資料，不能在這裡改密碼和關閉雙因素驗證</summary>
+		[BindNever]
+		public bool IsMe { get; set; }
+
 		[BindNever]
 		public List<RoleOptionDto> Roles { get; set; } = new();
 	}
@@ -169,6 +173,9 @@ namespace tHerdBackend.Core.DTOs.USER
 	{
 		[BindNever]
 		public bool TwoFactorEnabled { get; set; }
+
+		/// <summary>打開頁面時的版本，存檔時資料已經被改過就不覆蓋</summary>
+		public string? Version { get; set; }
 
 		[Display(Name = "目前密碼（修改電子郵件時需要）")]
 		public string? CurrentPassword { get; set; }

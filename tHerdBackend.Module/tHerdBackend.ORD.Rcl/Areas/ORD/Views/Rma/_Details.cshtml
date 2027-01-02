@@ -1,10 +1,15 @@
 @model ReturnDetailsDto
 @{
+    var canApprove = Model.CanReview && Model.WhyNotApprove == null;
     var showRefund = Model.CanReview || Model.Handling == ReturnCodes.Refund;
 }
 <form asp-action="@(Model.CanReview ? "Review" : "Complete")" method="post" novalidate>
     <input type="hidden" asp-for="ReturnRequestId" />
     <div class="modal-body">
+        @if (Model.CanReview && Model.WhyNotApprove != null)
+        {
+            <div class="alert alert-warning">@(Model.WhyNotApprove)。</div>
+        }
         <dl class="info-list">
             <dt>狀態</dt>
             <dd>@Model.StatusText</dd>
@@ -17,6 +22,8 @@
                 <dt>附件</dt>
                 <dd><a href="@Model.AttachmentUrl" target="_blank" rel="noopener">開啟附件</a></dd>
             }
+            <dt>訂單狀態</dt>
+            <dd><partial name="_OrderStates" model="Model.Order" /></dd>
             <dt>申請時間</dt>
             <dd>@Model.CreatedDate.ToString("yyyy/MM/dd HH:mm")</dd>
             @if (!Model.CanReview)
@@ -107,7 +114,7 @@
         @if (Model.CanReview)
         {
             <h6 class="dialog-section">審核</h6>
-            <div class="mb-3">
+            <div class="mb-3@(canApprove ? "" : " d-none")">
                 <span class="form-label d-block">核准後的處理方式</span>
                 @foreach (var (value, text) in new[] { (ReturnCodes.Refund, "退款"), (ReturnCodes.Reship, "補寄") })
                 {
@@ -210,7 +217,10 @@
         @if (Model.CanReview)
         {
             <button type="submit" class="btn btn-outline-danger" name="Approve" value="false" formnovalidate data-confirm="駁回後不能再改，會員會看到審核意見。確定駁回？">駁回</button>
-            <button type="submit" class="btn btn-primary" name="Approve" value="true">核准</button>
+            @if (canApprove)
+            {
+                <button type="submit" class="btn btn-primary" name="Approve" value="true">核准</button>
+            }
         }
         else if (Model.CanComplete)
         {
