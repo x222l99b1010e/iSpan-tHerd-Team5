@@ -128,7 +128,7 @@ dotnet test tHerdBackend.Tests
 | `LinePay:ChannelId`、`ChannelSecret`、`BaseUrl` | 正式必填 | 付費文章的付款 |
 | `LinePay:ConfirmUrl`、`CancelUrl` | 正式必填 | `{前台 API}/api/cnt/payments/linepay/confirm` 與 `/cancel` |
 | `Orders:UnpaidCancelDays` | | 幾天沒付款自動取消訂單，預設 3，0 是不取消。取消前會向綠界確認沒有付款，由前台 API 執行 |
-| `CustomerChat:KeepDays` | | 即時客服對話保留天數，預設 180。前台即時客服頁與後台客服頁的說明都寫 180 天，改了要一起改 |
+| `CustomerChat:KeepDays` | | 即時客服對話保留天數，預設 180。前台即時客服頁、刪除帳戶視窗、隱私權政策與後台客服頁的說明都寫 180 天，改了要一起改 |
 | `DataProtection:KeyPath` | | 信件連結與訪客客服對話的加密金鑰位置，預設在執行帳號的 LocalAppData |
 | `ReverseProxy:KnownProxies` | | 前面有反向代理時，填代理的 IP（陣列）；沒填的話所有人會共用同一個次數限制 |
 | `DevAuth:Enabled`、`DevAuth:Email` | | 只在本機開發有效：開網頁自動登入測試帳號 |

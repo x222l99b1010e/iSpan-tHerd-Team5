@@ -40,7 +40,7 @@ namespace tHerdBackend.Services.USER
 		public async Task RegisterAsync(RegisterDto dto, CancellationToken ct = default)
 		{
 			var error = UserProfileRules.CheckEmail(dto.Email)
-				?? (string.IsNullOrWhiteSpace(dto.PhoneNumber) ? "請填寫手機號碼" : null)
+				?? (string.IsNullOrWhiteSpace(dto.PhoneNumber) ? "請填寫電話" : null)
 				?? (string.IsNullOrWhiteSpace(dto.Gender) ? "請選擇性別" : null)
 				?? UserProfileRules.CheckProfile(dto.LastName, dto.FirstName, dto.PhoneNumber, null, dto.Gender, null, null, TaiwanTime.Today);
 			if (error != null) throw new UserFacingException(error);

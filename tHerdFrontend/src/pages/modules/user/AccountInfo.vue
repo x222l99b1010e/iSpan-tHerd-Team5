@@ -96,7 +96,7 @@ import { errorToast, toast } from '@/utils/sweetalert'
 const TEXT_FIELDS = [
   { key: 'lastName', label: '姓氏', max: 20, autocomplete: 'family-name' },
   { key: 'firstName', label: '名字', max: 20, autocomplete: 'given-name' },
-  { key: 'phoneNumber', label: '手機號碼', max: 20, autocomplete: 'tel-national', placeholder: '0912-345-678' },
+  { key: 'phoneNumber', label: '電話', max: 20, autocomplete: 'tel', placeholder: '0912-345-678' },
   { key: 'address', label: '住址', max: 100, autocomplete: 'street-address' },
 ]
 

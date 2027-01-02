@@ -84,19 +84,19 @@
               </div>
 
               <div class="col-sm-6">
-                <label class="form-label" for="reg-phone">手機號碼 <span class="text-danger">*</span></label>
+                <label class="form-label" for="reg-phone">電話 <span class="text-danger">*</span></label>
                 <input
                   id="reg-phone"
                   v-model.trim="phoneNumber"
                   class="form-control"
-                  placeholder="0900000000"
-                  maxlength="10"
-                  inputmode="numeric"
-                  autocomplete="tel-national"
-                  v-bind="errorAttrs('reg-phone', touched.phoneNumber && phoneError)"
+                  type="tel"
+                  placeholder="0912-345-678"
+                  maxlength="20"
+                  autocomplete="tel"
+                  v-bind="errorAttrs('reg-phone', touched.phoneNumber && phoneMessage)"
                   @blur="touch('phoneNumber')"
                 />
-                <div id="reg-phone-error" class="invalid-feedback">{{ phoneError }}</div>
+                <div id="reg-phone-error" class="invalid-feedback">{{ phoneMessage }}</div>
               </div>
 
               <div class="col-sm-6">
@@ -159,6 +159,7 @@ import { GENDERS } from '@/constants/member'
 import { devRegistration } from '@/utils/devData'
 import { errorAttrs } from '@/utils/fieldError'
 import { passwordError } from '@/utils/passwordRules'
+import { phoneError } from '@/utils/phoneRules'
 
 const router = useRouter()
 const { signIn } = useSignInLinks()
@@ -189,14 +190,11 @@ const emailError = computed(() => {
   return /^\S+@\S+\.\S+$/.test(email.value) ? '' : '電子郵件格式不正確'
 })
 const passwordMessage = computed(() => passwordError(password.value))
-const phoneError = computed(() => {
-  if (!phoneNumber.value) return '請輸入手機號碼'
-  return /^09\d{8}$/.test(phoneNumber.value) ? '' : '手機號碼格式不正確（例：0900000000）'
-})
+const phoneMessage = computed(() => (phoneNumber.value ? phoneError(phoneNumber.value) : '請輸入電話'))
 const genderError = computed(() => (gender.value ? '' : '請選擇性別'))
 
 const isValid = computed(() =>
-  [lastNameError, firstNameError, emailError, passwordMessage, phoneError, genderError].every((message) => !message.value),
+  [lastNameError, firstNameError, emailError, passwordMessage, phoneMessage, genderError].every((message) => !message.value),
 )
 
 async function register() {
