@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Logging;
 using tHerdBackend.Core.Abstractions.Security;
 using tHerdBackend.Core.DTOs.USER;
 using tHerdBackend.Core.Exceptions;
@@ -18,9 +19,12 @@ namespace tHerdBackend.Services.USER
 		private readonly UserManager<ApplicationUser> _users;
 		private readonly LockoutGuard _guard;
 		private readonly IRefreshTokenService _refreshTokens;
+		private readonly ILogger<OwnPassword> _logger;
 
-		public OwnPassword(ApplicationDbContext app, UserManager<ApplicationUser> users, LockoutGuard guard, IRefreshTokenService refreshTokens)
+		public OwnPassword(ApplicationDbContext app, UserManager<ApplicationUser> users, LockoutGuard guard, IRefreshTokenService refreshTokens,
+			ILogger<OwnPassword> logger)
 		{
+			_logger = logger;
 			_app = app;
 			_users = users;
 			_guard = guard;
@@ -43,21 +47,26 @@ namespace tHerdBackend.Services.USER
 				await FinishAsync(user, "password changed");
 				return true;
 			});
+			_logger.LogInformation("帳號 {UserNumberId} 修改了自己的密碼", user.UserNumberId);
 		}
 
 		/// <summary>把管理員給的密碼換成自己的。不用輸入舊密碼，所以呼叫前要確認帳號有 <see cref="HandedPassword"/> 的記號</summary>
-		public Task ReplaceHandedAsync(ApplicationUser user, string newPassword)
-			=> _app.InTransactionAsync(async () =>
+		public async Task ReplaceHandedAsync(ApplicationUser user, string newPassword)
+		{
+			await _app.InTransactionAsync(async () =>
 			{
 				var token = await _users.GeneratePasswordResetTokenAsync(user);
 				AccountEditor.Ensure(await _users.ResetPasswordAsync(user, token, newPassword));
 				await FinishAsync(user, "password changed");
 				return true;
 			});
+			_logger.LogInformation("帳號 {UserNumberId} 把管理員給的密碼換成自己的", user.UserNumberId);
+		}
 
 		/// <summary>用信裡的連結設定新密碼，帳號不存在、停用和連結失效都回同一個訊息</summary>
-		public Task ResetByLinkAsync(ApplicationUser? user, string token, string newPassword)
-			=> _app.InTransactionAsync(async () =>
+		public async Task ResetByLinkAsync(ApplicationUser? user, string token, string newPassword)
+		{
+			await _app.InTransactionAsync(async () =>
 			{
 				if (user is not { IsActive: true }) throw LinkExpired();
 
@@ -72,6 +81,8 @@ namespace tHerdBackend.Services.USER
 				await FinishAsync(user, "password reset by email link", keepMark: isSame);
 				return true;
 			});
+			_logger.LogInformation("帳號 {UserNumberId} 用信裡的連結重設了密碼", user!.UserNumberId);
+		}
 
 		private static UserFacingException LinkExpired() => new("連結已經失效或用過了，請重新申請");
 
