@@ -179,7 +179,7 @@ function initImagePage(page) {
         form.action = url;
         form.querySelector('label').textContent = label;
         form.querySelector('[type="submit"]').textContent = confirmText;
-        form.elements.folderId.append(...folders.map(folder => new Option(folder.path, folder.folderId)));
+        form.elements.folderId.append(...folders.filter(folder => folder.path !== page.avatarFolder).map(folder => new Option(folder.path, folder.folderId)));
         tHerd.selectValue(form.elements.folderId, folderField.value);
         idsOf(rows).forEach(id => {
           const input = document.createElement('input');
@@ -219,6 +219,10 @@ function initImagePage(page) {
     const folder = currentFolder();
     if (!folder || !folder.progId) {
       tHerd.warn('請先在左邊點第二層的資料夾（例如 PROD 底下的 Products），檔案會放進那裡');
+      return;
+    }
+    if (folder.path === page.avatarFolder) {
+      tHerd.warn('大頭貼資料夾只放會員自己上傳的照片');
       return;
     }
     const ids = await tHerd.images.upload({ moduleId: folder.moduleId, progId: folder.progId });

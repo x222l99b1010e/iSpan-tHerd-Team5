@@ -84,6 +84,18 @@ namespace tHerdBackend.Tests.SYS
 		}
 
 		[Fact]
+		public async Task 大頭貼資料夾不能搬進搬出也不能還原進去()
+		{
+			var avatar = await ImageAsync(AssetFolders.Avatar);
+			var image = await ImageAsync(Folder);
+			var removed = await ImageAsync(Folder, Deleted);
+
+			await Assert.ThrowsAsync<UserFacingException>(() => OnFilesAsync(files => files.MoveAsync([avatar.FileId], image.FolderId!.Value)));
+			await Assert.ThrowsAsync<UserFacingException>(() => OnFilesAsync(files => files.MoveAsync([image.FileId], avatar.FolderId!.Value)));
+			await Assert.ThrowsAsync<UserFacingException>(() => RestoreAsync(avatar.FolderId, removed));
+		}
+
+		[Fact]
 		public async Task 原本的資料夾刪掉了要選一個才能還原()
 		{
 			var folder = $"PROD/{_key[..12]}";

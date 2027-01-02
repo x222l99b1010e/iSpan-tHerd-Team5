@@ -31,9 +31,14 @@ namespace tHerdBackend.Services.Common.SYS
 		/// <summary>回收桶：刪掉後可以還原的檔案。會員大頭貼是個人資料，不列也不能還原；沒有網址的還原了也沒有圖</summary>
 		private IQueryable<SysAssetFile> Trash(List<AssetFolderDto> folders)
 		{
-			var avatars = folders.FirstOrDefault(f => f.Path.Equals(AssetFolders.Avatar, StringComparison.OrdinalIgnoreCase))?.FolderId;
+			var avatars = AvatarFolderId(folders);
 			return _db.SysAssetFiles.Where(f => f.IsDeleted && !string.IsNullOrEmpty(f.FileUrl) && (f.FolderId == null || f.FolderId != avatars));
 		}
+
+		private const string AvatarsOnly = "大頭貼資料夾只放會員自己上傳的照片";
+
+		private static int? AvatarFolderId(List<AssetFolderDto> folders)
+			=> folders.FirstOrDefault(f => f.Path.Equals(AssetFolders.Avatar, StringComparison.OrdinalIgnoreCase))?.FolderId;
 
 		// ---------- 檔案 ----------
 
@@ -210,8 +215,11 @@ namespace tHerdBackend.Services.Common.SYS
 		{
 			var folders = await GetFoldersAsync(ct);
 			var target = folders.FirstOrDefault(f => f.FolderId == folderId) ?? throw new UserFacingException(FolderNotFound);
+			var avatars = AvatarFolderId(folders);
+			if (folderId == avatars) throw new UserFacingException(AvatarsOnly);
 			var files = Files.Where(f => ids.Contains(f.FileId));
 			if (!await files.AnyAsync(ct)) throw new UserFacingException(FileNotFound);
+			if (await files.AnyAsync(f => f.FolderId == avatars, ct)) throw new UserFacingException("會員大頭貼是個人資料，不能移到別的資料夾");
 
 			var now = TaiwanTime.Now;
 			var count = await files.Where(f => f.FolderId == null || f.FolderId != folderId)
@@ -245,6 +253,7 @@ namespace tHerdBackend.Services.Common.SYS
 			if (from.Count == 0) throw new UserFacingException("這些檔案已經不在回收桶，請重新整理");
 
 			// 沒有資料夾的檔案其他頁面選不到
+			if (folderId != null && folderId == AvatarFolderId(folders)) throw new UserFacingException(AvatarsOnly);
 			var existing = folders.Select(f => f.FolderId).ToList();
 			if (from.Any(f => f == null || !existing.Contains(f.Value)) && (folderId == null || !existing.Contains(folderId.Value)))
 				throw new UserFacingException("原本的資料夾已經刪除，請選擇要還原到哪個資料夾");

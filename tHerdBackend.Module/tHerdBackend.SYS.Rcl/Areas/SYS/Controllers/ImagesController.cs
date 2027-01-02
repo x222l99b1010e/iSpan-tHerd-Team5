@@ -38,7 +38,10 @@ namespace tHerdBackend.SYS.Rcl.Areas.SYS.Controllers
 		[RequestSizeLimit(AssetUploadRules.MaxRequestBytes)]
 		public async Task<IActionResult> Upload(AssetFileUploadDto upload, CancellationToken ct)
 		{
-			if (await RefuseAsync($"{upload.ModuleId}/{upload.ProgId}") is { } refused) return refused;
+			var folder = $"{upload.ModuleId}/{upload.ProgId}";
+			if (await RefuseAsync(folder) is { } refused) return refused;
+			// 會員換大頭貼走另一條路（MemberProfileService），後台不能傳進這個資料夾
+			if (folder.Equals(AssetFolders.Avatar, StringComparison.OrdinalIgnoreCase)) return AdminResults.Refused("大頭貼資料夾只放會員自己上傳的照片");
 
 			var result = await _files.UploadAsync(upload, ct);
 			var message = $"已上傳 {result.Files.Count} 個檔案" + (result.Failed.Count == 0 ? "" : $"\n沒有成功，請再試一次：{string.Join('、', result.Failed)}");
