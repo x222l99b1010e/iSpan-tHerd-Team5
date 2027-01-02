@@ -81,6 +81,10 @@ namespace tHerdBackend.Services.CNT
 			return new(items, total, page, pageSize);
 		}
 
+		// 前台的圖表與標籤要特別處理的營養素，用編號認，後台改名稱不受影響
+		private const int EnergyId = 1177;
+		private static readonly int[] BulkIds = [1147, 1136];
+
 		public async Task<FoodDetailDto?> FindAsync(int sampleId, CancellationToken ct = default)
 		{
 			var food = await _db.CntSamples.AsNoTracking().Where(s => s.SampleId == sampleId).Select(s => new FoodDetailDto

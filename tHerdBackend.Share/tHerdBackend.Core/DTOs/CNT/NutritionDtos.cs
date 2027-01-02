@@ -57,6 +57,12 @@ namespace tHerdBackend.Core.DTOs.CNT
 
 		/// <summary>每 100 克的含量。null 是沒有資料，和 0 不同</summary>
 		public decimal? Value { get; set; }
+
+		/// <summary>熱量</summary>
+		public bool IsEnergy { get; set; }
+
+		/// <summary>水分、灰分：不是營養素，幾乎每種食材都是最多的，放進圖表會看不到其他的</summary>
+		public bool IsBulk { get; set; }
 	}
 
 	public class AnalyteDto
