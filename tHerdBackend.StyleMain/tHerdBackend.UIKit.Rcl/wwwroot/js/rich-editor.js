@@ -11,6 +11,18 @@
         + '.two-column-container { display: flex; flex-wrap: wrap; gap: 1.5rem; }'
         + '.two-column-container .column { flex: 1 1 40%; min-width: 0; }';
 
+    // 基本模式的內容會經過後端的白名單，style 與 border 留不住，底線和表格框線改用留得住的寫法
+    var BASIC_CSS = '.table-bordered { border-collapse: collapse; } .table-bordered td, .table-bordered th { border: 1px solid #ced4da; padding: .25rem .5rem; }';
+    var BASIC_OPTIONS = {
+        formats: { underline: { inline: 'u', exact: true } },
+        table_default_attributes: { class: 'table table-bordered' },
+        table_default_styles: {},
+        table_appearance_options: false,
+        table_advtab: false,
+        table_cell_advtab: false,
+        table_row_advtab: false
+    };
+
     // 編輯器自己的小視窗（插入連結、表格）開在對話框外面，不讓對話框把焦點搶回去
     document.addEventListener('focusin', function (e) {
         if (e.target.closest && e.target.closest('.tox-tinymce-aux')) e.stopImmediatePropagation();
@@ -23,7 +35,7 @@
             return Promise.resolve(null);
         }
 
-        return tinymce.init({
+        return tinymce.init(Object.assign(o.basic ? Object.assign({}, BASIC_OPTIONS) : {}, {
             target: textarea,
             height: o.height || 420,
             // 用開放原始碼授權（GPL）的版本，沒有設定時編輯器會停用
@@ -39,7 +51,7 @@
                 : ['undo redo', 'blocks', 'bold italic underline forecolor', 'alignleft aligncenter alignright', 'bullist numlist',
                     'link table' + (o.images ? ' pickimage' : ''), (o.samples ? 'samples ' : '') + 'code']).join(' | '),
             block_formats: '段落=p; 大標題=h2; 中標題=h3; 小標題=h4',
-            content_style: SAMPLE_CSS,
+            content_style: o.basic ? SAMPLE_CSS + BASIC_CSS : SAMPLE_CSS,
             // 網址一律保留完整，預設會改成相對路徑，換到前台就對不到檔案
             relative_urls: false,
             remove_script_host: false,
@@ -65,7 +77,7 @@
                 var modal = textarea.closest('.modal');
                 if (modal) modal.addEventListener('hidden.bs.modal', function () { editor.remove(); });
             }
-        }).then(function (editors) { return editors[0] || null; });
+        })).then(function (editors) { return editors[0] || null; });
     };
 
     function addImageButton(editor, target) {

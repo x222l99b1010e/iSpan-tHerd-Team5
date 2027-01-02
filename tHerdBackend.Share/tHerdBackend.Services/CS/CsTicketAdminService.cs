@@ -309,10 +309,11 @@ namespace tHerdBackend.Services.CS
 			return failure;
 		}
 
-		private static string MailBody(string subject, string replyHtml) => $"""
+		private static string MailBody(string subject, string replyHtml) => $$"""
+			<style>table { border-collapse: collapse; } td, th { border: 1px solid #ced4da; padding: 4px 8px; }</style>
 			<p>您好：</p>
-			<p>您提交的問題「<b>{WebUtility.HtmlEncode(subject)}</b>」已有回覆：</p>
-			<div style="background:#f8f9fa;padding:1rem;border-radius:8px;border:1px solid #ddd;">{replyHtml}</div>
+			<p>您提交的問題「<b>{{WebUtility.HtmlEncode(subject)}}</b>」已有回覆：</p>
+			<div style="background:#f8f9fa;padding:1rem;border-radius:8px;border:1px solid #ddd;">{{replyHtml}}</div>
 			<p>如需進一步協助，請直接回覆此信件，我們將盡快為您服務。</p>
 			<p style="color:#888;font-size:0.9em">tHerd 客服中心 敬上</p>
 			""";
