@@ -15,7 +15,7 @@ namespace tHerdBackend.USER.Rcl.Services
 	/// </summary>
 	public static class IdentitySeeder
 	{
-		// 沒有任何角色的新資料庫才一起建立；之後由「角色與權限」頁維護，刪掉的不會再長回來
+		// 沒有任何角色的新資料庫才一起建立；之後由「系統權限管理」頁維護，刪掉的不會再長回來
 		private static readonly string[] ModuleAdminRoles =
 			{ "會員管理員", "商品管理員", "供應鏈管理員", "活動管理員", "訂單管理員", "客服管理員", "內容管理員" };
 

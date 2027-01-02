@@ -2,10 +2,10 @@
 <template>
   <div>
     <h1 class="h2 page-title">多項食材比較</h1>
-    <p class="text-muted">選 {{ MIN_FOODS }} 到 {{ MAX_FOODS }} 種食材與想比較的營養素，用圖表看出差異。</p>
+    <p class="text-muted">選 {{ COMPARE_MIN_FOODS }} 到 {{ COMPARE_MAX_FOODS }} 種食材與想比較的營養素，用圖表看出差異。</p>
 
-    <FoodPicker v-model="foods" :min="MIN_FOODS" :max="MAX_FOODS" class="mb-4" />
-    <NutrientPicker v-model="analyteIds" :max="MAX_ANALYTES" class="mb-4" />
+    <FoodPicker v-model="foods" :min="COMPARE_MIN_FOODS" :max="COMPARE_MAX_FOODS" class="mb-4" />
+    <NutrientPicker v-model="analyteIds" :max="COMPARE_MAX_ANALYTES" class="mb-4" />
 
     <div class="text-center mb-4">
       <button type="button" class="btn btn-lg btn-primary px-5" :disabled="loading || missing !== ''" @click="start">{{ loading ? '分析中…' : '開始比較' }}</button>
@@ -27,10 +27,8 @@ import { compareFoods } from '@/api/modules/cnt/nutrition'
 import ComparisonCharts from '@/components/modules/cnt/nutrition/ComparisonCharts.vue'
 import FoodPicker from '@/components/modules/cnt/nutrition/FoodPicker.vue'
 import NutrientPicker from '@/components/modules/cnt/nutrition/NutrientPicker.vue'
+import { COMPARE_MAX_ANALYTES, COMPARE_MAX_FOODS, COMPARE_MIN_FOODS } from '@/constants/nutrition'
 
-const MIN_FOODS = 2
-const MAX_FOODS = 8
-const MAX_ANALYTES = 16
 
 const route = useRoute()
 const router = useRouter()
@@ -39,9 +37,9 @@ const router = useRouter()
 const idsOf = (text) => [...new Set(String(text ?? '').split(',').map(Number))].filter((id) => Number.isInteger(id) && id > 0)
 
 const foods = ref([])
-const analyteIds = ref(idsOf(route.query.nutrients).slice(0, MAX_ANALYTES))
+const analyteIds = ref(idsOf(route.query.nutrients).slice(0, COMPARE_MAX_ANALYTES))
 const missing = computed(() => {
-  if (foods.value.length < MIN_FOODS) return `請至少選 ${MIN_FOODS} 種食材`
+  if (foods.value.length < COMPARE_MIN_FOODS) return `請至少選 ${COMPARE_MIN_FOODS} 種食材`
   return analyteIds.value.length ? '' : '請至少勾選 1 種營養素'
 })
 
@@ -59,10 +57,10 @@ function start() {
 
 async function compare() {
   const current = ++latest
-  const sampleIds = idsOf(route.query.foods).slice(0, MAX_FOODS)
-  const nutrients = idsOf(route.query.nutrients).slice(0, MAX_ANALYTES)
+  const sampleIds = idsOf(route.query.foods).slice(0, COMPARE_MAX_FOODS)
+  const nutrients = idsOf(route.query.nutrients).slice(0, COMPARE_MAX_ANALYTES)
   errorMessage.value = ''
-  if (sampleIds.length < MIN_FOODS || !nutrients.length) {
+  if (sampleIds.length < COMPARE_MIN_FOODS || !nutrients.length) {
     comparison.value = null
     loading.value = false
     return

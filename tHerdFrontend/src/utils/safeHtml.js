@@ -27,13 +27,15 @@ const TAG_ATTRS = {
   iframe: new Set(['src', 'width', 'height', 'allowfullscreen', 'loading', 'frameborder']),
   table: new Set(['border', 'width']),
   time: new Set(['datetime']),
-  td: new Set(['colspan', 'rowspan', 'align']),
-  th: new Set(['colspan', 'rowspan', 'align', 'scope']),
+  td: new Set(['colspan', 'rowspan', 'align', 'width', 'height']),
+  th: new Set(['colspan', 'rowspan', 'align', 'scope', 'width', 'height']),
   col: new Set(['span', 'width']),
   colgroup: new Set(['span']),
   ol: new Set(['start', 'type']),
 }
 const URL_ATTRS = new Set(['href', 'src', 'poster'])
+// 文章裡「跳到某一段」用的 id，格式和後端相同
+const ID_PATTERN = /^[A-Za-z][A-Za-z0-9_\-:.]{0,99}$/
 const EMBED_HOSTS = new Set(['www.youtube.com', 'youtube.com', 'www.youtube-nocookie.com', 'player.vimeo.com'])
 const STYLE_PROPS = new Set([
   'color', 'background-color', 'font-size', 'font-weight', 'font-style', 'font-family', 'text-align',
@@ -96,7 +98,7 @@ function cleanNode(node, rich) {
     const allowed = TAG_ATTRS[tag]
     for (const attr of Array.from(child.attributes)) {
       const name = attr.name.toLowerCase()
-      let keep = GLOBAL_ATTRS.has(name) || (allowed && allowed.has(name))
+      let keep = GLOBAL_ATTRS.has(name) || (allowed && allowed.has(name)) || (rich && name === 'id' && ID_PATTERN.test(attr.value))
       if (name === 'style') {
         const style = cleanStyle(attr.value)
         if (style) child.setAttribute('style', style)

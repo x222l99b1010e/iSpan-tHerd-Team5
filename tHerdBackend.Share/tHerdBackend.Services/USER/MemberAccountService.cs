@@ -17,7 +17,6 @@ namespace tHerdBackend.Services.USER
 	/// </summary>
 	public class MemberAccountService
 	{
-		private const string DefaultRank = "MR001";
 		private const string TryAgain = "系統忙碌中，請再試一次";
 
 		private readonly ApplicationDbContext _app;
@@ -40,7 +39,7 @@ namespace tHerdBackend.Services.USER
 		public async Task RegisterAsync(RegisterDto dto, CancellationToken ct = default)
 		{
 			var error = UserProfileRules.CheckEmail(dto.Email)
-				?? (string.IsNullOrWhiteSpace(dto.PhoneNumber) ? "請填寫手機號碼" : null)
+				?? (string.IsNullOrWhiteSpace(dto.PhoneNumber) ? "請填寫電話" : null)
 				?? (string.IsNullOrWhiteSpace(dto.Gender) ? "請選擇性別" : null)
 				?? UserProfileRules.CheckProfile(dto.LastName, dto.FirstName, dto.PhoneNumber, null, dto.Gender, null, null, TaiwanTime.Today);
 			if (error != null) throw new UserFacingException(error);
@@ -88,7 +87,7 @@ namespace tHerdBackend.Services.USER
 				LastName = Cut(lastName),
 				FirstName = Cut(firstName),
 				IsActive = true,
-				MemberRankId = DefaultRank,
+				MemberRankId = ApplicationUser.DefaultRankId,
 				CreatedDate = now,
 				ActivationDate = now,
 				ReferralCode = await ReferralCodes.NewAsync(_users, ct)

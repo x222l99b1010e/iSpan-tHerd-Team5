@@ -115,6 +115,17 @@ namespace tHerdBackend.Tests.CNT
 		}
 
 		[Fact]
+		public async Task 別的食材用別的重量單位時換算後再比()
+		{
+			var iron = await _data.AnalyteAsync("mg");
+			await RowUnitAsync(await _data.FoodAsync((iron, 5000)), "ug");
+			await _data.FoodAsync((iron, 2));
+			var food = await _data.FoodAsync((iron, 1));
+
+			Assert.Equal([$"{iron.AnalyteName}：您填 6 mg，其他食材最高是 5 mg"], (await SaveAsync(food, (iron, 6))).Warnings);
+		}
+
+		[Fact]
 		public async Task 沒有單位也沒有別的食材可以比時直接存()
 		{
 			var ratio = await _data.AnalyteAsync(null);

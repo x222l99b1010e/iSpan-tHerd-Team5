@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using tHerdBackend.Core.DTOs.PROD;
+using tHerdBackend.Core.Web_Datatables;
+using tHerdBackend.UIKit.Rcl.Infrastructure;
 using tHerdBackend.Core.Interfaces.PROD;
 using tHerdBackend.Core.Interfaces.SYS;
 
@@ -9,7 +11,6 @@ namespace tHerdBackend.PROD.Rcl.Areas.PROD.Controllers
 	[Area("PROD")]
 	public class ProductsController : Controller
 	{
-		private const int MaxPageSize = 100;
 		private const string DefaultVolumeUnit = "cm";
 
 		private readonly IProductService _products;
@@ -25,24 +26,21 @@ namespace tHerdBackend.PROD.Rcl.Areas.PROD.Controllers
 
 		/// <summary>清單資料（DataTables 伺服器分頁）</summary>
 		[HttpGet]
-		public async Task<IActionResult> GetProducts([FromQuery] ProductFilterQueryDto query, int draw, CancellationToken ct)
+		public async Task<IActionResult> GetProducts([FromQuery] ProductFilterQueryDto query, [FromQuery] DataTableRequest? request, CancellationToken ct)
 		{
-			query.PageIndex = Math.Max(1, query.PageIndex);
-			query.PageSize = Math.Clamp(query.PageSize, 1, MaxPageSize);
+			var list = ListQuery.From(request);
+			query.PageIndex = list.Start / list.Length + 1;
+			query.PageSize = list.Length;
+			query.SortBy = list.SortBy;
+			query.SortDesc = list.Descending;
 			query.Keyword = query.Keyword?.Trim();
 
-			var (list, total) = await _products.GetAllAsync(query, ct);
-			return Json(new
+			var (total, filtered, products) = await _products.GetAllAsync(query, ct);
+			return this.ListPage(list, total, filtered, products.Select(p => new
 			{
-				draw,
-				recordsTotal = total,
-				recordsFiltered = total,
-				data = list.Select(p => new
-				{
-					p.ProductId, p.ProductCode, p.ProductName, p.BrandName, p.SupplierName,
-					p.ProductTypeName, p.IsPublished, p.CreatorName, CreatedDate = p.CreatedDate.ToString("yyyy/MM/dd HH:mm:ss")
-				})
-			});
+				p.ProductId, p.ProductCode, p.ProductName, p.BrandName, p.SupplierName,
+				p.ProductTypeName, p.IsPublished, p.CreatorName, CreatedDate = p.CreatedDate.ToString("yyyy/MM/dd HH:mm:ss")
+			}));
 		}
 
 		[HttpGet]

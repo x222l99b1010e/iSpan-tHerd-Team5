@@ -15,14 +15,13 @@ namespace tHerdBackend.Services.CS
 	public class ChatSessionService
 	{
 		private const int MaxMessages = 200;
-		private const int MaxRooms = 100;
 		private const string SessionGone = "這段對話已經不在了，請重新整理";
 
 		private readonly tHerdDBContext _db;
 
 		public ChatSessionService(tHerdDBContext db) => _db = db;
 
-		/// <summary>這些帳號裡現在能用客服模組的（後台「角色與權限」勾選的，或超級管理員）</summary>
+		/// <summary>這些帳號裡現在能用客服模組的（後台「系統權限管理」勾選的，或超級管理員）</summary>
 		public Task<HashSet<string>> StaffWithAccessAsync(IReadOnlyCollection<string> userIds, CancellationToken ct = default)
 			=> _db.AspNetUsers.AsNoTracking()
 				.Where(u => userIds.Contains(u.Id) && u.Roles.Any(r => r.Name == RoleNames.SuperAdmin || r.UserRoleModules.Any(m => m.ModuleId == ChatCodes.ModuleId)))
@@ -126,7 +125,7 @@ namespace tHerdBackend.Services.CS
 
 		/// <summary>最近有說話的對話，最新的在前面</summary>
 		public Task<List<ChatRoomDto>> GetRoomsAsync(CancellationToken ct = default)
-			=> RoomsAsync(Sessions.OrderByDescending(s => s.RevisedDate).Take(MaxRooms), ct);
+			=> RoomsAsync(Sessions.OrderByDescending(s => s.RevisedDate).ThenByDescending(s => s.SessionId).Take(ChatCodes.MaxRooms), ct);
 
 		public async Task<ChatRoomDto> GetRoomAsync(int sessionId, CancellationToken ct = default)
 			=> (await RoomsAsync(Sessions.Where(s => s.SessionId == sessionId), ct)).Single();

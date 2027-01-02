@@ -2,6 +2,7 @@
 <form asp-action="SaveRule" method="post" novalidate>
     <div class="modal-body">
         <input type="hidden" asp-for="RuleId" />
+        <input type="hidden" asp-for="Version" />
         @if (Model.CouponCount > 0)
         {
             <div class="alert alert-warning">有 @Model.CouponCount 張優惠券在用這個門檻。改了金額，之後領的人照新的門檻計算；會員已經領走的照領取當時的門檻，不受影響。</div>

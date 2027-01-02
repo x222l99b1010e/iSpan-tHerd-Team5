@@ -90,50 +90,26 @@ $(function () {
         productTypeId: '#typeFilter', isPublished: '#publishFilter'
     };
 
-    // 欄位的 name 是排序用的代號，對應 ProductQueryBuilder.BuildOrderClause
-    const table = $('#dataTable').DataTable(Object.assign({
-        serverSide: true,
-        processing: true,
-        searching: false,
+    tHerd.queryTable('#dataTable', '@Url.Action("GetProducts", "Products", new { area = "PROD" })', fields, {
         order: [[1, 'desc']],
-        ajax: {
-            url: '@Url.Action("GetProducts", "Products", new { area = "PROD" })',
-            data: function (d) {
-                const order = d.order[0];
-                const query = {
-                    draw: d.draw,
-                    pageIndex: d.start / d.length + 1,
-                    pageSize: d.length,
-                    sortBy: order ? d.columns[order.column].name : '',
-                    sortDesc: !!order && order.dir === 'desc'
-                };
-                Object.keys(fields).forEach(name => { query[name] = $(fields[name]).val(); });
-                return query;
-            }
-        },
         columns: [
             {
                 data: 'productId', orderable: false,
                 render: id => `<a href="${editUrl}/${id}" data-return class="btn btn-sm btn-outline-primary"><i class="fa-solid fa-pen-to-square me-1"></i>編輯</a>`
             },
-            { data: 'productId', name: 'id' },
-            { data: 'productName', name: 'name', className: 'cell-truncate cell-wide', render: text },
+            { data: 'productId' },
+            { data: 'productName', className: 'cell-truncate cell-wide', render: text },
             {
-                data: 'isPublished', name: 'published',
+                data: 'isPublished',
                 render: on => on ? '<span class="badge bg-success">上架</span>' : '<span class="badge bg-secondary">下架</span>'
             },
-            { data: 'brandName', name: 'brand', render: text },
+            { data: 'brandName', render: text },
             { data: 'productTypeName', className: 'cell-truncate', orderable: false, render: text },
-            { data: 'productCode', name: 'code', render: text },
-            { data: 'supplierName', name: 'supplier', render: text },
+            { data: 'productCode', render: text },
+            { data: 'supplierName', render: text },
             { data: 'creatorName', orderable: false, render: text },
-            { data: 'createdDate', name: 'created' }
+            { data: 'createdDate' }
         ]
-    }, tHerd.listState('#dataTable', fields)));
-
-    $('#btnSearch').on('click', () => table.ajax.reload());   // 換條件後回到第 1 頁
-    $('#keyword, #productId').on('keydown', function (e) {
-        if (e.key === 'Enter') { e.preventDefault(); table.ajax.reload(); }
     });
 });
 </script>

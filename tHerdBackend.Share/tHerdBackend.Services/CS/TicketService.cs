@@ -21,7 +21,6 @@ namespace tHerdBackend.Services.CS
 		private const string ActionCreate = "建立";
 		private const string ActionFollowUp = "客戶補充";
 		private const int PageSize = 10;
-		private const int MaxImageMegaBytes = 5;
 
 		private readonly tHerdDBContext _db;
 		private readonly ISysAssetFileService _files;
@@ -79,7 +78,7 @@ namespace tHerdBackend.Services.CS
 		{
 			if (!AssetUploadRules.Types.TryGetValue(AssetUploadRules.GetExtension(image.FileName), out var type) || !type.IsImage)
 				throw new UserFacingException($"附件請用 {AssetUploadRules.ImageFormats} 圖片");
-			if (image.Length > MaxImageMegaBytes * 1024 * 1024) throw new UserFacingException($"圖片最多 {MaxImageMegaBytes} MB");
+			if (image.Length > TicketCodes.MaxImageMegaBytes * 1024 * 1024) throw new UserFacingException($"圖片最多 {TicketCodes.MaxImageMegaBytes} MB");
 			if (await AssetUploadRules.CheckFileAsync(image, ct) is { } error) throw new UserFacingException(error);
 		}
 

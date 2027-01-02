@@ -1,6 +1,7 @@
 using tHerdBackend.Core.DTOs.CS;
 using tHerdBackend.Core.Interfaces.CS;
 using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -251,6 +252,11 @@ namespace tHerdBackend.Tests.CNT
 			var saved = await scope.Db.CntPurchases.Where(p => p.PageId == page).OrderBy(p => p.PurchaseId)
 				.Select(p => new ValueTuple<string, string, bool>(p.GatewayTransactionId!, p.PaymentStatus, p.IsPaid)).ToListAsync();
 			Assert.Equal([("9003", PurchaseStatus.Paid, true), ("9002", PurchaseStatus.Refunded, false)], saved);
+
+			// 很快退成功的沒有工單，改用信通知
+			var email = await scope.Db.CntPurchases.Where(p => p.PurchaseId == purchase)
+				.Join(scope.Db.AspNetUsers, p => p.UserNumberId, u => u.UserNumberId, (_, u) => u.Email).SingleAsync();
+			Assert.Equal("重複付款的款項已經退回", Assert.Single(scope.Get<SentMails>().To(email!)).Subject);
 		}
 
 		[Fact]
@@ -286,6 +292,9 @@ namespace tHerdBackend.Tests.CNT
 			Assert.True(details.HasReply);
 			Assert.Equal(TicketCodes.StatusReplied, details.Status);
 			Assert.Contains("多收的款項已經退回", System.Net.WebUtility.HtmlDecode(details.Messages[^1].Text));
+			// 工單上告訴過了，不另外寄信
+			var email = await last.Db.CsTickets.Where(t => t.TicketId == ticket).Select(t => t.Email).SingleAsync();
+			Assert.DoesNotContain(last.Get<SentMails>().To(email!), m => m.Subject == "重複付款的款項已經退回");
 		}
 
 		/// <summary>LINE Pay 都這樣回答時，執行一次背景確認</summary>
@@ -339,7 +348,7 @@ namespace tHerdBackend.Tests.CNT
 		private static ArticlePurchaseService PurchasesWith(TestScope scope, Func<HttpRequestMessage, Task<string?>> answer)
 		{
 			var options = Options.Create(new LinePayOptions { BaseUrl = "https://linepay.test", ChannelId = "test", ChannelSecret = "test", ConfirmUrl = "https://x.test", CancelUrl = "https://x.test" });
-			return new ArticlePurchaseService(scope.Db, new LinePayClient(new HttpClient(new FakeHttp(answer)), options), NullLogger<ArticlePurchaseService>.Instance);
+			return new ArticlePurchaseService(scope.Db, new LinePayClient(new HttpClient(new FakeHttp(answer)), options), scope.Get<IEmailSender>(), NullLogger<ArticlePurchaseService>.Instance);
 		}
 
 		private async Task<ArticleFormDto> FormAsync(int page)

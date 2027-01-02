@@ -37,7 +37,7 @@ namespace tHerdBackend.Core.DTOs.SUP.Brand
 		{
 			get
 			{
-				if (Rate is not > 0 || StartDate == null || EndDate == null) return BrandDiscountState.None;
+				if (Rate is not (> 0 and < 1) || StartDate == null || EndDate == null) return BrandDiscountState.None;
 				var today = DateOnly.FromDateTime(TaiwanTime.Today);
 				return today < StartDate ? BrandDiscountState.Upcoming
 					: today > EndDate ? BrandDiscountState.Ended

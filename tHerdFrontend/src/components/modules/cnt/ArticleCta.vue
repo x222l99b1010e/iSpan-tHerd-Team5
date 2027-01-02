@@ -1,8 +1,6 @@
 <!-- 文章裡的按鈕連結卡片。站內連結直接換頁，其他網站開新分頁；Instagram 的連結自動顯示 IG 圖示 -->
 <template>
   <div class="cta-card p-4 text-center">
-    <p v-if="link.title" class="h4 main-color-green-text">{{ link.title }}</p>
-    <p v-if="link.desc" class="text-muted">{{ link.desc }}</p>
     <template v-if="target">
       <router-link v-if="target.path" :to="target.path" class="btn btn-primary px-4 py-2">
         <i class="bi bi-arrow-right me-2"></i>{{ text }}

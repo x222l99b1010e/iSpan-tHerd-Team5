@@ -125,6 +125,9 @@ namespace tHerdBackend.Core.DTOs.MKT
 		/// <summary>0 是新增</summary>
 		public int RuleId { get; set; }
 
+		/// <summary>打開表單時的版本，存檔時用來判斷有沒有被別人改過</summary>
+		public string? Version { get; set; }
+
 		[Display(Name = "滿多少元才能用")]
 		[Required(ErrorMessage = "請填金額，沒有門檻請填 0")]
 		[Range(0, 10_000_000, ErrorMessage = "請填 0 到 10,000,000 的整數")]

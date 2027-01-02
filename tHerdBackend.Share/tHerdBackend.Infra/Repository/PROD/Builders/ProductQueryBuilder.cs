@@ -25,7 +25,7 @@ namespace tHerdBackend.Infra.Repository.PROD.Builders
 		}
 
 		/// <summary>
-		/// 排序欄位白名單（SortBy 只接受這些值，不會直接拼進 SQL）。
+		/// 排序欄位白名單（SortBy 是清單欄位的名稱，只接受這些值，不會直接拼進 SQL）。
 		/// 最後一律補 ProductId，翻頁時順序才不會跳動。
 		/// </summary>
 		public static string BuildOrderClause(ProductFilterQueryDto query)
@@ -33,13 +33,13 @@ namespace tHerdBackend.Infra.Repository.PROD.Builders
 			var dir = query.SortDesc ? "DESC" : "ASC";
 			var column = query.SortBy switch
 			{
-				"name" => "p.ProductName",
-				"id" => "p.ProductId",
-				"brand" => "s.BrandName",
-				"code" => "p.ProductCode",
-				"supplier" => "su.SupplierName",
-				"published" => "p.IsPublished",
-				"created" => "p.CreatedDate",
+				"productName" => "p.ProductName",
+				"productId" => "p.ProductId",
+				"brandName" => "s.BrandName",
+				"productCode" => "p.ProductCode",
+				"supplierName" => "su.SupplierName",
+				"isPublished" => "p.IsPublished",
+				"createdDate" => "p.CreatedDate",
 				_ => null
 			};
 

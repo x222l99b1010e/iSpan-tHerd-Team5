@@ -66,7 +66,7 @@
     <script>
         $(function () {
             const STATUS = @Json.Serialize(ArticleFilter.Tabs.ToDictionary(t => t.Value, t => ArticleCodes.StatusText(t.Value)));
-            const COLORS = { '@ArticleCodes.Draft': 'secondary', '@ArticleCodes.Published': 'success', '@ArticleCodes.Archived': 'warning', '@ArticleCodes.Trashed': 'danger' };
+            const COLORS = @Json.Serialize(ArticleFilter.Tabs.ToDictionary(t => t.Value, t => ArticleCodes.StatusColor(t.Value)));
             const EDIT_URL = '@Url.Action("Edit")';
             const PREVIEW = { action: 'preview', text: '預覽', icon: 'eye' };
 

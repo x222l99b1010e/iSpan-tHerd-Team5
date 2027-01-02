@@ -16,7 +16,12 @@
                 { data: 'email', render: editable('Email') },
                 { data: 'phoneNumber', render: editable('PhoneNumber') },
                 extra,
-                { data: 'isActive', className: 'text-center', render: tHerd.cell.toggle('name') },
+                {
+                    data: 'isActive', className: 'text-center',
+                    render: function (on, type, row) {
+                        return row.isDeleted ? '<span class="badge bg-secondary">已刪除</span>' : tHerd.cell.toggle('name').apply(this, arguments);
+                    }
+                },
                 { data: 'createdDate', render: tHerd.cell.dateTime },
                 { data: null, orderable: false, render: tHerd.cell.buttons([{ action: 'details', text: '詳細', icon: 'pen-to-square', kind: 'primary' }]) }
             ];
@@ -58,8 +63,9 @@
 
     // 清單裡可以直接改的欄位：點兩下，或用 Tab 移到上面按 Enter 開始改
     function editable(field) {
-        return function (value, type) {
+        return function (value, type, row) {
             if (type !== 'display') return value;
+            if (row.isDeleted) return tHerd.escapeHtml(value);
             return '<span class="cell-edit" role="button" tabindex="0" title="點兩下修改" data-field="' + field + '">'
                 + tHerd.escapeHtml(value) + '</span>';
         };
@@ -105,6 +111,8 @@
             var cell = e.target.closest('.cell-edit');
             if (!cell) return;
             if (e.key === 'Enter') {
+                // 中文輸入法選字的 Enter 不算
+                if (!tHerd.isEnter(e)) return;
                 e.preventDefault();
                 if (cell.isContentEditable) finish(cell, true);
                 else start(cell);

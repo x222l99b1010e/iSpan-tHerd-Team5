@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using tHerdBackend.Core.DTOs.CS;
+using tHerdBackend.Core.DTOs.ORD;
 using tHerdBackend.Core.Interfaces.CS;
 using tHerdBackend.Infra.Models;
 
@@ -8,8 +9,6 @@ namespace tHerdBackend.Infra.Repositories.CS
 	/// <summary>儀表板查詢：只算已付款訂單，依下單日取區間</summary>
 	public class DashboardRepository : IDashboardRepository
 	{
-		private const string Paid = "paid";
-
 		private readonly tHerdDBContext _db;
 
 		public DashboardRepository(tHerdDBContext db)
@@ -18,10 +17,10 @@ namespace tHerdBackend.Infra.Repositories.CS
 		}
 
 		private IQueryable<OrdOrder> PaidOrders(DateTime start, DateTime end) => _db.OrdOrders.AsNoTracking()
-			.Where(o => o.PaymentStatus == Paid && o.CreatedDate >= start && o.CreatedDate < end);
+			.Where(o => o.PaymentStatus == PaymentStatuses.Paid && o.CreatedDate >= start && o.CreatedDate < end);
 
 		private IQueryable<OrdOrderItem> PaidItems(DateTime start, DateTime end) => _db.OrdOrderItems.AsNoTracking()
-			.Where(i => i.Order.PaymentStatus == Paid && i.Order.CreatedDate >= start && i.Order.CreatedDate < end);
+			.Where(i => i.Order.PaymentStatus == PaymentStatuses.Paid && i.Order.CreatedDate >= start && i.Order.CreatedDate < end);
 
 		public Task<List<DashboardDailyDto>> GetDailyAsync(DateTime start, DateTime end) =>
 			PaidOrders(start, end)

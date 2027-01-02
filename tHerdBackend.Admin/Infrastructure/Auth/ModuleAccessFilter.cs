@@ -7,7 +7,7 @@ using tHerdBackend.UIKit.Rcl.Infrastructure;
 namespace tHerdBackend.Admin.Infrastructure.Auth
 {
 	/// <summary>
-	/// 模組權限：進某個模組（網址的 Area）的頁面或 API，帳號的角色必須在「角色與權限」勾選該模組。
+	/// 模組權限：進某個模組（網址的 Area）的頁面或 API，帳號的角色必須在「系統權限管理」勾選該模組。
 	/// 超級管理員不受限；沒有 Area 的頁面（首頁、錯誤頁）與每個員工自己的「個人資料」不檢查。
 	/// </summary>
 	public sealed class ModuleAccessFilter : IAsyncAuthorizationFilter

@@ -1,3 +1,4 @@
+@using tHerdBackend.Core.DTOs.CS
 @{
     ViewData["Title"] = "即時客服";
 }
@@ -8,14 +9,14 @@
 
 <div class="card mb-4">
     <div class="card-header list-head">
-        <h6 class="m-0" data-help="客戶在前台的即時客服送出訊息後會出現在左邊，紅色數字是還沒回覆的訊息數。沒有客服在線上時的留言也會留著。按「我來接」或直接回覆，這段對話就由您處理，其他客服看得到；別人處理中的也可以改由您接手。客戶看到的一律是「客服」，不會顯示姓名。對話預設保留 180 天，之後自動刪除。訪客關掉分頁後就看不到回覆，要後續聯絡請對方填客服表單。">客戶對話</h6>
+        <h6 class="m-0" data-help="客戶在前台的即時客服送出訊息後會出現在左邊，紅色數字是還沒回覆的訊息數。沒有客服在線上時的留言也會留著。按「我來接」或直接回覆，這段對話就由您處理，其他客服看得到；別人處理中的也可以改由您接手。客戶看到的一律是「客服」，不會顯示姓名。清單只列最近有說話的 @ChatCodes.MaxRooms 段。對話預設保留 180 天，之後自動刪除。訪客關掉分頁後就看不到回覆，要後續聯絡請對方填客服表單。">客戶對話</h6>
         <div class="list-actions align-items-center">
             <span id="chatStatus" role="status">連線中…</span>
             <button type="button" id="btnReconnect" class="btn btn-outline-secondary d-none"><i class="fa-solid fa-rotate me-1"></i>立即重新連線</button>
         </div>
     </div>
     <div class="card-body">
-        <div class="chat" id="chat" data-hub="@ViewData["HubUrl"]" data-token="@Url.Action("HubToken")">
+        <div class="chat" id="chat" data-hub="@ViewData["HubUrl"]" data-token="@Url.Action("HubToken")" data-max-rooms="@ChatCodes.MaxRooms">
             <div class="chat-rooms">
                 <div class="chat-head">對話</div>
                 <div class="chat-list" id="chatList"></div>
@@ -28,7 +29,7 @@
                 </div>
                 <div class="talk" id="chatTalk" aria-live="polite"></div>
                 <form class="chat-form" id="chatForm">
-                    <textarea id="chatInput" class="form-control" rows="2" maxlength="1000" placeholder="輸入訊息，Enter 送出、Shift+Enter 換行" aria-label="訊息" disabled></textarea>
+                    <textarea id="chatInput" class="form-control" rows="2" maxlength="@ChatCodes.MaxMessageLength" placeholder="輸入訊息，Enter 送出、Shift+Enter 換行" aria-label="訊息" disabled></textarea>
                     <button type="submit" id="chatSend" class="btn btn-primary" disabled><i class="fa-solid fa-paper-plane me-1"></i>送出</button>
                 </form>
             </div>

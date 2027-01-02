@@ -28,7 +28,7 @@
       <CouponCard v-for="row in paged.items" :key="row.couponWalletId" :coupon="row" :dimmed="row.state !== 'usable'">
         <template #period>{{ periodText(row) }}</template>
         <button v-if="row.state === 'usable'" type="button" class="use-btn" @click="use(row)">去使用</button>
-        <span v-else>{{ row.state === 'used' ? '已使用' : row.isDisabled ? '已停用' : '已失效' }}</span>
+        <span v-else>{{ stateText(row) }}</span>
       </CouponCard>
     </div>
     <PagerBar :page="paged.page" :page-size="paged.pageSize" :total="paged.total" :disabled="loading" @change="go({ page: $event })" />
@@ -50,10 +50,12 @@ const state = computed(() => String(route.query.state ?? ''))
 const { paged, loading, errorText, reload, go } = useRoutedList('/mkt/coupon/wallet', () => ({ state: state.value || undefined }), '讀取優惠券失敗')
 
 const tabs = computed(() => {
-  const { usable = 0, used = 0, expired = 0 } = paged.value.counts ?? {}
+  const { usable = 0, used = 0, upcoming = 0, expired = 0 } = paged.value.counts ?? {}
   return [
-    { value: '', label: '全部', count: usable + used + expired },
+    { value: '', label: '全部', count: usable + used + upcoming + expired },
     { value: 'usable', label: '可以使用', count: usable },
+    // 很少有券是這個狀態，有的時候才顯示分頁
+    ...(upcoming || state.value === 'upcoming' ? [{ value: 'upcoming', label: '尚未開始', count: upcoming }] : []),
     { value: 'used', label: '已使用', count: used },
     { value: 'expired', label: '已失效', count: expired },
   ]
@@ -61,8 +63,15 @@ const tabs = computed(() => {
 
 function periodText(row) {
   if (row.usedDate) return `${formatDateTime(row.usedDate)} 使用`
+  if (row.state === 'upcoming') return `${formatDateTime(row.startDate)} 起可以使用`
   if (row.isDisabled) return '這張優惠券已經停用'
   return row.expireDate ? `使用期限 ${formatDateTime(row.expireDate)}` : '沒有使用期限'
+}
+
+function stateText(row) {
+  if (row.state === 'used') return '已使用'
+  if (row.state === 'upcoming') return '尚未開始'
+  return row.isDisabled ? '已停用' : '已失效'
 }
 
 // 購物車會用這個代碼試算；還沒到門檻時會說明差多少

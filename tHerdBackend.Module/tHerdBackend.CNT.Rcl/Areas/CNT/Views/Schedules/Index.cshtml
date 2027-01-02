@@ -62,11 +62,11 @@
         $(function () {
             const badge = (color, text) => `<span class="badge bg-${color}">${text}</span>`;
             const ACTIONS = @Json.Serialize(ScheduleCodes.Actions.ToDictionary(a => a.Value, a => a.Text));
-            const ARTICLE = {
-                '@ArticleCodes.Draft': badge('secondary', '草稿'), '@ArticleCodes.Published': badge('success', '已發布'),
-                '@ArticleCodes.Archived': badge('warning', '已下架'), '@ArticleCodes.Trashed': badge('danger', '在回收桶')
-            };
-            const STATUS = { '@ScheduleCodes.Pending': badge('primary', '待執行'), '@ScheduleCodes.Running': badge('primary', '執行中'), '@ScheduleCodes.Done': badge('success', '已完成') };
+            const badges = map => Object.fromEntries(Object.entries(map).map(([status, [color, text]]) => [status, badge(color, text)]));
+            const ARTICLE = badges(@Json.Serialize(new[] { ArticleCodes.Draft, ArticleCodes.Published, ArticleCodes.Archived, ArticleCodes.Trashed }
+                .ToDictionary(status => status, status => new[] { ArticleCodes.StatusColor(status), ArticleCodes.StatusText(status) })));
+            const STATUS = badges(@Json.Serialize(new[] { ScheduleCodes.Pending, ScheduleCodes.Running, ScheduleCodes.Done, ScheduleCodes.Failed }
+                .ToDictionary(status => status, status => new[] { ScheduleCodes.StatusColor(status), ScheduleCodes.StatusText(status) })));
             const EDIT_ARTICLE = '@Url.Action("Edit", "Pages")';
 
             const table = tHerd.queryTable('#scheduleTable', '@Url.Action("List")', { tab: '#tab', keyword: '#keyword', actionType: '#actionType', from: '#from', to: '#to' }, {
@@ -82,7 +82,7 @@
                     { data: 'pageStatus', orderable: false, render: status => ARTICLE[status] },
                     {
                         data: 'status',
-                        render: (status, type, row) => (STATUS[status] || badge('danger', '失敗')) + (type === 'display' && row.failReason ? `<div class="small text-muted text-wrap">${tHerd.escapeHtml(row.failReason)}</div>` : '')
+                        render: (status, type, row) => (STATUS[status] || STATUS['@ScheduleCodes.Failed']) + (type === 'display' && row.failReason ? `<div class="small text-muted text-wrap">${tHerd.escapeHtml(row.failReason)}</div>` : '')
                     },
                     { data: 'canEdit', orderable: false, render: (canEdit, type) => tHerd.cell.buttons(canEdit ? ['edit', 'remove'] : ['remove'])(canEdit, type) }
                 ]

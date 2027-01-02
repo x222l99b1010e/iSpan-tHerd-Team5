@@ -19,8 +19,11 @@ namespace tHerdBackend.Core.DTOs.USER
 		public DateTime? BirthDate { get; set; }
 		[MaxLength(100)]
 		public string? Address { get; set; }
+		/// <summary>新帳號的會員等級</summary>
+		public const string DefaultRankId = "MR001";
+
 		[MaxLength(10)]
-		public string MemberRankId { get; set; } = "MR001";
+		public string MemberRankId { get; set; } = DefaultRankId;
 		[MaxLength(20)]
 		public string? ReferralCode { get; set; }
 		[MaxLength(20)]

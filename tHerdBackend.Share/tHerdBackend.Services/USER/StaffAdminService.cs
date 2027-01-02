@@ -133,12 +133,14 @@ namespace tHerdBackend.Services.USER
 				return true;
 			}, ct);
 
-		public async Task ResetTwoFactorAsync(string? id, CancellationToken ct = default)
-		{
-			var user = await FindOtherAsync(id);
-			if (!user.TwoFactorEnabled) throw new UserFacingException("這位員工沒有啟用兩步驟驗證");
-			await _editor.CloseTwoFactorAsync(user);
-		}
+		public Task ResetTwoFactorAsync(string? id, CancellationToken ct = default)
+			=> _app.InTransactionAsync(async () =>
+			{
+				var user = await FindOtherAsync(id);
+				if (!user.TwoFactorEnabled) throw new UserFacingException("這位員工沒有啟用兩步驟驗證");
+				await _editor.CloseTwoFactorAsync(user);
+				return true;
+			}, ct);
 
 		private async Task<ApplicationUser> FindAsync(string? id)
 		{

@@ -223,7 +223,7 @@
 
         var price = Number(field(card, 'SalePrice').value) || Number(field(card, 'UnitPrice').value);
         var parts = [];
-        if (price) parts.push('$' + price.toLocaleString());
+        if (price) parts.push(tHerd.money(price));
         parts.push('庫存 ' + card.querySelector('[data-stock]').textContent.trim());
         var summary = card.querySelector('[data-summary]');
         summary.textContent = parts.join('　');

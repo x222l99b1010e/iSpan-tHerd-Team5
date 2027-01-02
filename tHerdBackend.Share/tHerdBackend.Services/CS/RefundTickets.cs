@@ -15,14 +15,14 @@ namespace tHerdBackend.Services.CS
 
 		/// <summary>
 		/// 系統後來自己把款項退成功了：在那張退款工單留一則訊息告訴客戶。客戶沒有另外留言的話改成已回覆，不自動結案。
-		/// 要在交易裡呼叫，由呼叫的人存檔
+		/// 要在交易裡呼叫，由呼叫的人存檔。沒有那張工單時回傳 false
 		/// </summary>
-		public static async Task ReportRefundedAsync(this tHerdDBContext db, int userNumberId, string subject, CancellationToken ct)
+		public static async Task<bool> ReportRefundedAsync(this tHerdDBContext db, int userNumberId, string subject, CancellationToken ct)
 		{
 			var ticket = await db.CsTickets
 				.FromSql($"SELECT * FROM CS_Ticket WITH (UPDLOCK) WHERE UserId = {userNumberId} AND Subject = {subject}")
 				.FirstOrDefaultAsync(ct);
-			if (ticket == null) return;
+			if (ticket == null) return false;
 
 			var now = TaiwanTime.Now;
 			var isWaiting = ticket.Status == TicketCodes.StatusPending
@@ -47,6 +47,7 @@ namespace tHerdBackend.Services.CS
 			});
 			ticket.Status = status;
 			ticket.RevisedDate = now;
+			return true;
 		}
 
 		/// <summary>加一張工單，由呼叫的人存檔</summary>

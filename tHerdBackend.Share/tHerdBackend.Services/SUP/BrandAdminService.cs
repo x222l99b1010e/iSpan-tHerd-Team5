@@ -61,8 +61,8 @@ namespace tHerdBackend.Services.SUP
 
 			// 和 BrandDiscountInfoDto.State 同一套規則
 			if (state == BrandDiscountState.None)
-				return query.Where(b => b.DiscountRate == null || b.DiscountRate <= 0 || b.StartDate == null || b.EndDate == null);
-			query = query.Where(b => b.DiscountRate > 0 && b.StartDate != null && b.EndDate != null);
+				return query.Where(b => b.DiscountRate == null || b.DiscountRate <= 0 || b.DiscountRate >= 1 || b.StartDate == null || b.EndDate == null);
+			query = query.Where(b => b.DiscountRate > 0 && b.DiscountRate < 1 && b.StartDate != null && b.EndDate != null);
 			return state switch
 			{
 				BrandDiscountState.Upcoming => query.Where(b => b.StartDate > today),
@@ -76,7 +76,7 @@ namespace tHerdBackend.Services.SUP
 			var today = Today;
 			// 折扣欄：進行中、尚未開始、已結束、沒有設定，同一種再依結束日
 			Expression<Func<SupBrand, int>> discountOrder = b =>
-				b.DiscountRate == null || b.DiscountRate <= 0 || b.StartDate == null || b.EndDate == null ? 3
+				b.DiscountRate == null || b.DiscountRate <= 0 || b.DiscountRate >= 1 || b.StartDate == null || b.EndDate == null ? 3
 				: b.EndDate < today ? 2
 				: b.StartDate > today ? 1
 				: 0;

@@ -33,6 +33,7 @@ namespace tHerdBackend.Admin
             // 帳號（Identity）與業務資料各用一個連線字串，缺一個都不啟動，免得第一次查資料才出錯
             var identityConnection = RequireConnectionString(builder.Configuration, "DefaultConnection");
             var dataConnection = RequireConnectionString(builder.Configuration, "THerdDB");
+			var missingSettings = RequiredSettings.Check(builder.Configuration, builder.Environment);
 
             builder.Services.AddDbContext<ApplicationDbContext>(options =>
                 options.UseSqlServer(identityConnection, sql =>
@@ -65,19 +66,7 @@ namespace tHerdBackend.Admin
 
 			builder.Services.Configure<IdentityOptions>(options =>
 			{
-				options.Password.RequireDigit = true;
-				options.Password.RequireLowercase = true;
-				options.Password.RequireNonAlphanumeric = true;
-				options.Password.RequireUppercase = true;
-				options.Password.RequiredLength = 8;
-				options.Password.RequiredUniqueChars = 1;
-
-				options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
-				options.Lockout.MaxFailedAccessAttempts = 5;
-				options.Lockout.AllowedForNewUsers = true;
-
-				options.User.AllowedUserNameCharacters = UserProfileRules.UserNameCharacters;
-				options.User.RequireUniqueEmail = true;
+				options.ApplyAccountRules();
 				options.SignIn.RequireConfirmedEmail = false;
 			});
 			builder.Services.ConfigureApplicationCookie(options =>
@@ -124,7 +113,7 @@ namespace tHerdBackend.Admin
 					.Build();
 				options.Filters.Add(new AuthorizeFilter(policy));
 				options.Filters.Add<HandedPasswordFilter>();
-				// 進模組要有該模組的權限（角色與權限頁的設定）；超級管理員不受限
+				// 進模組要有該模組的權限（系統權限管理頁的設定）；超級管理員不受限
 				options.Filters.Add<ModuleAccessFilter>();
 				options.Filters.Add<UserFacingExceptionFilter>();
 				options.ModelBinderProviders.Insert(0, new tHerdBackend.Services.Common.LineBreakStringBinder());
@@ -153,6 +142,7 @@ namespace tHerdBackend.Admin
 			});
 
 			var app = builder.Build();
+			if (missingSettings.Length > 0) app.Logger.LogWarning("這些設定還沒填，對應的功能不能用：{Settings}", string.Join("、", missingSettings));
 
 			if (app.Environment.IsDevelopment())
             {

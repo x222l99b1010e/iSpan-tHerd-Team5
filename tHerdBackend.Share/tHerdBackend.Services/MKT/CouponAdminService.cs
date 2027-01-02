@@ -284,12 +284,16 @@ namespace tHerdBackend.Services.MKT
 				Threshold = decimal.TryParse(rule.DefaultCondition, out var amount) ? (int)amount : null,
 				Description = rule.Description,
 				IsActive = rule.IsActive,
-				CouponCount = rule.Count
+				CouponCount = rule.Count,
+				Version = VersionOf(rule.DefaultCondition, rule.Description, rule.IsActive)
 			};
 		}
 
+		private static string VersionOf(string? condition, string? description, bool isActive) => ContentVersion.Of(condition, description, isActive);
+
 		public async Task SaveRuleAsync(CouponRuleEditDto form, int userId, CancellationToken ct = default)
 		{
+			await using var transaction = await _db.Database.BeginTransactionAsync(ct);
 			MktCouponRule rule;
 			if (form.RuleId == 0)
 			{
@@ -298,12 +302,17 @@ namespace tHerdBackend.Services.MKT
 			}
 			else
 			{
-				rule = await _db.MktCouponRules.FindAsync([form.RuleId], ct) ?? throw new UserFacingException("找不到這個使用門檻，請重新整理");
+				// 鎖住這一列再比版本，兩個人同時存檔時後面的會看到前面改過了
+				rule = await _db.MktCouponRules.FromSql($"SELECT * FROM MKT_CouponRule WITH (UPDLOCK) WHERE RuleId = {form.RuleId}").FirstOrDefaultAsync(ct)
+					?? throw new UserFacingException("找不到這個使用門檻，請重新整理");
+				if (form.Version != VersionOf(rule.DefaultCondition, rule.Description, rule.IsActive))
+					throw new UserFacingException("這個使用門檻剛被別人修改過，請重新打開再修改");
 			}
 			rule.DefaultCondition = form.Threshold!.Value.ToString(CultureInfo.InvariantCulture);
 			rule.Description = string.IsNullOrWhiteSpace(form.Description) ? null : form.Description.Trim();
 			rule.IsActive = form.IsActive;
 			await _db.SaveChangesAsync(ct);
+			await transaction.CommitAsync(ct);
 		}
 
 		#endregion

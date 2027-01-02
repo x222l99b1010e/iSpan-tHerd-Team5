@@ -119,16 +119,18 @@ namespace tHerdBackend.Services.USER
 			}, ct);
 		}
 
-		public async Task SetActiveAsync(string? id, bool isActive, CancellationToken ct = default)
-		{
-			var user = await FindAsync(id, ct);
-			var deactivated = AccountEditor.ApplyActive(user, isActive);
-			await _editor.SaveAsync(user, isActive ? "啟用" : "停用");
-			if (deactivated) await _editor.SignOutAsync(user, "member deactivated");
-		}
+		public Task SetActiveAsync(string? id, bool isActive, CancellationToken ct = default)
+			=> _app.InTransactionAsync(async () =>
+			{
+				var user = await FindAsync(id, ct);
+				var deactivated = AccountEditor.ApplyActive(user, isActive);
+				await _editor.SaveAsync(user, isActive ? "啟用" : "停用");
+				if (deactivated) await _editor.SignOutAsync(user, "member deactivated");
+				return true;
+			}, ct);
 
-		public async Task<string> ResetPasswordAsync(string? id, CancellationToken ct = default)
-			=> await _editor.ResetPasswordAsync(await FindAsync(id, ct));
+		public Task<string> ResetPasswordAsync(string? id, CancellationToken ct = default)
+			=> _app.InTransactionAsync(async () => await _editor.ResetPasswordAsync(await FindAsync(id, ct)), ct);
 
 		public async Task CloseTwoFactorAsync(string? id, string? reason, CancellationToken ct = default)
 		{
@@ -173,8 +175,10 @@ namespace tHerdBackend.Services.USER
 		private async Task<ApplicationUser> FindAsync(string? id, CancellationToken ct)
 		{
 			var isMember = !string.IsNullOrEmpty(id) && await _db.AspNetUsers.AsNoTracking().Members().AnyAsync(u => u.Id == id, ct);
-			return (isMember ? await _users.FindByIdAsync(id!) : null)
+			var user = (isMember ? await _users.FindByIdAsync(id!) : null)
 				?? throw new UserFacingException("找不到這位會員，請重新整理");
+			if (UserProfileRules.IsDeletedEmail(user.Email)) throw new UserFacingException("這位會員已經刪除帳戶，只能查看，不能修改");
+			return user;
 		}
 
 		/// <summary>還沒結束的黑名單，一次只會編輯最新的那一筆</summary>

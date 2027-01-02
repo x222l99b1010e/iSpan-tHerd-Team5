@@ -46,6 +46,9 @@ namespace tHerdBackend.Core.DTOs.MKT
 		/// <summary>實際的到期時間：活動結束，或領取後的有效時數到了，先到的算</summary>
 		public DateTime? ExpireDate { get; set; }
 
+		/// <summary>什麼時候開始可以用；只有還沒開始的券需要顯示</summary>
+		public DateTime? StartDate { get; set; }
+
 		/// <summary>還沒到期，但是券被停用了</summary>
 		public bool IsDisabled { get; set; }
 	}
@@ -55,6 +58,9 @@ namespace tHerdBackend.Core.DTOs.MKT
 	{
 		public const string Usable = "usable";
 		public const string Used = "used";
+
+		/// <summary>領到了，開始日還沒到</summary>
+		public const string Upcoming = "upcoming";
 
 		/// <summary>過期，或是券被停用</summary>
 		public const string Expired = "expired";

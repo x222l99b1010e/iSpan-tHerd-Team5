@@ -96,6 +96,21 @@ namespace tHerdBackend.Tests.MKT
 		}
 
 		[Fact]
+		public async Task 打開使用門檻後被別人改過就不能存檔()
+		{
+			var coupon = await _data.CouponAsync("500");
+			await using var scope = database.NewScope();
+			var coupons = scope.Get<ICouponAdminService>();
+			var (mine, theirs) = ((await coupons.GetRuleFormAsync(coupon.RuleId))!, (await coupons.GetRuleFormAsync(coupon.RuleId))!);
+			theirs.Threshold = 600;
+			await coupons.SaveRuleAsync(theirs, TestData.StaffId);
+
+			mine.Threshold = 700;
+			await Assert.ThrowsAsync<UserFacingException>(() => coupons.SaveRuleAsync(mine, TestData.StaffId));
+			Assert.Equal(600, (await coupons.GetRuleFormAsync(coupon.RuleId))!.Threshold);
+		}
+
+		[Fact]
 		public async Task 生日券只限生日當月領取()
 		{
 			var today = TaiwanTime.Today;
@@ -335,6 +350,10 @@ namespace tHerdBackend.Tests.MKT
 		{
 			Assert.Equal((WalletStates.Expired, true), await StateAsync(c => c.IsActive = false));
 			Assert.Equal((WalletStates.Expired, false), await StateAsync(c => (c.IsActive, c.EndDate) = (false, TaiwanTime.Now.AddMinutes(-1))));
+
+			// 開始日被往後改：到開始日時還在期限內的列在尚未開始，否則算過期
+			Assert.Equal((WalletStates.Upcoming, false), await StateAsync(c => (c.StartDate, c.EndDate) = (TaiwanTime.Now.AddDays(1), TaiwanTime.Now.AddDays(2))));
+			Assert.Equal((WalletStates.Expired, false), await StateAsync(c => (c.StartDate, c.EndDate, c.ValidHours) = (TaiwanTime.Now.AddDays(1), TaiwanTime.Now.AddDays(2), 1)));
 
 			async Task<(string, bool)> StateAsync(Action<MktCoupon> change)
 			{

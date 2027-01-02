@@ -100,7 +100,7 @@ namespace tHerdBackend.Services.CNT
 			return text.ToString(0, maxLength).TrimEnd() + "…";
 		}
 
-		// CTA：只保留 text、url、title、desc 四個欄位，值不是字串或過長就捨棄，url 不合法就拿掉
+		// CTA：只保留 text、url 兩個欄位，值不是字串或過長就捨棄，url 不合法就拿掉
 		private static string SafeCtaJson(string? content)
 		{
 			if (string.IsNullOrWhiteSpace(content))
@@ -112,7 +112,7 @@ namespace tHerdBackend.Services.CNT
 					return "{}";
 
 				var result = new Dictionary<string, string>();
-				foreach (var key in new[] { "text", "title", "desc", "url" })
+				foreach (var key in new[] { "text", "url" })
 				{
 					if (!doc.RootElement.TryGetProperty(key, out var el) || el.ValueKind != JsonValueKind.String)
 						continue;

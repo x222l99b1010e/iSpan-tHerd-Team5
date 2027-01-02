@@ -16,6 +16,9 @@ namespace tHerdBackend.Core.DTOs.SUP.Logistics
 
 		/// <summary>啟用中的運費區間數；0 的話結帳算不出運費</summary>
 		public int RateCount { get; set; }
+
+		/// <summary>運費區間總數，用來分辨「還沒有設定」和「全部停用」</summary>
+		public int AllRateCount { get; set; }
 	}
 
 	public class LogisticsDetailsDto : LogisticsRowDto

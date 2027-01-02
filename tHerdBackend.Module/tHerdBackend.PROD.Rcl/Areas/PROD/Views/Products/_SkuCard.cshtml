@@ -89,8 +89,8 @@
                 <span asp-validation-for="ReorderPoint"></span>
             </div>
             <div class="col-md-3 col-6">
-                <label asp-for="MaxStockQty" class="form-label required"></label>
-                <input asp-for="MaxStockQty" class="form-control" required min="1" />
+                <label asp-for="MaxStockQty" class="form-label required" data-help="入庫後的數量不可超過這個數字，填 0 表示不限制。"></label>
+                <input asp-for="MaxStockQty" class="form-control" required min="0" />
                 <span asp-validation-for="MaxStockQty"></span>
             </div>
             <div class="col-md-3 col-6">

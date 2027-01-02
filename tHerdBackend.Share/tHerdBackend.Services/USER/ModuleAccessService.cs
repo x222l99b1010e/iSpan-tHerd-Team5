@@ -9,7 +9,7 @@ namespace tHerdBackend.Services.USER
 {
 	/// <summary>
 	/// 角色可以使用哪些模組（USER_RoleModule）。後台每個請求都要查，所以依角色組合快取 30 秒，
-	/// 在「角色與權限」存檔後呼叫 <see cref="Invalidate"/> 立刻清掉。
+	/// 在「系統權限管理」存檔後呼叫 <see cref="Invalidate"/> 立刻清掉。
 	/// </summary>
 	public class ModuleAccessService
 	{

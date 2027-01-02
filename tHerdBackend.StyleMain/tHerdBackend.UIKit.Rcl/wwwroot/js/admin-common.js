@@ -196,6 +196,9 @@
 
     // <form data-no-enter>：在欄位裡按 Enter 不送出，一定要按按鈕。
     // 用在第一顆送出按鈕不是一般的「儲存」的表單（駁回、結案）
+    // 真的按下 Enter；中文輸入法選字用的那一下不算（Safari 只看得出 keyCode 229）
+    tHerd.isEnter = function (e) { return e.key === 'Enter' && !e.isComposing && e.keyCode !== 229; };
+
     document.addEventListener('keydown', function (e) {
         if (e.key === 'Enter' && e.target.matches('form[data-no-enter] input')) e.preventDefault();
     });
@@ -720,7 +723,7 @@
             var tabs = field.closest('.list-tabs');
             if (tabs) bindTabs(tabs, field, table);
             else if (field.tagName === 'SELECT') field.addEventListener('change', reload);
-            else field.addEventListener('keydown', function (e) { if (e.key === 'Enter') reload(); });
+            else field.addEventListener('keydown', function (e) { if (tHerd.isEnter(e)) reload(); });
         });
         return table;
     };

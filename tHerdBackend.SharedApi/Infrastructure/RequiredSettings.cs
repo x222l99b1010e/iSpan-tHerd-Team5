@@ -1,6 +1,8 @@
+using tHerdBackend.Services.Common;
+
 namespace tHerdBackend.SharedApi.Infrastructure
 {
-	/// <summary>啟動時一次列出還沒填的設定，免得等客人用到那個功能才出錯。每個設定的用途見 README</summary>
+	/// <summary>前台 API 必填的設定</summary>
 	public static class RequiredSettings
 	{
 		private static readonly string[] Always =
@@ -26,12 +28,6 @@ namespace tHerdBackend.SharedApi.Infrastructure
 
 		/// <summary>少了必要設定就丟例外；回傳本機開發時還沒填的設定</summary>
 		public static string[] Check(IConfiguration config, IHostEnvironment env)
-		{
-			string[] Missing(string[] keys) => [.. keys.Where(key => string.IsNullOrWhiteSpace(config[key]))];
-
-			var required = Missing(env.IsDevelopment() ? Always : [.. Always, .. ForRelease, .. HasLocalDefault]);
-			if (required.Length > 0) throw new InvalidOperationException($"還沒填的設定：{string.Join("、", required)}");
-			return Missing(ForRelease);
-		}
+			=> SettingsCheck.Require(config, env.IsDevelopment(), Always, ForRelease, HasLocalDefault);
 	}
 }

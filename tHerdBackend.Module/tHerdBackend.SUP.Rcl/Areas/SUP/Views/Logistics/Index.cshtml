@@ -55,7 +55,8 @@
                     { data: 'shippingMethod', render: tHerd.cell.text },
                     {
                         data: 'rateCount', orderable: false,
-                        render: count => count ? `${count} 段` : '<span class="badge bg-warning">還沒有設定</span>'
+                        render: (count, type, row) => count ? `${count} 段`
+                            : `<span class="badge bg-warning">${row.allRateCount ? '全部停用' : '還沒有設定'}</span>`
                     },
                     { data: 'isActive', className: 'text-center', render: tHerd.cell.toggle('logisticsName') },
                     {

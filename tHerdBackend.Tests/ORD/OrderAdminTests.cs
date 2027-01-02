@@ -85,6 +85,22 @@ namespace tHerdBackend.Tests.ORD
 		}
 
 		[Fact]
+		public async Task 退還的優惠券已經停用時會說明()
+		{
+			var member = await _data.MemberAsync();
+			var sku = await _data.StockedSkuAsync();
+			var coupon = await _data.OwnedCouponAsync(member);
+			var order = await _data.OrderAsync(member, (sku.SkuId, 1), coupon.CouponCode);
+			await using var scope = database.NewScope();
+			await scope.Db.MktCoupons.Where(c => c.CouponId == coupon.CouponId).ExecuteUpdateAsync(set => set.SetProperty(c => c.IsActive, false));
+
+			var result = await scope.Get<IOrderAdminService>().ChangeStatusAsync(
+				new OrderStatusChangeDto { OrderId = order.OrderId, Field = OrderStatusField.Order, From = OrderStatuses.Pending, To = OrderStatuses.Cancelled }, TestData.StaffId);
+
+			Assert.Contains("優惠券已退還，但是這張券已經停用，不能使用", result.Split("\n"));
+		}
+
+		[Fact]
 		public async Task 退回後取消不會加回庫存()
 		{
 			var order = await PaidOrderAsync(qty: 3, change: o => (o.ShippingStatusId, o.OrderStatusId) = (ShippingStatuses.Returned, OrderStatuses.Returning));

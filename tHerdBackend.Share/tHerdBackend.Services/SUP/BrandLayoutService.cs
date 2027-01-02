@@ -114,7 +114,7 @@ namespace tHerdBackend.Services.SUP
 		{
 			var layout = await _db.SupBrandLayoutConfigs.AsNoTracking()
 				.Where(l => l.LayoutId == layoutId && l.BrandId == brandId)
-				.Select(l => new { Layout = l, l.Brand.BrandName, l.Brand.ImgId, l.Brand.Img.FileUrl })
+				.Select(l => new { Layout = l, l.Brand.BrandName, l.Brand.ImgId, l.Brand.Img.FileUrl, IsShown = (bool?)(l.Brand.Img.IsActive && !l.Brand.Img.IsDeleted) })
 				.FirstOrDefaultAsync(ct);
 			if (layout == null) return null;
 
@@ -124,7 +124,7 @@ namespace tHerdBackend.Services.SUP
 			{
 				var link = blocks.FirstOrDefault(b => b.Type == BrandBlockTypes.Banner)?.LinkUrl;
 				blocks.RemoveAll(b => b.Type == BrandBlockTypes.Banner);
-				blocks.Insert(0, BannerOf(bannerId, layout.FileUrl, link));
+				blocks.Insert(0, BannerOf(bannerId, layout.FileUrl, layout.IsShown == true, link));
 			}
 
 			return new BrandLayoutEditDto
@@ -151,14 +151,14 @@ namespace tHerdBackend.Services.SUP
 			{
 				var brand = await _db.SupBrands.AsNoTracking()
 					.Where(b => b.BrandId == brandId)
-					.Select(b => new { b.BrandName, b.ImgId, b.Img.FileUrl })
+					.Select(b => new { b.BrandName, b.ImgId, b.Img.FileUrl, IsShown = (bool?)(b.Img.IsActive && !b.Img.IsDeleted) })
 					.FirstOrDefaultAsync(ct);
 				if (brand == null) return null;
 
 				form = new BrandLayoutEditDto { BrandId = brandId, BrandName = brand.BrandName };
 				if (source == BrandLayoutSource.Current)
 				{
-					if (brand.ImgId != null) form.Blocks.Add(BannerOf(brand.ImgId.Value, brand.FileUrl));
+					if (brand.ImgId != null) form.Blocks.Add(BannerOf(brand.ImgId.Value, brand.FileUrl, brand.IsShown == true));
 					form.Blocks.AddRange((await LegacyAccordionsAsync(brandId, ct)).Select(BlockOf));
 				}
 			}
@@ -203,7 +203,8 @@ namespace tHerdBackend.Services.SUP
 			var articles = await _db.SupBrandArticles.AsNoTracking()
 				.Where(c => c.BrandId == brandId && articleIds.Contains(c.ContentId)).ToDictionaryAsync(c => c.ContentId, ct);
 			var files = await _db.SysAssetFiles.AsNoTracking()
-				.Where(f => fileIds.Contains(f.FileId)).ToDictionaryAsync(f => f.FileId, f => f.FileUrl, ct);
+				.Where(f => fileIds.Contains(f.FileId))
+				.ToDictionaryAsync(f => f.FileId, f => new { f.FileUrl, IsShown = f.IsActive && !f.IsDeleted }, ct);
 
 			// 內容已經不存在的區塊略過；前台只有一個橫幅位置，只取第一個
 			var blocks = new List<BrandLayoutBlockDto>();
@@ -220,14 +221,14 @@ namespace tHerdBackend.Services.SUP
 						Content = HtmlWhitelist.SanitizeRichForDisplay(article.Content),
 						IsActive = article.IsActive
 					});
-				else if (item.Is(BrandBlockTypes.Banner) && files.TryGetValue(item.ContentId, out var url) && blocks.All(b => b.Type != BrandBlockTypes.Banner))
-					blocks.Insert(0, BannerOf(item.ContentId, url, item.LinkUrl));
+				else if (item.Is(BrandBlockTypes.Banner) && files.TryGetValue(item.ContentId, out var file) && blocks.All(b => b.Type != BrandBlockTypes.Banner))
+					blocks.Insert(0, BannerOf(item.ContentId, file.FileUrl, file.IsShown, item.LinkUrl));
 			}
 			return blocks;
 		}
 
-		private static BrandLayoutBlockDto BannerOf(int fileId, string? url, string? link = null)
-			=> new() { Type = BrandBlockTypes.Banner, FileId = fileId, FileUrl = url, LinkUrl = link };
+		private static BrandLayoutBlockDto BannerOf(int fileId, string? url, bool isShown, string? link = null)
+			=> new() { Type = BrandBlockTypes.Banner, FileId = fileId, FileUrl = url, IsHidden = !isShown, LinkUrl = link };
 
 		private static BrandLayoutBlockDto BlockOf(SupBrandAccordionContent content) => new()
 		{
@@ -291,8 +292,8 @@ namespace tHerdBackend.Services.SUP
 
 		private async Task<List<FieldError>> CheckAsync(BrandLayoutEditDto form, string name, CancellationToken ct)
 		{
-			if (!await _db.SupBrands.AnyAsync(b => b.BrandId == form.BrandId, ct))
-				throw new UserFacingException("找不到這個品牌，可能已經被刪除");
+			var brand = await _db.SupBrands.Where(b => b.BrandId == form.BrandId).Select(b => new { b.ImgId }).FirstOrDefaultAsync(ct)
+				?? throw new UserFacingException("找不到這個品牌，可能已經被刪除");
 			if (form.Blocks.Count > MaxBlocks)
 				throw new UserFacingException($"一個版面最多 {MaxBlocks} 個區塊");
 			if (form.Blocks.Count(b => b.Type == BrandBlockTypes.Banner) > 1)
@@ -304,6 +305,11 @@ namespace tHerdBackend.Services.SUP
 
 			var bannerIds = form.Blocks.Where(b => b.Type == BrandBlockTypes.Banner && b.FileId != null).Select(b => b.FileId!.Value).ToList();
 			var existing = await _db.SysAssetFiles.Where(f => bannerIds.Contains(f.FileId) && !f.IsDeleted).Select(f => f.FileId).ToListAsync(ct);
+			var showable = await _db.SysAssetFiles.Where(f => bannerIds.Contains(f.FileId)).ShowableImages().Select(f => f.FileId).ToListAsync(ct);
+			// 這個版本原本用的、前台現在掛著的橫幅不擋，改文字時不用先換圖
+			var kept = BannerIdsIn(await _db.SupBrandLayoutConfigs
+				.Where(l => l.LayoutId == form.LayoutId && l.BrandId == form.BrandId).Select(l => l.LayoutJson).FirstOrDefaultAsync(ct));
+			if (brand.ImgId is { } current) kept.Add(current);
 			for (var i = 0; i < form.Blocks.Count; i++)
 			{
 				var block = form.Blocks[i];
@@ -314,6 +320,8 @@ namespace tHerdBackend.Services.SUP
 					case BrandBlockTypes.Banner:
 						if (block.FileId is not { } fileId || !existing.Contains(fileId))
 							Add(nameof(block.FileId), block.FileId == null ? "請選擇橫幅圖片" : "這張圖片已經從系統檔案刪除，請換一張");
+						else if (!showable.Contains(fileId) && !kept.Contains(fileId))
+							Add(nameof(block.FileId), AssetImages.NotImage);
 						block.LinkUrl = string.IsNullOrWhiteSpace(block.LinkUrl) ? null : block.LinkUrl.Trim();
 						if (block.LinkUrl != null && (block.LinkUrl.Length > MaxLinkLength || !SafeLink.IsAllowed(block.LinkUrl)))
 							Add(nameof(block.LinkUrl), $"請填 http://、https:// 開頭的網址或站內路徑（例如 /products），最多 {MaxLinkLength} 字");
@@ -425,9 +433,6 @@ namespace tHerdBackend.Services.SUP
 		{
 			var now = TaiwanTime.Now;
 			await using var transaction = await _db.Database.BeginTransactionAsync(ct);
-			var json = await _db.SupBrandLayoutConfigs
-				.Where(l => l.LayoutId == layoutId && l.BrandId == brandId).Select(l => l.LayoutJson).FirstOrDefaultAsync(ct)
-				?? throw new UserFacingException(NotFound);
 
 			// 停用原本的與啟用這一個寫在同一句，中間不會有「一個都沒啟用」或「兩個都啟用」的時候
 			await _db.SupBrandLayoutConfigs
@@ -436,6 +441,11 @@ namespace tHerdBackend.Services.SUP
 					.SetProperty(l => l.IsActive, l => l.LayoutId == layoutId)
 					.SetProperty(l => l.Reviser, userId)
 					.SetProperty(l => l.RevisedDate, now), ct);
+
+			// 改完狀態才讀內容：那一列已經鎖住，讀到的不會是別人存檔前的舊橫幅。找不到時整個交易不會提交
+			var json = await _db.SupBrandLayoutConfigs
+				.Where(l => l.LayoutId == layoutId && l.BrandId == brandId).Select(l => l.LayoutJson).FirstOrDefaultAsync(ct)
+				?? throw new UserFacingException(NotFound);
 			await SyncBannerAsync(brandId, Parse(json), ct);
 			await transaction.CommitAsync(ct);
 		}

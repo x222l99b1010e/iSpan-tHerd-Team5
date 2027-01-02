@@ -422,7 +422,9 @@ namespace tHerdBackend.Services.ORD
 				if (wallet == null) continue;
 				wallet.Status = WalletCoupons.Unused;
 				wallet.UsedDate = null;
-				result[order.OrderId] = wallet.Coupon.ExpireDate(wallet.ClaimedDate) < now ? "優惠券已退還，但是已經過期，不能再使用" : "優惠券已退還";
+				result[order.OrderId] = wallet.Coupon.ExpireDate(wallet.ClaimedDate) < now ? "優惠券已退還，但是已經過期，不能再使用"
+					: wallet.Coupon.IsStopped() ? "優惠券已退還，但是這張券已經停用，不能使用"
+					: "優惠券已退還";
 			}
 			return result;
 		}
