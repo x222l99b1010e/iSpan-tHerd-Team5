@@ -24,9 +24,10 @@ namespace tHerdBackend.Services.PROD
 		{
 			_listRepo = listRepo;
 			_editRepo = editRepo;
+			_db = db;
 		}
 
-		public Task<(IEnumerable<ProdProductDto> list, int totalCount)> GetAllAsync(ProductFilterQueryDto query, CancellationToken ct = default)
+		public Task<(int Total, int Filtered, IEnumerable<ProdProductDto> Rows)> GetAllAsync(ProductFilterQueryDto query, CancellationToken ct = default)
 			=> _listRepo.GetAllAsync(query, ct);
 
 		public Task<ProductOptionsDto> GetOptionsAsync(CancellationToken ct = default) => _editRepo.GetOptionsAsync(ct);

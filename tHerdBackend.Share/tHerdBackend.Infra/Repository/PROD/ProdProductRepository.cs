@@ -20,7 +20,7 @@ namespace tHerdBackend.Infra.Repository.PROD
 		/// 後台商品清單。
 		/// 分類不直接 JOIN：一個商品可有多個分類，JOIN 後同一商品會變多列，一頁顯示的商品數就會比每頁筆數少。
 		/// </summary>
-		public async Task<(IEnumerable<ProdProductDto> list, int totalCount)> GetAllAsync(
+		public async Task<(int Total, int Filtered, IEnumerable<ProdProductDto> Rows)> GetAllAsync(
 			ProductFilterQueryDto query, CancellationToken ct = default)
 		{
 			const string from = @"
@@ -46,7 +46,8 @@ namespace tHerdBackend.Infra.Repository.PROD
                 {ProductQueryBuilder.BuildOrderClause(query)}
                 OFFSET @Skip ROWS FETCH NEXT @Take ROWS ONLY;
 
-                SELECT COUNT(*) {from} {where};";
+                SELECT COUNT(*) {from} {where};
+                SELECT COUNT(*) {from};";
 
 			var (conn, tx, needDispose) = await DbConnectionHelper.GetConnectionAsync(_db, _factory, ct);
 			try
@@ -63,9 +64,10 @@ namespace tHerdBackend.Infra.Repository.PROD
 				}, tx, cancellationToken: ct));
 
 				var list = (await multi.ReadAsync<ProdProductDto>()).ToList();
+				var filtered = await multi.ReadSingleAsync<int>();
 				var total = await multi.ReadSingleAsync<int>();
 
-				return (list, total);
+				return (total, filtered, list);
 			}
 			finally
 			{

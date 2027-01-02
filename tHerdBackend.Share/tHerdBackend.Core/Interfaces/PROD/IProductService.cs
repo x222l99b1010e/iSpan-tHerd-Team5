@@ -6,7 +6,7 @@ namespace tHerdBackend.Core.Interfaces.PROD
 	/// <summary>後台商品清單與編輯</summary>
 	public interface IProductService
 	{
-		Task<(IEnumerable<ProdProductDto> list, int totalCount)> GetAllAsync(ProductFilterQueryDto query, CancellationToken ct = default);
+		Task<(int Total, int Filtered, IEnumerable<ProdProductDto> Rows)> GetAllAsync(ProductFilterQueryDto query, CancellationToken ct = default);
 		Task<ProductOptionsDto> GetOptionsAsync(CancellationToken ct = default);
 
 		Task<ProductEditDto?> GetForEditAsync(int productId, CancellationToken ct = default);
