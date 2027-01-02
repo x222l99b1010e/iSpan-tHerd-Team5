@@ -1,6 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
-using tHerdBackend.Core.DTOs.ORD;
 using tHerdBackend.Core.DTOs.SUP.Logistics;
 using tHerdBackend.Infra.Models;
 using tHerdBackend.Services.SUP;
@@ -11,21 +9,12 @@ namespace tHerdBackend.Services.ORD
 	public class ShippingOptionsService
 	{
 		private readonly tHerdDBContext _db;
-		private readonly OrderSettings _settings;
 
-		public ShippingOptionsService(tHerdDBContext db, IOptions<OrderSettings> settings)
-		{
-			_db = db;
-			_settings = settings.Value;
-		}
+		public ShippingOptionsService(tHerdDBContext db) => _db = db;
 
 		public async Task<List<ShippingOptionDto>> ListAsync(CancellationToken ct = default)
 		{
-			var ids = _settings.ParseCheckoutLogisticsIds() ?? [];
-			var logistics = await _db.SupLogistics.AsNoTracking().Include(l => l.SupLogisticsRates)
-				.Where(l => ids.Contains(l.LogisticsId) && l.IsActive)
-				.OrderBy(l => l.LogisticsId)
-				.ToListAsync(ct);
+			var logistics = await Selectable(_db).Include(l => l.SupLogisticsRates).ToListAsync(ct);
 			return logistics.ConvertAll(l => new ShippingOptionDto
 			{
 				LogisticsId = l.LogisticsId,
@@ -34,5 +23,11 @@ namespace tHerdBackend.Services.ORD
 				Rates = l.SupLogisticsRates.ToShippingRates()
 			});
 		}
+
+		/// <summary>啟用中、後台勾了「前台結帳可以選」的物流商，依編號排</summary>
+		internal static IQueryable<SupLogistic> Selectable(tHerdDBContext db)
+			=> db.SupLogistics.AsNoTracking()
+				.Where(l => l.IsActive && l.IsCheckoutOption)
+				.OrderBy(l => l.LogisticsId);
 	}
 }

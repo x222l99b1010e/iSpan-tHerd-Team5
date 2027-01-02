@@ -136,7 +136,7 @@ namespace tHerdBackend.Services.USER
 		public async Task ResetTwoFactorAsync(string? id, CancellationToken ct = default)
 		{
 			var user = await FindOtherAsync(id);
-			if (!user.TwoFactorEnabled) throw new UserFacingException("這位員工沒有啟用雙因素驗證");
+			if (!user.TwoFactorEnabled) throw new UserFacingException("這位員工沒有啟用兩步驟驗證");
 			await _editor.CloseTwoFactorAsync(user);
 		}
 
@@ -148,10 +148,10 @@ namespace tHerdBackend.Services.USER
 			return user;
 		}
 
-		/// <summary>自己的密碼和雙因素驗證在「個人資料」改，那裡要先輸入目前密碼；這裡不用，不能拿來繞過</summary>
+		/// <summary>自己的密碼和兩步驟驗證在「個人資料」改，那裡要先輸入目前密碼；這裡不用，不能拿來繞過</summary>
 		private async Task<ApplicationUser> FindOtherAsync(string? id)
 		{
-			if (id == _me.Id) throw new UserFacingException("自己的密碼和雙因素驗證請到「個人資料」修改");
+			if (id == _me.Id) throw new UserFacingException("自己的密碼和兩步驟驗證請到「個人資料」修改");
 			return await FindAsync(id);
 		}
 

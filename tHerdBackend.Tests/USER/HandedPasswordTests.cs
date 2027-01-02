@@ -60,7 +60,7 @@ namespace tHerdBackend.Tests.USER
 		}
 
 		[Fact]
-		public async Task 在員工管理不能改自己的密碼或關閉自己的雙因素驗證()
+		public async Task 在員工管理不能改自己的密碼或關閉自己的兩步驟驗證()
 		{
 			var admin = await ReadyStaffAsync();
 			await AsAsync(admin, async scope =>

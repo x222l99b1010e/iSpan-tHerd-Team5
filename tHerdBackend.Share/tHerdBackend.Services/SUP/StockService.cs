@@ -120,7 +120,7 @@ namespace tHerdBackend.Services.SUP
 				var skus = await LockSkusAsync(lines.Select(l => l.SkuId), ct);
 				var returnable = await ReturnableAsync(lines.Select(l => l.OrderItemId), ct);
 				foreach (var line in lines)
-					PutBack(skus[line.SkuId], returnable[line.OrderItemId].Where(r => r.Batch.SkuId == line.SkuId).ToList(), line, allowExpired, userId, remark);
+					PutBack(skus[line.SkuId], returnable[line.OrderItemId].Where(r => r.Batch.SkuId == line.SkuId).ToList(), line, allowExpired, userId, line.Remark ?? remark);
 				return await _db.SaveChangesAsync(ct);
 			}, ct);
 

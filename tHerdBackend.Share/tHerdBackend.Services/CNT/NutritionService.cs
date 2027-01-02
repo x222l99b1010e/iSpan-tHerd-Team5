@@ -81,6 +81,10 @@ namespace tHerdBackend.Services.CNT
 			return new(items, total, page, pageSize);
 		}
 
+		// 前台的圖表與標籤要特別處理的營養素，用編號認，後台改名稱不受影響
+		private const int EnergyId = 1177;
+		private static readonly int[] BulkIds = [1147, 1136];
+
 		public async Task<FoodDetailDto?> FindAsync(int sampleId, CancellationToken ct = default)
 		{
 			var food = await _db.CntSamples.AsNoTracking().Where(s => s.SampleId == sampleId).Select(s => new FoodDetailDto
@@ -107,7 +111,12 @@ namespace tHerdBackend.Services.CNT
 			food.NameEn = NullIfBlank(food.NameEn);
 			food.AliasName = NullIfBlank(food.AliasName);
 			food.Description = NullIfBlank(food.Description);
-			foreach (var nutrient in food.Nutrients) nutrient.Unit = ShownUnit(nutrient.Unit);
+			foreach (var nutrient in food.Nutrients)
+			{
+				nutrient.Unit = ShownUnit(nutrient.Unit);
+				nutrient.IsEnergy = nutrient.AnalyteId == EnergyId;
+				nutrient.IsBulk = BulkIds.Contains(nutrient.AnalyteId);
+			}
 			return food;
 		}
 
@@ -155,7 +164,7 @@ namespace tHerdBackend.Services.CNT
 
 		private static string? NullIfBlank(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
-		// 資料庫存的是 ug，畫面用正式的寫法
-		private static string? ShownUnit(string? unit) => NullIfBlank(unit) is { } shown ? shown == "ug" ? "µg" : shown == "I.U." ? "IU" : shown : null;
+		// 資料庫存的是 ug、I.U.，畫面用正式的寫法
+		private static string? ShownUnit(string? unit) => NutrientUnits.Canonical(unit) switch { "" => null, "ug" => "µg", "I.U." => "IU", var other => other };
 	}
 }

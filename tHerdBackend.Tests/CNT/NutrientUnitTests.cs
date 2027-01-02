@@ -1,3 +1,4 @@
+using tHerdBackend.Core.Interfaces.CNT;
 using Microsoft.EntityFrameworkCore;
 using tHerdBackend.Core.DTOs.CNT;
 using tHerdBackend.Infra.Models;
@@ -22,6 +23,32 @@ namespace tHerdBackend.Tests.CNT
 		[InlineData("kcal", "kJ", null)]
 		public void 重量可以互相換算其他的不行(string? from, string? to, double? expected)
 			=> Assert.Equal((decimal?)expected, NutrientUnits.Convert(1.5m, from, to));
+
+		[Theory]
+		[InlineData("IU", "I.U.")]
+		[InlineData(" iu ", "I.U.")]
+		[InlineData("µg", "ug")]
+		[InlineData("mcg", "ug")]
+		[InlineData("mg", "mg")]
+		[InlineData(null, "")]
+		public void 同一個單位的不同寫法存成一種(string? written, string saved)
+			=> Assert.Equal(saved, NutrientUnits.Canonical(written));
+
+		[Fact]
+		public async Task 有數值換算不過去的單位不能改()
+		{
+			var analyte = await _data.AnalyteAsync("mg");
+			await _data.FoodAsync((analyte, 900));
+			await using var scope = database.NewScope();
+			var service = scope.Get<IAnalyteAdminService>();
+			var form = (await service.GetFormAsync(analyte.AnalyteId))!;
+
+			form.DefaultUnit = "kcal";
+			Assert.Equal(nameof(AnalyteEditDto.DefaultUnit), Assert.Single((await service.SaveAsync(form)).Errors).Field);
+
+			form.DefaultUnit = "g";
+			Assert.Empty((await service.SaveAsync(form)).Errors);
+		}
 
 		[Fact]
 		public async Task 比較與排序用同一個單位()

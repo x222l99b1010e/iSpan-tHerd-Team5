@@ -24,8 +24,9 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account
 
         public async Task<IActionResult> OnPostAsync()
         {
+            var user = await _signInManager.UserManager.GetUserAsync(User);
             await _signInManager.SignOutAsync();
-            _logger.LogInformation("員工登出");
+            _logger.LogInformation("員工 {UserNumberId} 登出", user?.UserNumberId);
             // 重新導向一次，讓畫面以登出後的身分顯示
             return RedirectToPage();
         }

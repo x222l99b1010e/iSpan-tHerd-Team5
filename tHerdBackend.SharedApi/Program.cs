@@ -118,6 +118,7 @@ namespace tHerdBackend.SharedApi
 			builder.Services.AddControllers(options =>
 			{
 				options.Filters.Add<UserFacingExceptionFilter>();
+				options.ModelBinderProviders.Insert(0, new tHerdBackend.Services.Common.LineBreakStringBinder());
 			}).ConfigureApiBehaviorOptions(options => options.InvalidModelStateResponseFactory = InvalidRequest.Respond);
 			AddSwagger(builder.Services);
 

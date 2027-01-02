@@ -19,6 +19,7 @@
                     <th>配送方式</th>
                     <th data-help="依訂單總重收費。點「運費」展開，可以新增、停用或刪除每一段。">運費區間</th>
                     <th class="text-center" data-help="停用後，會員結帳時選不到這個物流商。要先設定好運費才能啟用。">啟用</th>
+                    <th class="text-center" data-help="勾選而且啟用中的物流商，才會出現在結帳頁。超商店到店、i 郵箱要先選取貨地點，結帳頁還沒有這個步驟，勾了會收不到取貨地點。">前台結帳</th>
                     <th>操作</th>
                 </tr>
             </thead>
@@ -57,6 +58,10 @@
                         render: count => count ? `${count} 段` : '<span class="badge bg-warning">還沒有設定</span>'
                     },
                     { data: 'isActive', className: 'text-center', render: tHerd.cell.toggle('logisticsName') },
+                    {
+                        data: 'isCheckoutOption', className: 'text-center',
+                        render: on => on ? '<span class="badge bg-success">可以選</span>' : '<span class="badge bg-secondary">不開放</span>'
+                    },
                     {
                         data: null, orderable: false,
                         render: tHerd.cell.buttons([

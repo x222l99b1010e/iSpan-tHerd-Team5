@@ -194,6 +194,12 @@
         });
     }, true);
 
+    // <form data-no-enter>：在欄位裡按 Enter 不送出，一定要按按鈕。
+    // 用在第一顆送出按鈕不是一般的「儲存」的表單（駁回、結案）
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && e.target.matches('form[data-no-enter] input')) e.preventDefault();
+    });
+
     // ---------- 背景請求 ----------
     // 同網域的請求在這裡統一處理，頁面不用各自寫：
     // 1. 寫入請求補防偽 token（後台全站驗防偽，見 Program.cs）；頁面自己帶了就不重複加

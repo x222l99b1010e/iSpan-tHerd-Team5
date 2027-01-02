@@ -107,9 +107,15 @@ namespace tHerdBackend.Services.USER
 			{
 				var text = Clean(code);
 				if (text.Length == 6 && text.All(char.IsAsciiDigit)) return await IsAuthenticatorCodeAsync(user, text);
-				// 復原碼是 10 個字，中間有一個連字號
-				return text.Length == 10 && (await _users.RedeemTwoFactorRecoveryCodeAsync(user, $"{text[..5]}-{text[5..]}")).Succeeded;
+				return (await _users.RedeemTwoFactorRecoveryCodeAsync(user, AsRecoveryCode(code))).Succeeded;
 			}, "驗證碼不正確，請輸入驗證器目前的 6 位數字，或一組沒用過的復原碼");
+
+		/// <summary>使用者打的復原碼整理成產生時的樣子：大寫，10 個字、中間一個連字號。前後台的復原碼輸入都用這一個</summary>
+		public static string AsRecoveryCode(string? code)
+		{
+			var text = Clean(code);
+			return text.Length == 10 ? $"{text[..5]}-{text[5..]}" : text;
+		}
 
 		private Task<bool> IsAuthenticatorCodeAsync(ApplicationUser user, string code)
 			=> _users.VerifyTwoFactorTokenAsync(user, TokenOptions.DefaultAuthenticatorProvider, code);

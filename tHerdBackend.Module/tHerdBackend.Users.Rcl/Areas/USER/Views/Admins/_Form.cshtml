@@ -5,6 +5,8 @@
     ViewData["ActiveHelp"] = "關掉後這位員工立刻無法登入，已登入的連線也會被登出。不能停用自己，也不能停用最後一位超級管理員。";
 }
 <form asp-action="Save" method="post" novalidate>
+    @* 在欄位裡按 Enter，瀏覽器會按下表單的第一個送出鈕。沒有這一個的話會變成變更密碼 *@
+    <button type="submit" class="d-none" tabindex="-1" aria-hidden="true"></button>
     <div class="modal-body">
         <div class="row g-3">
             <partial name="_NameFields" />
@@ -37,7 +39,7 @@
         @if (Model.IsMe)
         {
             <hr class="my-3" />
-            <p class="mb-0">自己的密碼和雙因素驗證，請到<a asp-controller="Me" asp-action="Index">個人資料</a>修改。</p>
+            <p class="mb-0">自己的密碼和兩步驟驗證，請到<a asp-controller="Me" asp-action="Index">個人資料</a>修改。</p>
         }
         else if (!isNew)
         {
@@ -63,10 +65,10 @@
             @if (Model.TwoFactorEnabled)
             {
                 <hr class="my-3" />
-                <h6 class="mb-2">雙因素驗證</h6>
+                <h6 class="mb-2">兩步驟驗證</h6>
                 <div class="d-flex flex-wrap align-items-center gap-2">
                     <button type="submit" asp-action="ResetTwoFactor" class="btn btn-outline-danger" formnovalidate
-                            data-confirm="關閉後，這位員工只要密碼就能登入。請先確認是本人提出的要求。">關閉雙因素驗證</button>
+                            data-confirm="關閉後，這位員工只要密碼就能登入。請先確認是本人提出的要求。">關閉兩步驟驗證</button>
                     <span class="text-muted">員工手機遺失、又沒有復原碼而登不進來時使用。關閉後只要密碼就能登入，請他登入後重新設定。</span>
                 </div>
             }

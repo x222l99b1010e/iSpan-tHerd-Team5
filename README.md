@@ -127,7 +127,6 @@ dotnet test tHerdBackend.Tests
 | `ECPay:Payment:ReturnUrl` | 正式必填 | 客人付款後按「返回商店」要去的頁面：`{前台}/order/complete` |
 | `LinePay:ChannelId`、`ChannelSecret`、`BaseUrl` | 正式必填 | 付費文章的付款 |
 | `LinePay:ConfirmUrl`、`CancelUrl` | 正式必填 | `{前台 API}/api/cnt/payments/linepay/confirm` 與 `/cancel` |
-| `Orders:CheckoutLogisticsIds` | | 結帳可以選的物流商編號，逗號分隔 |
 | `Orders:UnpaidCancelDays` | | 幾天沒付款自動取消訂單，預設 3，0 是不取消。取消前會向綠界確認沒有付款，由前台 API 執行 |
 | `CustomerChat:KeepDays` | | 即時客服對話保留天數，預設 180。前台即時客服頁與後台客服頁的說明都寫 180 天，改了要一起改 |
 | `DataProtection:KeyPath` | | 信件連結與訪客客服對話的加密金鑰位置，預設在執行帳號的 LocalAppData |

@@ -45,7 +45,7 @@ namespace tHerdBackend.Services.CNT
 			}
 			if (!string.IsNullOrEmpty(filter.ActionType)) schedules = schedules.Where(s => s.ActionType == filter.ActionType);
 			if (filter.From is { } from) schedules = schedules.Where(s => s.ScheduledDate >= from.Date);
-			if (filter.To is { } to) schedules = schedules.Where(s => s.ScheduledDate < to.Date.AddDays(1));
+			if (filter.To?.DayAfter() is { } before) schedules = schedules.Where(s => s.ScheduledDate < before);
 
 			// 執行中只有幾秒鐘，和待執行算在一起
 			var byStatus = await schedules.GroupBy(s => s.Status).Select(g => new { g.Key, Count = g.Count() }).ToListAsync(ct);
@@ -73,7 +73,7 @@ namespace tHerdBackend.Services.CNT
 			var sorted = list.SortBy switch
 			{
 				"title" => schedules.Sort(s => s.Page.Title, list.Descending),
-				"action" => schedules.Sort(s => s.ActionType, list.Descending),
+				"actionType" => schedules.Sort(s => s.ActionType, list.Descending),
 				"status" => schedules.Sort(s => s.Status, list.Descending),
 				_ => schedules.Sort(s => s.ScheduledDate, list.Descending)
 			};

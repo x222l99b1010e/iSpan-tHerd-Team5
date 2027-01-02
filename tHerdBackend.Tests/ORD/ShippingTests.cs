@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 using tHerdBackend.Core.DTOs.ORD;
 using tHerdBackend.Core.Exceptions;
 using tHerdBackend.Core.Interfaces.ORD;
@@ -93,6 +92,18 @@ namespace tHerdBackend.Tests.ORD
 		}
 
 		[Fact]
+		public async Task 後台沒開放前台結帳的物流商不列在購物車()
+		{
+			var (closed, open) = (await _data.LogisticsAsync(), await _data.LogisticsAsync());
+			var member = await MemberWithCartAsync(await _data.StockedSkuAsync());
+
+			var cart = await CartAsync(member, closed, open);
+
+			Assert.Equal([open], cart.Logistics.Select(l => l.LogisticsId));
+			Assert.Equal(open, cart.LogisticsId);
+		}
+
+		[Fact]
 		public async Task 會員選過的物流不能寄時留著並說明原因()
 		{
 			var (stopped, usable) = (await StoppedInTheMiddleAsync(), await _data.LogisticsAsync());
@@ -180,8 +191,9 @@ namespace tHerdBackend.Tests.ORD
 		/// <summary>會員打開購物車；chosen 是選過的配送方式，options 是結帳可以選的</summary>
 		private async Task<CartDto> CartAsync(int member, int? chosen, params int[] options)
 		{
+			await _data.CheckoutOptionsAsync(options);
 			await using var scope = database.NewScope();
-			var shipping = new ShippingOptionsService(scope.Db, Options.Create(new OrderSettings { CheckoutLogisticsIds = string.Join(',', options) }));
+			var shipping = new ShippingOptionsService(scope.Db);
 			var cart = new CartService(scope.Db, scope.Get<IOrderCalculationService>(), scope.Get<OrderPlacer>(), scope.Get<IECPayService>(), shipping);
 			return await cart.GetAsync(member, null, chosen);
 		}

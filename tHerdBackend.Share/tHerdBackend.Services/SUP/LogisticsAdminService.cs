@@ -35,6 +35,7 @@ namespace tHerdBackend.Services.SUP
 				"logisticsName" => query.Sort(l => l.LogisticsName, list.Descending),
 				"shippingMethod" => query.Sort(l => l.ShippingMethod, list.Descending),
 				"isActive" => query.Sort(l => l.IsActive, list.Descending),
+				"isCheckoutOption" => query.Sort(l => l.IsCheckoutOption, list.Descending),
 				_ => query.Sort(l => l.LogisticsId, list.Descending)
 			};
 
@@ -46,6 +47,7 @@ namespace tHerdBackend.Services.SUP
 					LogisticsName = l.LogisticsName,
 					ShippingMethod = l.ShippingMethod,
 					IsActive = l.IsActive,
+					IsCheckoutOption = l.IsCheckoutOption,
 					RateCount = l.SupLogisticsRates.Count(r => r.IsActive)
 				})
 				.ToListAsync(ct);
@@ -62,6 +64,7 @@ namespace tHerdBackend.Services.SUP
 					LogisticsName = l.LogisticsName,
 					ShippingMethod = l.ShippingMethod,
 					IsActive = l.IsActive,
+					IsCheckoutOption = l.IsCheckoutOption,
 					RateCount = l.SupLogisticsRates.Count(r => r.IsActive),
 					Audit = new AuditInfoDto
 					{
@@ -83,7 +86,8 @@ namespace tHerdBackend.Services.SUP
 				LogisticsId = logistics.LogisticsId,
 				Version = (logistics.RevisedDate ?? logistics.CreatedDate).Ticks,
 				LogisticsName = logistics.LogisticsName ?? "",
-				ShippingMethod = logistics.ShippingMethod ?? ""
+				ShippingMethod = logistics.ShippingMethod ?? "",
+				IsCheckoutOption = logistics.IsCheckoutOption
 			};
 		}
 
@@ -103,6 +107,7 @@ namespace tHerdBackend.Services.SUP
 						LogisticsName = name,
 						ShippingMethod = method,
 						IsActive = false,
+						IsCheckoutOption = form.IsCheckoutOption,
 						Creator = userId,
 						CreatedDate = now
 					});
@@ -117,6 +122,7 @@ namespace tHerdBackend.Services.SUP
 					.ExecuteUpdateAsync(set => set
 						.SetProperty(l => l.LogisticsName, name)
 						.SetProperty(l => l.ShippingMethod, method)
+						.SetProperty(l => l.IsCheckoutOption, form.IsCheckoutOption)
 						.SetProperty(l => l.Reviser, userId)
 						.SetProperty(l => l.RevisedDate, now), ct);
 				if (updated > 0) return;

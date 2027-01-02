@@ -9,6 +9,8 @@
         <dd>@Model.ShippingMethod</dd>
         <dt>狀態</dt>
         <dd><span class="badge @(Model.IsActive ? "bg-success" : "bg-secondary")">@(Model.IsActive ? "啟用" : "停用")</span></dd>
+        <dt>前台結帳</dt>
+        <dd>@(Model.IsCheckoutOption ? "可以選" : "不開放")</dd>
         <dt>運費區間</dt>
         <dd>@(Model.RateCount == 0 ? "還沒有設定" : $"{Model.RateCount} 段啟用中")</dd>
         <partial name="_AuditInfo" model="Model.Audit" />

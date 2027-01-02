@@ -250,6 +250,13 @@ namespace tHerdBackend.Tests.Support
 				SupLogisticsRates = rates.Select(r => new SupLogisticsRate { WeightMin = r.Min, WeightMax = r.Max, ShippingFee = r.Fee, IsActive = r.IsActive }).ToList()
 			})).LogisticsId;
 
+		/// <summary>結帳頁只列出這幾家物流商</summary>
+		public async Task CheckoutOptionsAsync(params int[] logisticsIds)
+		{
+			await using var scope = _database.NewScope();
+			await scope.Db.SupLogistics.ExecuteUpdateAsync(set => set.SetProperty(l => l.IsCheckoutOption, l => logisticsIds.Contains(l.LogisticsId)));
+		}
+
 		public async Task<OrderDraft> DraftAsync(int member, string? couponCode = null, decimal? expectedTotal = null, params (int SkuId, int Qty)[] items)
 			=> Draft(member, await LogisticsAsync(), couponCode, expectedTotal, items);
 

@@ -282,6 +282,9 @@
             .filter(function (extension) { return !options.imagesOnly || rules[extension].isImage; })
             .map(function (extension) { return '.' + extension; }).join(',');
         part('uploader', 'other').classList.toggle('d-none', !!options.imagesOnly);
+        // 挑來放進內容的圖片前台要讀得到，只能放雲端，不用選存放位置
+        part('uploader', 'target').classList.toggle('d-none', !!options.imagesOnly);
+        if (options.imagesOnly) document.getElementById('uploadCloud').checked = true;
         clearUploads();
         return openModal('imageUploader').then(function () {
             clearUploads();
@@ -333,7 +336,7 @@
         var used = files.filter(function (file) { return file.usages.length; });
         if (!used.length) return '';
         return used.map(function (file) { return (file.name ? '「' + file.name + '」' : '這個檔案') + '用在：' + file.usages.join('、'); }).join('\n')
-            + '\n停用後，前台的商品、評價、廣告、文章與品牌頁不再顯示，重新啟用就會恢復';
+            + '\n停用後，前台的商品、評價、廣告、文章、常見問題與品牌頁不再顯示，重新啟用就會恢復';
     }
 
     function edit(fileId) {

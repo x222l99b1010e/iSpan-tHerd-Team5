@@ -313,7 +313,13 @@ namespace tHerdBackend.Services.CNT
 			try
 			{
 				await _linePay.RefundAsync(purchase.GatewayTransactionId!, CancellationToken.None);
-				await SetStatusAsync(purchase.PurchaseId, purchase.GatewayTransactionId!, PurchaseStatus.Refunded);
+				await _db.InTransactionAsync(async () =>
+				{
+					await SetStatusAsync(purchase.PurchaseId, purchase.GatewayTransactionId!, PurchaseStatus.Refunded);
+					// 之前退不成功時開過工單的話，在上面告訴客戶
+					await _db.ReportRefundedAsync(purchase.UserNumberId, RefundSubject(purchase.PurchaseId), CancellationToken.None);
+					return await _db.SaveChangesAsync(CancellationToken.None);
+				}, CancellationToken.None);
 				return true;
 			}
 			catch (LinePayException ex)
@@ -323,10 +329,12 @@ namespace tHerdBackend.Services.CNT
 			}
 		}
 
+		private static string RefundSubject(int purchaseId) => $"待退款：文章購買 {purchaseId} 重複付款，自動退款沒有成功";
+
 		/// <summary>一筆退款只開一張工單，之後仍會繼續試著自動退款</summary>
 		private async Task OpenRefundTicketAsync(CntPurchase purchase, CancellationToken ct)
 		{
-			var subject = $"待退款：文章購買 {purchase.PurchaseId} 重複付款，自動退款沒有成功";
+			var subject = RefundSubject(purchase.PurchaseId);
 			if (await _db.CsTickets.AnyAsync(t => t.UserId == purchase.UserNumberId && t.Subject == subject, ct)) return;
 
 			var title = await _db.CntPages.Where(p => p.PageId == purchase.PageId).Select(p => p.Title).FirstOrDefaultAsync(ct);

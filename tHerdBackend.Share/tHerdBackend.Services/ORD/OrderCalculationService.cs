@@ -20,7 +20,6 @@ namespace tHerdBackend.Services.ORD
 
 	public class OrderCalculationService : IOrderCalculationService
 	{
-		private const int DefaultLogisticsId = 1000;
 		public const decimal FreeShippingThreshold = 1500;
 
 		private readonly tHerdDBContext _db;
@@ -64,11 +63,15 @@ namespace tHerdBackend.Services.ORD
 			await ApplyDiscountAsync(result, sellable, userNumberId, couponCode?.Trim(), ct);
 
 			// 滿額免運看折扣前的小計。免運的訂單也要檢查這家物流能不能寄
-			var (fee, error) = await _rates.GetFeeAsync(SkuSale.Kilograms(sellable), logisticsId ?? DefaultLogisticsId, ct);
+			var (fee, error) = await _rates.GetFeeAsync(SkuSale.Kilograms(sellable), logisticsId ?? await DefaultLogisticsIdAsync(ct), ct);
 			result.ShippingFee = result.Subtotal < FreeShippingThreshold ? fee : 0;
 			result.ShippingError = error;
 			return result;
 		}
+
+		// 還沒選配送方式時，用結帳頁列在最前面的那一家試算
+		private async Task<int> DefaultLogisticsIdAsync(CancellationToken ct)
+			=> await ShippingOptionsService.Selectable(_db).Select(l => l.LogisticsId).FirstOrDefaultAsync(ct);
 
 		/// <summary>品牌折扣和優惠券只用一種，取折比較多的；一樣多時用品牌折扣，把券留給會員</summary>
 		private async Task ApplyDiscountAsync(CalculationResult result, List<(SkuSaleInfo Sku, int Qty)> items, int userNumberId, string? couponCode, CancellationToken ct)

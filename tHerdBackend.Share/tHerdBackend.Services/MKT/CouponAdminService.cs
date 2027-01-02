@@ -229,7 +229,7 @@ namespace tHerdBackend.Services.MKT
 
 			var moved = original?.CampaignId != campaign.CampaignId;
 			// 結束日當天整天都算活動期間
-			var closed = campaign.EndDate?.AddDays(1);
+			var closed = campaign.EndDate?.DayAfter();
 			if (moved && (!campaign.IsActive || closed <= TaiwanTime.Now))
 			{
 				add(nameof(form.CampaignId), "這個活動已經停用或結束，請換一個");

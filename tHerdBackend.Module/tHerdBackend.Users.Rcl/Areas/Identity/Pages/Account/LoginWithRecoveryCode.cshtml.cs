@@ -59,7 +59,7 @@ namespace tHerdBackend.USER.Rcl.Areas.Identity.Pages.Account
             var user = await _signInManager.GetTwoFactorAuthenticationUserAsync();
             if (user == null) return RedirectToPage("./AdminLogin", new { ReturnUrl });
 
-            var result = await _signInManager.TwoFactorRecoveryCodeSignInAsync(Input.RecoveryCode.Replace(" ", string.Empty));
+            var result = await _signInManager.TwoFactorRecoveryCodeSignInAsync(Input.RecoveryCode);
             if (result.Succeeded)
             {
                 _logger.LogInformation("員工 {UserNumberId} 以復原碼登入", user.UserNumberId);

@@ -302,6 +302,8 @@ namespace tHerdBackend.Services.SUP
 			if (await _db.SupBrandLayoutConfigs.AnyAsync(l => l.BrandId == form.BrandId && l.LayoutVersion == name && l.LayoutId != form.LayoutId, ct))
 				errors.Add(new FieldError(nameof(form.LayoutVersion), $"已經有「{name}」這個版本，請換一個名稱"));
 
+			var bannerIds = form.Blocks.Where(b => b.Type == BrandBlockTypes.Banner && b.FileId != null).Select(b => b.FileId!.Value).ToList();
+			var existing = await _db.SysAssetFiles.Where(f => bannerIds.Contains(f.FileId) && !f.IsDeleted).Select(f => f.FileId).ToListAsync(ct);
 			for (var i = 0; i < form.Blocks.Count; i++)
 			{
 				var block = form.Blocks[i];
@@ -310,7 +312,7 @@ namespace tHerdBackend.Services.SUP
 				switch (block.Type)
 				{
 					case BrandBlockTypes.Banner:
-						if (block.FileId is not { } fileId || !await _db.SysAssetFiles.AnyAsync(f => f.FileId == fileId && !f.IsDeleted, ct))
+						if (block.FileId is not { } fileId || !existing.Contains(fileId))
 							Add(nameof(block.FileId), block.FileId == null ? "請選擇橫幅圖片" : "這張圖片已經從系統檔案刪除，請換一張");
 						block.LinkUrl = string.IsNullOrWhiteSpace(block.LinkUrl) ? null : block.LinkUrl.Trim();
 						if (block.LinkUrl != null && (block.LinkUrl.Length > MaxLinkLength || !SafeLink.IsAllowed(block.LinkUrl)))

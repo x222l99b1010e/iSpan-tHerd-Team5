@@ -44,13 +44,24 @@ namespace tHerdBackend.Services.USER
 		public static bool Apply(ApplicationUser user, AccountProfileDto form)
 		{
 			Require(UserProfileRules.CheckGender(form.Gender, user.Gender), nameof(form.Gender));
-			user.LastName = form.LastName!.Trim();
-			user.FirstName = form.FirstName!.Trim();
+			user.LastName = NameOf(user, user.LastName, form.LastName, UserProfileRules.CheckLastName, nameof(form.LastName));
+			user.FirstName = NameOf(user, user.FirstName, form.FirstName, UserProfileRules.CheckFirstName, nameof(form.FirstName));
 			user.PhoneNumber = Clean(form.PhoneNumber);
 			if (Clean(form.Gender) is { } gender) user.Gender = gender;
 			user.BirthDate = form.BirthDate;
 			user.Address = Clean(form.Address);
 			return SetEmail(user, form.Email!);
+		}
+
+		/// <summary>
+		/// 姓和名必填。例外是原本就空白的帳號（用 Google 註冊、沒有給姓）可以維持空白，
+		/// 不然這位會員的其他資料和黑名單都存不了
+		/// </summary>
+		private static string NameOf(ApplicationUser user, string? current, string? value, Func<string?, string?> check, string field)
+		{
+			var isKeptBlank = user.UserNumberId > 0 && current == "" && string.IsNullOrWhiteSpace(value);
+			if (!isKeptBlank) Require(check(value), field);
+			return value?.Trim() ?? "";
 		}
 
 		public static bool IsNewEmail(ApplicationUser user, string email)
@@ -113,6 +124,7 @@ namespace tHerdBackend.Services.USER
 					Creator = _me.UserNumberId
 				};
 				Apply(user, form);
+				if (role == RoleNames.Member) user.ReferralCode = await ReferralCodes.NewAsync(_users, ct);
 
 				var password = TempPassword.Generate(TempPasswordLength);
 				Ensure(await _users.CreateAsync(user, password));

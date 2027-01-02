@@ -217,6 +217,24 @@ namespace tHerdBackend.Tests.PROD
 			await scope.Db.SaveChangesAsync();
 		}
 
+		[Fact]
+		public async Task 主規格過了下架日時清單顯示還在賣的規格的價格()
+		{
+			var main = await MainSkuAsync(s => s.EndDate = TaiwanTime.Today.AddDays(-1));
+			await _data.StockInAsync((await OtherSkuAsync(main, 900)).SkuId, 1);
+
+			Assert.Equal(900, (await CardAsync(main.ProductId)).BillingPrice);
+			Assert.Equal([main.ProductId], await FilteredAsync(main.ProductId, min: 800));
+			Assert.Empty(await FilteredAsync(main.ProductId, max: 800));
+		}
+
+		private async Task<IEnumerable<int>> FilteredAsync(int productId, int? min = null, int? max = null)
+		{
+			await using var scope = database.NewScope();
+			var query = new ProductSearchDto { ProductIds = [productId], MinPrice = min, MaxPrice = max, SortBy = "price" };
+			return (await scope.Get<ProductCatalogService>().SearchAsync(query, new ProductScope())).Items.Select(p => p.ProductId);
+		}
+
 		private async Task<ProductCardDto> CardAsync(int productId)
 		{
 			await using var scope = database.NewScope();
@@ -234,14 +252,14 @@ namespace tHerdBackend.Tests.PROD
 			return sku;
 		}
 
-		private async Task<ProdProductSku> OtherSkuAsync(ProdProductSku main)
+		private async Task<ProdProductSku> OtherSkuAsync(ProdProductSku main, decimal price = 100)
 		{
 			var sku = new ProdProductSku
 			{
 				ProductId = main.ProductId,
 				SpecCode = "另一種",
 				SkuCode = $"{main.SkuCode}-2",
-				UnitPrice = 100,
+				UnitPrice = price,
 				StartDate = main.StartDate,
 				IsActive = true
 			};

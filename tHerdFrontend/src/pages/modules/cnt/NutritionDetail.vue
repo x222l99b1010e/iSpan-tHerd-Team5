@@ -81,8 +81,6 @@ import { COMPARISON_CHARTS, topNutrientsOption } from '@/utils/nutritionCharts'
 import { error as showError } from '@/utils/sweetalert'
 
 const SORTS = { desc: '含量由高到低', asc: '含量由低到高', none: '依名稱' }
-/** 不是營養素，幾乎每種食材都是最多的，放進圖裡會看不到其他的 */
-const NOT_NUTRIENTS = ['水分', '灰分']
 
 const props = defineProps({ id: { type: Number, required: true } })
 
@@ -111,10 +109,10 @@ async function load() {
 // ---- 圖表 ----
 const chartType = ref('bar')
 const topCount = ref(10)
-const energy = computed(() => food.value.nutrients.find((nutrient) => nutrient.name === '熱量' && nutrient.value !== null))
+const energy = computed(() => food.value.nutrients.find((nutrient) => nutrient.isEnergy && nutrient.value !== null))
 const topNutrients = computed(() =>
   food.value.nutrients
-    .filter((nutrient) => nutrient.value > 0 && !NOT_NUTRIENTS.includes(nutrient.name))
+    .filter((nutrient) => nutrient.value > 0 && !nutrient.isBulk)
     .map((nutrient) => ({ ...nutrient, grams: toGrams(nutrient.value, nutrient.unit) }))
     .filter((nutrient) => nutrient.grams !== null)
     .sort((a, b) => b.grams - a.grams)

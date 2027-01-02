@@ -120,7 +120,7 @@ namespace tHerdBackend.Services.Common.SYS
 
 		public async Task<PagedResult<SysAssetFileDto>> GetPickPageAsync(AssetPickQuery query, CancellationToken ct = default)
 		{
-			var files = Search(Files.AsNoTracking().Where(f => f.IsActive && f.MimeType.StartsWith("image/")
+			var files = Search(Files.AsNoTracking().ShowableImages().Where(f => f.IsActive
 				&& _db.SysFolders.Any(p => p.FolderId == f.FolderId && p.FolderName == query.ProgId && p.Parent.FolderName == query.ModuleId && p.Parent.ParentId == null)), query.Keyword);
 
 			var page = Math.Max(1, query.Page);
@@ -282,6 +282,7 @@ namespace tHerdBackend.Services.Common.SYS
 			var articles = await ReadTextImagesAsync(_db.CntPageBlocks.Select(b => new ContentText { ImgId = b.ImgId, Html = b.Content }), ct);
 			var brandContents = await ReadTextImagesAsync(_db.SupBrandArticles.Select(c => new ContentText { ImgId = c.ImgId, Html = c.Content })
 				.Concat(_db.SupBrandAccordionContents.Select(c => new ContentText { ImgId = c.ImgId, Html = c.Content })), ct);
+			var faqs = await ReadTextImagesAsync(_db.CsFaqs.Select(f => new ContentText { Html = f.AnswerHtml }), ct);
 			// 啟用中的版面，橫幅記在品牌上；沒啟用的只寫在版面內容裡
 			var otherBanners = (await _db.SupBrandLayoutConfigs.Where(l => !l.IsActive).Select(l => l.LayoutJson).ToListAsync(ct))
 				.SelectMany(BrandLayoutService.BannerIdsIn).ToLookup(id => id);
@@ -294,7 +295,7 @@ namespace tHerdBackend.Services.Common.SYS
 				{
 					("商品", link.Products), ("商品評價", link.Reviews), ("品牌 Logo", link.Logos), ("品牌橫幅", link.Banners),
 					("品牌重點說明旁的圖片", link.SideImages), ("品牌內容", link.BrandContents + InTexts(brandContents)), ("沒啟用的品牌版面", otherBanners[f.FileId].Count()),
-					("廣告", link.Ads), ("活動", link.Campaigns), ("文章", link.Articles + InTexts(articles)), ("客服工單", link.Tickets),
+					("廣告", link.Ads), ("活動", link.Campaigns), ("文章", link.Articles + InTexts(articles)), ("常見問題", InTexts(faqs)), ("客服工單", link.Tickets),
 					("退貨申請", link.Returns), ("SEO", link.Seo), ("會員頭像", link.Avatars)
 				}.Where(u => u.Count > 0).Select(u => $"{u.Text} {u.Count}").ToList();
 			});

@@ -53,7 +53,7 @@ namespace tHerdBackend.Services.SUP
 				_ => query
 			};
 			if (filter.From is { } from) query = query.Where(b => b.CreatedDate >= from.Date);
-			if (filter.To is { } to) query = query.Where(b => b.CreatedDate < to.Date.AddDays(1));
+			if (filter.To?.DayAfter() is { } before) query = query.Where(b => b.CreatedDate < before);
 			return query;
 		}
 
@@ -151,7 +151,7 @@ namespace tHerdBackend.Services.SUP
 			if (filter.SupplierId is { } supplierId) query = query.Where(h => h.StockBatch.Sku.Product.Brand.SupplierId == supplierId);
 			if (!string.IsNullOrEmpty(filter.Type)) query = query.Where(h => h.ChangeType == filter.Type);
 			if (filter.From is { } from) query = query.Where(h => h.RevisedDate >= from.Date);
-			if (filter.To is { } to) query = query.Where(h => h.RevisedDate < to.Date.AddDays(1));
+			if (filter.To?.DayAfter() is { } before) query = query.Where(h => h.RevisedDate < before);
 			return query;
 		}
 

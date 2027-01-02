@@ -12,7 +12,7 @@ using tHerdBackend.USER.Rcl.Services;
 
 namespace tHerdBackend.Tests.USER
 {
-	/// <summary>後台員工的雙因素驗證：用復原碼登入、換驗證器與換復原碼</summary>
+	/// <summary>後台員工的兩步驟驗證：用復原碼登入、換驗證器與換復原碼</summary>
 	[Collection(DatabaseCollection.Name)]
 	public class StaffTwoFactorTests(TestDatabase database)
 	{
@@ -136,7 +136,7 @@ namespace tHerdBackend.Tests.USER
 			return (user.TwoFactorEnabled, user.AccessFailedCount);
 		}
 
-		/// <summary>已經啟用雙因素驗證的員工，回傳帳號與復原碼</summary>
+		/// <summary>已經啟用兩步驟驗證的員工，回傳帳號與復原碼</summary>
 		private async Task<(string Id, List<string> Codes)> StaffAsync()
 		{
 			await using var scope = database.NewScope();

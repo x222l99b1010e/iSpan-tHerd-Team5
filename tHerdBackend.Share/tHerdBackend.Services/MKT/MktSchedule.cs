@@ -73,7 +73,7 @@ namespace tHerdBackend.Services.MKT
 				.Where(r => r.StartDate < to && (r.EndDate == null || r.EndDate >= from))
 				.OrderBy(r => r.StartDate).ThenBy(r => r.Id)
 				.ToListAsync(ct);
-			return found.ConvertAll(r => new MktEventDto(r.Id, r.Name, Day(r.StartDate), Day(r.EndDate?.AddDays(1) ?? to), StateOf(r, now, cutoff)));
+			return found.ConvertAll(r => new MktEventDto(r.Id, r.Name, Day(r.StartDate), Day(r.EndDate?.DayAfter() ?? to), StateOf(r, now, cutoff)));
 		}
 	}
 }

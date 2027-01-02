@@ -117,11 +117,7 @@ namespace tHerdBackend.Services.ORD
 
 			var (from, to) = filter.From > filter.To ? (filter.To, filter.From) : (filter.From, filter.To);
 			if (from is { } start) query = query.Where(o => o.CreatedDate >= start.Date);
-			if (to is { } end && end.Date < DateTime.MaxValue.Date)
-			{
-				var before = end.Date.AddDays(1);
-				query = query.Where(o => o.CreatedDate < before);
-			}
+			if (to?.DayAfter() is { } before) query = query.Where(o => o.CreatedDate < before);
 			return query;
 		}
 
@@ -266,6 +262,7 @@ namespace tHerdBackend.Services.ORD
 				var trackingNumbers = new List<string>();
 				var skipped = new List<string>();
 				var rankMembers = new HashSet<int>();
+				var cancelled = new List<(OrdOrder Order, OrderState State)>();
 				if (AffectsRank(change.Field)) await _ranks.LockMembersAsync(ids, ct);
 				var orders = await LockAsync(ids, ct);
 				if (orders.Count < ids.Count) skipped.Add($"{ids.Count - orders.Count} 張訂單已經不存在");
@@ -278,11 +275,12 @@ namespace tHerdBackend.Services.ORD
 						continue;
 					}
 					var before = order.TrackingNumber;
-					await ApplyAsync(order, state, change.Field, to.Value, null, userId, ct);
+					await ApplyAsync(order, state, change.Field, to.Value, null, userId, ct, cancelled);
 					updated++;
 					if (AffectsRank(change.Field, state, order)) rankMembers.Add(order.UserNumberId);
 					if (order.TrackingNumber != null && order.TrackingNumber != before) trackingNumbers.Add(order.TrackingNumber);
 				}
+				await ReleaseAsync(cancelled, userId, ct);
 				await _db.SaveChangesAsync(ct);
 				foreach (var member in rankMembers) await _ranks.RefreshAsync(member, ct);
 				return new OrderBulkResultDto(updated, trackingNumbers, skipped);
@@ -315,7 +313,9 @@ namespace tHerdBackend.Services.ORD
 				.ToListAsync(ct);
 
 		/// <summary>寫入新狀態，連同跟著變的出貨單號、送達日、完成日、庫存與優惠券。回傳要告訴使用者的事</summary>
-		private async Task<List<string>> ApplyAsync(OrdOrder order, OrderState state, OrderStatusField field, string to, string? reason, int userId, CancellationToken ct)
+		/// <param name="cancelled">一次改很多張時傳入：取消的訂單先收集起來，最後由呼叫的人一次退券、加回庫存</param>
+		private async Task<List<string>> ApplyAsync(OrdOrder order, OrderState state, OrderStatusField field, string to, string? reason, int userId, CancellationToken ct,
+			List<(OrdOrder Order, OrderState State)>? cancelled = null)
 		{
 			var now = TaiwanTime.Now;
 			var notes = new List<string>();
@@ -348,53 +348,83 @@ namespace tHerdBackend.Services.ORD
 					// 退換貨處理完改回已完成時保留原本的完成日，消費才會算在同一年
 					if (to == OrderStatuses.Completed && !(OrderState.Is(state.Order, OrderStatuses.Returning) && order.CompletedDate != null)) order.CompletedDate = now;
 					else if (to is OrderStatuses.Pending or OrderStatuses.Confirmed or OrderStatuses.Processing) order.CompletedDate = null;
-					if (to == OrderStatuses.Cancelled) notes.AddRange(await CancelAsync(order, state, userId, ct));
+					if (to != OrderStatuses.Cancelled) break;
+					if (cancelled != null) cancelled.Add((order, state));
+					else notes.AddRange((await ReleaseAsync([(order, state)], userId, ct))[order.OrderId]);
 					break;
 			}
 			return notes;
 		}
 
-		/// <summary>還沒出貨的訂單：商品加回庫存。已經退回的商品要先檢查能不能再賣，在退貨申請結案時加回，或由倉管自己入庫</summary>
-		private async Task<List<string>> CancelAsync(OrdOrder order, OrderState state, int userId, CancellationToken ct)
+		/// <summary>
+		/// 取消的訂單退還優惠券，還沒出貨的把商品加回庫存。已經退回的商品要先檢查能不能再賣，在退貨申請結案時加回，或由倉管自己入庫。
+		/// 回傳每一張訂單要告訴使用者的事
+		/// </summary>
+		private async Task<Dictionary<int, List<string>>> ReleaseAsync(IReadOnlyList<(OrdOrder Order, OrderState State)> cancelled, int userId, CancellationToken ct)
 		{
-			var notes = new List<string>();
-			if (state.IsBeforeShipment)
+			var notes = cancelled.ToDictionary(c => c.Order.OrderId, _ => new List<string>());
+			var unshipped = cancelled.Where(c => c.State.IsBeforeShipment).Select(c => c.Order).ToList();
+			if (unshipped.Count > 0)
 			{
 				// 結帳是先用掉優惠券再扣庫存，這裡照同樣的順序，兩邊同時進行才不會互等
-				var coupon = await ReturnCouponAsync(order, ct);
+				var coupons = await ReturnCouponsAsync(unshipped, ct);
 				await _db.SaveChangesAsync(ct);
 
-				var byMember = userId == order.UserNumberId;
-				var remark = (userId == AuditInfoDto.SystemUserId ? "超過期限沒有付款，自動取消訂單 " : byMember ? "會員取消訂單 " : "取消訂單 ") + order.OrderNo;
-				var items = await _db.OrdOrderItems.Where(i => i.OrderId == order.OrderId).Select(i => new OrderStockLine(i.OrderItemId, i.SkuId, i.Qty)).ToListAsync(ct);
-				await _stock.RestoreUnshippedAsync(items, userId, remark, ct);
-				if (items.Count > 0 && !byMember) notes.Add($"已加回庫存：{items.Sum(i => i.Qty)} 件");
-				if (coupon != null) notes.Add(coupon);
+				var ids = unshipped.ConvertAll(o => o.OrderId);
+				var items = await _db.OrdOrderItems.Where(i => ids.Contains(i.OrderId))
+					.Select(i => new { i.OrderId, i.OrderItemId, i.SkuId, i.Qty }).ToListAsync(ct);
+				var orders = unshipped.ToDictionary(o => o.OrderId);
+				// 所有訂單的商品一起加回，SKU 才會整批依編號上鎖
+				if (items.Count > 0)
+					await _stock.RestoreUnshippedAsync(items.ConvertAll(i => new OrderStockLine(i.OrderItemId, i.SkuId, i.Qty, CancelRemark(orders[i.OrderId], userId))), userId, null, ct);
+
+				var restocked = items.GroupBy(i => i.OrderId).ToDictionary(g => g.Key, g => g.Sum(i => i.Qty));
+				foreach (var order in unshipped)
+				{
+					if (restocked.TryGetValue(order.OrderId, out var qty) && userId != order.UserNumberId) notes[order.OrderId].Add($"已加回庫存：{qty} 件");
+					if (coupons.TryGetValue(order.OrderId, out var coupon)) notes[order.OrderId].Add(coupon);
+				}
 			}
-			else
+			foreach (var (order, state) in cancelled)
 			{
-				notes.Add("取消不會把退回的商品加回庫存。退貨申請結案時沒有加回的，檢查後請到庫存管理入庫");
+				if (!state.IsBeforeShipment) notes[order.OrderId].Add("取消不會把退回的商品加回庫存。退貨申請結案時沒有加回的，檢查後請到庫存管理入庫");
+				if (state.IsPaid) notes[order.OrderId].Add("這張訂單已經付款，請另外退款並修改付款狀態");
 			}
-			if (state.IsPaid) notes.Add("這張訂單已經付款，請另外退款並修改付款狀態");
 			return notes;
 		}
 
-		/// <summary>退還這張訂單用掉的優惠券，期限不變。回傳要告訴使用者的事，沒有券可以退時是 null</summary>
-		private async Task<string?> ReturnCouponAsync(OrdOrder order, CancellationToken ct)
-		{
-			var couponIds = await _db.OrdOrderAdjustments
-				.Where(a => a.OrderId == order.OrderId && a.CouponId != null).Select(a => a.CouponId!.Value).ToListAsync(ct);
-			if (couponIds.Count == 0) return null;
+		private static string CancelRemark(OrdOrder order, int userId)
+			=> (userId == AuditInfoDto.SystemUserId ? "超過期限沒有付款，自動取消訂單 " : userId == order.UserNumberId ? "會員取消訂單 " : "取消訂單 ") + order.OrderNo;
 
-			// 錢包沒有記錄用在哪張訂單，取使用時間和下單時間最接近的那一張
-			var wallet = (await _db.UserCouponWallets.Include(w => w.Coupon)
-					.Where(w => w.UserNumberId == order.UserNumberId && couponIds.Contains(w.CouponId) && w.Status == WalletCoupons.Used && w.UsedDate != null)
+		/// <summary>退還這些訂單用掉的優惠券，期限不變。回傳有退券的訂單要告訴使用者的事</summary>
+		private async Task<Dictionary<int, string>> ReturnCouponsAsync(IReadOnlyList<OrdOrder> orders, CancellationToken ct)
+		{
+			var result = new Dictionary<int, string>();
+			var ids = orders.Select(o => o.OrderId).ToList();
+			var applied = (await _db.OrdOrderAdjustments
+					.Where(a => ids.Contains(a.OrderId) && a.CouponId != null).Select(a => new { a.OrderId, CouponId = a.CouponId!.Value }).ToListAsync(ct))
+				.ToLookup(a => a.OrderId, a => a.CouponId);
+			if (applied.Count == 0) return result;
+
+			var members = orders.Where(o => applied.Contains(o.OrderId)).Select(o => o.UserNumberId).Distinct().ToList();
+			var couponIds = applied.SelectMany(group => group).Distinct().ToList();
+			var used = (await _db.UserCouponWallets.Include(w => w.Coupon)
+					.Where(w => members.Contains(w.UserNumberId) && couponIds.Contains(w.CouponId) && w.Status == WalletCoupons.Used && w.UsedDate != null)
 					.ToListAsync(ct))
-				.MinBy(w => (w.UsedDate!.Value - order.CreatedDate).Duration());
-			if (wallet == null) return null;
-			wallet.Status = WalletCoupons.Unused;
-			wallet.UsedDate = null;
-			return wallet.Coupon.ExpireDate(wallet.ClaimedDate) < TaiwanTime.Now ? "優惠券已退還，但是已經過期，不能再使用" : "優惠券已退還";
+				.ToLookup(w => (w.UserNumberId, w.CouponId));
+			var now = TaiwanTime.Now;
+			foreach (var order in orders)
+			{
+				// 錢包沒有記錄用在哪張訂單，取使用時間和下單時間最接近的那一張；同一批裡退過的不能再選
+				var wallet = applied[order.OrderId].SelectMany(couponId => used[(order.UserNumberId, couponId)])
+					.Where(w => w.Status == WalletCoupons.Used)
+					.MinBy(w => (w.UsedDate!.Value - order.CreatedDate).Duration());
+				if (wallet == null) continue;
+				wallet.Status = WalletCoupons.Unused;
+				wallet.UsedDate = null;
+				result[order.OrderId] = wallet.Coupon.ExpireDate(wallet.ClaimedDate) < now ? "優惠券已退還，但是已經過期，不能再使用" : "優惠券已退還";
+			}
+			return result;
 		}
 
 		public async Task<string> CancelUnpaidAsync(int orderId, int userNumberId, CancellationToken ct = default)

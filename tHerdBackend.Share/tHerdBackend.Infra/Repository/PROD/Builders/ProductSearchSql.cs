@@ -17,6 +17,23 @@ namespace tHerdBackend.Infra.Repository.PROD.Builders
 
 		private const string Price = "COALESCE(NULLIF(ps.SalePrice, 0), NULLIF(ps.UnitPrice, 0), 0)";
 
+		/// <summary>
+		/// 清單的價格、排序與價格篩選看哪一個規格，和商品頁預先選好的同一個：販售期間內、有現貨的優先，其中主要規格優先。
+		/// 能不能販售的條件和 <see cref="SkuSale.SelectSaleInfo"/> 一樣，改了要兩邊一起改
+		/// </summary>
+		private const string ShownSku = @"
+  OUTER APPLY (
+	SELECT TOP 1 s.SalePrice, s.UnitPrice, s.ListPrice
+	  FROM PROD_ProductSku s
+	 CROSS APPLY (SELECT CASE WHEN s.IsActive = 1 AND s.StartDate <= @SaleNow AND (s.EndDate IS NULL OR s.EndDate >= @SaleToday)
+	                           AND (s.SalePrice > 0 OR s.UnitPrice > 0) THEN 1 ELSE 0 END AS OnSale) sale
+	 CROSS APPLY (SELECT CASE WHEN sale.OnSale = 1 AND s.StockQty > 0
+	                           AND EXISTS (SELECT 1 FROM SUP_StockBatch b WHERE b.SkuId = s.SkuId AND b.Qty > 0 AND (b.ExpireDate IS NULL OR b.ExpireDate >= @SaleToday))
+	                          THEN 1 ELSE 0 END AS InStock) stock
+	 WHERE s.ProductId = p.ProductId
+	 ORDER BY sale.OnSale DESC, stock.InStock DESC, CASE WHEN stock.InStock = 1 AND s.SkuId = p.MainSkuId THEN 0 ELSE 1 END, s.SkuId
+  ) ps";
+
 		/// <summary>可以排序的欄位，沒列在這裡的名稱會被擋下</summary>
 		private static readonly Dictionary<string, string> SortColumns = new(StringComparer.OrdinalIgnoreCase)
 		{
@@ -61,6 +78,9 @@ INSERT INTO @TypeChain (BaseTypeId, ProductTypeId, TypeName) SELECT BaseTypeId, 
 			AddFilters();
 			AddAttributes();
 
+			var now = TaiwanTime.Now;
+			Parameters.Add("SaleNow", now);
+			Parameters.Add("SaleToday", now.Date);
 			Parameters.Add("Skip", (query.PageIndex - 1) * query.PageSize);
 			Parameters.Add("Take", query.PageSize);
 		}
@@ -70,8 +90,7 @@ INSERT INTO @TypeChain (BaseTypeId, ProductTypeId, TypeName) SELECT BaseTypeId, 
 		{
 			var from = $@"
   FROM PROD_Product p
-  JOIN SUP_Brand b ON b.BrandId = p.BrandId
-  LEFT JOIN PROD_ProductSku ps ON ps.SkuId = p.MainSkuId{_joins}
+  JOIN SUP_Brand b ON b.BrandId = p.BrandId{(NeedsPrice ? ShownSku : "")}{_joins}
  WHERE {(_scope.FavoriteUserNumberId == null ? "p.IsPublished = 1" : "1 = 1")}{_where}";
 
 			return $@"{(NeedsTypeChain ? TypeChain : "")}
@@ -86,8 +105,7 @@ SELECT p.ProductId, p.ProductName, b.BrandName, p.Badge, code.CodeDesc AS BadgeN
 	 ORDER BY RowNo OFFSET @Skip ROWS FETCH NEXT @Take ROWS ONLY
   ) page
   JOIN PROD_Product p ON p.ProductId = page.ProductId
-  JOIN SUP_Brand b ON b.BrandId = p.BrandId
-  LEFT JOIN PROD_ProductSku ps ON ps.SkuId = p.MainSkuId
+  JOIN SUP_Brand b ON b.BrandId = p.BrandId{ShownSku}
   LEFT JOIN SYS_Code code ON code.ModuleId = '{BadgeModule}' AND code.CodeId = '{BadgeCodeId}' AND code.CodeNo = p.Badge
   OUTER APPLY (
 	SELECT TOP 1 asset.FileUrl
@@ -100,6 +118,10 @@ SELECT p.ProductId, p.ProductName, b.BrandName, p.Badge, code.CodeDesc AS BadgeN
 
 SELECT COUNT(*){from};";
 		}
+
+		// 排序或篩選用到價格時，挑規格要在分頁之前；其他情況只替這一頁的商品挑
+		private bool NeedsPrice => _query.MinPrice.HasValue || _query.MaxPrice.HasValue
+			|| string.Equals(_query.SortBy, "price", StringComparison.OrdinalIgnoreCase);
 
 		private bool NeedsTypeChain => _query.ProductTypeId.HasValue || Keyword.Length > 0;
 
