@@ -6,6 +6,7 @@ using tHerdBackend.Core.Utilities;
 using tHerdBackend.Infra.DBSetting;
 using tHerdBackend.Infra.Models;
 using tHerdBackend.Services.Common;
+using tHerdBackend.Services.Common.SYS;
 
 namespace tHerdBackend.Services.CS
 {
@@ -42,18 +43,21 @@ namespace tHerdBackend.Services.CS
 		public async Task<FaqReplyDto> AskAsync(string? message, CancellationToken ct = default)
 		{
 			var text = Clean(message);
-			if (HumanWords.Any(text.Contains))
-				return new FaqReplyDto("要找客服人員的話，可以用即時客服對話，或填寫客服表單，回覆會寄到您的信箱。", [], true);
-			if (FaqMatcher.Parse(text).Terms.Count == 0)
-				return new FaqReplyDto("請告訴我您想問的事，例如「運費多少」「怎麼取消訂單」。", [], false);
-
-			var hits = await FindAsync(text, ct);
+			// 提到「人工」「客服」不一定是要找人（人工色素、客服時間），先找常見問題，找到的話另外附上聯絡方式
+			var asksForPerson = HumanWords.Any(text.Contains);
+			var hits = FaqMatcher.Parse(text).Terms.Count == 0 ? [] : await FindAsync(text, ct);
 			if (hits.Count == 0)
-				return new FaqReplyDto("找不到相關的常見問題。可以換個說法再問一次，或直接找客服人員。", [], true);
+			{
+				if (asksForPerson)
+					return new FaqReplyDto("要找客服人員的話，可以用即時客服對話，或填寫客服表單，回覆會寄到您的信箱。", [], true);
+				return FaqMatcher.Parse(text).Terms.Count == 0
+					? new FaqReplyDto("請告訴我您想問的事，例如「運費多少」「怎麼取消訂單」。", [], false)
+					: new FaqReplyDto("找不到相關的常見問題。可以換個說法再問一次，或直接找客服人員。", [], true);
+			}
 
 			// 分數差太多的多半只是剛好提到同一個詞
 			var related = hits.Where(hit => hit.Score * 3 >= hits[0].Score).Take(SuggestedCount).Select(hit => hit.Faq).ToList();
-			return new FaqReplyDto("這些常見問題可能有幫助：", related, false);
+			return new FaqReplyDto("這些常見問題可能有幫助：", related, asksForPerson);
 		}
 
 		/// <summary>記下這則常見問題有沒有幫助。同一個人對同一則只算一次，再按就是改答案</summary>
@@ -106,8 +110,10 @@ namespace tHerdBackend.Services.CS
 					.OrderBy(f => f.Category.OrderSeq).ThenBy(f => f.CategoryId).ThenBy(f => f.OrderSeq).ThenBy(f => f.FaqId)
 					.Select(f => new { f.FaqId, f.Title, f.AnswerHtml, f.CategoryId, f.Category.CategoryName, Keywords = f.CsFaqKeywords.Select(k => k.Keyword).ToList() })
 					.ToListAsync(ct);
+				var answers = rows.ToDictionary(f => f.FaqId, f => HtmlWhitelist.Sanitize(f.AnswerHtml));
+				var hidden = await _db.SysAssetFiles.AsNoTracking().HiddenInAsync(answers.Values, ct);
 				return rows.ConvertAll(f => new FaqArticle(
-					new FaqDto(f.FaqId, f.Title, f.CategoryName, HtmlWhitelist.Sanitize(f.AnswerHtml)),
+					new FaqDto(f.FaqId, f.Title, f.CategoryName, AssetImages.Without(answers[f.FaqId], hidden)),
 					f.CategoryId,
 					FaqMatcher.Simplify(f.Title),
 					FaqMatcher.Normalize(f.CategoryName),

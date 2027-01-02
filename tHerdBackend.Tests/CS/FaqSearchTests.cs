@@ -40,6 +40,45 @@ namespace tHerdBackend.Tests.CS
 			Assert.Equal(expected, found.FirstOrDefault()?.Title);
 		}
 
+		[Theory]
+		[InlineData("宅配的客服時間", 1, true)]
+		[InlineData("我要找客服人員", 0, true)]
+		[InlineData("宅配", 1, false)]
+		public async Task 提到客服還是先找常見問題(string message, int atLeast, bool showContact)
+		{
+			await using var scope = database.NewScope();
+			await using var transaction = await scope.Db.Database.BeginTransactionAsync();
+			var category = new CsFaqCategory { CategoryName = "測試分類", IsActive = true, CreatedDate = TaiwanTime.Now };
+			category.CsFaqs.Add(NewFaq(Shipping, "出貨後二到三天送達。", "宅配"));
+			scope.Db.CsFaqCategories.Add(category);
+			await scope.Db.SaveChangesAsync();
+			using var cache = new MemoryCache(new MemoryCacheOptions());
+
+			var reply = await new FaqService(scope.Db, cache).AskAsync(message);
+
+			Assert.Equal(atLeast, reply.Faqs.Count);
+			Assert.Equal(showContact, reply.ShowContact);
+		}
+
+		[Fact]
+		public async Task 停用的圖片不出現在常見問題裡()
+		{
+			var data = new TestData(database);
+			var (shown, disabled) = (await data.ImageAsync("常見問題"), await data.ImageAsync("常見問題", f => f.IsActive = false));
+			await using var scope = database.NewScope();
+			await using var transaction = await scope.Db.Database.BeginTransactionAsync();
+			var category = new CsFaqCategory { CategoryName = "測試分類", IsActive = true, CreatedDate = TaiwanTime.Now };
+			category.CsFaqs.Add(NewFaq(Shipping, $"看圖<img src=\"{shown.FileUrl}\"><img src=\"{disabled.FileUrl}\">", "宅配"));
+			scope.Db.CsFaqCategories.Add(category);
+			await scope.Db.SaveChangesAsync();
+			using var cache = new MemoryCache(new MemoryCacheOptions());
+
+			var found = Assert.Single(await new FaqService(scope.Db, cache).SearchAsync("宅配", 5));
+
+			Assert.Contains(shown.FileUrl!, found.AnswerHtml);
+			Assert.DoesNotContain(disabled.FileUrl!, found.AnswerHtml);
+		}
+
 		private static CsFaq NewFaq(string title, string answer, params string[] keywords) => new()
 		{
 			Title = title,

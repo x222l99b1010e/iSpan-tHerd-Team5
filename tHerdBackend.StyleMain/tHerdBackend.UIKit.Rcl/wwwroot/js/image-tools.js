@@ -333,7 +333,7 @@
         var used = files.filter(function (file) { return file.usages.length; });
         if (!used.length) return '';
         return used.map(function (file) { return (file.name ? '「' + file.name + '」' : '這個檔案') + '用在：' + file.usages.join('、'); }).join('\n')
-            + '\n停用後，前台的商品、評價、廣告、文章與品牌頁不再顯示，重新啟用就會恢復';
+            + '\n停用後，前台的商品、評價、廣告、文章、常見問題與品牌頁不再顯示，重新啟用就會恢復';
     }
 
     function edit(fileId) {
