@@ -144,28 +144,7 @@ namespace tHerdBackend.Admin
 				// 沒有後台權限的帳號（例如會員）也要能登出
 				options.Conventions.AllowAnonymousToAreaPage("Identity", "/Account/Logout");
 
-				// 後台不開放的內建頁面：帳號由管理者建立（Email 直接視為已驗證）；個人資料、信箱、密碼在「個人資料」頁維護。
-				// 這些頁面由 Identity 套件提供，專案裡沒有檔案，所以一定要留在這份清單
-				var closedPages = new (string Page, string Target)[]
-				{
-					("/Account/Login", "/Identity/Account/AdminLogin"),
-					("/Account/ExternalLogin", "/Identity/Account/AdminLogin"),
-					("/Account/ConfirmEmail", "/Identity/Account/AdminLogin"),
-					("/Account/ConfirmEmailChange", "/Identity/Account/AdminLogin"),
-					("/Account/ResendEmailConfirmation", "/Identity/Account/AdminLogin"),
-					("/Account/Register", "/Identity/Account/AdminLogin"),
-					("/Account/RegisterConfirmation", "/Identity/Account/AdminLogin"),
-					("/Account/Manage/Index", "/USER/Me/Index"),
-					("/Account/Manage/Email", "/USER/Me/Index"),
-					("/Account/Manage/ChangePassword", "/USER/Me/Index"),
-					("/Account/Manage/SetPassword", "/USER/Me/Index"),
-					("/Account/Manage/ExternalLogins", "/USER/Me/Index"),
-					("/Account/Manage/PersonalData", "/USER/Me/Index"),
-					("/Account/Manage/DownloadPersonalData", "/USER/Me/Index"),
-					// 自行刪除帳號沒有任何保護（唯一的超級管理員也能刪掉自己）
-					("/Account/Manage/DeletePersonalData", "/USER/Me/Index"),
-				};
-				foreach (var (page, target) in closedPages)
+				foreach (var (page, target) in ClosedIdentityPages.All)
 				{
 					options.Conventions.AddAreaPageApplicationModelConvention("Identity", page,
 						model => model.Filters.Add(new ClosedPageFilter(target)));
