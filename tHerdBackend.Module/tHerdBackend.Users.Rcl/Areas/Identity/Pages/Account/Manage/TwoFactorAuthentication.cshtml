@@ -38,13 +38,12 @@
 
 <h2 class="h5">驗證器 App</h2>
 <div class="d-flex flex-wrap gap-2">
-    @if (!Model.HasAuthenticator)
+    @if (Model.Is2faEnabled)
     {
-        <a id="enable-authenticator" asp-page="./EnableAuthenticator" class="btn btn-primary">新增驗證器</a>
+        <a asp-page="./EnableAuthenticator" class="btn btn-outline-danger">重設驗證器</a>
     }
     else
     {
-        <a id="enable-authenticator" asp-page="./EnableAuthenticator" class="btn btn-primary">設定驗證器</a>
-        <a id="reset-authenticator" asp-page="./ResetAuthenticator" class="btn btn-outline-danger">重設驗證器</a>
+        <a asp-page="./EnableAuthenticator" class="btn btn-primary">設定驗證器</a>
     }
 </div>

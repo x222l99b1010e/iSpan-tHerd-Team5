@@ -27,21 +27,21 @@ namespace tHerdBackend.Services.USER
 			_logger = logger;
 		}
 
-		public async Task RequirePasswordAsync(ApplicationUser user, string? password, string wrongMessage = "密碼不正確")
+		public async Task RequirePasswordAsync(ApplicationUser user, string? password, string wrongMessage = "密碼不正確", string? field = null)
 		{
 			if (!await _users.HasPasswordAsync(user))
-				throw new UserFacingException("這個帳號用 Google 登入，還沒有密碼。請先登出，用「忘記密碼」設定一組密碼");
-			await RequireAsync(user, () => _users.CheckPasswordAsync(user, password ?? ""), wrongMessage);
+				throw new UserFacingException("這個帳號用 Google 登入，還沒有密碼。請先登出，用「忘記密碼」設定一組密碼", field);
+			await RequireAsync(user, () => _users.CheckPasswordAsync(user, password ?? ""), wrongMessage, field);
 		}
 
-		public async Task RequireAsync(ApplicationUser user, Func<Task<bool>> check, string wrongMessage)
+		public async Task RequireAsync(ApplicationUser user, Func<Task<bool>> check, string wrongMessage, string? field = null)
 		{
 			switch (await TryAsync(user, check))
 			{
 				case AttemptResult.LockedOut:
-					throw new UserFacingException($"連續輸入錯誤，帳號暫時鎖住，請 {_users.Options.Lockout.DefaultLockoutTimeSpan.TotalMinutes:0} 分鐘後再試");
+					throw new UserFacingException($"連續輸入錯誤，帳號暫時鎖住，請 {_users.Options.Lockout.DefaultLockoutTimeSpan.TotalMinutes:0} 分鐘後再試", field);
 				case AttemptResult.Wrong:
-					throw new UserFacingException(wrongMessage);
+					throw new UserFacingException(wrongMessage, field);
 			}
 		}
 

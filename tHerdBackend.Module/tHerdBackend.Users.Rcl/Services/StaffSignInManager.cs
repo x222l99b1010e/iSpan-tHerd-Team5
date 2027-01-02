@@ -44,5 +44,21 @@ namespace tHerdBackend.USER.Rcl.Services
 			=> await GetTwoFactorAuthenticationUserAsync() is { } user
 				? await _app.InTurnAsync(user, () => base.TwoFactorAuthenticatorSignInAsync(code, isPersistent, rememberClient))
 				: SignInResult.Failed;
+
+		public override async Task<SignInResult> TwoFactorRecoveryCodeSignInAsync(string recoveryCode)
+			=> await GetTwoFactorAuthenticationUserAsync() is { } user
+				? await _app.InTurnAsync(user, () => RedeemRecoveryCodeAsync(user, recoveryCode))
+				: SignInResult.Failed;
+
+		/// <summary>內建的復原碼登入不檢查帳號狀態，輸錯也不計次，和驗證碼的做法補成一樣</summary>
+		private async Task<SignInResult> RedeemRecoveryCodeAsync(ApplicationUser user, string recoveryCode)
+		{
+			if (await PreSignInCheck(user) is { } refused) return refused;
+			var result = await base.TwoFactorRecoveryCodeSignInAsync(recoveryCode);
+			if (result.Succeeded) return result;
+
+			AccountEditor.Ensure(await UserManager.AccessFailedAsync(user));
+			return await UserManager.IsLockedOutAsync(user) ? SignInResult.LockedOut : result;
+		}
 	}
 }

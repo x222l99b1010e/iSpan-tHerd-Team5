@@ -7,10 +7,9 @@ using tHerdBackend.Infra.Models;
 
 namespace tHerdBackend.Services.USER
 {
-	/// <summary>會員的兩步驟驗證：設定、啟用、停用與檢查驗證碼</summary>
+	/// <summary>兩步驟驗證：設定、啟用、停用與檢查驗證碼，前台會員和後台員工共用</summary>
 	public class TwoFactorService
 	{
-		private const string Issuer = "tHerd";
 		private const int RecoveryCodeCount = 10;
 
 		private readonly ApplicationDbContext _app;
@@ -37,14 +36,30 @@ namespace tHerdBackend.Services.USER
 		public async Task<TwoFactorSetupDto> StartSetupAsync(ApplicationUser user, string? password)
 		{
 			if (user.TwoFactorEnabled) throw new UserFacingException("兩步驟驗證已經啟用。要換手機或驗證器，請先停用再重新設定");
+			return await RestartSetupAsync(user, password, "tHerd");
+		}
+
+		/// <summary>和 <see cref="StartSetupAsync"/> 一樣，但已經啟用的也能換，新的驗證器設定好之前先停用</summary>
+		/// <param name="issuer">驗證器裡顯示的網站名稱</param>
+		public async Task<TwoFactorSetupDto> RestartSetupAsync(ApplicationUser user, string? password, string issuer)
+		{
 			await _guard.RequirePasswordAsync(user, password);
 
-			AccountEditor.Ensure(await _users.ResetAuthenticatorKeyAsync(user));
-			var key = await _users.GetAuthenticatorKeyAsync(user) ?? throw new InvalidOperationException("沒有產生驗證器金鑰");
+			var key = await _app.InTransactionAsync(async () =>
+			{
+				if (user.TwoFactorEnabled)
+				{
+					AccountEditor.Ensure(await _users.SetTwoFactorEnabledAsync(user, false));
+					_logger.LogInformation("帳號 {UserNumberId} 停用兩步驟驗證，準備換驗證器", user.UserNumberId);
+				}
+				AccountEditor.Ensure(await _users.ResetAuthenticatorKeyAsync(user));
+				return await _users.GetAuthenticatorKeyAsync(user) ?? throw new InvalidOperationException("沒有產生驗證器金鑰");
+			});
+			var name = Uri.EscapeDataString(issuer);
 			return new TwoFactorSetupDto
 			{
 				SharedKey = string.Join(' ', key.Chunk(4).Select(part => new string(part))),
-				AuthenticatorUri = $"otpauth://totp/{Issuer}:{Uri.EscapeDataString(user.Email!)}?secret={key}&issuer={Issuer}&digits=6"
+				AuthenticatorUri = $"otpauth://totp/{name}:{Uri.EscapeDataString(user.Email!)}?secret={key}&issuer={name}&digits=6"
 			};
 		}
 
@@ -58,11 +73,24 @@ namespace tHerdBackend.Services.USER
 			var recoveryCodes = await _app.InTransactionAsync(async () =>
 			{
 				AccountEditor.Ensure(await _users.SetTwoFactorEnabledAsync(user, true));
-				return (await _users.GenerateNewTwoFactorRecoveryCodesAsync(user, RecoveryCodeCount))!.ToList();
+				return await NewRecoveryCodesAsync(user);
 			});
 			_logger.LogInformation("帳號 {UserNumberId} 啟用兩步驟驗證", user.UserNumberId);
 			return recoveryCodes;
 		}
+
+		/// <summary>換一批復原碼，舊的全部失效</summary>
+		public async Task<IReadOnlyList<string>> RenewRecoveryCodesAsync(ApplicationUser user, string? password)
+		{
+			if (!user.TwoFactorEnabled) throw new UserFacingException("兩步驟驗證沒有啟用");
+			await _guard.RequirePasswordAsync(user, password);
+			var recoveryCodes = await NewRecoveryCodesAsync(user);
+			_logger.LogInformation("帳號 {UserNumberId} 重新產生復原碼", user.UserNumberId);
+			return recoveryCodes;
+		}
+
+		private async Task<List<string>> NewRecoveryCodesAsync(ApplicationUser user)
+			=> (await _users.GenerateNewTwoFactorRecoveryCodesAsync(user, RecoveryCodeCount))!.ToList();
 
 		public async Task DisableAsync(ApplicationUser user, string? code)
 		{

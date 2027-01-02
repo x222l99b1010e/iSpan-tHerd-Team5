@@ -10,9 +10,10 @@
 <div class="alert alert-warning" role="alert">
     <p><strong>請把復原碼收在安全的地方。</strong></p>
     <p class="mb-0">手機遺失又沒有復原碼，就無法登入這個帳號。</p>
-    <p class="mt-2 mb-0">重新產生不會更換驗證器的金鑰；要更換金鑰請<a asp-page="./ResetAuthenticator">重設驗證器</a>。</p>
+    <p class="mt-2 mb-0">重新產生不會更換驗證器的金鑰；要更換金鑰請<a asp-page="./EnableAuthenticator">重設驗證器</a>。</p>
 </div>
 <form method="post">
+    <partial name="_PasswordField" />
     <button class="btn btn-danger" type="submit">產生新的復原碼</button>
     <a asp-page="./TwoFactorAuthentication" class="btn btn-outline-secondary">返回</a>
 </form>
