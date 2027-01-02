@@ -170,7 +170,7 @@
 
     // ---------- 連線 ----------
     async function token() {
-        const response = await fetch(chat.dataset.token, { method: 'POST' });
+        const response = await fetch(chat.dataset.token, { method: 'POST', headers: tHerd.automatic });
         const data = await response.json().catch(() => ({}));
         if (response.ok && data.token) return data.token;
         const error = new Error(data.message || (response.status === 401 ? '登入已逾時，請重新登入' : '無法取得連線憑證'));

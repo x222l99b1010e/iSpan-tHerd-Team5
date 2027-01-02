@@ -254,6 +254,9 @@
         };
     }
 
+    // 網頁自己定時送的請求加上這個標頭，不算有人在使用，登入期限不會一直往後延
+    tHerd.automatic = { 'X-Automatic': '1' };
+
     // tHerd.post(網址, 資料, { button, form, errorTitle })：送出寫入請求。
     // 資料可以是 FormData 或一般物件；button 送出期間停用，避免連按送兩次；
     // 有給 form 時，後端指出是哪一欄的錯誤會標在該欄位下方。
