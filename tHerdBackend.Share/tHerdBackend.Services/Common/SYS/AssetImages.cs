@@ -8,14 +8,21 @@ namespace tHerdBackend.Services.Common.SYS
 	/// <summary>欄位與文字內容用到圖庫圖片時的檢查</summary>
 	public static class AssetImages
 	{
-		public const string NotImage = "這個檔案不是圖片，或已經從系統檔案刪除，請換一張";
+		public const string NotImage = "這張圖片前台顯示不出來（不是圖片、已經刪除，或只放在這台主機），請換一張";
 
 		// HtmlWhitelist 過濾過的標籤，屬性一律用雙引號，裡面的 " 與 > 都編碼過
 		private static readonly Regex ImageTag = new("<img\\b[^>]*?\\ssrc=\"([^\"]*)\"[^>]*>", RegexOptions.NonBacktracking);
 
-		/// <summary>表單存檔時檢查選到的是不是圖片</summary>
+		/// <summary>
+		/// 前台顯示得出來的圖片：有網址，而且不是只放在後台主機上的檔案（/uploads/ 開頭，前台讀不到）
+		/// </summary>
+		public static IQueryable<SysAssetFile> ShowableImages(this IQueryable<SysAssetFile> files)
+			=> files.Where(f => !f.IsDeleted && f.MimeType.StartsWith("image/")
+				&& f.FileUrl != null && f.FileUrl != "" && !f.FileUrl.StartsWith("/uploads/"));
+
+		/// <summary>表單存檔時檢查選到的是不是前台顯示得出來的圖片</summary>
 		public static Task<bool> IsImageAsync(this IQueryable<SysAssetFile> files, int fileId, CancellationToken ct)
-			=> files.AnyAsync(f => f.FileId == fileId && !f.IsDeleted && f.MimeType.StartsWith("image/"), ct);
+			=> files.ShowableImages().AnyAsync(f => f.FileId == fileId, ct);
 
 		/// <summary>文字裡的圖片網址。放進文字的圖片只留下網址，沒有檔案編號；html 要先用 HtmlWhitelist 過濾過</summary>
 		public static IEnumerable<string> UrlsIn(string html) => ImageTag.Matches(html).Select(UrlOf);

@@ -120,7 +120,7 @@ namespace tHerdBackend.Services.Common.SYS
 
 		public async Task<PagedResult<SysAssetFileDto>> GetPickPageAsync(AssetPickQuery query, CancellationToken ct = default)
 		{
-			var files = Search(Files.AsNoTracking().Where(f => f.IsActive && f.MimeType.StartsWith("image/")
+			var files = Search(Files.AsNoTracking().ShowableImages().Where(f => f.IsActive
 				&& _db.SysFolders.Any(p => p.FolderId == f.FolderId && p.FolderName == query.ProgId && p.Parent.FolderName == query.ModuleId && p.Parent.ParentId == null)), query.Keyword);
 
 			var page = Math.Max(1, query.Page);

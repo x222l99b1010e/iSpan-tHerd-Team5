@@ -16,6 +16,21 @@ namespace tHerdBackend.Tests.SUP
 		private readonly TestData _data = new(database);
 
 		[Fact]
+		public async Task 前台顯示不出來的圖片不能選()
+		{
+			var shown = await _data.ImageAsync("品牌");
+			var noUrl = await _data.ImageAsync("品牌", f => f.FileUrl = "");
+			var localOnly = await _data.ImageAsync("品牌", f => f.FileUrl = "/uploads/a.png");
+			var deleted = await _data.ImageAsync("品牌", f => f.IsDeleted = true);
+			int[] ids = [shown.FileId, noUrl.FileId, localOnly.FileId, deleted.FileId];
+			await using var scope = database.NewScope();
+
+			var pickable = await scope.Db.SysAssetFiles.Where(f => ids.Contains(f.FileId)).ShowableImages().Select(f => f.FileId).ToListAsync();
+
+			Assert.Equal([shown.FileId], pickable);
+		}
+
+		[Fact]
 		public async Task 改品牌名稱和替代文字後圖片都還在()
 		{
 			var (brandId, logo, side) = await BrandAsync();

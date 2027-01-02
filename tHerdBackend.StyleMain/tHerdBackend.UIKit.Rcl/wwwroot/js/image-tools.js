@@ -282,6 +282,9 @@
             .filter(function (extension) { return !options.imagesOnly || rules[extension].isImage; })
             .map(function (extension) { return '.' + extension; }).join(',');
         part('uploader', 'other').classList.toggle('d-none', !!options.imagesOnly);
+        // 挑來放進內容的圖片前台要讀得到，只能放雲端，不用選存放位置
+        part('uploader', 'target').classList.toggle('d-none', !!options.imagesOnly);
+        if (options.imagesOnly) document.getElementById('uploadCloud').checked = true;
         clearUploads();
         return openModal('imageUploader').then(function () {
             clearUploads();
